@@ -146,4 +146,11 @@ test('checked wage overflow rejects without touching source state', () => {
   rejectedWithoutChange(state, () => stageM1aWork(state,
     work(state, 'WORK-HUGE', t, t + 7200000)), /overflow/);
 });
+test('settled half-open end remains a representable world instant', () => {
+  const max = 315537897599999;
+  const state = initial();
+  assert.equal(stageM1aWork(state, work(state, 'WORK-LAST', max - 1, max)).state.allocations.length, 1);
+  rejectedWithoutChange(state, () => stageM1aWork(state,
+    work(state, 'WORK-PAST', max, max + 1)), /interval/);
+});
 console.log(`${count}/${count} PASS`);

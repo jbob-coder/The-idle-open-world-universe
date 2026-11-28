@@ -126,7 +126,7 @@ export function stageM1aWork(source, fact) {
     state.agreement.status === 'accepted_active', 'work authority or revision');
   requireThat(integer(fact.start_ms) && integer(fact.end_ms) &&
     fact.start_ms >= state.opening_ms && fact.start_ms < fact.end_ms &&
-    fact.end_ms <= MAX_MS + 1 && fact.eligible_elapsed_ms === fact.end_ms - fact.start_ms,
+    fact.end_ms <= MAX_MS && fact.eligible_elapsed_ms === fact.end_ms - fact.start_ms,
     'invalid eligible interval');
   requireThat(!state.allocations.some(x => fact.start_ms < x.end_ms && x.start_ms < fact.end_ms),
     'actor time already allocated');
