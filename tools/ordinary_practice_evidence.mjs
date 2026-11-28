@@ -5,7 +5,6 @@
 export const PRACTICE_VERSION = 'ordinary-practice-evidence-v1';
 export const CALENDAR_VERSION = 'gregorian-ms-v1';
 export const MAX_TICK_MS = 315537897599999;
-const EXCLUSIVE_END_MS = MAX_TICK_MS + 1;
 
 const keysAre = (value, keys) => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype &&
@@ -39,7 +38,7 @@ function validState(state) {
   for (const entry of state.acceptedFacts) {
     if (!keysAre(entry, ['causalFactId', 'trackId', 'startMs', 'endMs', 'signature', 'proposal']) ||
         !id(entry.causalFactId) || !id(entry.trackId) || !safe(entry.startMs) ||
-        !safe(entry.endMs) || entry.startMs >= entry.endMs || entry.endMs > EXCLUSIVE_END_MS ||
+        !safe(entry.endMs) || entry.startMs >= entry.endMs || entry.endMs > MAX_TICK_MS ||
         typeof entry.signature !== 'string' || entry.signature.length === 0 ||
         entry.proposal === null || typeof entry.proposal !== 'object' || seen.has(entry.causalFactId)) return false;
     seen.add(entry.causalFactId);
@@ -52,7 +51,7 @@ function validFact(fact) {
     ['worldId', 'epochId', 'actorId', 'causalFactId', 'actionDefinitionId', 'trackId'].every(key => id(fact[key])) &&
     safe(fact.intervalStartTickMs) && safe(fact.intervalEndTickMs) &&
     fact.intervalStartTickMs < fact.intervalEndTickMs &&
-    fact.intervalEndTickMs <= EXCLUSIVE_END_MS &&
+    fact.intervalEndTickMs <= MAX_TICK_MS &&
     safe(fact.qualifyingElapsedMs) &&
     fact.qualifyingElapsedMs === fact.intervalEndTickMs - fact.intervalStartTickMs &&
     safe(fact.actorRevision) && safe(fact.expectedProgressionRevision) &&

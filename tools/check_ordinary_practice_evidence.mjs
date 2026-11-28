@@ -92,9 +92,9 @@ check('only gregorian-ms-v1 is accepted', () => {
   assert.equal(stage(state(), fact('F1', 0, 750,
     { calendarVersion: 'gregorian-seconds-v1' })).code, 'INVALID_FACT');
 });
-check('one-past maximum is only accepted as exclusive endpoint', () => {
-  assert.equal(stage(state(), fact('F1', MAX_TICK_MS, MAX_TICK_MS + 1)).status, 'proposed');
-  assert.equal(stage(state(), fact('F1', MAX_TICK_MS, MAX_TICK_MS + 2)).code, 'INVALID_FACT');
+check('settled endpoint must be a representable world instant', () => {
+  assert.equal(stage(state(), fact('F1', MAX_TICK_MS - 1, MAX_TICK_MS)).status, 'proposed');
+  assert.equal(stage(state(), fact('F1', MAX_TICK_MS, MAX_TICK_MS + 1)).code, 'INVALID_FACT');
 });
 check('checked total overflow rejects', () => {
   const s = state(); s.totalsMsByTrack.natural_coordination_v1 = Number.MAX_SAFE_INTEGER;
