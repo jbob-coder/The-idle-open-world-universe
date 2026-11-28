@@ -153,4 +153,20 @@ test('settled half-open end remains a representable world instant', () => {
   rejectedWithoutChange(state, () => stageM1aWork(state,
     work(state, 'WORK-PAST', max, max + 1)), /interval/);
 });
+test('reserved causal event IDs reject work, refusal and payment without mutation', () => {
+  const original = initial();
+  const earned = stageM1aWork(original, work(original, 'WORK-60', t, t + 60000)).state;
+  for (const badId of ['__proto__', 'constructor', 'prototype']) {
+    rejectedWithoutChange(original, () => stageM1aWork(original,
+      work(original, badId, t, t + 9000)), /foreign or reserved/);
+    rejectedWithoutChange(original, () => stageM1aRefusal(original, {
+      world_id: original.world_id, epoch_id: original.epoch_id,
+      causal_event_id: badId, actor_id: original.actor_id, at_ms: t,
+      opportunity_id: 'OP-WORK', decision_id: 'DEC-REST',
+      expected_subject_revision: original.revision
+    }), /foreign or reserved/);
+    rejectedWithoutChange(earned, () => stageM1aPayment(earned,
+      pay(earned, badId, 20)), /foreign or reserved/);
+  }
+});
 console.log(`${count}/${count} PASS`);
