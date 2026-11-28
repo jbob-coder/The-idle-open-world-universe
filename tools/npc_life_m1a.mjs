@@ -93,6 +93,7 @@ function sameFact(state, fact, fingerprint) {
 function scope(state, fact) {
   requireThat(fact.world_id === state.world_id && fact.epoch_id === state.epoch_id &&
     fact.actor_id === state.actor_id && id(fact.causal_event_id) &&
+    !['__proto__', 'constructor', 'prototype'].includes(fact.causal_event_id) &&
     fact.causal_event_id !== state.opening_event_id &&
     !state.history.some(h => h.id === fact.causal_event_id), 'foreign or reserved causal fact');
 }
