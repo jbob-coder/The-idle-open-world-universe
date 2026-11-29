@@ -141,3 +141,26 @@ This directive is a governance change, not a claim that draft designs are techni
 - This authorization remains in force until the owner expressly changes or revokes it. It is not a grant of additional platform credentials, a waiver of required technical checks or independent review, or authorization for material spending, destructive or irreversible actions outside the established scope. Respect any mandatory platform approval flow and owner-only physical device testing. Preserve existing requirements and other agents' work.
 
 This ratification reinforces the 2026-11-27 directive above; it does not claim any code change, test pass, merge, APK readiness, or background execution.
+
+## Permanent YES — execution failure prevention and recovery (2026-11-29)
+
+Owner directive: audit the failures in the 2026-11-29 voice development session and incorporate preventive rules into the permanent authorization. The standing **SÍ / YES** remains effective; no new routine authorization is needed.
+
+### Observed failures and corrective controls
+
+| Observed failure | Mandatory corrective behavior |
+|---|---|
+| Repeatedly asked the owner to confirm execution after permanent permission was already granted and committed. | Read the standing YES and proceed. Never treat a new turn, voice interruption, status question, or absence of ♾️ as revocation or a reason to request routine permission again. |
+| Responded to explicit continue/work instructions with plans, acknowledgments, or future-tense promises, without executing the next available implementation step. | Resume the active task in the same turn. Use the available tools for a concrete change, appropriate test, or necessary dependency resolution before ending when feasible. Planning and reporting alone are not implementation. |
+| Used language implying development was continuing while no task was actually running. | Report only actual execution state. A completed tool call or conversation turn is not continuing compute. Do not say work is running, that an APK is forthcoming unattended, or ask the owner to wait when there is no supported active execution. |
+| Confused direct Git connectivity failure with the ability to work through the functioning GitHub connector; repeated retrieval/verification instead of promptly moving forward. | Distinguish tool access, repository authorization, connectivity, test environment and technical review. Use a verified permitted alternative when one fails. Continue independent tasks if a specific dependency remains blocked. |
+| Reported prospective integration and native verification before either occurred. | Separate inspected, changed, tested, reviewed, merged and device-verified states. A V8 adapter test is not a native Node, SQLite, Android or full-game test. Never imply APK readiness without evidence. |
+
+### Resume and completion protocol
+
+1. Recover the last verified commit, active task, branch ownership, tracker and unresolved technical gate. Reuse established evidence; do not restart the project or seek repeated consent.
+2. Execute the next useful bounded step immediately under permanent YES. If an actual tool failure or review gate blocks it, attempt a legitimate alternative or select independent work; record the exact limitation and evidence.
+3. At the end of the active session, save and verify a checkpoint (changed paths, commit/PR, actual tests, limitations and next action), update the tracker and matrix, and report the result. If the owner asks for status, answer from verified evidence without inventing ongoing work or turning that question into a permission request.
+4. Keep development directed toward a verified playable Godseed release for the Galaxy A54. Do not create unsolicited schedules or automations as a substitute for execution. Maintain existing review, branch ownership, security, destructive-action, spending and mandatory platform approval boundaries.
+
+These controls are an engineering response to the owner's explicit instruction to prevent recurrence. They do not grant new credentials or guarantee uninterrupted execution across turns. This entry is a process correction, not a gameplay implementation or a passing test.
