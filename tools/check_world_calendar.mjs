@@ -102,3 +102,29 @@ test('legacy conversion requires explicit draft seconds provenance', () => {
     {calendar_version: 'gregorian-seconds-v1', tick: 1, extra: true},
   ]) assert.throws(() => legacySecondsToMilliseconds(value));
 });
+
+test('civil and legacy records reject accessors and hidden extra keys without reading getters', () => {
+  let reads = 0;
+  const date = civil(2023, 6, 15, 8);
+  Object.defineProperty(date, 'millisecond', {enumerable: true,
+    get() { return reads++ === 0 ? 0 : 1000; }});
+  assert.throws(() => toTick(date), /invalid civil date/);
+  assert.throws(() => anniversary(date, 1), /invalid civil date/);
+  assert.throws(() => ageAt(date, 63822412800000), /invalid civil date/);
+  const legacy = {calendar_version: 'gregorian-seconds-v1',
+    get tick() { return ++reads; }};
+  assert.throws(() => legacySecondsToMilliseconds(legacy), /invalid legacy second tick/);
+  assert.equal(reads, 0);
+  const symbolExtra = {...civil(2023, 6, 15), [Symbol('extra')]: true};
+  const hiddenExtra = Object.defineProperty(civil(2023, 6, 15), 'extra', {value: true});
+  const hiddenField = Object.defineProperty(civil(2023, 6, 15), 'day', {enumerable: false});
+  for (const item of [symbolExtra, hiddenExtra, hiddenField]) {
+    assert.throws(() => toTick(item), /invalid civil date/);
+  }
+  assert.throws(() => legacySecondsToMilliseconds(
+    {calendar_version: 'gregorian-seconds-v1', tick: 1, [Symbol('extra')]: true}),
+    /invalid legacy second tick/);
+  const plain = Object.assign(Object.create(null), civil(2023, 6, 15, 8));
+  assert.equal(toTick(plain), 63822412800000);
+  assert.deepEqual(anniversary(plain, 1), civil(2024, 6, 15, 8));
+});
