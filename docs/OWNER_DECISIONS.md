@@ -179,3 +179,12 @@ The owner explicitly confirmed that Godseed must use information prepared and in
 - Acceptance: offline narrative operation without network/model calls; distinct valid outcomes from different world states; independent NPC behavior; no fabricated event, duplicate reward or hidden fact; exact retry/reopen renders the same committed segment without duplication. Build the minimum reviewed local-life content first and expand progressively.
 
 This is a confirmed gameplay/architecture requirement. Existing draft content and peer-reviewed interface work remain preserved. Implementation and tests are not claimed by this record.
+
+## Owner decision — no runtime AI in any gameplay system (2026-11-29)
+
+The owner explicitly authorizes correcting all project references to AI usage: Godseed does not use any type of AI model while playing. This extends the bundled narrative decision above to all gameplay systems and supersedes earlier optional runtime generator language, including local or free models as well as paid/external services.
+
+- No LLM, generative AI, learned inference model, AI API or external AI service in gameplay, including narrative, NPC behavior, world simulation, content selection, or procedural events. Do not make these optional runtime dependencies either.
+- NPC autonomy, decision-making, memory, procedural variety and dynamic events remain implemented using ordinary programmed rules, algorithms, state machines, authored data, and seeded simulation. This is not a requirement to script entire NPC lives or eliminate dynamic decisions. Use precise terms such as NPC decision logic or simulation instead of ambiguous AI labels.
+- Authored text and data ship with the game and are selected/composed from actual authorized state. Development-time authoring tools and coding assistants are outside the gameplay runtime restriction; their outputs must be reviewed and bundled before release. Preserve historical records and unrelated project history.
+- Release verification must check gameplay dependency manifests and runtime paths for model inference or AI-service calls and demonstrate an offline gameplay session. No runtime AI implementation or test pass is claimed by this policy record.
