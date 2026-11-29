@@ -1,0 +1,32 @@
+name: Godseed D7 isolated native verification
+on:
+  pull_request:
+    branches:
+      - fix/godseed-sqlite-text-integrity
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'verify/godseed-117-native-segments'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f9cac1057494ad61617deb695098e6a85ceb9cd3
+          persist-credentials: false
+      - name: Verify exact reference and run native SQLite suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f9cac1057494ad61617deb695098e6a85ceb9cd3
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node -e 'const [a,b]=process.versions.node.split(".").map(Number);if(a!==22||b<16)process.exit(1);console.log(require("node:sqlite").DatabaseSync ? "Native SQLite available" : "Unavailable")'
+          node tools/check_durable_world_store.mjs
+          node --test tools/check_durable_world_text_integrity.mjs
+          node --test tools/check_segmented_text_integrity.mjs
+          node tools/check_world_journal_segments.mjs
