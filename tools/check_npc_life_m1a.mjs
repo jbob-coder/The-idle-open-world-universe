@@ -169,4 +169,30 @@ test('reserved causal event IDs reject work, refusal and payment without mutatio
       pay(earned, badId, 20)), /foreign or reserved/);
   }
 });
+test('causal identity cannot cross command kinds or epochs, and late exact retries are inert', () => {
+  const start = initial();
+  const job = work(start, 'CAUSAL-ONE', t, t + 60000);
+  const earned = stageM1aWork(start, job).state;
+  const refusal = { world_id: earned.world_id, epoch_id: earned.epoch_id,
+    causal_event_id: 'CAUSAL-ONE', actor_id: earned.actor_id, at_ms: t + 60000,
+    opportunity_id: 'OP-WORK', decision_id: 'DEC-REST',
+    expected_subject_revision: earned.revision };
+  rejectedWithoutChange(earned, () => stageM1aRefusal(earned, refusal), /divergent/);
+  rejectedWithoutChange(earned, () => stageM1aPayment(earned,
+    pay(earned, 'CAUSAL-ONE', 20)), /divergent/);
+  const payment = pay(earned, 'CAUSAL-PAY', 20);
+  const paid = stageM1aPayment(earned, payment).state;
+  rejectedWithoutChange(paid, () => stageM1aRefusal(paid,
+    { ...refusal, causal_event_id: 'CAUSAL-PAY', expected_subject_revision: paid.revision }), /divergent/);
+  rejectedWithoutChange(paid, () => stageM1aWork(paid,
+    { ...job, epoch_id: 'E2' }), /foreign/);
+  const lateWork = stageM1aWork(paid, job);
+  assert.equal(lateWork.replayed, true);
+  assert.deepEqual(lateWork.state, paid);
+  const latePayment = stageM1aPayment(paid, payment);
+  assert.equal(latePayment.replayed, true);
+  assert.deepEqual(latePayment.state, paid);
+  assert.equal(paid.agreement.paid_minor, 20);
+  assert.equal(paid.agreement.payable_minor, 10);
+});
 console.log(`${count}/${count} PASS`);
