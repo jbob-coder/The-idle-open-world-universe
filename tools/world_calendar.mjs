@@ -14,11 +14,16 @@ function requireInteger(value, minimum, maximum, label) {
 
 function requireExactRecord(value, keys, label) {
   if (value === null || typeof value !== 'object' || Array.isArray(value) ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(value)) ||
-      Object.keys(value).length !== keys.length ||
-      !keys.every(key => Object.hasOwn(value, key))) {
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
     throw new TypeError(`invalid ${label}`);
   }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  if (Reflect.ownKeys(descriptors).length !== keys.length ||
+      !keys.every(key => Object.hasOwn(descriptors, key) &&
+        Object.hasOwn(descriptors[key], 'value') && descriptors[key].enumerable)) {
+    throw new TypeError(`invalid ${label}`);
+  }
+  return Object.fromEntries(keys.map(key => [key, descriptors[key].value]));
 }
 
 function leapYear(year) {
@@ -36,7 +41,7 @@ function daysInMonth(year, month) {
 }
 
 function validateCivil(civil) {
-  requireExactRecord(civil, CIVIL_KEYS, 'civil date');
+  civil = requireExactRecord(civil, CIVIL_KEYS, 'civil date');
   requireInteger(civil.year, 1, 9999, 'year');
   requireInteger(civil.month, 1, 12, 'month');
   requireInteger(civil.day, 1, daysInMonth(civil.year, civil.month), 'day');
@@ -44,6 +49,7 @@ function validateCivil(civil) {
   requireInteger(civil.minute, 0, 59, 'minute');
   requireInteger(civil.second, 0, 59, 'second');
   requireInteger(civil.millisecond, 0, 999, 'millisecond');
+  return civil;
 }
 
 function validateTick(tick) {
@@ -51,7 +57,7 @@ function validateTick(tick) {
 }
 
 export function toTick(civil) {
-  validateCivil(civil);
+  civil = validateCivil(civil);
   let day = daysBeforeYear(civil.year) + civil.day - 1;
   for (let month = 1; month < civil.month; month++) day += daysInMonth(civil.year, month);
   const tick = day * DAY_MS + civil.hour * 3600000 + civil.minute * 60000 +
@@ -95,7 +101,7 @@ export function weekday(tick) {
 }
 
 export function anniversary(birthCivil, years) {
-  validateCivil(birthCivil);
+  birthCivil = validateCivil(birthCivil);
   requireInteger(years, 0, 9998, 'anniversary years');
   const year = birthCivil.year + years;
   requireInteger(year, 1, 9999, 'anniversary year');
@@ -104,6 +110,7 @@ export function anniversary(birthCivil, years) {
 }
 
 export function ageAt(birthCivil, tick) {
+  birthCivil = validateCivil(birthCivil);
   const birthTick = toTick(birthCivil);
   validateTick(tick);
   if (tick < birthTick) throw new RangeError('tick precedes birth');
@@ -121,7 +128,7 @@ export function addMilliseconds(tick, duration) {
 // Only the unimplemented, explicitly tagged calendar draft had seconds as a proven unit.
 // Generic V1 reference ticks have unknown physical units and are not accepted here.
 export function legacySecondsToMilliseconds(value) {
-  requireExactRecord(value, ['calendar_version', 'tick'], 'legacy second tick');
+  value = requireExactRecord(value, ['calendar_version', 'tick'], 'legacy second tick');
   if (value.calendar_version !== 'gregorian-seconds-v1') {
     throw new RangeError('unsupported legacy calendar version');
   }
