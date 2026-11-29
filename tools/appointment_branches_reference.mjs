@@ -1,5 +1,5 @@
 // Synthetic reference only. Offline, authored, not an authoritative scheduler.
-export function createAppointmentDraftReference(graph,log=[]){
+export function createAppointmentDraftReference(graph,checkpoint=null){
   const fail=()=>{throw new TypeError("invalid appointment draft input")};
   const max=315537897599999;
   const id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -16,6 +16,9 @@ export function createAppointmentDraftReference(graph,log=[]){
   const keys=["life","objective",...phases.flatMap(p=>outcomes.map(o=>p+":"+o))];
   const text=record(g.branches,keys);
   if(keys.some(k=>typeof text[k]!=="string"||!text[k].trim()||text[k].length>500||/[\u0000-\u001f\u007f{}]/.test(text[k])))fail();
+  // Exact normalized graph identity pins the authored text and schedule for this draft.
+  // This is a trusted fixture checkpoint, not a world save or authentication token.
+  const graphIdentity=JSON.stringify({...g,branches:text});
   const phase=t=>t<g.start_ms?"early":t<g.end_ms?"scheduled":"late";
   let now=g.opening_ms,completedBy=null;
   const history=[],seen=new Map();
@@ -46,12 +49,22 @@ export function createAppointmentDraftReference(graph,log=[]){
     seen.set(e.event_id,{fingerprint,result});
     return result;
   }
-  if(!Array.isArray(log))fail();
-  for(const e of log)if(consume(e).replayed)fail();
+  if(checkpoint!==null){
+    const saved=record(checkpoint,["version","graph_identity","events"]);
+    if(saved.version!=="appointment-checkpoint-draft-v1"||saved.graph_identity!==graphIdentity||!Array.isArray(saved.events))fail();
+    const descriptors=Object.getOwnPropertyDescriptors(saved.events);
+    if(Reflect.ownKeys(descriptors).length!==saved.events.length+1)fail();
+    for(let i=0;i<saved.events.length;i++){
+      const d=descriptors[i];
+      if(!d||!d.enumerable||!Object.hasOwn(d,"value")||consume(d.value).replayed)fail();
+    }
+  }
   return Object.freeze({
     read:()=>Object.freeze({now_ms:now,appointment_phase:phase(now),objective_completed:completedBy!==null,completed_by:completedBy}),
     // This is a reference for interpreting committed facts, not an authoritative scheduler.
     consume,
+    exportCheckpoint:()=>({version:"appointment-checkpoint-draft-v1",graph_identity:graphIdentity,events:JSON.parse(JSON.stringify(history))}),
+    // Diagnostic events alone are deliberately not accepted for recovery.
     exportLog:()=>JSON.parse(JSON.stringify(history))
   });
 }
