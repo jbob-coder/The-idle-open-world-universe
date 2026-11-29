@@ -131,3 +131,13 @@ Authority: the owner clarified in the project conversation that the agents have 
 - Preserve explicit game requirements, other agents' work, existing saves and seed, privacy, budget and safety restrictions, including no forced process termination. Escalate only when an action exceeds available permissions, requires material spending/destructive or irreversible action, or genuinely cannot be resolved without changing an explicit owner requirement. Physical device tests needing the owner's actual Galaxy A54 remain a separate release-verification limitation, not a blocker to portable core development. No continuous background execution or new tool permissions are implied; each agent executes within its available session and tools.
 
 This directive is a governance change, not a claim that draft designs are technically approved, gameplay is implemented, tests have passed, or any PR is merged.
+
+## Permanent affirmative authorization — owner ratification (2026-11-29)
+
+**Owner command: SÍ — PERMANENT AUTHORIZATION (YES).** The owner explicitly stated “Sí, y siempre permiso permanente” and directed that this affirmative authorization be recorded in the repository. Treat this as the standing affirmative answer to routine Godseed development permission requests. Do not ask the owner to repeat this YES before ordinary work, including on a new session or after ♾️.
+
+- Proceed autonomously with repository inspection, code changes, tests, fixes, commits, compatible integration and builds, including preparation of an Android APK for the Galaxy A54, within available access and the established branch, review and verification rules.
+- On an instruction to continue, execute the next useful task in the current session. Do not substitute a schedule, automation, background promise, or repeated permission request for implementation. Record actual results, blockers and the next task; update the project tracker after meaningful work.
+- This authorization remains in force until the owner expressly changes or revokes it. It is not a grant of additional platform credentials, a waiver of required technical checks or independent review, or authorization for material spending, destructive or irreversible actions outside the established scope. Respect any mandatory platform approval flow and owner-only physical device testing. Preserve existing requirements and other agents' work.
+
+This ratification reinforces the 2026-11-27 directive above; it does not claim any code change, test pass, merge, APK readiness, or background execution.
