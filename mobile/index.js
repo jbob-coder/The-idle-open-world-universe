@@ -2,7 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
 import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {createAtomicMemoryStore} from '../tools/world_persistence_reference.mjs';
+import {randomUUID} from 'expo-crypto';
+import {openNativePreview,previewExists} from './native_preview_store';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
@@ -67,7 +68,9 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[statusOpen,setStatusOpen]=useState(false);
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
- const sessionRef=useRef(null),lock=useRef(false),list=useRef(null);
+ const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
+ const [hasSave,setHasSave]=useState(null);
+ useEffect(()=>{try{setHasSave(previewExists());}catch{setError('Unable to inspect local preview storage.');}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  async function act(method){
   if(lock.current||!sessionRef.current)return;
@@ -76,18 +79,18 @@ function App(){
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
- async function openPreview(){
-  if(lock.current||sessionRef.current)return;
-  lock.current=true;setBusy(true);setError(null);
+ async function openPreview(mode){
+  if(lock.current)return;
+  if(sessionRef.current){setScreen('game');return;}
+  lock.current=true;setBusy(true);setError(null);let store=null;
   try{
-    const store=createAtomicMemoryStore();
+    store=openNativePreview(mode);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-    let counter=0;
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'MOBILE-'+(++counter)});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,'')});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
-    sessionRef.current=session;setModel(first);setScreen('game');
-  }catch{setError('The developer fixture could not initialize. No save was changed.');}
+    storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
+  }catch{store?.close();try{setHasSave(previewExists());}catch{setHasSave(null);}setError('Unable to open the local preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
@@ -101,16 +104,18 @@ function App(){
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
-     <MenuOption label="NEW GAME" kind="new" disabled={!!sessionRef.current} onPress={()=>setScreen('preview')}/>
-     <MenuOption label="CONTINUE" kind="continue" disabled={!sessionRef.current} onPress={()=>setScreen('game')}/>
+     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>setScreen('preview')}/>
+     <MenuOption label="CONTINUE" kind="continue" disabled={busy||hasSave!==true} onPress={()=>openPreview('open')}/>
      <View style={styles.menuRule}/>
-     <MenuOption label="SAVED CHARACTERS" disabled/>
+     <MenuOption label="SAVED CHARACTERS" disabled={busy||hasSave===null} onPress={()=>setScreen('saves')}/>
      <MenuOption label="SETTINGS" disabled/>
     </View>
-    <Text style={styles.note}>Developer preview · in-memory session only</Text>
+    <Text style={styles.note}>Developer preview · single local test world</Text>
+    {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={openPreview} busy={busy} error={error}/>}
+  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?'Apartment B2 · saved test world':'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={()=>openPreview('create')} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={styles.header}>
       <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
@@ -119,7 +124,7 @@ function App(){
     </View>
     <View style={styles.toolbar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Character status" onPress={()=>setStatusOpen(v=>!v)} style={styles.bubble}><Text style={styles.controlText}>•••</Text></Pressable>
-      <Text style={styles.note}>TEST FIXTURE · NO SAVE</Text>
+      <Text style={styles.note}>TEST FIXTURE · LOCAL SAVE</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
     {statusOpen&&<CharacterStatus view={model?.view} onClose={()=>setStatusOpen(false)}/>}

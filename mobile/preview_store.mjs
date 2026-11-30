@@ -1,0 +1,74 @@
+// Single, isolated B2 preview checkpoint. Inject synchronous SQLite and SHA-256.
+// No production slots, reset, migration, rewind, or alternate world authority.
+import {canonicalWorldJson} from '../tools/world_persistence_reference.mjs';
+const APP_ID=0x47535031, VERSION=1, MAX_CHARS=2999999;
+const WORLD='M1A-FIX', SEED='M1A-FIXTURE-v1', FORMAT='m1a-demo-gateway-v1';
+const ensure=(ok,m)=>{if(!ok)throw Error(m)};
+const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+export function encodeUtf8(s){
+ const out=new Uint8Array(s.length*3);let n=0;
+ for(const ch of s){
+  const c=ch.codePointAt(0);
+  ensure(c<0xd800||c>0xdfff,'invalid Unicode');
+  if(c<0x80)out[n++]=c;
+  else if(c<0x800){out[n++]=0xc0|(c>>6);out[n++]=0x80|(c&63);}
+  else if(c<0x10000){out[n++]=0xe0|(c>>12);out[n++]=0x80|((c>>6)&63);out[n++]=0x80|(c&63);}
+  else{out[n++]=0xf0|(c>>18);out[n++]=0x80|((c>>12)&63);out[n++]=0x80|((c>>6)&63);out[n++]=0x80|(c&63);}
+ }
+ return out.subarray(0,n);
+}
+export function openPreviewStore(db,{mode,digest}){
+ let closed=false;
+ const requireOpen=()=>ensure(!closed,'preview store closed');
+ const tx=(begin,fn)=>{requireOpen();db.exec(begin);try{const v=fn();db.exec('COMMIT');return v;}catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}};
+ const parse=raw=>{
+  ensure(typeof raw==='string'&&raw.length>0&&raw.length<=MAX_CHARS,'invalid checkpoint size');
+  const r=JSON.parse(raw);
+  ensure(canonicalWorldJson(r)===raw&&exact(r,['format','world_id','seed','revision','world','receipts'])&&r.format===FORMAT&&r.world_id===WORLD&&r.seed===SEED&&Number.isSafeInteger(r.revision)&&r.revision>=0&&r.world?.world_id===WORLD&&r.world?.epoch_id==='E1'&&r.world?.player?.actor_id==='FIX-P'&&r.world?.revision===r.revision&&Array.isArray(r.receipts)&&r.receipts.length===r.revision,'incompatible preview checkpoint');
+  return r;
+ };
+ const hash=raw=>{const v=digest(encodeUtf8(raw));ensure(typeof v==='string'&&/^[0-9a-f]{64}$/.test(v),'invalid SHA-256 result');return v;};
+ function readState(){
+  ensure(db.get('PRAGMA application_id')?.application_id===APP_ID&&db.get('PRAGMA user_version')?.user_version===VERSION,'incompatible preview database');
+  const m=db.get('SELECT world_id,seed,initialized FROM preview_manifest WHERE singleton=1');
+  ensure(m&&m.world_id===WORLD&&m.seed===SEED&&[0,1].includes(m.initialized),'preview identity mismatch');
+  const row=db.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');
+  if(!row){ensure(m.initialized===0,'initialized preview missing');return {raw:null,revision:-1,root:null};}
+  ensure(m.initialized===1&&hash(row.bytes)===row.digest,'preview checksum mismatch');
+  const root=parse(row.bytes);ensure(root.revision===row.revision,'preview revision mismatch');
+  return {raw:row.bytes,revision:row.revision,root};
+ }
+ try{
+  ensure(['create','open'].includes(mode)&&typeof digest==='function','explicit preview storage mode required');
+  db.exec('PRAGMA busy_timeout=5000; PRAGMA synchronous=EXTRA;');
+  if(mode==='create'){
+   ensure(db.get('PRAGMA application_id')?.application_id===0&&db.get('PRAGMA user_version')?.user_version===0&&db.get('SELECT count(*) AS n FROM sqlite_master')?.n===0,'refuse existing database');
+   db.exec('PRAGMA journal_mode=DELETE');
+   tx('BEGIN IMMEDIATE',()=>{
+    db.exec(`PRAGMA application_id=${APP_ID}; PRAGMA user_version=${VERSION};
+     CREATE TABLE preview_manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),world_id TEXT NOT NULL,seed TEXT NOT NULL,initialized INTEGER NOT NULL CHECK(initialized IN(0,1))) STRICT;
+     CREATE TABLE preview_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1),revision INTEGER NOT NULL CHECK(revision>=0),bytes TEXT NOT NULL,digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT;`);
+    db.run('INSERT INTO preview_manifest VALUES(1,?,?,0)',WORLD,SEED);
+   });
+  }
+  ensure(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported preview journal mode');
+  const opened=tx('BEGIN',readState);
+  if(mode==='open')ensure(opened.raw!==null,'incomplete preview initialization; preserved');
+ }catch(e){db.close();closed=true;throw e;}
+ return Object.freeze({
+  read:()=>tx('BEGIN',()=>readState().raw),
+  compareAndSwap(expected,next){
+   ensure(expected===null||typeof expected==='string','invalid expected checkpoint');
+   const r=parse(next),checksum=hash(next);
+   return tx('BEGIN IMMEDIATE',()=>{
+    const prior=readState();if(prior.raw!==expected)return false;
+    ensure(r.revision===prior.revision+1,'nonsequential preview revision');
+    if(prior.root)ensure(canonicalWorldJson(prior.root.receipts)===canonicalWorldJson(r.receipts.slice(0,prior.revision)),'cannot rewrite committed receipt history');
+    db.run('INSERT INTO preview_record VALUES(1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,bytes=excluded.bytes,digest=excluded.digest',r.revision,next,checksum);
+    db.exec('UPDATE preview_manifest SET initialized=1 WHERE singleton=1');
+    return true;
+   });
+  },
+  close(){if(!closed){db.close();closed=true;}}
+ });
+}
