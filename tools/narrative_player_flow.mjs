@@ -8,13 +8,89 @@ const keys = (value, required, optional = []) => value && typeof value === 'obje
   required.every(key => Object.hasOwn(value, key)) &&
   Object.keys(value).every(key => required.includes(key) || optional.includes(key));
 
+
+// Conservative M1-A projection subset. All future domain fields require a
+// reviewed typed addition; accepting an arbitrary nested object leaks secrets.
+// These validators check schema, not the gateway's actual observation authority.
+const safeText = (value, limit = 1024) => typeof value === 'string' &&
+  value.length > 0 && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value);
+const record = (value, fields, required = []) => keys(value, required, fields);
+const all = (value, validator) => Array.isArray(value) && value.length <= 256 &&
+  value.every(validator);
+function checkLocation(value) {
+  return (record(value, ['anchor_id','label'], ['anchor_id']) &&
+    id(value.anchor_id) && (value.label === undefined || safeText(value.label, 128))) ||
+    (record(value, ['route_id','traversed_mm','remaining_mm'], ['route_id','traversed_mm','remaining_mm']) &&
+      id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkOwnStatus(value) {
+  if (!record(value, ['display_name','health','credits','alignment','background'])) return false;
+  if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
+  if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
+      !ms(value.health.current) || !ms(value.health.max) || value.health.current > value.health.max)) return false;
+  if (value.credits !== undefined && (!record(value.credits, ['clean_minor','dirty_minor'],
+      ['clean_minor','dirty_minor']) || !ms(value.credits.clean_minor) || !ms(value.credits.dirty_minor))) return false;
+  if (value.alignment !== undefined && !['Hero','Villain','Undefined'].includes(value.alignment)) return false;
+  if (value.background !== undefined && !id(value.background)) return false;
+  return true;
+}
+function checkFact(value, upperTime) {
+  return record(value, ['fact_id','source_id','as_of_ms','text','certainty'],
+      ['fact_id','source_id','as_of_ms']) &&
+    id(value.fact_id) && id(value.source_id) && ms(value.as_of_ms) &&
+    value.as_of_ms <= upperTime &&
+    (value.text === undefined || safeText(value.text)) &&
+    (value.certainty === undefined || ['observed','reported','unknown'].includes(value.certainty));
+}
+function checkCapability(value) {
+  return record(value, ['core_id','technique_id','learned_level'],
+    ['core_id','technique_id','learned_level']) &&
+    id(value.core_id) && id(value.technique_id) && ms(value.learned_level) && value.learned_level > 0;
+}
+function checkActivity(value) {
+  return value === null ||
+    (record(value, ['kind','route_id','traversed_mm','remaining_mm'],
+      ['kind','route_id','traversed_mm','remaining_mm']) && value.kind === 'travel' &&
+      id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkDelta(value) {
+  return record(value, ['field','delta'], ['field','delta']) &&
+    ['health','clean_credits_minor','dirty_credits_minor','relationship'].includes(value.field) &&
+    Number.isSafeInteger(value.delta);
+}
+function checkPreview(value) {
+  return record(value, ['kind','authorized_deltas','warning_text'], ['kind']) &&
+    ['exact','conditional','unresolved'].includes(value.kind) &&
+    (value.authorized_deltas === undefined ||
+      (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
+    (value.warning_text === undefined || safeText(value.warning_text, 256));
+}
+function checkEffect(value) {
+  return (record(value, ['kind','location_label'], ['kind','location_label']) &&
+    value.kind === 'arrival' && safeText(value.location_label, 128)) ||
+    (record(value, ['kind','traversed_mm','remaining_mm'],
+      ['kind','traversed_mm','remaining_mm']) && value.kind === 'travel_progress' &&
+      ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkActivityView(value) {
+  return value === null || (record(value, ['remaining_mm','route_id'], ['remaining_mm']) &&
+    ms(value.remaining_mm) && (value.route_id === undefined || id(value.route_id)));
+}
+function checkResponse(value) {
+  return value === null ||
+    (record(value, ['source_id','text'], ['source_id','text']) &&
+      id(value.source_id) && safeText(value.text));
+}
+
 function checkView(view) {
   if (!keys(view, ['version','world_id','epoch_id','actor_visible_revision','actor_id','now_ms','calendar_version',
     'display_date','location','own_status','visible_facts','known_capabilities','active_activity','choices']) ||
       view.version !== 'ActorViewM1A-v1' || !id(view.world_id) || !id(view.epoch_id) ||
       !id(view.actor_id) || !ms(view.actor_visible_revision) || !ms(view.now_ms) ||
       view.calendar_version !== 'gregorian-ms-v1' || !Array.isArray(view.choices) ||
-      !Array.isArray(view.visible_facts) || !Array.isArray(view.known_capabilities)) fail('invalid actor view');
+      !safeText(view.display_date, 128) || !checkLocation(view.location) ||
+      !checkOwnStatus(view.own_status) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
+      !all(view.known_capabilities, checkCapability) || !checkActivity(view.active_activity)) fail('invalid actor view');
   const seen = new Set();
   for (const choice of view.choices) {
     if (!keys(choice, ['choice_id','row_id','row_version','actor_id','world_id','epoch_id',
@@ -24,8 +100,11 @@ function checkView(view) {
         choice.actor_id !== view.actor_id || choice.actor_visible_revision !== view.actor_visible_revision ||
         !ms(choice.prepared_ms) || !ms(choice.expires_ms) || choice.prepared_ms > view.now_ms ||
         choice.expires_ms < choice.prepared_ms || typeof choice.label !== 'string' ||
-        !keys(choice.preview, ['kind'], ['authorized_deltas','warning_text']) ||
-        !['exact','conditional','unresolved'].includes(choice.preview.kind) || !Array.isArray(choice.warnings)) fail('invalid prepared choice');
+        !id(choice.row_id) || !id(choice.row_version) ||
+        (choice.target_view_id !== undefined && !id(choice.target_view_id)) ||
+        (choice.known_technique_level_id !== undefined && !id(choice.known_technique_level_id)) ||
+        !checkPreview(choice.preview) ||
+        !all(choice.warnings, warning => safeText(warning, 256))) fail('invalid prepared choice');
     seen.add(choice.choice_id);
   }
   return copy(view);
@@ -49,6 +128,7 @@ function renderReceipt(receipt) {
     if (typeof arrival.location_label !== 'string' || !arrival.location_label) fail('invalid arrival fact');
     sentence = `You arrive at ${arrival.location_label} after ${elapsed(duration)}.`;
   } else if (progress) {
+    if (receipt.outcome === 'refused') fail('contradictory travel outcome');
     if (!ms(progress.traversed_mm) || !ms(progress.remaining_mm)) fail('invalid travel fact');
     sentence = `You travel ${progress.traversed_mm} millimeters along the route in ${elapsed(duration)}. ${progress.remaining_mm} millimeters remain.`;
   } else {
@@ -74,7 +154,11 @@ function checkReceipt(receipt, pending) {
       receipt.actor_id !== pending.actor_id || !ms(receipt.start_ms) || !ms(receipt.end_ms) ||
       receipt.end_ms < receipt.start_ms || !['completed', 'refused', 'interrupted', 'failed_actual'].includes(receipt.outcome) ||
       !Array.isArray(receipt.visible_event_ids) || !Array.isArray(receipt.observed_facts) ||
-      !Array.isArray(receipt.own_effects) || !id(receipt.content_version) ||
+      !all(receipt.visible_event_ids, id) ||
+      !all(receipt.observed_facts, fact => checkFact(fact, receipt.end_ms)) ||
+      !all(receipt.own_effects, checkEffect) ||
+      !checkActivityView(receipt.activity_view) ||
+      !checkResponse(receipt.visible_counterparty_response) || !id(receipt.content_version) ||
       !keys(receipt.resulting_public_head, ['actor_visible_revision']) ||
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
@@ -96,9 +180,26 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     restoredView = saved.view === null ? null : checkView(saved.view);
     selected = saved.selected ?? null;
     pending = saved.pending ?? null;
+    const validBinding = (value, isPending) => value === null ||
+      (record(value, ['choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id',
+        'actor_visible_revision', ...(isPending ? ['command_id'] : [])],
+        ['choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id',
+          'actor_visible_revision', ...(isPending ? ['command_id'] : [])]) &&
+        id(value.choice_id) && id(value.row_id) && ms(value.prepared_ms) &&
+        id(value.world_id) && id(value.epoch_id) && id(value.actor_id) &&
+        ms(value.actor_visible_revision) && (!isPending || id(value.command_id)));
+    if (!validBinding(selected, false) || !validBinding(pending, true) ||
+        (pending && !selected) ||
+        (pending && selected && !['choice_id','row_id','world_id','epoch_id','actor_id',
+          'actor_visible_revision','prepared_ms'].every(key => pending[key] === selected[key])))
+      fail('invalid saved selection');
     if ((selected || pending) && (!restoredView ||
         [selected, pending].some(item => item && (item.world_id !== restoredView.world_id ||
-          item.epoch_id !== restoredView.epoch_id || item.actor_id !== restoredView.actor_id)))) fail('invalid saved selection scope');
+          item.epoch_id !== restoredView.epoch_id || item.actor_id !== restoredView.actor_id ||
+          item.actor_visible_revision !== restoredView.actor_visible_revision ||
+          !restoredView.choices.some(choice => choice.choice_id === item.choice_id &&
+            choice.row_id === item.row_id && choice.prepared_ms === item.prepared_ms)))))
+      fail('invalid saved selection scope');
   }
   const state = () => copy({view, selected, pending, segments: [...segments.values()]});
   const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
