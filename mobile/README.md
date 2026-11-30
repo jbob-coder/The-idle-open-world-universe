@@ -22,3 +22,6 @@ Owner reports the first standalone test APK opens, buttons work and game time ad
 
 ## Title/menu motion — owner refinement 2026-11-30
 Multilingual fragments drift gently upward and sideways, fading in and out in five staggered layers. No bounce, fake loading delay, extra button, or gameplay-clock effect. Native opacity/transform animation, static reduced-motion fallback, stop while inactive or outside title/menu. Device animation smoothness and visual parity require owner retest. Exact previous APK remains available.
+
+## Character creation and full status preview
+Native identity prompts (name, age 5–18, optional alias), expandable selected background/custom draft, independent six-point mastery allocation with left-side controls, alignment and review. Back preserves drafts. Developer B2 shortcut remains; creation drafts do not initialize the world or grant stats. Random background generation, final ability selection, age-aware world generation and persistence remain unimplemented. Three-dot panel now full scrollable, authoritative actor/date/location only, unknown stats explicitly unavailable, human/superhuman categories separate, no stamina/mana, conditional professional track omitted because fixture has no active player job. Return to story preserves mounted narrative list and staged choice. No fake attributes. Device testing required.

@@ -6,6 +6,8 @@ import {createAtomicMemoryStore} from '../tools/world_persistence_reference.mjs'
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
+import {CharacterCreation,CharacterStatus} from './CharacterPanels';
+import {newDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
 
@@ -64,6 +66,7 @@ function MenuOption({label,onPress,disabled=false,kind='secondary'}){
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[statusOpen,setStatusOpen]=useState(false);
+ const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),lock=useRef(false),list=useRef(null);
  const {width}=useWindowDimensions();
  async function act(method){
@@ -107,13 +110,7 @@ function App(){
     <Text style={styles.note}>Developer preview · in-memory session only</Text>
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='preview'&&<View style={styles.preview}>
-    <Brand/><Text style={styles.heading}>Character creation</Text>
-    <Text style={styles.paragraph}>The approved character creation panels are not connected yet. Start the review-only Apartment B2 fixture to test the real narrative controls. No permanent character or save is created.</Text>
-    {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
-    <Control label="Start B2 test" primary disabled={busy} onPress={openPreview}/>
-    <Control label="Back" disabled={busy} onPress={showMenu}/>
-  </View>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={openPreview} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={styles.header}>
       <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
@@ -125,17 +122,17 @@ function App(){
       <Text style={styles.note}>TEST FIXTURE · NO SAVE</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    {statusOpen&&<View style={styles.status}><Text style={styles.heading}>Character status</Text><Text style={styles.paragraph}>Actor: {model?.view?.actor??'Unavailable'}</Text><Text style={styles.small}>Health, credits, attributes, alignment and abilities are not supplied by this fixture.</Text><Control label="Close status" compact onPress={()=>setStatusOpen(false)}/></View>}
-    <FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+    {statusOpen&&<CharacterStatus view={model?.view} onClose={()=>setStatusOpen(false)}/>}
+    <View style={{flex:1,display:statusOpen?'none':'flex'}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={styles.paragraph}>{item.text}</Text>}
       ListHeaderComponent={<Text style={styles.paragraph}>Review-only local world. Choose an available action to advance fictional time.</Text>}
-      onContentSizeChange={()=>{if(model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
+      onContentSizeChange={()=>{if(!statusOpen&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
       ListFooterComponent={<View>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
-      </View>}/>
+      </View>}/></View>
   </View>}
  </SafeAreaView>;
 }
