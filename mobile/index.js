@@ -10,7 +10,7 @@ import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
 import {CharacterCreation,CharacterStatus} from './CharacterPanels';
-import {newDraft} from './character_draft.mjs';
+import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
 
@@ -71,12 +71,12 @@ function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[statusOpen,setStatusOpen]=useState(false);
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
- const [hasSave,setHasSave]=useState(null);
+ const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null);
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
  function updatePrefs(patch){try{const next=changePrefs(prefs,patch);Storage.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to save preferences. Previous settings retained.');}}
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
- useEffect(()=>{try{setHasSave(previewExists());}catch{setError('Unable to inspect local preview storage.');}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
+ useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setProfile(saved.readProfile());}}catch{setError('Unable to inspect local preview storage safely. Existing data preserved.');}finally{saved?.close();}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  async function act(method){
   if(lock.current||!sessionRef.current)return;
@@ -85,17 +85,17 @@ function App(){
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
- async function openPreview(mode){
+ async function openPreview(mode,useDraft=false){
   if(lock.current)return;
   if(sessionRef.current){setScreen('game');return;}
   lock.current=true;setBusy(true);setError(null);let store=null;
   try{
-    store=openNativePreview(mode);
+    store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
     const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,'')});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
-    storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
+    setProfile(store.readProfile());storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
   }catch{store?.close();try{setHasSave(previewExists());}catch{setHasSave(null);}setError('Unable to open the local preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -121,12 +121,12 @@ function App(){
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
-  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?'Apartment B2 · saved test world':'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
-  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={()=>openPreview('create')} busy={busy} error={error}/>}
+  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?(profile?profile.name+' · saved B2 preview':'Apartment B2 · saved test world'):'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={useDraft=>openPreview('create',useDraft)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={styles.header}>
       <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
-      <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{status.name??'—'}</Text><Text style={styles.small}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
+      <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text><Text style={styles.small}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
       <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.small}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
     <View style={styles.toolbar}>
@@ -134,7 +134,7 @@ function App(){
       <Text style={styles.note}>TEST FIXTURE · LOCAL SAVE</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    {statusOpen&&<CharacterStatus view={model?.view} onClose={()=>setStatusOpen(false)}/>}
+    {statusOpen&&<CharacterStatus view={model?.view} profile={profile} onClose={()=>setStatusOpen(false)}/>}
     <View style={{flex:1,display:statusOpen?'none':'flex'}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>Review-only local world. Choose an available action to advance fictional time.</Text>}

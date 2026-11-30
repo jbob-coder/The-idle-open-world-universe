@@ -45,3 +45,18 @@ export function changeAllocation(d,key,delta){
 export function draftSummary(d){
  return {name:d.name.trim(),age:Number(d.age),alias:d.alias.trim()||null,background:d.background,custom:d.background==='custom'?d.custom.trim():null,allocation:{...d.allocation},alignment:d.alignment};
 }
+
+// Selected creation profile, not earned stats, biography validation or a generated world.
+const textOK=(v,max)=>typeof v==='string'&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v)&&[...v].every(c=>{const n=c.codePointAt(0);return n<0xd800||n>0xdfff;});
+export function validatePreviewProfile(p){
+ if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length!==8||!['version','name','age','alias','background','custom','allocation','alignment'].every(k=>Object.hasOwn(p,k)))return false;
+ if(p.version!==1||!textOK(p.name,60)||p.name!==p.name.trim()||!p.name||!Number.isInteger(p.age)||p.age<5||p.age>18||!(p.alias===null||textOK(p.alias,60)&&p.alias.length>0&&p.alias===p.alias.trim())||!backgrounds.some(([id])=>id===p.background)||!alignments.some(([id])=>id===p.alignment))return false;
+ if(p.background==='custom'?!(typeof p.custom==='string'&&p.custom.length<=2000&&p.custom.trim().length>0&&p.custom===p.custom.trim()&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(p.custom)&&[...p.custom].every(c=>{const n=c.codePointAt(0);return n<0xd800||n>0xdfff;})):p.custom!==null)return false;
+ return !!p.allocation&&typeof p.allocation==='object'&&!Array.isArray(p.allocation)&&Object.entries(p.allocation).every(([k,v])=>keys.has(k)&&Number.isInteger(v)&&v>0&&v<=BUDGET)&&spent(p)===BUDGET;
+}
+export function profileFromDraft(d){
+ if(!validStage(d,'review'))throw Error('Incomplete creation profile');
+ const p={version:1,...draftSummary(d)};
+ if(!validatePreviewProfile(p))throw Error('Invalid creation profile');
+ return p;
+}
