@@ -104,9 +104,10 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
   async function refresh() {
     const request = ++refreshGeneration;
-    const next = checkView(await gateway.readView());
-    // An older read must not restore an abandoned epoch or earlier choice set.
+    const response = await gateway.readView();
+    // A delayed read cannot restore a choice set invalidated by a newer read or commit.
     if (request !== refreshGeneration) return state();
+    const next = checkView(response);
     const prior = view ?? restoredView;
     if (prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id)) {
       selected = null; pending = null; segments.clear();
@@ -134,7 +135,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (result.status !== 'committed' && result.receipt !== undefined) fail('receipt without commit');
     if (result.status === 'pending') return {status: 'pending', ...state()};
     if (result.status === 'rejected') {
-      pending = null; selected = null;
+      ++refreshGeneration;
+      view = null; pending = null; selected = null;
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
@@ -153,6 +155,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     }
     // Publish presentation changes only after the whole acknowledgement validates.
     // Invalid acknowledgements retain the command for exact reconciliation.
+    ++refreshGeneration;
     if (!previous) segments.set(key, segment);
     // Without a new gateway-issued view, no old prepared choice remains selectable.
     view = result.view === undefined ? null : nextView;
