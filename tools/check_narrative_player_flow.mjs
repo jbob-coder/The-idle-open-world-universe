@@ -407,3 +407,36 @@ test('an E2 rewind after a committed E1 receipt clears abandoned segments even w
   assert.equal(p.state().segments.length, 0);
   assert.equal(p.state().pending, null);
 });
+
+test('pending command snapshot remains restorable after a same-epoch view advances', async () => {
+  const f = fixture({submit: async () => {throw Error('ack lost')}});
+  const first = f.make();
+  await first.refresh(); first.select('C1');
+  assert.equal((await first.continueSelection()).status, 'uncertain');
+  f.setView(view({actor_visible_revision: 2, now_ms: 2500, choices: []}));
+  await first.refresh();
+  const saved = first.snapshot();
+  assert.equal(saved.view.actor_visible_revision, 1);
+  assert.equal(saved.selected.choice_id, 'C1');
+  assert.equal(saved.pending.command_id, 'CMD1');
+  const reopened = f.make(saved);
+  assert.deepEqual(reopened.snapshot(), saved);
+  await reopened.refresh();
+  assert.equal((await reopened.reconcile()).status, 'committed');
+  assert.equal(reopened.state().segments.length, 1);
+  assert.equal(reopened.state().pending, null);
+  assert.equal(f.writes, 1);
+});
+
+test('scope change clears the original pending snapshot and blocks abandoned command', async () => {
+  const f = fixture({submit: async () => ({status: 'pending'})}), p = f.make();
+  await p.refresh(); p.select('C1'); await p.continueSelection();
+  f.setView(view({epoch_id: 'E2', actor_visible_revision: 0, choices: []}));
+  await p.refresh();
+  const saved = p.snapshot();
+  assert.equal(saved.view.epoch_id, 'E2');
+  assert.equal(saved.pending, null);
+  assert.equal(saved.selected, null);
+  await assert.rejects(() => p.reconcile(), /no pending command/);
+  assert.equal(f.writes, 1);
+});
