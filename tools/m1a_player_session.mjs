@@ -1,15 +1,15 @@
 // Native/terminal host boundary for the review-only B2 engine. No new authority.
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
-export function createM1aPlayerSession({gateway,newCommandId}){
+export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null}){
   const flow=createNarrativePlayerFlow({gateway,newCommandId});
   let busy=false,notice=null;
   function state(){
     const s=flow.state(),v=s.view;
     return {busy,pending:!!s.pending,notice,selected:s.selected?.choice_id??null,
-      view:v?{date:v.display_date,location:v.location.label??('In transit — '+v.location.remaining_mm+' mm remaining'),
+      view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label})),
         revision:v.actor_visible_revision}:null,
-      passages:s.segments.map(x=>({key:x.key,text:x.text}))};
+      passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
   }
   async function run(action){
     if(busy)return state();

@@ -10,6 +10,7 @@ import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
 import {CharacterCreation,CharacterStatus} from './CharacterPanels';
+import {novelPassage,OPENING} from './b2_novel.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
@@ -92,7 +93,7 @@ function App(){
   try{
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,'')});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     setProfile(store.readProfile());storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
@@ -137,7 +138,7 @@ function App(){
     {statusOpen&&<CharacterStatus view={model?.view} profile={profile} onClose={()=>setStatusOpen(false)}/>}
     <View style={{flex:1,display:statusOpen?'none':'flex'}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>Review-only local world. Choose an available action to advance fictional time.</Text>}
+      ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text>}
       onContentSizeChange={()=>{if(!statusOpen&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
       ListFooterComponent={<View>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
