@@ -389,3 +389,21 @@ test('conflicting refused travel progress fails before the action is narrated', 
   await assert.rejects(() => p.continueSelection(), /contradictory travel outcome/);
   assert.deepEqual(p.state().segments, []);
 });
+
+test('an E2 rewind after a committed E1 receipt clears abandoned segments even with null view', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'committed');
+  assert.equal(p.state().view, null);
+  assert.equal(p.state().segments.length, 1);
+  // A technical same-epoch refresh keeps the actual accepted receipt.
+  f.setView(view({actor_visible_revision: 2, now_ms: 2500, choices: []}));
+  await p.refresh();
+  assert.equal(p.state().segments.length, 1);
+  // A deliberate world rewind changes epoch. The abandoned future must disappear.
+  f.setView(view({epoch_id: 'E2', choices: []}));
+  await p.refresh();
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().segments.length, 0);
+  assert.equal(p.state().pending, null);
+});
