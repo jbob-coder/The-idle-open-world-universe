@@ -20,6 +20,7 @@ function validate(graph,raw){
     t.started_ms>t.last_ms||t.last_ms>MAX_MS||t.progress_mm>=r.distance_m*1000||t.carry>=1000||typeof t.paused!=="boolean")fail();
   return {t,length:r.distance_m*1000};
 }
+// A paused actor may resume after other world activities; the gap earns no distance.
 // Time to the first integer millisecond at which the endpoint is reached.
 // null means no positive motion rate. A paused leg requires explicit resumption.
 export function localTravelRemainingMs(graph,transit,rate){
@@ -36,7 +37,7 @@ export function stageLocalTravelInterval(graph,transit,rawInterval){
   const i=record(rawInterval,["calendar_version","start_ms","end_ms","rate_mm_per_s","can_traverse","resume","interrupt_at_end"]);
   if(i.calendar_version!==VERSION||i.can_traverse!==true||typeof i.resume!=="boolean"||i.resume!==t.paused||
     typeof i.interrupt_at_end!=="boolean"||![i.start_ms,i.end_ms,i.rate_mm_per_s].every(nonnegative)||
-    i.rate_mm_per_s===0||i.start_ms!==t.last_ms||i.end_ms<=i.start_ms||i.end_ms>MAX_MS)fail();
+    i.rate_mm_per_s===0||(t.paused?i.start_ms<t.last_ms:i.start_ms!==t.last_ms)||i.end_ms<=i.start_ms||i.end_ms>MAX_MS)fail();
   const elapsed=i.end_ms-i.start_ms;
   const remaining=BigInt(length-t.progress_mm)*1000n-BigInt(t.carry);
   const rate=BigInt(i.rate_mm_per_s);
