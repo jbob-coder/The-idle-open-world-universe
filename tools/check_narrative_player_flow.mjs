@@ -148,3 +148,93 @@ for (const [description, resultView, message] of [
     assert.equal(f.writes, 1);
   });
 }
+
+test('overlapping reads cannot restore an older epoch after a newer view arrives', async () => {
+  const reads = [];
+  const gateway = {
+    readView: () => new Promise(resolve => reads.push(resolve)),
+    submit: async () => ({status: 'rejected'}),
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD1'});
+  const first = p.refresh(), second = p.refresh();
+  reads[1](view({epoch_id: 'E2', choices: []}));
+  await second;
+  reads[0](view());
+  await first;
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('late old-epoch acknowledgement cannot publish after another epoch refresh', async () => {
+  let resolveOld, send = 0, current = view(), ids = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async ({command_id}) => {
+      if (++send === 1) return new Promise(resolve => { resolveOld = resolve; });
+      return {status: 'rejected'};
+    },
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++ids)});
+  await p.refresh(); p.select('C1');
+  const old = p.continueSelection();
+  current = view({epoch_id: 'E2', choices: []});
+  await p.refresh();
+  resolveOld({status: 'committed', receipt: receipt()});
+  assert.equal((await old).status, 'stale');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().pending, null);
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('late reconciliation cannot clear a newer epoch or pending command', async () => {
+  let settleOld, current = view(), ids = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async () => { throw Error('ack lost'); },
+    reconcile: async () => new Promise(resolve => { settleOld = resolve; }),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++ids)});
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'uncertain');
+  const old = p.reconcile();
+  current = view({epoch_id: 'E2', choices: []});
+  await p.refresh();
+  settleOld({status: 'rejected'});
+  assert.equal((await old).status, 'stale');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().pending, null);
+});
+
+test('committed receipt without a refreshed gateway view cannot reuse stale choices', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  const commit = await p.continueSelection();
+  assert.equal(commit.status, 'committed');
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+  assert.equal(p.state().segments.length, 1);
+  f.setView(view({actor_visible_revision: 2, now_ms: 2500,
+    choices: [{...view().choices[0], choice_id: 'C2', actor_visible_revision: 2,
+      prepared_ms: 2500, expires_ms: 5000}]}));
+  await p.refresh();
+  p.select('C2');
+  assert.equal(p.state().selected.choice_id, 'C2');
+});
+
+test('row, public-head and outcome contradictions fail closed before narrative append', async () => {
+  for (const [badReceipt, error] of [
+    [receipt({source_row_id: 'another-row'}), /invalid scoped receipt/],
+    [receipt({resulting_public_head: {actor_visible_revision: 2, private_revision: 99}}), /invalid scoped receipt/],
+    [receipt({outcome: 'refused', own_effects: [{kind: 'arrival', location_label: 'Lobby'}]}),
+      /contradictory arrival outcome/],
+  ]) {
+    const f = fixture({submit: async () => ({status: 'committed', receipt: badReceipt})});
+    const p = f.make();
+    await p.refresh(); p.select('C1');
+    await assert.rejects(() => p.continueSelection(), error);
+    assert.equal(p.state().segments.length, 0);
+    assert.equal(p.state().pending.command_id, 'CMD1');
+  }
+});
