@@ -82,3 +82,52 @@ test('actual CLI smoke can create a persistent session and reopen its committed 
  assert.equal(root.revision,1);assert.equal(root.receipts.length,1);
  assert.equal(root.world.player.transit.progress_mm,3000);
 });
+
+test('controller rebuilds exact committed transcript after disk reopen; reads do not advance time',async t=>{
+ const path=temp(t),a=open(path,'create');
+ const {createNarrativePlayerFlow}=await import('./narrative_player_flow.mjs');
+ const g=make(a);let serial=0;
+ const p=createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'HIST-'+(++serial)});
+ await p.refresh();p.select('TRAVEL-0');await p.continueSelection();
+ await p.refresh();p.select('WAIT-1');await p.continueSelection();
+ const expected=(await p.refresh()).segments, saved=a.read();
+ assert.equal(expected.length,2);a.close();
+ const b=open(path);t.after(()=>b.close());
+ const recovered=createNarrativePlayerFlow({gateway:make(b),newCommandId:()=> 'HIST-3'});
+ const state=await recovered.refresh();
+ assert.deepEqual(state.segments,expected);
+ assert.equal(b.read(),saved);
+ assert.ok(!JSON.stringify(state).includes('earned_minor'));
+ await recovered.refresh();assert.equal(recovered.state().segments.length,2);
+ recovered.select('RESUME-2');const result=await recovered.continueSelection();
+ assert.equal(result.status,'committed');
+ assert.equal((await recovered.refresh()).segments.length,3);
+});
+
+test('malformed frame fails atomically; accepted history cannot be erased',async t=>{
+ const path=temp(t),store=open(path,'create');t.after(()=>store.close());
+ const g=make(store);await g.submit({choice_id:'TRAVEL-0',command_id:'HIST-1'});
+ const {createNarrativePlayerFlow}=await import('./narrative_player_flow.mjs');
+ let corrupt=false;
+ const p=createNarrativePlayerFlow({gateway:{...g,readFrame:async()=>{
+   const frame=await g.readFrame();
+   if(corrupt)frame.receipts[0].own_effects[0].private_canary='secret';
+   return frame;
+ }},newCommandId:()=> 'HIST-2'});
+ await p.refresh();const before=p.state(),bytes=store.read();corrupt=true;
+ await assert.rejects(()=>p.refresh(),/invalid scoped receipt/);
+ assert.deepEqual(p.state(),before);assert.equal(store.read(),bytes);
+ const stale=createNarrativePlayerFlow({gateway:{...g,readFrame:async()=>{
+   const frame=await g.readFrame();frame.receipts=[];return frame;
+ }},newCommandId:()=> 'HIST-2'});
+ await assert.rejects(()=>stale.refresh(),/history length/);
+ assert.equal(stale.state().segments.length,0);
+});
+
+test('shared SQLite engine retains accepted Unicode guards in B2 and legacy modes',t=>{
+ const path=temp(t);
+ assert.throws(()=>openDurableWorldStore(path,{mode:'create',identity:{...identity,seed:'bad\u0000seed'},recordFormat:format}),/identity/);
+ const a=open(path,'create');t.after(()=>a.close());make(a);const before=a.read();
+ assert.throws(()=>a.compareAndSwap(before,before+'\ud800'),/Unicode/);
+ assert.equal(a.read(),before);
+});

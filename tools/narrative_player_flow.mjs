@@ -166,6 +166,37 @@ function checkReceipt(receipt, pending) {
   return copy(receipt);
 }
 
+// A complete frame is optional for legacy gateways. The M1-A gateway supplies
+// one atomic view and its full, bounded, committed actor receipt chain.
+function recoverHistory(receipts, view) {
+  if (!Array.isArray(receipts) || receipts.length > 128 ||
+      receipts.length !== view.actor_visible_revision) fail('invalid history length');
+  const history = new Map(), commandIds = new Set();
+  let end = null;
+  for (const [i, raw] of receipts.entries()) {
+    if (!raw || !id(raw.source_row_id) || !id(raw.command_id) ||
+        raw.content_version !== 'm1a-demo-v1' ||
+        raw.source_choice_id !== raw.source_row_id + '-' + i ||
+        raw.resulting_public_head?.actor_visible_revision !== i + 1 ||
+        (end !== null && raw.start_ms !== end) ||
+        !ms(raw.start_ms) || !ms(raw.end_ms) || raw.end_ms <= raw.start_ms ||
+        raw.end_ms > view.now_ms || commandIds.has(raw.command_id))
+      fail('invalid committed history chain');
+    const receipt = checkReceipt(raw, {command_id: raw.command_id,
+      choice_id: raw.source_choice_id, row_id: raw.source_row_id, world_id: view.world_id,
+      epoch_id: view.epoch_id, actor_id: view.actor_id, actor_visible_revision: i,
+      prepared_ms: end ?? raw.start_ms});
+    const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
+    if (history.has(key)) fail('duplicate history receipt');
+    commandIds.add(receipt.command_id);
+    history.set(key, {key, receipt_bytes: JSON.stringify(receipt), text: renderReceipt(receipt),
+      evidence_ids: [...receipt.visible_event_ids], content_version: receipt.content_version});
+    end = receipt.end_ms;
+  }
+  if (end !== null && end !== view.now_ms) fail('history head time mismatch');
+  return history;
+}
+
 export function createNarrativePlayerFlow({gateway, newCommandId, saved = null}) {
   if (!gateway || typeof gateway.readView !== 'function' || typeof gateway.submit !== 'function' ||
       typeof gateway.reconcile !== 'function' || typeof newCommandId !== 'function') fail('invalid gateway');
@@ -209,14 +240,26 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
   async function refresh() {
     const request = ++refreshGeneration;
-    const response = await gateway.readView();
+    const framed = typeof gateway.readFrame === 'function';
+    const response = await (framed ? gateway.readFrame() : gateway.readView());
     // A delayed read cannot restore a choice set invalidated by a newer read or commit.
     if (request !== refreshGeneration) return state();
-    const next = checkView(response);
+    if (framed && !keys(response, ['view','receipts'])) fail('invalid history frame');
+    const next = checkView(framed ? response.view : response);
+    const recovered = framed ? recoverHistory(response.receipts, next) : null;
     const prior = view ?? restoredView ?? lastScope;
-    if (prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id)) {
+    const changedScope = prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id);
+    if (recovered && !changedScope) {
+      if (prior && ms(prior.actor_visible_revision) && next.actor_visible_revision < prior.actor_visible_revision)
+        fail('history head regressed');
+      for (const [key, old] of segments) {
+        if (recovered.get(key)?.receipt_bytes !== old.receipt_bytes) fail('committed history regressed or diverged');
+      }
+    }
+    if (changedScope) {
       selected = null; pending = null; segments.clear();
     }
+    if (recovered) { segments.clear(); for (const [key, segment] of recovered) segments.set(key, segment); }
     view = next; restoredView = null;
     lastScope = {world_id: next.world_id, epoch_id: next.epoch_id, actor_id: next.actor_id};
     if (selected && !view.choices.some(c => c.choice_id === selected.choice_id &&

@@ -7,21 +7,22 @@ const APP_ID = 0x474f4453;
 const MAX_CHARS = 16_000_000;
 const hash = bytes => createHash('sha256').update(bytes, 'utf8').digest('hex');
 const require = (ok, message) => { if (!ok) throw new Error(message); };
-const validIdentity = x => x && typeof x.world_id === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(x.world_id) && typeof x.seed === 'string' && x.seed.length > 0 && x.seed.length <= 128;
+const validIdentity = x => x && typeof x.world_id === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(x.world_id) && typeof x.seed === 'string' && x.seed.length > 0 && x.seed.length <= 128 && x.seed.isWellFormed() && !x.seed.includes('\0');
 
 export function openDurableWorldStore(path, { mode = 'open', identity, recordFormat = 'world-reference-v1' } = {}) {
   require(typeof path === 'string' && path.length > 0 && path !== ':memory:', 'local database path required');
-  require(['create', 'open'].includes(mode) && validIdentity(identity), 'explicit mode and world identity required');
+  const { world_id, seed } = identity ?? {};
+  require(['create', 'open'].includes(mode) && validIdentity({ world_id, seed }), 'explicit mode and world identity required');
   // One storage engine; format-specific database versions prevent cross-opening saves.
   const version = recordFormat === 'world-reference-v1' ? 1 : recordFormat === 'm1a-demo-gateway-v1' ? 2 : 0;
   require(version !== 0, 'unsupported world record format');
-  const { world_id, seed } = identity;
   if (mode === 'create') closeSync(openSync(path, 'wx', 0o600));
   require(lstatSync(path).isFile(), 'existing regular database required');
   const db = new DatabaseSync(path);
   let closed = false;
   const parse = bytes => {
     require(typeof bytes === 'string' && bytes.length > 0 && bytes.length <= MAX_CHARS, 'invalid world bytes');
+    require(bytes.isWellFormed(), 'invalid Unicode in world bytes');
     const root = JSON.parse(bytes);
     require(root && root.format === recordFormat && root.world_id === world_id && root.seed === seed && Number.isSafeInteger(root.revision) && root.revision >= 0, 'world identity or revision mismatch');
     if (version === 2) require(root.world?.world_id === world_id && root.world?.revision === root.revision && root.world?.epoch_id === 'E1' && Array.isArray(root.receipts) && root.receipts.length === root.revision, 'invalid M1-A checkpoint envelope');

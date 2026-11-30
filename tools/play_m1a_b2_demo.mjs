@@ -41,6 +41,7 @@ function describe(view){
 }
 console.log('GODSEED — Apartment B2 (synthetic integration demo)');
 console.log(options.length?'Developer-only durable current-head session.':'Developer-only memory session.');
+let shownHistory=false;
 try{
  if(smoke){
    const first=await player.refresh();
@@ -55,6 +56,10 @@ try{
    console.log('SMOKE PASS: B2 -> first travel -> committed receipt -> authorized refresh');
  }else for(;;){
    const state=await player.refresh(),view=state.view;
+   if (!shownHistory) {
+     for (const segment of state.segments) console.log('\n'+segment.text);
+     shownHistory=true;
+   }
    describe(view);
    const selection=(await prompt('Select an option: ')).toLowerCase();
    if(selection==='q'||selection==='quit')break;

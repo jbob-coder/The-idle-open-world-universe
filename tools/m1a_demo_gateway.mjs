@@ -54,6 +54,24 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.receipts.length<=128&&root.world?.version==='m1a-boundary-review-v1'&&
       root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
+   // A record's digest proves byte integrity, not its journal envelope semantics.
+   const commands = new Set();
+   let end = opening;
+   for (const [i, item] of root.receipts.entries()) {
+     const r = item?.receipt;
+     ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
+       id(item.choice_id) && !commands.has(item.command_id) && r &&
+       r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
+       r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
+       r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
+       ['TRAVEL','RESUME','WAIT'].includes(r.source_row_id) &&
+       item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
+       int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
+       r.resulting_public_head?.actor_visible_revision===i+1 &&
+       r.content_version==='m1a-demo-v1','invalid fixture receipt chain');
+     commands.add(item.command_id); end=r.end_ms;
+   }
+   ok(end===root.world.now_ms,'fixture receipt head time mismatch');
    return {raw,root};
  }
  const makeChoice=(world,row,label,durationMs)=>({
@@ -187,7 +205,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
    if(!store.compareAndSwap(raw,canonicalWorldJson(next)))return {status:'pending'};
-   return {status:'committed',receipt:copy(receipt)};
+   // Match the stable byte ordering used when reading persisted receipts.
+   return {status:'committed',receipt:JSON.parse(canonicalWorldJson(receipt))};
  }
  function reconcile(command){
    ok(exact(command,['command_id'])&&id(command.command_id),'invalid reconciliation');
@@ -196,6 +215,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  }
  read(); // Reject incompatible stored data before exposing a gateway.
  return Object.freeze({readView:async()=>view(read().root.world),
+   readFrame:async()=>{const {root}=read();return {view:view(root.world),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command)});
 }
