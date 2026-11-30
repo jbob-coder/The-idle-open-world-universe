@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Isolated test APK, no production signing key, EAS, or real saves.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test -f package-lock.json
+test -n "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+export CI=1 EXPO_NO_TELEMETRY=1
+npx --no-install expo prebuild --platform android --no-install
+# The generated Expo preview template must sign with its debug key.
+# Do not generate or publish a production signing identity.
+grep -Eq 'signingConfig signingConfigs\.debug' android/app/build.gradle
+(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon)
+apk=android/app/build/outputs/apk/release/app-release.apk
+test -s "$apk"
+build_tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+test -x "$build_tools/apksigner"
+test -x "$build_tools/aapt"
+mkdir -p godseed-preview-output
+"$build_tools/apksigner" verify --verbose --print-certs "$apk" > godseed-preview-output/signature.txt
+"$build_tools/aapt" dump badging "$apk" > godseed-preview-output/apk-info.txt
+grep -F "package: name='com.godseed.preview'" godseed-preview-output/apk-info.txt
+unzip -Z1 "$apk" > godseed-preview-output/apk-entries.txt
+grep -Fx 'assets/index.android.bundle' godseed-preview-output/apk-entries.txt
+grep -Eq '^lib/arm64-v8a/[^/]+\.so$' godseed-preview-output/apk-entries.txt
+cp "$apk" godseed-preview-output/Godseed-preview-arm64.apk
+cp package-lock.json godseed-preview-output/package-lock.json
+{ git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt
+(cd godseed-preview-output && sha256sum Godseed-preview-arm64.apk package-lock.json > SHA256SUMS)
+printf '%s\n' 'APK assembled and static signature, package, embedded JavaScript and ARM64 checks passed. Device installation NOT tested.'
