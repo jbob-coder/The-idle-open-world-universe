@@ -9,6 +9,7 @@ import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
+import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
 
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(x,message)=>{if(!x)throw Error(message)};
@@ -26,7 +27,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcPolicy=()=> 'work',canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
  ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
@@ -155,15 +156,15 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        interrupt_at_end:true};
    }
    const privateIntent=npcPolicy(copy(world.npc),{start_ms:start,end_ms:until});
-   ok(['work','refuse'].includes(privateIntent),'invalid NPC intent');
+   ok(['work','refuse','idle'].includes(privateIntent),'invalid NPC intent');
    const event=`FIX-NPC-${s.revision+1}`;
    const command={world_id:s.world_id,epoch_id:s.epoch_id,
      expected_revision:s.revision,start_ms:start,end_ms:until,travel,
      work:privateIntent==='work'?buildWork(s,until,event):null};
    // The reviewed travel/work boundary requires a staged domain action.
-   // An independent NPC refusal while the player waits still advances the
+   // An independent NPC refusal or idle interval while the player waits advances the
    // fictional clock, but must not invent work or distance.
-   const staged=(!isMove&&privateIntent==='refuse')?
+   const staged=(!isMove&&privateIntent!=='work')?
      {state:{...s,revision:s.revision+1,now_ms:until},private_effects:{travel:null,earned_minor:0}}:
      stageM1aTravelWorkBoundary(s,command,{
        travel:(t,i)=>stageLocalTravelInterval(graph,t,i),work:stageM1aWork});
