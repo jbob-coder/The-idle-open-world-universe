@@ -1,0 +1,228 @@
+// Developer-only M1-A B2 slice. Deliberately synthetic, not a production authority.
+// Pinned domain code is imported unchanged on the isolated integration branch.
+// This gateway owns one atomic CAS, private ledger and scoped player receipts.
+// Store may be memory or the shared SQLite adapter. No production auth/scheduler/rewind.
+import {toTick,fromTick,CALENDAR_VERSION,MAX_TICK} from './world_calendar.mjs';
+import {compileLocalRouteDesign} from './local_route_design.mjs';
+import {stageLocalTravelInterval} from './local_travel_interval.mjs';
+import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
+import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
+import {canonicalWorldJson} from './world_persistence_reference.mjs';
+import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
+import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
+
+const copy=x=>JSON.parse(JSON.stringify(x));
+const ok=(x,message)=>{if(!x)throw Error(message)};
+const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&
+  !['__proto__','prototype','constructor'].includes(x);
+const int=x=>Number.isSafeInteger(x)&&x>=0;
+const accessible=new Set(['RTE-0001','RTE-0002']); // Fixture-only explicit grants, NOT graph authority.
+const formatDate=instant=>{
+ const d=fromTick(instant);
+ return `${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')} `+
+   `${String(d.hour).padStart(2,'0')}:${String(d.minute).padStart(2,'0')}:${String(d.second).padStart(2,'0')}`;
+};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
+  Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
+
+export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
+  seed='M1A-FIXTURE-v1',npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+ ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
+ ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
+ ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
+    'unsupported demo actor or trusted policy');
+ ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
+ const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
+ ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
+    'unexpected B2 fixture geography');
+ const admission={world_id:'M1A-FIX',epoch_id:'E1',region_id:'FIX-REGION',
+    reservation_id:'FIX-RESERVATION',generation_version:'g1',opening_key:fixture.opening_key,
+    opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'};
+ const initial={version:'m1a-boundary-review-v1',calendar_version:CALENDAR_VERSION,
+    world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
+    player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
+    npc:openM1aNpc(fixture,admission)};
+ const initialRoot={format:'m1a-demo-gateway-v1',world_id:initial.world_id,seed,revision:0,world:initial,receipts:[]};
+ if(store.read()===null)ok(store.compareAndSwap(null,canonicalWorldJson(initialRoot)),
+   'concurrent fixture initialization');
+ function read(){
+   const raw=store.read();
+   ok(typeof raw==='string'&&raw.length<3000000,'missing or oversized fixture checkpoint');
+   const root=JSON.parse(raw);
+   ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
+      root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
+      int(root.revision)&&root.revision===root.world?.revision&&Array.isArray(root.receipts)&&root.receipts.length===root.revision&&
+      root.world?.version==='m1a-boundary-review-v1'&&
+      root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
+      root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
+   // A record's digest proves byte integrity, not its journal envelope semantics.
+   const commands = new Set();
+   let end = opening;
+   for (const [i, item] of root.receipts.entries()) {
+     const r = item?.receipt;
+     ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
+       id(item.choice_id) && !commands.has(item.command_id) && r &&
+       r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
+       r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
+       r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
+       ['TRAVEL','RESUME','WAIT'].includes(r.source_row_id) &&
+       item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
+       int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
+       r.resulting_public_head?.actor_visible_revision===i+1 &&
+       r.content_version==='m1a-demo-v1','invalid fixture receipt chain');
+     validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
+       row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
+       actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
+     commands.add(item.command_id); end=r.end_ms;
+   }
+   ok(end===root.world.now_ms,'fixture receipt head time mismatch');
+   return {raw,root};
+ }
+ const makeChoice=(world,row,label,durationMs)=>({
+   choice_id:`${row}-${world.revision}`,row_id:row,row_version:'m1a-demo-v1',
+   actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
+   actor_visible_revision:world.revision,prepared_ms:world.now_ms,
+   expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
+   label,preview:{kind:'conditional'},warnings:[]
+ });
+ function available(world){
+   const p=world.player, choices=[];
+   if(p.transit){
+     const t=p.transit,r=graph.route(t.route_id);
+     if(t.paused&&r&&canTraverse({actor_id:playerId,route_id:t.route_id,
+          from:t.from,to:t.to,at_ms:world.now_ms})===true)
+       choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));
+   }else {
+     const next=p.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
+       p.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+     if(next&&canTraverse({actor_id:playerId,route_id:next[0],
+          from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
+       choices.push(makeChoice(world,'TRAVEL',`Walk toward ${graph.location(next[1]).name}`,3000));
+   }
+   choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
+   return choices;
+ }
+ function view(world){
+   const t=world.player.transit;
+   const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
+   const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
+     {anchor_id:world.player.location_id,label:graph.location(world.player.location_id)?.name};
+   return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
+     actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
+     calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
+     location,own_status:{},visible_facts:[],known_capabilities:[],
+     active_activity:t?{kind:'travel',route_id:t.route_id,
+       traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
+     choices:available(world)};
+ }
+ const buildWork=(s,end,event)=>({
+   world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
+   actor_id:s.npc.actor_id,agreement_id:s.npc.agreement.id,
+   agreement_version:s.npc.agreement.version,
+   employer_entity_id:s.npc.agreement.employer_entity_id,
+   employer_account_id:s.npc.agreement.employer_account_id,
+   worksite_id:s.npc.agreement.worksite_id,start_ms:s.now_ms,end_ms:end,
+   eligible_elapsed_ms:end-s.now_ms,authorization_evidence_id:'FIX-H-AGREE',
+   task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
+ });
+ function stage(world,choice){
+   const isMove=choice.row_id!=='WAIT',s=copy(world),start=s.now_ms;
+   let travel=null,route=null,before=0;
+   const until=start+(isMove?3000:5000);
+   ok(until<=MAX_TICK,'fictional time overflow');
+   if(isMove){
+     if(s.player.transit===null){
+       const next=s.player.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
+         s.player.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+       ok(next&&choice.row_id==='TRAVEL','invalid first route');
+       route=graph.route(next[0]);
+       ok(route&&canTraverse({actor_id:playerId,route_id:route.id,from:s.player.location_id,
+         to:next[1],at_ms:start})===true,'route not authorized');
+       s.player={actor_id:playerId,location_id:null,
+         transit:{calendar_version:CALENDAR_VERSION,route_id:route.id,from:s.player.location_id,
+           to:next[1],mode:'walk',started_ms:start,last_ms:start,
+           progress_mm:0,carry:0,paused:false}};
+     }else {
+       ok(choice.row_id==='RESUME'&&s.player.transit.paused,'route not paused');
+       route=graph.route(s.player.transit.route_id);
+       ok(route&&canTraverse({actor_id:playerId,route_id:route.id,
+          from:s.player.transit.from,to:s.player.transit.to,at_ms:start})===true,
+          'route not authorized');
+     }
+     before=s.player.transit.progress_mm;
+     travel={calendar_version:CALENDAR_VERSION,start_ms:start,end_ms:until,
+       rate_mm_per_s:1000,can_traverse:true,resume:s.player.transit.paused,
+       interrupt_at_end:true};
+   }
+   const privateIntent=npcPolicy(copy(world.npc),{start_ms:start,end_ms:until});
+   ok(['work','refuse','idle'].includes(privateIntent),'invalid NPC intent');
+   const event=`FIX-NPC-${s.revision+1}`;
+   const command={world_id:s.world_id,epoch_id:s.epoch_id,
+     expected_revision:s.revision,start_ms:start,end_ms:until,travel,
+     work:privateIntent==='work'?buildWork(s,until,event):null};
+   // The reviewed travel/work boundary requires a staged domain action.
+   // An independent NPC refusal or idle interval while the player waits advances the
+   // fictional clock, but must not invent work or distance.
+   const staged=(!isMove&&privateIntent!=='work')?
+     {state:{...s,revision:s.revision+1,now_ms:until},private_effects:{travel:null,earned_minor:0}}:
+     stageM1aTravelWorkBoundary(s,command,{
+       travel:(t,i)=>stageLocalTravelInterval(graph,t,i),work:stageM1aWork});
+   if(privateIntent==='refuse'){
+     const fact={world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,
+       actor_id:s.npc.actor_id,at_ms:until,opportunity_id:'FIX-WORK-OP',
+       decision_id:'FIX-REST',expected_subject_revision:staged.state.npc.revision};
+     staged.state.npc=stageM1aRefusal(staged.state.npc,fact).state;
+   }
+   const after=staged.state.player.transit,arrived=isMove&&!after;
+   const moved=isMove?(arrived?route.distance_m*1000-before:after.progress_mm-before):0;
+   const effects=isMove?(arrived?
+      [{kind:'arrival',location_label:graph.location(staged.state.player.location_id).name}]:
+      [{kind:'travel_progress',traversed_mm:moved,
+        remaining_mm:route.distance_m*1000-after.progress_mm}]):[];
+   return {state:staged.state,receipt:{start_ms:start,end_ms:until,
+     outcome:isMove&&!arrived?'interrupted':'completed',own_effects:effects,
+     activity_view:after?{remaining_mm:graph.route(after.route_id).distance_m*1000-after.progress_mm}:null}};
+ }
+ function submit(command){
+   ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
+      'invalid submitted command');
+   const {raw,root}=read();
+   const replay=root.receipts.find(x=>x.command_id===command.command_id);
+   if(replay){
+     ok(replay.choice_id===command.choice_id,'divergent command identity');
+     return {status:'committed',receipt:copy(replay.receipt)};
+   }
+   const choice=available(root.world).find(c=>c.choice_id===command.choice_id);
+   if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
+   const result=stage(root.world,choice);
+   const receipt={receipt_id:`RCPT-${command.command_id}`,
+     command_id:command.command_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
+     actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
+     start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
+     outcome:result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
+     observed_facts:[],own_effects:result.receipt.own_effects,
+     visible_counterparty_response:null,activity_view:result.receipt.activity_view,
+     resulting_public_head:{actor_visible_revision:result.state.revision},
+     content_version:'m1a-demo-v1'};
+   validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
+     row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
+     actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
+   const next={...root,revision:result.state.revision,world:result.state,
+     receipts:[...root.receipts,{command_id:command.command_id,
+       choice_id:command.choice_id,receipt}]};
+   if(!store.compareAndSwap(raw,canonicalWorldJson(next)))return {status:'pending'};
+   // Match the stable byte ordering used when reading persisted receipts.
+   return {status:'committed',receipt:JSON.parse(canonicalWorldJson(receipt))};
+ }
+ function reconcile(command){
+   ok(exact(command,['command_id'])&&id(command.command_id),'invalid reconciliation');
+   const receipt=read().root.receipts.find(x=>x.command_id===command.command_id);
+   return receipt?{status:'committed',receipt:copy(receipt.receipt)}:{status:'pending'};
+ }
+ read(); // Reject incompatible stored data before exposing a gateway.
+ return Object.freeze({readView:async()=>view(read().root.world),
+   readFrame:async()=>{const {root}=read();return {view:view(root.world),receipts:root.receipts.map(item=>copy(item.receipt))};},
+   submit:async command=>submit(command),
+   reconcile:async command=>reconcile(command)});
+}

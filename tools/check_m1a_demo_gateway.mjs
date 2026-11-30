@@ -1,0 +1,195 @@
+// Native integration tests for synthetic B2 M1-A. No production activation.
+// Run: node --test tools/check_m1a_demo_gateway.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
+import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+import {toTick} from './world_calendar.mjs';
+
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+const initialTick=toTick(fixture.opening_civil);
+const make=(opts={})=>{
+ const store=opts.store??createAtomicMemoryStore();
+ const gateway=createM1aDemoGateway({store,fixture,routeCatalog,...opts});
+ return {store,gateway};
+};
+const privateState=store=>JSON.parse(store.read());
+const firstChoice=async(gateway,row='TRAVEL')=>(await gateway.readView()).choices.find(c=>c.row_id===row);
+const submit=async(gateway,row='TRAVEL',id='CMD-1')=>{
+ const choice=await firstChoice(gateway,row);
+ assert.ok(choice,`missing ${row}`);
+ return gateway.submit({choice_id:choice.choice_id,command_id:id});
+};
+
+test('starts at Apartment B2 with no clock advance on repeated reads',async()=>{
+ const {store,gateway}=make();
+ const before=store.read(),a=await gateway.readView(),b=await gateway.readView();
+ assert.deepEqual(a,b);
+ assert.equal(a.location.anchor_id,'LOC-0001');
+ assert.equal(a.now_ms,initialTick);
+ assert.equal(a.actor_id,'FIX-P');
+ assert.deepEqual(a.visible_facts,[]);
+ assert.deepEqual(a.known_capabilities,[]);
+ assert.equal(a.choices.length,2);
+ assert.equal(store.read(),before);
+});
+
+test('select then Continue commits one shared 3-second interval and a private NPC wage',async()=>{
+ const {store,gateway}=make(),p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD-1'});
+ const before=store.read();
+ await p.refresh();
+ p.select('TRAVEL-0');
+ assert.equal(store.read(),before);
+ const committed=await p.continueSelection();
+ assert.equal(committed.status,'committed');
+ assert.match(committed.segment.text,/You travel 3000 millimeters/);
+ assert.equal(committed.segment.evidence_ids.length,1);
+ assert.equal(p.state().view,null);
+ const root=privateState(store);
+ assert.equal(root.world.revision,1);
+ assert.equal(root.world.now_ms,initialTick+3000);
+ assert.equal(root.world.player.transit.progress_mm,3000);
+ assert.equal(root.world.npc.agreement.earned_minor,1);
+ assert.equal(root.world.npc.agreement.payable_minor,1);
+ assert.equal(root.world.npc.agreement.paid_minor,0);
+ assert.equal(root.world.npc.agreement.carry_numerator,1800000);
+ assert.equal(root.world.npc.accounts.worker.lots.length,0);
+ assert.ok(!JSON.stringify(committed).includes('earned_minor'));
+ assert.ok(!JSON.stringify(committed).includes('FIX-AGREEMENT'));
+ assert.ok(!JSON.stringify(await gateway.readView()).includes('FIX-AGREEMENT'));
+});
+
+test('duplicate command returns identical receipt without new effects; divergent reuse rejected',async()=>{
+ const {gateway,store}=make();
+ const choice=await firstChoice(gateway),cmd={choice_id:choice.choice_id,command_id:'CMD-1'};
+ const a=await gateway.submit(cmd),once=store.read(),b=await gateway.submit(cmd);
+ assert.deepEqual(a,b);
+ assert.equal(store.read(),once);
+ await assert.rejects(()=>gateway.submit({...cmd,choice_id:'WAIT-0'}),/divergent/);
+ assert.equal(store.read(),once);
+});
+
+test('stale and forged choice IDs cannot advance world or pay worker',async()=>{
+ const {gateway,store}=make();
+ const before=store.read();
+ assert.deepEqual(await gateway.submit({choice_id:'FORGED',command_id:'CMD-X'}),{status:'rejected'});
+ assert.equal(store.read(),before);
+ assert.equal((await submit(gateway,'TRAVEL','CMD-1')).status,'committed');
+ const saved=store.read();
+ assert.deepEqual(await gateway.submit({choice_id:'TRAVEL-0',command_id:'CMD-2'}),{status:'rejected'});
+ assert.equal(store.read(),saved);
+});
+
+test('full B2 to landing to lobby traversal follows actual graph and independent work shares time',async()=>{
+ const {gateway,store}=make();
+ const decisions=[['TRAVEL','CMD-1'],['RESUME','CMD-2'],['TRAVEL','CMD-3'],
+   ['RESUME','CMD-4'],['RESUME','CMD-5']];
+ let receipts=[];
+ for(const [row,id] of decisions){
+   const result=await submit(gateway,row,id);
+   assert.equal(result.status,'committed');
+   receipts.push(result.receipt);
+ }
+ const w=privateState(store).world;
+ assert.equal(w.player.location_id,'LOC-0003');
+ assert.equal(w.player.transit,null);
+ assert.equal(w.now_ms,initialTick+15000);
+ assert.equal(w.revision,5);
+ assert.equal(w.npc.agreement.earned_minor,7);
+ assert.equal(w.npc.agreement.carry_numerator,1800000);
+ assert.equal(w.npc.agreement.paid_minor,0);
+ assert.equal(receipts[1].own_effects[0].location_label,'Upper-floor landing');
+ assert.equal(receipts[4].own_effects[0].location_label,'Building lobby');
+ const latest=await gateway.readView();
+ assert.equal(latest.location.label,'Building lobby');
+ assert.equal(latest.choices.length,1);
+ assert.ok(!JSON.stringify(latest).includes('paid_minor'));
+});
+
+test('waiting while travel is paused leaves distance intact, advances shared time and earns wages',async()=>{
+ const {gateway,store}=make();
+ await submit(gateway,'TRAVEL','CMD-1');
+ const before=privateState(store).world.player.transit.progress_mm;
+ const wait=await submit(gateway,'WAIT','CMD-2');
+ assert.equal(wait.status,'committed');
+ assert.deepEqual(wait.receipt.own_effects,[]);
+ const state=privateState(store).world;
+ assert.equal(state.now_ms,initialTick+8000);
+ assert.equal(state.player.transit.progress_mm,before);
+ assert.equal(state.npc.agreement.earned_minor,4);
+ assert.equal((await gateway.readView()).active_activity.remaining_mm,3000);
+ await submit(gateway,'RESUME','CMD-3');
+ assert.equal(privateState(store).world.player.location_id,'LOC-0002');
+});
+
+test('NPC can privately refuse while player travels or waits; no forced wages',async()=>{
+ const {store,gateway}=make({npcPolicy:()=> 'refuse'});
+ const arrival=await submit(gateway,'TRAVEL','CMD-1');
+ assert.equal(arrival.status,'committed');
+ const rest=await submit(gateway,'WAIT','CMD-2');
+ assert.equal(rest.status,'committed');
+ const state=privateState(store).world;
+ assert.equal(state.now_ms,initialTick+8000);
+ assert.equal(state.npc.agreement.earned_minor,0);
+ assert.equal(state.npc.decisions.length,2);
+ assert.equal(state.npc.decisions[0].outcome,'refused');
+ assert.equal(state.player.transit.progress_mm,3000);
+ assert.ok(!JSON.stringify(arrival).includes('refused'));
+ assert.ok(!JSON.stringify(rest).includes('FIX-REST'));
+});
+
+test('unauthorized route access is not inferred from structural graph',async()=>{
+ const {gateway,store}=make({canTraverse:()=>false});
+ const view=await gateway.readView(),before=store.read();
+ assert.deepEqual(view.choices.map(x=>x.row_id),['WAIT']);
+ assert.deepEqual(await gateway.submit({choice_id:'TRAVEL-0',command_id:'CMD-X'}),{status:'rejected'});
+ assert.equal(store.read(),before);
+});
+
+test('failed NPC decision or forged authorization rolls back both world domains',async()=>{
+ const {gateway,store}=make({npcPolicy:()=> 'teleport'});
+ const before=store.read(),cmd={choice_id:'TRAVEL-0',command_id:'CMD-X'};
+ await assert.rejects(()=>gateway.submit(cmd),/NPC intent/);
+ assert.equal(store.read(),before);
+});
+test('CAS conflict reports pending and never publishes an uncommitted receipt',async()=>{
+ const live=createAtomicMemoryStore();
+ const store={read:()=>live.read(),compareAndSwap:(old,bytes)=>
+    old===null?live.compareAndSwap(old,bytes):false};
+ const {gateway}=make({store});
+ const original=live.read();
+ assert.deepEqual(await gateway.submit({choice_id:'TRAVEL-0',command_id:'CMD-X'}),{status:'pending'});
+ assert.equal(live.read(),original);
+ assert.deepEqual(await gateway.reconcile({command_id:'CMD-X'}),{status:'pending'});
+});
+
+test('exact committed receipt reconciles across controller/gateway recreation',async()=>{
+ const store=createAtomicMemoryStore(),a=make({store});
+ const choice=await firstChoice(a.gateway);
+ const command={choice_id:choice.choice_id,command_id:'CMD-PERSIST'};
+ const receipt=await a.gateway.submit(command);
+ assert.equal(receipt.status,'committed');
+ const b=make({store});
+ const recovered=await b.gateway.reconcile({command_id:'CMD-PERSIST'});
+ assert.deepEqual(recovered,receipt);
+ assert.equal(privateState(store).world.revision,1);
+ assert.equal((await b.gateway.submit(command)).status,'committed');
+ assert.equal(privateState(store).world.revision,1);
+});
+
+test('pending unknown command never invents a completed action',async()=>{
+ const {gateway,store}=make(),before=store.read();
+ assert.deepEqual(await gateway.reconcile({command_id:'MISSING'}),{status:'pending'});
+ assert.equal(store.read(),before);
+});
+
+test('fixture credentials and world IDs are verified on initialization',async()=>{
+ const store=createAtomicMemoryStore();
+ assert.throws(()=>createM1aDemoGateway({store,fixture,routeCatalog,playerId:'OTHER'}),/actor/);
+ assert.equal(store.read(),null);
+ assert.throws(()=>createM1aDemoGateway({store,fixture:{...fixture,status:'active'},routeCatalog}),/fixture/);
+ assert.equal(store.read(),null);
+});

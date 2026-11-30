@@ -1,0 +1,53 @@
+{
+  "version": "npc-m1a-synthetic-v0.2",
+  "status": "review_only",
+  "source": {
+    "npc_reference": "NPC-0001 in POPULATION_AND_EMPLOYMENT.md and LOCAL_LIFE.md",
+    "qa_candidates": ["#101 m1a_initialization_review.json", "#96 m1a_finance_review.json"],
+    "authority": "synthetic_authored_initialization"
+  },
+  "calendar_version": "gregorian-ms-v1",
+  "opening_civil": {"year": 2026, "month": 9, "day": 7, "hour": 8, "minute": 5, "second": 0, "millisecond": 0},
+  "opening_key": "FIX-W-OPEN-1",
+  "actor": {
+    "id": "FIX-W",
+    "control": "autonomous",
+    "species": "human",
+    "birth_civil": {"year": 1982, "month": 2, "day": 14, "hour": 12, "minute": 0, "second": 0, "millisecond": 0},
+    "origin": "synthetic_local_fixture",
+    "origin_region_id": "FIX-REGION",
+    "home_id": "LOC-0015",
+    "initial_location_id": "LOC-0003",
+    "worksite_id": "LOC-0003",
+    "household_id": "FIX-HH-W",
+    "region_reservation": "required_from_world_authority_bound_to_FIX-REGION",
+    "condition": {"life_status": "living", "walking_eligible": true, "basic_maintenance_eligible": true, "injuries": [], "illnesses": [], "authority": "synthetic_initial_condition_only"},
+    "optional_npc_needs": {"hunger": false, "thirst": false, "sleep": false, "fatigue": false, "hygiene": false, "mental_health": false},
+    "ability": {"intended": null, "acquired": null, "basis": "pre_phenomenon_fixture"},
+    "history": [
+      {"id": "FIX-H-BIRTH", "at_civil": {"year": 1982, "month": 2, "day": 14, "hour": 12, "minute": 0, "second": 0, "millisecond": 0}, "kind": "birth", "provenance": "synthetic_authored_initialization"},
+      {"id": "FIX-H-TRAIN", "at_civil": {"year": 2010, "month": 6, "day": 1, "hour": 12, "minute": 0, "second": 0, "millisecond": 0}, "kind": "basic_maintenance_training_completed", "provenance": "synthetic_authored_initialization"},
+      {"id": "FIX-H-HOME", "at_civil": {"year": 2026, "month": 9, "day": 1, "hour": 12, "minute": 0, "second": 0, "millisecond": 0}, "kind": "residence_access_granted", "location_id": "LOC-0015", "provenance": "synthetic_authored_initialization"},
+      {"id": "FIX-H-AGREE", "at_civil": {"year": 2026, "month": 9, "day": 6, "hour": 12, "minute": 0, "second": 0, "millisecond": 0}, "kind": "work_agreement_accepted", "agreement_id": "FIX-AGREEMENT", "provenance": "synthetic_authored_initialization"}
+    ],
+    "access": {"locations": ["LOC-0015", "LOC-0003"], "routes": [], "worksite_task": "FIX-TASK-MAINTENANCE"},
+    "knowledge": [
+      {"id": "FIX-E-SELF-HOME", "claim": "own residence access LOC-0015", "basis_event_id": "FIX-H-HOME", "recipient_id": "FIX-W", "scope": "self_record"},
+      {"id": "FIX-E-SELF-AGREE", "claim": "own accepted agreement FIX-AGREEMENT at LOC-0003", "basis_event_id": "FIX-H-AGREE", "recipient_id": "FIX-W", "scope": "self_record"}
+    ],
+    "goals": ["maintain_building", "preserve_privacy", "rest_when_chosen"],
+    "opening_activity": null
+  },
+  "employer": {"entity_id": "FIX-ORG", "account_id": "FIX-EMPLOYER", "worksite_id": "LOC-0003", "task_id": "FIX-TASK-MAINTENANCE", "task_status": "available_at_opening_fixture_only", "authority": "synthetic_authored_initialization"},
+  "accounts": [
+    {"id": "FIX-EMPLOYER", "owner_id": "FIX-ORG", "opening_lot": {"id": "FIX-LOT-ORG-OPEN", "class": "clean", "amount_minor": 100, "origin_kind": "once_only_initial_endowment", "origin_event_id": "FIX-OPEN-ENDOW"}},
+    {"id": "FIX-WORKER", "owner_id": "FIX-W", "opening_lot": null}
+  ],
+  "agreement": {"id": "FIX-AGREEMENT", "version": 1, "employer_entity_id": "FIX-ORG", "employer_account_id": "FIX-EMPLOYER", "worker_id": "FIX-W", "worker_account_id": "FIX-WORKER", "worksite_id": "LOC-0003", "task_id": "FIX-TASK-MAINTENANCE", "status": "accepted_active", "rate_minor_per_hour": 1800, "currency": "CR", "carry_numerator": 0, "payable_minor": 0, "paid_minor": 0, "accepted_event_id": "FIX-H-AGREE"},
+  "unit": {"minor_per_cr": 100, "ms_per_hour": 3600000},
+  "sample_paths": [
+    {"decision": "work", "eligible_ms": 9000, "earned_minor": 4, "carry_numerator": 1800000},
+    {"decision": "rest_or_refuse", "eligible_ms": 0, "earned_minor": 0, "carry_numerator": 0},
+    {"decision": "work", "eligible_ms": 60000, "earned_minor": 30, "carry_numerator": 0}
+  ]
+}

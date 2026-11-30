@@ -1,0 +1,343 @@
+// Portable player-side controller. The injected gateway is the only authority.
+// It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
+const fail = message => { throw Error(message); };
+const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+const ms = value => Number.isSafeInteger(value) && value >= 0;
+const copy = value => JSON.parse(JSON.stringify(value));
+const keys = (value, required, optional = []) => value && typeof value === 'object' && !Array.isArray(value) &&
+  required.every(key => Object.hasOwn(value, key)) &&
+  Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+
+
+// Conservative M1-A projection subset. All future domain fields require a
+// reviewed typed addition; accepting an arbitrary nested object leaks secrets.
+// These validators check schema, not the gateway's actual observation authority.
+const safeText = (value, limit = 1024) => typeof value === 'string' &&
+  value.length > 0 && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value);
+const record = (value, fields, required = []) => keys(value, required, fields);
+const all = (value, validator) => Array.isArray(value) && value.length <= 256 &&
+  value.every(validator);
+function checkLocation(value) {
+  return (record(value, ['anchor_id','label'], ['anchor_id']) &&
+    id(value.anchor_id) && (value.label === undefined || safeText(value.label, 128))) ||
+    (record(value, ['route_id','traversed_mm','remaining_mm'], ['route_id','traversed_mm','remaining_mm']) &&
+      id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkOwnStatus(value) {
+  if (!record(value, ['display_name','health','credits','alignment','background'])) return false;
+  if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
+  if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
+      !ms(value.health.current) || !ms(value.health.max) || value.health.current > value.health.max)) return false;
+  if (value.credits !== undefined && (!record(value.credits, ['clean_minor','dirty_minor'],
+      ['clean_minor','dirty_minor']) || !ms(value.credits.clean_minor) || !ms(value.credits.dirty_minor))) return false;
+  if (value.alignment !== undefined && !['Hero','Villain','Undefined'].includes(value.alignment)) return false;
+  if (value.background !== undefined && !id(value.background)) return false;
+  return true;
+}
+function checkFact(value, upperTime) {
+  return record(value, ['fact_id','source_id','as_of_ms','text','certainty'],
+      ['fact_id','source_id','as_of_ms']) &&
+    id(value.fact_id) && id(value.source_id) && ms(value.as_of_ms) &&
+    value.as_of_ms <= upperTime &&
+    (value.text === undefined || safeText(value.text)) &&
+    (value.certainty === undefined || ['observed','reported','unknown'].includes(value.certainty));
+}
+function checkCapability(value) {
+  return record(value, ['core_id','technique_id','learned_level'],
+    ['core_id','technique_id','learned_level']) &&
+    id(value.core_id) && id(value.technique_id) && ms(value.learned_level) && value.learned_level > 0;
+}
+function checkActivity(value) {
+  return value === null ||
+    (record(value, ['kind','route_id','traversed_mm','remaining_mm'],
+      ['kind','route_id','traversed_mm','remaining_mm']) && value.kind === 'travel' &&
+      id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkDelta(value) {
+  return record(value, ['field','delta'], ['field','delta']) &&
+    ['health','clean_credits_minor','dirty_credits_minor','relationship'].includes(value.field) &&
+    Number.isSafeInteger(value.delta);
+}
+function checkPreview(value) {
+  return record(value, ['kind','authorized_deltas','warning_text'], ['kind']) &&
+    ['exact','conditional','unresolved'].includes(value.kind) &&
+    (value.authorized_deltas === undefined ||
+      (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
+    (value.warning_text === undefined || safeText(value.warning_text, 256));
+}
+function checkEffect(value) {
+  return (record(value, ['kind','location_label'], ['kind','location_label']) &&
+    value.kind === 'arrival' && safeText(value.location_label, 128)) ||
+    (record(value, ['kind','traversed_mm','remaining_mm'],
+      ['kind','traversed_mm','remaining_mm']) && value.kind === 'travel_progress' &&
+      ms(value.traversed_mm) && ms(value.remaining_mm));
+}
+function checkActivityView(value) {
+  return value === null || (record(value, ['remaining_mm','route_id'], ['remaining_mm']) &&
+    ms(value.remaining_mm) && (value.route_id === undefined || id(value.route_id)));
+}
+function checkResponse(value) {
+  return value === null ||
+    (record(value, ['source_id','text'], ['source_id','text']) &&
+      id(value.source_id) && safeText(value.text));
+}
+
+function checkView(view) {
+  if (!keys(view, ['version','world_id','epoch_id','actor_visible_revision','actor_id','now_ms','calendar_version',
+    'display_date','location','own_status','visible_facts','known_capabilities','active_activity','choices']) ||
+      view.version !== 'ActorViewM1A-v1' || !id(view.world_id) || !id(view.epoch_id) ||
+      !id(view.actor_id) || !ms(view.actor_visible_revision) || !ms(view.now_ms) ||
+      view.calendar_version !== 'gregorian-ms-v1' || !Array.isArray(view.choices) ||
+      !safeText(view.display_date, 128) || !checkLocation(view.location) ||
+      !checkOwnStatus(view.own_status) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
+      !all(view.known_capabilities, checkCapability) || !checkActivity(view.active_activity)) fail('invalid actor view');
+  const seen = new Set();
+  for (const choice of view.choices) {
+    if (!keys(choice, ['choice_id','row_id','row_version','actor_id','world_id','epoch_id',
+      'actor_visible_revision','prepared_ms','expires_ms','label','preview','warnings'],
+      ['target_view_id','known_technique_level_id']) || !id(choice.choice_id) || seen.has(choice.choice_id) ||
+        choice.world_id !== view.world_id || choice.epoch_id !== view.epoch_id ||
+        choice.actor_id !== view.actor_id || choice.actor_visible_revision !== view.actor_visible_revision ||
+        !ms(choice.prepared_ms) || !ms(choice.expires_ms) || choice.prepared_ms > view.now_ms ||
+        choice.expires_ms < choice.prepared_ms || typeof choice.label !== 'string' ||
+        !id(choice.row_id) || !id(choice.row_version) ||
+        (choice.target_view_id !== undefined && !id(choice.target_view_id)) ||
+        (choice.known_technique_level_id !== undefined && !id(choice.known_technique_level_id)) ||
+        !checkPreview(choice.preview) ||
+        !all(choice.warnings, warning => safeText(warning, 256))) fail('invalid prepared choice');
+    seen.add(choice.choice_id);
+  }
+  return copy(view);
+}
+
+function elapsed(msValue) {
+  const whole = Math.floor(msValue / 1000);
+  const fraction = msValue % 1000;
+  return fraction ? `${whole}.${String(fraction).padStart(3, '0')} seconds` : `${whole} seconds`;
+}
+
+function renderReceipt(receipt) {
+  const duration = receipt.end_ms - receipt.start_ms;
+  const effects = receipt.own_effects;
+  const arrival = effects.find(effect => effect.kind === 'arrival');
+  const progress = effects.find(effect => effect.kind === 'travel_progress');
+  const response = receipt.visible_counterparty_response;
+  let sentence;
+  if (arrival) {
+    if (receipt.outcome !== 'completed') fail('contradictory arrival outcome');
+    if (typeof arrival.location_label !== 'string' || !arrival.location_label) fail('invalid arrival fact');
+    sentence = `You arrive at ${arrival.location_label} after ${elapsed(duration)}.`;
+  } else if (progress) {
+    if (receipt.outcome === 'refused') fail('contradictory travel outcome');
+    if (!ms(progress.traversed_mm) || !ms(progress.remaining_mm)) fail('invalid travel fact');
+    sentence = `You travel ${progress.traversed_mm} millimeters along the route in ${elapsed(duration)}. ${progress.remaining_mm} millimeters remain.`;
+  } else {
+    const endings = {completed: 'completes', refused: 'ends in a refusal', interrupted: 'is interrupted', failed_actual: 'fails after the attempt'};
+    sentence = `You spend ${elapsed(duration)} on the action; it ${endings[receipt.outcome]}.`;
+  }
+  if (response !== null) {
+    if (!response || !id(response.source_id) || typeof response.text !== 'string' || !response.text) fail('invalid attributed response');
+    sentence += ` You hear the reply: “${response.text}”`;
+  }
+  return sentence;
+}
+
+function checkReceipt(receipt, pending) {
+  if (!keys(receipt, ['receipt_id','command_id','world_id','epoch_id','actor_id','source_choice_id',
+    'source_row_id','start_ms','end_ms','outcome','visible_event_ids','observed_facts','own_effects',
+    'visible_counterparty_response','activity_view','resulting_public_head','content_version']) ||
+      !id(receipt.receipt_id) || !id(receipt.command_id) || !id(receipt.actor_id) ||
+      !id(receipt.world_id) || !id(receipt.epoch_id) || !id(receipt.source_choice_id) ||
+      receipt.command_id !== pending.command_id || receipt.source_choice_id !== pending.choice_id ||
+      receipt.source_row_id !== pending.row_id ||
+      receipt.world_id !== pending.world_id || receipt.epoch_id !== pending.epoch_id ||
+      receipt.actor_id !== pending.actor_id || !ms(receipt.start_ms) || !ms(receipt.end_ms) ||
+      receipt.end_ms < receipt.start_ms || !['completed', 'refused', 'interrupted', 'failed_actual'].includes(receipt.outcome) ||
+      !Array.isArray(receipt.visible_event_ids) || !Array.isArray(receipt.observed_facts) ||
+      !all(receipt.visible_event_ids, id) ||
+      !all(receipt.observed_facts, fact => checkFact(fact, receipt.end_ms)) ||
+      !all(receipt.own_effects, checkEffect) ||
+      !checkActivityView(receipt.activity_view) ||
+      !checkResponse(receipt.visible_counterparty_response) || !id(receipt.content_version) ||
+      !keys(receipt.resulting_public_head, ['actor_visible_revision']) ||
+      !ms(receipt.resulting_public_head.actor_visible_revision) ||
+      receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
+      receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
+  return copy(receipt);
+}
+
+// Shared schema and semantic validation for saved actor receipts at the gateway
+// and presentation boundary. This proves shape, not historical world causality.
+export function validateM1aScopedReceipt(receipt, binding) {
+  const checked = checkReceipt(receipt, binding);
+  renderReceipt(checked);
+  return checked;
+}
+
+// A complete frame is optional for legacy gateways. The M1-A gateway supplies
+// one atomic view and its full committed actor receipt chain (paging remains future work).
+function recoverHistory(receipts, view) {
+  if (!Array.isArray(receipts) ||
+      receipts.length !== view.actor_visible_revision) fail('invalid history length');
+  const history = new Map(), commandIds = new Set();
+  let end = null;
+  for (const [i, raw] of receipts.entries()) {
+    if (!raw || !id(raw.source_row_id) || !id(raw.command_id) ||
+        raw.content_version !== 'm1a-demo-v1' ||
+        raw.source_choice_id !== raw.source_row_id + '-' + i ||
+        raw.resulting_public_head?.actor_visible_revision !== i + 1 ||
+        (end !== null && raw.start_ms !== end) ||
+        !ms(raw.start_ms) || !ms(raw.end_ms) || raw.end_ms <= raw.start_ms ||
+        raw.end_ms > view.now_ms || commandIds.has(raw.command_id))
+      fail('invalid committed history chain');
+    const receipt = validateM1aScopedReceipt(raw, {command_id: raw.command_id,
+      choice_id: raw.source_choice_id, row_id: raw.source_row_id, world_id: view.world_id,
+      epoch_id: view.epoch_id, actor_id: view.actor_id, actor_visible_revision: i,
+      prepared_ms: end ?? raw.start_ms});
+    const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
+    if (history.has(key)) fail('duplicate history receipt');
+    commandIds.add(receipt.command_id);
+    history.set(key, {key, receipt_bytes: JSON.stringify(receipt), text: renderReceipt(receipt),
+      evidence_ids: [...receipt.visible_event_ids], content_version: receipt.content_version});
+    end = receipt.end_ms;
+  }
+  if (end !== null && end !== view.now_ms) fail('history head time mismatch');
+  return history;
+}
+
+export function createNarrativePlayerFlow({gateway, newCommandId, saved = null}) {
+  if (!gateway || typeof gateway.readView !== 'function' || typeof gateway.submit !== 'function' ||
+      typeof gateway.reconcile !== 'function' || typeof newCommandId !== 'function') fail('invalid gateway');
+  let view = null, restoredView = null, selected = null, pending = null;
+  // Preserve scope even when a commit invalidates the old view until refresh.
+  let lastScope = null;
+  const segments = new Map();
+  let refreshGeneration = 0;
+  const samePending = binding => pending !== null && binding !== null &&
+    ['command_id','choice_id','row_id','world_id','epoch_id','actor_id','actor_visible_revision']
+      .every(field => pending[field] === binding[field]);
+  if (saved !== null) {
+    if (!keys(saved, ['view','selected','pending'])) fail('invalid saved presentation state');
+    restoredView = saved.view === null ? null : checkView(saved.view);
+    lastScope = restoredView && {world_id: restoredView.world_id, epoch_id: restoredView.epoch_id,
+      actor_id: restoredView.actor_id};
+    selected = saved.selected ?? null;
+    pending = saved.pending ?? null;
+    const validBinding = (value, isPending) => value === null ||
+      (record(value, ['choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id',
+        'actor_visible_revision', ...(isPending ? ['command_id'] : [])],
+        ['choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id',
+          'actor_visible_revision', ...(isPending ? ['command_id'] : [])]) &&
+        id(value.choice_id) && id(value.row_id) && ms(value.prepared_ms) &&
+        id(value.world_id) && id(value.epoch_id) && id(value.actor_id) &&
+        ms(value.actor_visible_revision) && (!isPending || id(value.command_id)));
+    if (!validBinding(selected, false) || !validBinding(pending, true) ||
+        (pending && !selected) ||
+        (pending && selected && !['choice_id','row_id','world_id','epoch_id','actor_id',
+          'actor_visible_revision','prepared_ms'].every(key => pending[key] === selected[key])))
+      fail('invalid saved selection');
+    if ((selected || pending) && (!restoredView ||
+        [selected, pending].some(item => item && (item.world_id !== restoredView.world_id ||
+          item.epoch_id !== restoredView.epoch_id || item.actor_id !== restoredView.actor_id ||
+          item.actor_visible_revision !== restoredView.actor_visible_revision ||
+          !restoredView.choices.some(choice => choice.choice_id === item.choice_id &&
+            choice.row_id === item.row_id && choice.prepared_ms === item.prepared_ms)))))
+      fail('invalid saved selection scope');
+  }
+  const state = () => copy({view, selected, pending, segments: [...segments.values()]});
+  const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
+  async function refresh() {
+    const request = ++refreshGeneration;
+    const framed = typeof gateway.readFrame === 'function';
+    const response = await (framed ? gateway.readFrame() : gateway.readView());
+    // A delayed read cannot restore a choice set invalidated by a newer read or commit.
+    if (request !== refreshGeneration) return state();
+    if (framed && !keys(response, ['view','receipts'])) fail('invalid history frame');
+    const next = checkView(framed ? response.view : response);
+    const recovered = framed ? recoverHistory(response.receipts, next) : null;
+    const prior = view ?? restoredView ?? lastScope;
+    const changedScope = prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id);
+    if (recovered && !changedScope) {
+      if (prior && ms(prior.actor_visible_revision) && next.actor_visible_revision < prior.actor_visible_revision)
+        fail('history head regressed');
+      for (const [key, old] of segments) {
+        if (recovered.get(key)?.receipt_bytes !== old.receipt_bytes) fail('committed history regressed or diverged');
+      }
+    }
+    if (changedScope) {
+      selected = null; pending = null; segments.clear();
+    }
+    if (recovered) { segments.clear(); for (const [key, segment] of recovered) segments.set(key, segment); }
+    view = next; restoredView = null;
+    lastScope = {world_id: next.world_id, epoch_id: next.epoch_id, actor_id: next.actor_id};
+    if (selected && !view.choices.some(c => c.choice_id === selected.choice_id &&
+        c.actor_visible_revision === selected.actor_visible_revision)) selected = null;
+    return state();
+  }
+  function select(choiceId) {
+    if (!view) fail('view not loaded');
+    if (pending) fail('command pending');
+    const choice = view.choices.find(c => c.choice_id === choiceId);
+    if (!choice || choice.expires_ms < view.now_ms) fail('choice unavailable');
+    selected = {choice_id: choice.choice_id, row_id: choice.row_id, prepared_ms: choice.prepared_ms,
+      world_id: view.world_id, epoch_id: view.epoch_id, actor_id: view.actor_id,
+      actor_visible_revision: view.actor_visible_revision};
+    return state();
+  }
+  function clearSelection() { if (pending) fail('command pending'); selected = null; return state(); }
+  function apply(result, binding) {
+    // An old result must never be interpreted as an acknowledgement of a newer command.
+    if (!samePending(binding)) return {status: 'stale', ...state()};
+    if (!pending || !result || !['committed', 'rejected', 'pending'].includes(result.status)) fail('invalid gateway result');
+    if (result.status !== 'committed' && result.receipt !== undefined) fail('receipt without commit');
+    if (result.status === 'pending') return {status: 'pending', ...state()};
+    if (result.status === 'rejected') {
+      ++refreshGeneration;
+      view = null; pending = null; selected = null;
+      return {status: 'rejected', ...state()};
+    }
+    const receipt = checkReceipt(result.receipt, pending);
+    const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
+    const bytes = JSON.stringify(receipt);
+    const previous = segments.get(key);
+    if (previous && previous.receipt_bytes !== bytes) fail('conflicting receipt replay');
+    const segment = previous ?? {key, receipt_bytes: bytes, text: renderReceipt(receipt),
+      evidence_ids: [...receipt.visible_event_ids], content_version: receipt.content_version};
+    let nextView = view;
+    if (result.view !== undefined) {
+      nextView = checkView(result.view);
+      if (nextView.world_id !== receipt.world_id || nextView.epoch_id !== receipt.epoch_id || nextView.actor_id !== receipt.actor_id) fail('foreign result view');
+      if (nextView.actor_visible_revision !== receipt.resulting_public_head.actor_visible_revision ||
+          nextView.now_ms < receipt.end_ms) fail('invalid result public head');
+    }
+    // Publish presentation changes only after the whole acknowledgement validates.
+    // Invalid acknowledgements retain the command for exact reconciliation.
+    ++refreshGeneration;
+    if (!previous) segments.set(key, segment);
+    // Without a new gateway-issued view, no old prepared choice remains selectable.
+    view = result.view === undefined ? null : nextView;
+    lastScope = {world_id: receipt.world_id, epoch_id: receipt.epoch_id, actor_id: receipt.actor_id};
+    pending = null; selected = null;
+    return {status: 'committed', segment: copy(segments.get(key)), ...state()};
+  }
+  async function continueSelection() {
+    if (!view || !selected || pending) fail('no selectable choice');
+    const command_id = newCommandId();
+    if (!id(command_id)) fail('invalid command identity');
+    pending = {...selected, command_id};
+    const binding = {...pending};
+    let result;
+    try { result = await gateway.submit({choice_id: pending.choice_id, command_id}); }
+    catch { return {status: samePending(binding) ? 'uncertain' : 'stale', ...state()}; }
+    return apply(result, binding);
+  }
+  async function reconcile() {
+    if (!view || !pending) fail('no pending command');
+    const binding = {...pending};
+    let result;
+    try { result = await gateway.reconcile({command_id: binding.command_id}); }
+    catch { return {status: samePending(binding) ? 'uncertain' : 'stale', ...state()}; }
+    return apply(result, binding);
+  }
+  return Object.freeze({refresh, select, clearSelection, continueSelection, reconcile, state, snapshot});
+}
