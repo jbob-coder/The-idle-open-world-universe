@@ -1,0 +1,45 @@
+// Native/terminal host boundary for the review-only B2 engine. No new authority.
+import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+export function createM1aPlayerSession({gateway,newCommandId}){
+  const flow=createNarrativePlayerFlow({gateway,newCommandId});
+  let busy=false,notice=null;
+  function state(){
+    const s=flow.state(),v=s.view;
+    return {busy,pending:!!s.pending,notice,selected:s.selected?.choice_id??null,
+      view:v?{date:v.display_date,location:v.location.label??('In transit — '+v.location.remaining_mm+' mm remaining'),
+        actor:v.actor_id,choices:v.choices.map(c=>({id:c.choice_id,label:c.label})),
+        revision:v.actor_visible_revision}:null,
+      passages:s.segments.map(x=>({key:x.key,text:x.text}))};
+  }
+  async function run(action){
+    if(busy)return state();
+    busy=true;notice=null;
+    try{await action();}catch{notice='Unable to complete the request safely. Recover or refresh before continuing.';}
+    finally{busy=false;}
+    return state();
+  }
+  function select(id){
+    if(!busy&&!flow.state().pending){try{flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
+    return state();
+  }
+  function cancel(){
+    if(!busy&&!flow.state().pending){flow.clearSelection();notice=null;}
+    return state();
+  }
+  async function recover(){
+    if(flow.state().pending){
+      const r=await flow.reconcile();
+      if(r.status!=='committed'&&r.status!=='rejected'){notice='Action unresolved. Recover the same action; do not submit another.';return;}
+    }
+    await flow.refresh();
+  }
+  return Object.freeze({state,select,cancel,refresh:()=>run(recover),
+    continue:()=>run(async()=>{
+      const s=flow.state();
+      if(s.pending){notice='Recover the pending action first.';return;}
+      if(!s.selected||!s.view)return;
+      const r=await flow.continueSelection();
+      if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
+      notice='Action unresolved. Recover the same action; do not submit another.';
+    })});
+}

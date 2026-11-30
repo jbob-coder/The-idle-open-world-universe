@@ -1,0 +1,51 @@
+// Native Node test; real B2 gateway and actor data, no mobile APIs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+function setup(wrap=g=>g){
+  const store=createAtomicMemoryStore(),gateway=createM1aDemoGateway({store,fixture,routeCatalog});
+  let n=0;
+  const make=()=>createM1aPlayerSession({gateway:wrap(gateway),newCommandId:()=> 'UI-'+(++n)});
+  return {store,gateway,make,session:make()};
+}
+test('read, select and cancel are nonmutating; Continue uses actual world',async()=>{
+  const {store,session}=setup(),before=store.read();
+  const initial=await session.refresh();assert.equal(initial.view.location,'Apartment B2');
+  session.select(initial.view.choices[0].id);session.cancel();assert.equal(store.read(),before);
+  session.select(initial.view.choices[0].id);
+  const r=await session.continue();assert.equal(r.view.revision,1);assert.equal(r.passages.length,1);
+  assert.match(r.passages[0].text,/3000 millimeters/);
+  assert.ok(!JSON.stringify(r).includes('earned_minor'));
+});
+test('rapid double Continue does not duplicate effects',async()=>{
+  const {session,store}=setup();const s=await session.refresh();session.select(s.view.choices[0].id);
+  await Promise.all([session.continue(),session.continue()]);
+  assert.equal(JSON.parse(store.read()).revision,1);
+  assert.equal(session.state().passages.length,1);
+});
+test('lost acknowledgement recovers the exact pending receipt before refresh',async()=>{
+  let submits=0;const {session,store}=setup(g=>({...g,submit:async c=>{submits++;await g.submit(c);throw Error('lost ack');}}));
+  const s=await session.refresh();session.select(s.view.choices[0].id);
+  const pending=await session.continue();assert.equal(pending.pending,true);
+  await session.continue();assert.equal(submits,1);
+  const r=await session.refresh();assert.equal(r.pending,false);assert.equal(r.passages.length,1);
+  assert.equal(JSON.parse(store.read()).revision,1);
+});
+test('new presentation session restores committed history without new action',async()=>{
+  const {session,make,store}=setup();let s=await session.refresh();
+  session.select(s.view.choices.find(c=>c.id.startsWith('WAIT')).id);s=await session.continue();
+  const before=store.read(),r=await make().refresh();assert.deepEqual(r.passages,s.passages);
+  assert.equal(store.read(),before);
+});
+test('failed postcommit refresh never re-enables stale choice',async()=>{
+  let reads=0;const {session,store}=setup(g=>({...g,readFrame:async()=>{if(++reads===2)throw Error('read failure');return g.readFrame();}}));
+  const s=await session.refresh();session.select(s.view.choices[0].id);
+  const r=await session.continue();assert.equal(r.view,null);assert.equal(r.passages.length,1);
+  await session.continue();assert.equal(JSON.parse(store.read()).revision,1);
+  const restored=await session.refresh();assert.equal(restored.view.revision,1);
+});
