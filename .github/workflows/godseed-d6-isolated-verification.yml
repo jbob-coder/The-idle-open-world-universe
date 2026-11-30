@@ -1,0 +1,33 @@
+name: Godseed D6 recovery verification
+on:
+  pull_request:
+    branches:
+      - fix/godseed-work-ack-recovery
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  narrative:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'verify/godseed-123-native-recovery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2ad7c7504298269788c84221ac3a7d72dac0d050
+          persist-credentials: false
+      - name: Verify exact reference and run native narrative checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2ad7c7504298269788c84221ac3a7d72dac0d050
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node -e 'const [a,b]=process.versions.node.split(".").map(Number);if(a!==22||b<16)process.exit(1)'
+          node tools/check_authored_news_reference.mjs
+          node tools/check_authored_interaction_reference.mjs
+          node tools/check_appointment_branches_reference.mjs
+          node tools/check_authored_observation_reference.mjs
+          node tools/check_work_choice_preview.mjs
