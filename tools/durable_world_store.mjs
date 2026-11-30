@@ -7,18 +7,21 @@ const APP_ID = 0x474f4453;
 const MAX_CHARS = 16_000_000;
 const hash = bytes => createHash('sha256').update(bytes, 'utf8').digest('hex');
 const require = (ok, message) => { if (!ok) throw new Error(message); };
-const validIdentity = x => x && typeof x.world_id === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(x.world_id) && typeof x.seed === 'string' && x.seed.length > 0 && x.seed.length <= 128;
+const validIdentity = x => x && typeof x.world_id === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(x.world_id) && typeof x.seed === 'string' && x.seed.length > 0 && x.seed.length <= 128 && x.seed.isWellFormed() && !x.seed.includes('\0');
 
 export function openDurableWorldStore(path, { mode = 'open', identity } = {}) {
   require(typeof path === 'string' && path.length > 0 && path !== ':memory:', 'local database path required');
-  require(['create', 'open'].includes(mode) && validIdentity(identity), 'explicit mode and world identity required');
-  const { world_id, seed } = identity;
+  const { world_id, seed } = identity ?? {};
+  require(['create', 'open'].includes(mode) && validIdentity({ world_id, seed }), 'explicit mode and world identity required');
   if (mode === 'create') closeSync(openSync(path, 'wx', 0o600));
   require(lstatSync(path).isFile(), 'existing regular database required');
   const db = new DatabaseSync(path);
   let closed = false;
   const parse = bytes => {
     require(typeof bytes === 'string' && bytes.length > 0 && bytes.length <= MAX_CHARS, 'invalid world bytes');
+    // SQLite TEXT and UTF-8 hashing replace unpaired UTF-16 surrogates.
+    // Reject lossy input before a write can report a successful commit.
+    require(bytes.isWellFormed(), 'invalid Unicode in world bytes');
     const root = JSON.parse(bytes);
     require(root && root.format === 'world-reference-v1' && root.world_id === world_id && root.seed === seed && Number.isSafeInteger(root.revision) && root.revision >= 0, 'world identity or revision mismatch');
     return root;

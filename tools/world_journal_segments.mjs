@@ -14,9 +14,11 @@ const same=(a,b)=>canon(a)===canon(b);
 
 export function openSegmentedWorldStore(path,{mode='open',identity,segmentSize=32}={}){
  ensure(typeof path==='string'&&path.length>0&&path!==':memory:'&&['create','open'].includes(mode),'explicit local storage mode required');
- ensure(exact(identity,['world_id','seed'])&&id(identity.world_id)&&typeof identity.seed==='string'&&identity.seed.length>0&&identity.seed.length<=128,'invalid identity');
- ensure(Number.isInteger(segmentSize)&&segmentSize>=1&&segmentSize<=MAX_COMMANDS,'invalid segment size');
+ ensure(exact(identity,['world_id','seed']),'invalid identity');
  const {world_id,seed}=identity;
+ // SQLite TEXT cannot preserve NUL or unpaired UTF-16 surrogates in a manifest seed.
+ ensure(id(world_id)&&typeof seed==='string'&&seed.length>0&&seed.length<=128&&seed.isWellFormed()&&!seed.includes('\0'),'invalid identity');
+ ensure(Number.isInteger(segmentSize)&&segmentSize>=1&&segmentSize<=MAX_COMMANDS,'invalid segment size');
  if(mode==='create')closeSync(openSync(path,'wx',0o600));
  ensure(lstatSync(path).isFile(),'existing regular database required');
  const db=new DatabaseSync(path);let closed=false;
