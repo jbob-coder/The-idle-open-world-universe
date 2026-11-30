@@ -131,3 +131,52 @@ test('shared SQLite engine retains accepted Unicode guards in B2 and legacy mode
  assert.throws(()=>a.compareAndSwap(before,before+'\ud800'),/Unicode/);
  assert.equal(a.read(),before);
 });
+
+test('separate process restores the exact narrative and does not recommit any action',async t=>{
+ const path=temp(t),a=open(path,'create'),g=make(a);
+ const {createNarrativePlayerFlow}=await import('./narrative_player_flow.mjs');
+ const p=createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'PROCESS-1'});
+ await p.refresh();p.select('TRAVEL-0');await p.continueSelection();
+ const expected=(await p.refresh()).segments,saved=a.read();a.close();
+ const source=`
+ import {openDurableWorldStore} from ${JSON.stringify(new URL('./durable_world_store.mjs',import.meta.url).href)};
+ import {createM1aDemoGateway} from ${JSON.stringify(new URL('./m1a_demo_gateway.mjs',import.meta.url).href)};
+ import {createNarrativePlayerFlow} from ${JSON.stringify(new URL('./narrative_player_flow.mjs',import.meta.url).href)};
+ const store=openDurableWorldStore(process.argv[1],{identity:${JSON.stringify(identity)},recordFormat:${JSON.stringify(format)}});
+ const gateway=createM1aDemoGateway({store,fixture:${JSON.stringify(fixture)},routeCatalog:${JSON.stringify(routeCatalog)}});
+ const player=createNarrativePlayerFlow({gateway,newCommandId:()=>{throw Error('history must not issue commands')}});
+ console.log(JSON.stringify((await player.refresh()).segments));store.close();`;
+ const actual=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',source,path],{encoding:'utf8'}));
+ assert.deepEqual(actual,expected);
+ const b=open(path);t.after(()=>b.close());assert.equal(b.read(),saved);
+});
+
+test('gateway refuses malformed private receipt before returning view, frame or retry',async t=>{
+ const path=temp(t),a=open(path,'create');t.after(()=>a.close());
+ const g=make(a),cmd={choice_id:'TRAVEL-0',command_id:'POISON-1'};
+ await g.submit(cmd);
+ const poisoned=JSON.parse(a.read());
+ poisoned.receipts[0].receipt.own_effects[0].private_canary='never visible';
+ // Synthetic corrupted checkpoint supplied through a read-only fake store.
+ // No real SQLite file or production save is altered.
+ const raw=canonicalWorldJson(poisoned);
+ const invalid={read:()=>raw,compareAndSwap:()=>{throw Error('must not write')}};
+ assert.throws(()=>make(invalid),/invalid scoped receipt/);
+ let switched=false;
+ const live=make({read:()=>switched?raw:a.read(),compareAndSwap:(old,next)=>a.compareAndSwap(old,next)});
+ switched=true;
+ await assert.rejects(()=>live.readFrame(),/invalid scoped receipt/);
+ await assert.rejects(()=>live.readView(),/invalid scoped receipt/);
+ await assert.rejects(()=>live.reconcile({command_id:cmd.command_id}),/invalid scoped receipt/);
+ await assert.rejects(()=>live.submit(cmd),/invalid scoped receipt/);
+});
+
+test('legacy record mode retains the main Unicode fix and leaves previous bytes intact',t=>{
+ const path=temp(t);
+ assert.throws(()=>openDurableWorldStore(path,{mode:'create',identity:{...identity,seed:'bad\ud800'}}),/identity/);
+ const a=openDurableWorldStore(path,{mode:'create',identity});t.after(()=>a.close());
+ const bytes=canonicalWorldJson({format:'world-reference-v1',...identity,revision:0});
+ assert.equal(a.compareAndSwap(null,bytes),true);
+ assert.throws(()=>a.compareAndSwap(bytes,bytes+'\ud800'),/Unicode/);
+ assert.equal(a.read(),bytes);
+});

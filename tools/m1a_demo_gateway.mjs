@@ -8,6 +8,7 @@ import {stageLocalTravelInterval} from './local_travel_interval.mjs';
 import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
+import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(x,message)=>{if(!x)throw Error(message)};
@@ -69,6 +70,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
        r.content_version==='m1a-demo-v1','invalid fixture receipt chain');
+     validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
+       row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
+       actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
      commands.add(item.command_id); end=r.end_ms;
    }
    ok(end===root.world.now_ms,'fixture receipt head time mismatch');
@@ -201,6 +205,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      visible_counterparty_response:null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
      content_version:'m1a-demo-v1'};
+   validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
+     row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
+     actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};

@@ -166,6 +166,14 @@ function checkReceipt(receipt, pending) {
   return copy(receipt);
 }
 
+// Shared schema and semantic validation for saved actor receipts at the gateway
+// and presentation boundary. This proves shape, not historical world causality.
+export function validateM1aScopedReceipt(receipt, binding) {
+  const checked = checkReceipt(receipt, binding);
+  renderReceipt(checked);
+  return checked;
+}
+
 // A complete frame is optional for legacy gateways. The M1-A gateway supplies
 // one atomic view and its full, bounded, committed actor receipt chain.
 function recoverHistory(receipts, view) {
@@ -182,7 +190,7 @@ function recoverHistory(receipts, view) {
         !ms(raw.start_ms) || !ms(raw.end_ms) || raw.end_ms <= raw.start_ms ||
         raw.end_ms > view.now_ms || commandIds.has(raw.command_id))
       fail('invalid committed history chain');
-    const receipt = checkReceipt(raw, {command_id: raw.command_id,
+    const receipt = validateM1aScopedReceipt(raw, {command_id: raw.command_id,
       choice_id: raw.source_choice_id, row_id: raw.source_row_id, world_id: view.world_id,
       epoch_id: view.epoch_id, actor_id: view.actor_id, actor_visible_revision: i,
       prepared_ms: end ?? raw.start_ms});

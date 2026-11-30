@@ -21,7 +21,7 @@ jobs:
           set -euo pipefail
           test "$(git hash-object tools/world_calendar.mjs)" = 0ff8c58a413f2d6dd99de7b41a3efc9fd960e826
           test "$(git hash-object tools/npc_life_m1a.mjs)" = 1b225967bce2df891346216ea2b7a98a76f8a7c7
-          test "$(git hash-object tools/narrative_player_flow.mjs)" = 833deb17c632d367341a916dc762cfad8098ffbb
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 8b45643d622bc89f3f616aa9c3eb9ac610b252b1
           test "$(git hash-object tools/check_npc_life_m1a.mjs)" = 41aa1a1222208f4698e69180749ec232b100d692
           test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 68558c2c0328a23b8375354b11a93f21b3879fd9
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
