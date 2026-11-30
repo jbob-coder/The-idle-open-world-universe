@@ -42,6 +42,38 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
+ const nextLeg=location=>location==='LOC-0001'?['RTE-0001','LOC-0002']:
+   location==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+ // Replay only deterministic fixture player movement, not NPC decisions or
+ // historical access policy. A shaped receipt is not proof of an actual arrival.
+ function auditPlayerReceipt(player,r,revision){
+   const start=r.start_ms,end=r.end_ms,move=r.source_row_id!=='WAIT';
+   ok(end-start===(move?3000:5000),'fixture receipt interval mismatch');
+   let next=player,effects=[],outcome='completed';
+   if(move){
+     let transit=player.transit;
+     if(transit===null){
+       const leg=nextLeg(player.location_id);
+       ok(leg&&r.source_row_id==='TRAVEL','fixture receipt route mismatch');
+       transit={calendar_version:CALENDAR_VERSION,route_id:leg[0],from:player.location_id,
+         to:leg[1],mode:'walk',started_ms:start,last_ms:start,progress_mm:0,carry:0,paused:false};
+     }else ok(r.source_row_id==='RESUME'&&transit.paused,'fixture receipt route mismatch');
+     const moved=stageLocalTravelInterval(graph,transit,{calendar_version:CALENDAR_VERSION,
+       start_ms:start,end_ms:end,rate_mm_per_s:1000,can_traverse:true,resume:transit.paused,
+       interrupt_at_end:true});
+     next={actor_id:playerId,location_id:moved.location_id,transit:moved.transit};
+     if(moved.transit){
+       outcome='interrupted';
+       effects=[{kind:'travel_progress',traversed_mm:moved.advanced_mm,
+         remaining_mm:graph.route(transit.route_id).distance_m*1000-moved.transit.progress_mm}];
+     }else effects=[{kind:'arrival',location_label:graph.location(moved.location_id).name}];
+   }
+   const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
+   ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
+      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,[])&&
+      r.visible_counterparty_response===null,'fixture receipt causal mismatch');
+   return next;
+ }
  const initialRoot={format:'m1a-demo-gateway-v1',world_id:initial.world_id,seed,revision:0,world:initial,receipts:[]};
  if(store.read()===null)ok(store.compareAndSwap(null,canonicalWorldJson(initialRoot)),
    'concurrent fixture initialization');
@@ -57,7 +89,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
-   let end = opening;
+   let end = opening, player = initial.player;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
@@ -73,9 +105,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
+     player=auditPlayerReceipt(player,r,i+1);
      commands.add(item.command_id); end=r.end_ms;
    }
    ok(end===root.world.now_ms,'fixture receipt head time mismatch');
+   ok(equal(player,root.world.player),'fixture receipt player head mismatch');
    return {raw,root};
  }
  const makeChoice=(world,row,label,durationMs)=>({
@@ -93,8 +127,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
           from:t.from,to:t.to,at_ms:world.now_ms})===true)
        choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));
    }else {
-     const next=p.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
-       p.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+     const next=nextLeg(p.location_id);
      if(next&&canTraverse({actor_id:playerId,route_id:next[0],
           from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
        choices.push(makeChoice(world,'TRAVEL',`Walk toward ${graph.location(next[1]).name}`,3000));
@@ -132,8 +165,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(until<=MAX_TICK,'fictional time overflow');
    if(isMove){
      if(s.player.transit===null){
-       const next=s.player.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
-         s.player.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+       const next=nextLeg(s.player.location_id);
        ok(next&&choice.row_id==='TRAVEL','invalid first route');
        route=graph.route(next[0]);
        ok(route&&canTraverse({actor_id:playerId,route_id:route.id,from:s.player.location_id,
@@ -207,6 +239,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
+   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision),result.state.player),
+      'fixture staged player mismatch');
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
