@@ -62,3 +62,12 @@ test('player can switch options without predicted duration or advancing time unt
   assert.equal(r.view.revision,1);assert.equal(after.world.now_ms-prior.world.now_ms,5000);
   assert.equal(r.selected,null);assert.equal(r.passages.length,1);
 });
+
+test('session forwards validated player-owned status and rejects unapproved fields',async()=>{
+ const own={display_name:'Ada',health:{current:0,max:100},credits:{clean_minor:125,dirty_minor:0},alignment:'Undefined',background:'family'};
+ const {session,store}=setup(g=>({...g,readFrame:async()=>{const f=await g.readFrame();return {...f,view:{...f.view,own_status:own}}}}));
+ const before=store.read(),s=await session.refresh();assert.deepEqual(s.view.ownStatus,own);assert.equal(store.read(),before);
+ s.view.ownStatus.health.current=99;assert.equal(session.state().view.ownStatus.health.current,0);
+ const bad=setup(g=>({...g,readFrame:async()=>{const f=await g.readFrame();return {...f,view:{...f.view,own_status:{...own,private_npc_balance:100}}}}}));
+ const r=await bad.session.refresh();assert.equal(r.view,null);assert.ok(r.notice);
+});

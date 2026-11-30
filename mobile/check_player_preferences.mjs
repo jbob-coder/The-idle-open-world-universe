@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,formatMinor,statusFields} from './player_preferences.mjs';
+test('settings restore exact valid values, safely handle missing or corrupt preferences',()=>{
+ const p=changePrefs(DEFAULT_PREFS,{textSize:24,alignment:'left',motion:false});
+ assert.deepEqual(readPrefs(JSON.stringify(p)),p);
+ assert.deepEqual(readPrefs(null),DEFAULT_PREFS);
+ for(const bad of ['{','null','{"version":2}','{"version":1,"textSize":100,"alignment":"justify","motion":true}'])assert.deepEqual(readPrefs(bad),DEFAULT_PREFS);
+ assert.throws(()=>changePrefs(p,{textSize:100}));assert.throws(()=>changePrefs(p,{world:1}));
+ assert.deepEqual(readingStyle(p),{fontSize:24,lineHeight:38,textAlign:'left'});
+ assert.equal(DEFAULT_PREFS.motion,true);
+});
+test('status shows only approved own data, distinguishes zero from unknown',()=>{
+ assert.deepEqual(statusFields({actor:'FIX-P',ownStatus:{}}),{name:'FIX-P',health:null,clean:null,dirty:null,alignment:null,background:null});
+ const s=statusFields({actor:'FIX-P',ownStatus:{display_name:'Ada',health:{current:0,max:100},credits:{clean_minor:125,dirty_minor:0},alignment:'Undefined',background:'family'}});
+ assert.deepEqual(s,{name:'Ada',health:'0/100',clean:'1.25',dirty:'0',alignment:'Undefined',background:'family'});
+ assert.equal(formatMinor(Number.MAX_SAFE_INTEGER),'90071992547409.91');
+ assert.equal(formatMinor(-1),null);
+});

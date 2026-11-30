@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import {Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {statusFields} from './player_preferences.mjs';
 import {alignments,backgrounds,disciplines,stages,validStage,changeAllocation,spent,BUDGET,draftSummary} from './character_draft.mjs';
 const C={ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 function Action({label,onPress,disabled=false,selected=false}){return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} onPress={onPress} disabled={disabled} style={[s.action,selected&&s.selected,disabled&&s.disabled]}><Text style={[s.actionText,selected&&{color:C.amber}]}>{label}</Text></Pressable>}
@@ -33,9 +34,11 @@ export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,bus
 const categories=[['Physical',['Strength','Agility','Endurance','Movement speed','Durability','Dexterity','Flexibility','Coordination','Balance','Recovery']],['Mental',['Intelligence','Perception','Willpower','Awareness','Composure','Memory','Concentration','Reasoning','Creativity','Adaptability']],['Social',['Charisma','Persuasion','Empathy','Leadership','Deception','Intimidation','Negotiation','Social awareness']],['Combat',['Attack power','Defense','Reaction speed','Accuracy','Evasion','Combat proficiency','Combat awareness','Weapon handling','Precision','Tactical reasoning']],['Superhuman attributes',['Power output','Control','Resistance','Efficiency','Capacity','Precision','Potential']]];
 export function CharacterStatus({view,onClose}){
  const [expanded,setExpanded]=useState({});
- const section=(title,fields)=><View key={title} style={s.section}><Action label={title+(expanded[title]?' −':' +')} onPress={()=>setExpanded(old=>({...old,[title]:!old[title]}))}/>{expanded[title]&&fields.map(label=><Row key={label} label={label}/>)}</View>;
+ const status=statusFields(view);
+ const values={'Name':view?.ownStatus?.display_name,'Health':status.health,'Alignment':status.alignment,'Background':status.background,'Clean credits':status.clean,'Dirty credits':status.dirty};
+ const section=(title,fields)=><View key={title} style={s.section}><Action label={title+(expanded[title]?' −':' +')} onPress={()=>setExpanded(old=>({...old,[title]:!old[title]}))}/>{expanded[title]&&fields.map(label=><Row key={label} label={label} value={values[label]}/>)}</View>;
  return <View style={{flex:1}}><ScrollView contentContainerStyle={s.status}><Label>CHARACTER STATUS</Label><Row label="Actor" value={view?.actor}/><Row label="Location" value={view?.location}/><Row label="Time" value={view?.date}/><Text style={s.note}>— = not supplied by this fixture. No estimated stats.</Text>
- {section('Identity and health',['Name','Level','Species','Health','Alias','Title','Class','Affiliation','Alignment','Condition'])}
+ {section('Identity and health',['Name','Level','Species','Health','Alias','Title','Class','Affiliation','Alignment','Background','Condition'])}
  {categories.map(([title,fields])=>section(title,fields))}
  {section('Superhuman profile',['Ability','Classification','Power rank','Mastery'])}
  {section('Public standing',['Hero rank','Threat classification','Public reputation','Criminal status','Fame','Infamy'])}

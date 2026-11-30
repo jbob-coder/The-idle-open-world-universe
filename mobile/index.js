@@ -3,6 +3,8 @@ import {registerRootComponent} from 'expo';
 import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {randomUUID} from 'expo-crypto';
+import Storage from 'expo-sqlite/kv-store';
+import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {openNativePreview,previewExists} from './native_preview_store';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
@@ -15,7 +17,7 @@ import routeCatalog from '../data/world/local_route_design.json';
 const C={bg:'#100e15',title:'#100b18',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 const words=["存在","ORIGIN","世界","011010","Χρόνος","生命","ÉVOLUTION","源","واقع","VOID","未来","存在する","意识","DESTINO","01","神","無限","MEMORY"];
 const colors=["#6552b6","#d19a48","#8f879f","#51576f","#b78ee8"];
-function Fragments({menu=false}){
+function Fragments({menu=false,motion=true}){
   const [bounds,setBounds]=useState({width:0,height:0});
   // Start static until accessibility preference is known.
   const [reduced,setReduced]=useState(true),[active,setActive]=useState(AppState.currentState==='active');
@@ -30,7 +32,7 @@ function Fragments({menu=false}){
     return ()=>{mounted=false;motion.remove();app.remove();};
   },[]);
   useEffect(()=>{
-    if(reduced||!active||!bounds.width||!bounds.height)return;
+    if(!motion||reduced||!active||!bounds.width||!bounds.height)return;
     const loops=phases.current.map((phase,i)=>{
       phase.setValue(0);
       const m=motionSpec(i,bounds.width,bounds.height);
@@ -41,8 +43,8 @@ function Fragments({menu=false}){
       loop.start();return loop;
     });
     return ()=>loops.forEach(loop=>loop.stop());
-  },[reduced,active,bounds.width,bounds.height]);
-  const animated=!reduced&&active&&bounds.width>0&&bounds.height>0;
+  },[motion,reduced,active,bounds.width,bounds.height]);
+  const animated=motion&&!reduced&&active&&bounds.width>0&&bounds.height>0;
   const fragments=Array.from({length:FRAGMENT_COUNT},(_,i)=>({...fragmentSpec(i,bounds.width,bounds.height,menu),i}));
   return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill,{overflow:'hidden'}]} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old.width===width&&old.height===height?old:{width,height});}}>
     {bounds.width>0&&Array.from({length:GROUP_COUNT},(_,g)=>{
@@ -70,6 +72,10 @@ function App(){
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
  const [hasSave,setHasSave]=useState(null);
+ const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
+ useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
+ function updatePrefs(patch){try{const next=changePrefs(prefs,patch);Storage.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to save preferences. Previous settings retained.');}}
+ const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
  useEffect(()=>{try{setHasSave(previewExists());}catch{setError('Unable to inspect local preview storage.');}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  async function act(method){
@@ -99,7 +105,7 @@ function App(){
  const isGame=screen==='game';
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
-  {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'}/>}
+  {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'} motion={prefs.motion}/>}
   {screen==='title'&&<View style={styles.titleScreen}><Brand/><View style={styles.enterWrap}><Control label="ENTER" primary onPress={()=>setScreen('menu')}/></View></View>}
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
@@ -108,18 +114,19 @@ function App(){
      <MenuOption label="CONTINUE" kind="continue" disabled={busy||hasSave!==true} onPress={()=>openPreview('open')}/>
      <View style={styles.menuRule}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy||hasSave===null} onPress={()=>setScreen('saves')}/>
-     <MenuOption label="SETTINGS" disabled/>
+     <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>
     </View>
     <Text style={styles.note}>Developer preview · single local test world</Text>
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
+  {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?'Apartment B2 · saved test world':'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={()=>openPreview('create')} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={styles.header}>
       <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
-      <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{model?.view?.actor??'—'}</Text><Text style={styles.small}>HP — · Credits —</Text></View>
+      <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{status.name??'—'}</Text><Text style={styles.small}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
       <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.small}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
     <View style={styles.toolbar}>
@@ -129,8 +136,8 @@ function App(){
     </View>
     {statusOpen&&<CharacterStatus view={model?.view} onClose={()=>setStatusOpen(false)}/>}
     <View style={{flex:1,display:statusOpen?'none':'flex'}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
-      renderItem={({item})=><Text style={styles.paragraph}>{item.text}</Text>}
-      ListHeaderComponent={<Text style={styles.paragraph}>Review-only local world. Choose an available action to advance fictional time.</Text>}
+      renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
+      ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>Review-only local world. Choose an available action to advance fictional time.</Text>}
       onContentSizeChange={()=>{if(!statusOpen&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
       ListFooterComponent={<View>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
