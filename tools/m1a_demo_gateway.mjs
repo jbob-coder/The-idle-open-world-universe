@@ -52,7 +52,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
       root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
       int(root.revision)&&root.revision===root.world?.revision&&Array.isArray(root.receipts)&&root.receipts.length===root.revision&&
-      root.receipts.length<=128&&root.world?.version==='m1a-boundary-review-v1'&&
+      root.world?.version==='m1a-boundary-review-v1'&&
       root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
@@ -192,7 +192,6 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      ok(replay.choice_id===command.choice_id,'divergent command identity');
      return {status:'committed',receipt:copy(replay.receipt)};
    }
-   if(root.receipts.length>=128)return {status:'rejected'};
    const choice=available(root.world).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
    const result=stage(root.world,choice);

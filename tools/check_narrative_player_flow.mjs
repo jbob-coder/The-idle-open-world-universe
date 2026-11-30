@@ -440,3 +440,27 @@ test('scope change clears the original pending snapshot and blocks abandoned com
   await assert.rejects(() => p.reconcile(), /no pending command/);
   assert.equal(f.writes, 1);
 });
+
+test('receipt-backed refresh recovers one segment and preserves the unresolved acknowledgement across reopen', async () => {
+  const choice = {...view().choices[0], choice_id:'TRAVEL-0', row_id:'TRAVEL',
+    actor_visible_revision:0};
+  let frame = {view:view({actor_visible_revision:0, choices:[choice]}), receipts:[]};
+  const committed = receipt({source_choice_id:'TRAVEL-0', source_row_id:'TRAVEL',
+    content_version:'m1a-demo-v1', resulting_public_head:{actor_visible_revision:1}});
+  let writes = 0;
+  const gateway = {readView:async()=>clone(frame.view), readFrame:async()=>clone(frame),
+    submit:async()=>{writes++; frame={view:view({actor_visible_revision:1,now_ms:2500,choices:[]}),
+      receipts:[committed]}; throw Error('ack lost');},
+    reconcile:async()=>({status:'committed',receipt:clone(committed)})};
+  const make = saved => createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1',saved});
+  const first=make(); await first.refresh(); first.select('TRAVEL-0');
+  assert.equal((await first.continueSelection()).status,'uncertain');
+  await first.refresh();
+  assert.equal(first.state().segments.length,1);
+  const reopened=make(first.snapshot()); await reopened.refresh();
+  assert.equal(reopened.state().segments.length,1);
+  assert.equal((await reopened.reconcile()).status,'committed');
+  assert.equal(reopened.state().segments.length,1);
+  assert.equal(reopened.state().pending,null);
+  assert.equal(writes,1);
+});
