@@ -170,6 +170,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   if (!gateway || typeof gateway.readView !== 'function' || typeof gateway.submit !== 'function' ||
       typeof gateway.reconcile !== 'function' || typeof newCommandId !== 'function') fail('invalid gateway');
   let view = null, restoredView = null, selected = null, pending = null;
+  // Preserve scope even when a commit invalidates the old view until refresh.
+  let lastScope = null;
   const segments = new Map();
   let refreshGeneration = 0;
   const samePending = binding => pending !== null && binding !== null &&
@@ -178,6 +180,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   if (saved !== null) {
     if (!keys(saved, ['view','selected','pending'])) fail('invalid saved presentation state');
     restoredView = saved.view === null ? null : checkView(saved.view);
+    lastScope = restoredView && {world_id: restoredView.world_id, epoch_id: restoredView.epoch_id,
+      actor_id: restoredView.actor_id};
     selected = saved.selected ?? null;
     pending = saved.pending ?? null;
     const validBinding = (value, isPending) => value === null ||
@@ -209,11 +213,12 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     // A delayed read cannot restore a choice set invalidated by a newer read or commit.
     if (request !== refreshGeneration) return state();
     const next = checkView(response);
-    const prior = view ?? restoredView;
+    const prior = view ?? restoredView ?? lastScope;
     if (prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id)) {
       selected = null; pending = null; segments.clear();
     }
     view = next; restoredView = null;
+    lastScope = {world_id: next.world_id, epoch_id: next.epoch_id, actor_id: next.actor_id};
     if (selected && !view.choices.some(c => c.choice_id === selected.choice_id &&
         c.actor_visible_revision === selected.actor_visible_revision)) selected = null;
     return state();
@@ -260,6 +265,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (!previous) segments.set(key, segment);
     // Without a new gateway-issued view, no old prepared choice remains selectable.
     view = result.view === undefined ? null : nextView;
+    lastScope = {world_id: receipt.world_id, epoch_id: receipt.epoch_id, actor_id: receipt.actor_id};
     pending = null; selected = null;
     return {status: 'committed', segment: copy(segments.get(key)), ...state()};
   }
