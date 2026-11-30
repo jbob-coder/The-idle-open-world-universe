@@ -1,5 +1,7 @@
 # Godseed native preview — development only
 
+**Undecided UI proposal:** [GS-UI-002 — generated image assets](tasks/UI_IMAGE_ASSETS_PROPOSAL.md). Pending owner design decision; not authorized for implementation or a change to text-only gameplay.
+
 **Pending owner-design handoffs:** [GS-STORY-001 — opening and story progression](tasks/STORY_PROGRESSION.md); [GS-ALIGN-001 — alignment and NPC perception](tasks/ALIGNMENT_PERCEPTION.md). Separate implementation sessions only.
 
 **Pending delegated task:** [GS-NARR-001 — narration implementation](tasks/NARRATION_IMPLEMENTATION.md). Documentation only; a separate agent/session must implement and verify it.
