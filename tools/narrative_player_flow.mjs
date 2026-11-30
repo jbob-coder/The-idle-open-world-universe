@@ -45,6 +45,7 @@ function renderReceipt(receipt) {
   const response = receipt.visible_counterparty_response;
   let sentence;
   if (arrival) {
+    if (receipt.outcome !== 'completed') fail('contradictory arrival outcome');
     if (typeof arrival.location_label !== 'string' || !arrival.location_label) fail('invalid arrival fact');
     sentence = `You arrive at ${arrival.location_label} after ${elapsed(duration)}.`;
   } else if (progress) {
@@ -68,11 +69,16 @@ function checkReceipt(receipt, pending) {
       !id(receipt.receipt_id) || !id(receipt.command_id) || !id(receipt.actor_id) ||
       !id(receipt.world_id) || !id(receipt.epoch_id) || !id(receipt.source_choice_id) ||
       receipt.command_id !== pending.command_id || receipt.source_choice_id !== pending.choice_id ||
+      receipt.source_row_id !== pending.row_id ||
       receipt.world_id !== pending.world_id || receipt.epoch_id !== pending.epoch_id ||
       receipt.actor_id !== pending.actor_id || !ms(receipt.start_ms) || !ms(receipt.end_ms) ||
       receipt.end_ms < receipt.start_ms || !['completed', 'refused', 'interrupted', 'failed_actual'].includes(receipt.outcome) ||
       !Array.isArray(receipt.visible_event_ids) || !Array.isArray(receipt.observed_facts) ||
-      !Array.isArray(receipt.own_effects) || !id(receipt.content_version)) fail('invalid scoped receipt');
+      !Array.isArray(receipt.own_effects) || !id(receipt.content_version) ||
+      !keys(receipt.resulting_public_head, ['actor_visible_revision']) ||
+      !ms(receipt.resulting_public_head.actor_visible_revision) ||
+      receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
+      receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   return copy(receipt);
 }
 
@@ -81,6 +87,10 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       typeof gateway.reconcile !== 'function' || typeof newCommandId !== 'function') fail('invalid gateway');
   let view = null, restoredView = null, selected = null, pending = null;
   const segments = new Map();
+  let refreshGeneration = 0;
+  const samePending = binding => pending !== null && binding !== null &&
+    ['command_id','choice_id','row_id','world_id','epoch_id','actor_id','actor_visible_revision']
+      .every(field => pending[field] === binding[field]);
   if (saved !== null) {
     if (!keys(saved, ['view','selected','pending'])) fail('invalid saved presentation state');
     restoredView = saved.view === null ? null : checkView(saved.view);
@@ -93,7 +103,10 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   const state = () => copy({view, selected, pending, segments: [...segments.values()]});
   const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
   async function refresh() {
+    const request = ++refreshGeneration;
     const next = checkView(await gateway.readView());
+    // An older read must not restore an abandoned epoch or earlier choice set.
+    if (request !== refreshGeneration) return state();
     const prior = view ?? restoredView;
     if (prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id)) {
       selected = null; pending = null; segments.clear();
@@ -108,12 +121,15 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (pending) fail('command pending');
     const choice = view.choices.find(c => c.choice_id === choiceId);
     if (!choice || choice.expires_ms < view.now_ms) fail('choice unavailable');
-    selected = {choice_id: choice.choice_id, world_id: view.world_id, epoch_id: view.epoch_id,
-      actor_id: view.actor_id, actor_visible_revision: view.actor_visible_revision};
+    selected = {choice_id: choice.choice_id, row_id: choice.row_id, prepared_ms: choice.prepared_ms,
+      world_id: view.world_id, epoch_id: view.epoch_id, actor_id: view.actor_id,
+      actor_visible_revision: view.actor_visible_revision};
     return state();
   }
   function clearSelection() { if (pending) fail('command pending'); selected = null; return state(); }
-  function apply(result) {
+  function apply(result, binding) {
+    // An old result must never be interpreted as an acknowledgement of a newer command.
+    if (!samePending(binding)) return {status: 'stale', ...state()};
     if (!pending || !result || !['committed', 'rejected', 'pending'].includes(result.status)) fail('invalid gateway result');
     if (result.status !== 'committed' && result.receipt !== undefined) fail('receipt without commit');
     if (result.status === 'pending') return {status: 'pending', ...state()};
@@ -132,11 +148,14 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (result.view !== undefined) {
       nextView = checkView(result.view);
       if (nextView.world_id !== receipt.world_id || nextView.epoch_id !== receipt.epoch_id || nextView.actor_id !== receipt.actor_id) fail('foreign result view');
+      if (nextView.actor_visible_revision !== receipt.resulting_public_head.actor_visible_revision ||
+          nextView.now_ms < receipt.end_ms) fail('invalid result public head');
     }
     // Publish presentation changes only after the whole acknowledgement validates.
     // Invalid acknowledgements retain the command for exact reconciliation.
     if (!previous) segments.set(key, segment);
-    view = nextView;
+    // Without a new gateway-issued view, no old prepared choice remains selectable.
+    view = result.view === undefined ? null : nextView;
     pending = null; selected = null;
     return {status: 'committed', segment: copy(segments.get(key)), ...state()};
   }
@@ -145,17 +164,19 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     const command_id = newCommandId();
     if (!id(command_id)) fail('invalid command identity');
     pending = {...selected, command_id};
+    const binding = {...pending};
     let result;
     try { result = await gateway.submit({choice_id: pending.choice_id, command_id}); }
-    catch { return {status: 'uncertain', ...state()}; }
-    return apply(result);
+    catch { return {status: samePending(binding) ? 'uncertain' : 'stale', ...state()}; }
+    return apply(result, binding);
   }
   async function reconcile() {
     if (!view || !pending) fail('no pending command');
+    const binding = {...pending};
     let result;
-    try { result = await gateway.reconcile({command_id: pending.command_id}); }
-    catch { return {status: 'uncertain', ...state()}; }
-    return apply(result);
+    try { result = await gateway.reconcile({command_id: binding.command_id}); }
+    catch { return {status: samePending(binding) ? 'uncertain' : 'stale', ...state()}; }
+    return apply(result, binding);
   }
   return Object.freeze({refresh, select, clearSelection, continueSelection, reconcile, state, snapshot});
 }
