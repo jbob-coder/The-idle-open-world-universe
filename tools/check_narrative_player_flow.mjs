@@ -148,3 +148,262 @@ for (const [description, resultView, message] of [
     assert.equal(f.writes, 1);
   });
 }
+
+test('overlapping reads cannot restore an older epoch after a newer view arrives', async () => {
+  const reads = [];
+  const gateway = {
+    readView: () => new Promise(resolve => reads.push(resolve)),
+    submit: async () => ({status: 'rejected'}),
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD1'});
+  const first = p.refresh(), second = p.refresh();
+  reads[1](view({epoch_id: 'E2', choices: []}));
+  await second;
+  reads[0](view());
+  await first;
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('late old-epoch acknowledgement cannot publish after another epoch refresh', async () => {
+  let resolveOld, send = 0, current = view(), ids = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async ({command_id}) => {
+      if (++send === 1) return new Promise(resolve => { resolveOld = resolve; });
+      return {status: 'rejected'};
+    },
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++ids)});
+  await p.refresh(); p.select('C1');
+  const old = p.continueSelection();
+  current = view({epoch_id: 'E2', choices: []});
+  await p.refresh();
+  resolveOld({status: 'committed', receipt: receipt()});
+  assert.equal((await old).status, 'stale');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().pending, null);
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('late reconciliation cannot clear a newer epoch or pending command', async () => {
+  let settleOld, current = view(), ids = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async () => { throw Error('ack lost'); },
+    reconcile: async () => new Promise(resolve => { settleOld = resolve; }),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++ids)});
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'uncertain');
+  const old = p.reconcile();
+  current = view({epoch_id: 'E2', choices: []});
+  await p.refresh();
+  settleOld({status: 'rejected'});
+  assert.equal((await old).status, 'stale');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().pending, null);
+});
+
+test('committed receipt without a refreshed gateway view cannot reuse stale choices', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  const commit = await p.continueSelection();
+  assert.equal(commit.status, 'committed');
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+  assert.equal(p.state().segments.length, 1);
+  f.setView(view({actor_visible_revision: 2, now_ms: 2500,
+    choices: [{...view().choices[0], choice_id: 'C2', actor_visible_revision: 2,
+      prepared_ms: 2500, expires_ms: 5000}]}));
+  await p.refresh();
+  p.select('C2');
+  assert.equal(p.state().selected.choice_id, 'C2');
+});
+
+test('row, public-head and outcome contradictions fail closed before narrative append', async () => {
+  for (const [badReceipt, error] of [
+    [receipt({source_row_id: 'another-row'}), /invalid scoped receipt/],
+    [receipt({resulting_public_head: {actor_visible_revision: 2, private_revision: 99}}), /invalid scoped receipt/],
+    [receipt({outcome: 'refused', own_effects: [{kind: 'arrival', location_label: 'Lobby'}]}),
+      /contradictory arrival outcome/],
+  ]) {
+    const f = fixture({submit: async () => ({status: 'committed', receipt: badReceipt})});
+    const p = f.make();
+    await p.refresh(); p.select('C1');
+    await assert.rejects(() => p.continueSelection(), error);
+    assert.equal(p.state().segments.length, 0);
+    assert.equal(p.state().pending.command_id, 'CMD1');
+  }
+});
+
+test('in-flight old view is ignored after an acknowledged commit', async () => {
+  let delayed, reads = 0;
+  const gateway = {
+    readView: async () => (++reads === 1 ? view() : new Promise(resolve => { delayed = resolve; })),
+    submit: async command => ({status: 'committed', receipt: receipt({command_id: command.command_id})}),
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD1'});
+  await p.refresh(); p.select('C1');
+  const oldRefresh = p.refresh();
+  await Promise.resolve();
+  assert.equal((await p.continueSelection()).status, 'committed');
+  delayed(view()); // Outdated C1 from before the commit.
+  await oldRefresh;
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+});
+
+test('a rejected command requires a fresh authorized choice set', async () => {
+  const f = fixture({submit: async () => ({status: 'rejected'})}), p = f.make();
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'rejected');
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+  await p.refresh(); p.select('C1');
+  assert.equal(p.state().selected.choice_id, 'C1');
+});
+
+test('late E1 acknowledgement cannot overwrite a newer E2 pending command', async () => {
+  let resolveOld, count = 0, current = view(), idCount = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async () => {
+      if (++count === 1) return new Promise(resolve => {resolveOld = resolve;});
+      throw Error('ack lost');
+    },
+    reconcile: async () => ({status: 'pending'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++idCount)});
+  await p.refresh(); p.select('C1');
+  const original = p.continueSelection();
+  current = view({epoch_id: 'E2', choices: [{
+    ...view().choices[0], choice_id: 'C2', epoch_id: 'E2',
+  }]});
+  await p.refresh();
+  p.select('C2');
+  assert.equal((await p.continueSelection()).status, 'uncertain');
+  assert.equal(p.state().pending.command_id, 'CMD2');
+  resolveOld({status: 'committed', receipt: receipt()});
+  assert.equal((await original).status, 'stale');
+  assert.equal(p.state().pending.command_id, 'CMD2');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('strict nested view allowlist rejects private canaries in status, facts and choices', async () => {
+  const variants = [
+    {own_status: {private_canary: 981}},
+    {own_status: {health: {current: 9, max: 10, npc_private_injury: 'secret'}}},
+    {location: {anchor_id: 'LOC-0001', private_route_closure: true}},
+    {visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 900, private_motive: 'hidden'}]},
+    {visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 1500, text: 'future'}]},
+    {known_capabilities: [{core_id: 'CORE1', technique_id: 'TECH1', learned_level: 1, hidden_condition: 'secret'}]},
+    {active_activity: {kind: 'travel', route_id: 'R1', traversed_mm: 100, remaining_mm: 900, private_schedule: 9}},
+    {choices: [{...view().choices[0], preview: {kind: 'exact',
+      authorized_deltas: [{field: 'health', delta: 1, private_reason: 'secret'}]}}]},
+    {choices: [{...view().choices[0], warnings: [{text: 'unsafe', private_reason: 'secret'}]}]},
+    {choices: [{...view().choices[0], preview: {kind: 'conditional', authorized_deltas: [{field: 'health', delta: 1}]}}]},
+  ];
+  for (const bad of variants) {
+    const f = fixture(), p = f.make();
+    f.setView(view(bad));
+    await assert.rejects(() => p.refresh(), /invalid actor view|invalid prepared choice/);
+    assert.equal(p.state().view, null);
+  }
+});
+
+test('M1-A safe typed subset preserves verified public own data and witnessed facts', async () => {
+  const safe = view({
+    own_status: {display_name: 'Visitor', health: {current: 8, max: 10},
+      credits: {clean_minor: 120, dirty_minor: 0}, alignment: 'Undefined', background: 'civilian'},
+    location: {anchor_id: 'LOC-0001', label: 'Lobby'},
+    visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 900,
+      text: 'You observed the gate open.', certainty: 'observed'}],
+    known_capabilities: [{core_id: 'CORE1', technique_id: 'TECH1', learned_level: 1}],
+    active_activity: {kind: 'travel', route_id: 'R1', traversed_mm: 100, remaining_mm: 900},
+    choices: [{...view().choices[0], preview: {kind: 'exact',
+      authorized_deltas: [{field: 'clean_credits_minor', delta: -10}]}, warnings: ['Actual fees may change.']}],
+  });
+  const f = fixture(), p = f.make();
+  f.setView(safe);
+  assert.deepEqual((await p.refresh()).view, safe);
+  assert.equal(f.writes, 0);
+});
+
+test('receipt nested private canaries fail closed and preserve the pending command', async () => {
+  const variants = [
+    {observed_facts: [{fact_id: 'F2', source_id: 'EV2', as_of_ms: 1900, private_motive: 'secret'}]},
+    {observed_facts: [{fact_id: 'F2', source_id: 'EV2', as_of_ms: 3100, text: 'future'}]},
+    {own_effects: [{kind: 'travel_progress', traversed_mm: 1000, remaining_mm: 8000,
+      private_balance: 123456}]},
+    {visible_counterparty_response: {source_id: 'EV2', text: 'No vacancy.', hidden_reason: 'secret'}},
+    {activity_view: {remaining_mm: 8000, internal_checkpoint: 'private'}},
+    {visible_event_ids: ['EV1', {id: 'EV2', hidden: true}]},
+    {own_effects: [{kind: 'unreviewed_private_award', amount_minor: 900}]},
+  ];
+  for (const patch of variants) {
+    const f = fixture({submit: async () => ({status: 'committed', receipt: receipt(patch)})});
+    const p = f.make();
+    await p.refresh(); p.select('C1');
+    await assert.rejects(() => p.continueSelection(), /invalid scoped receipt/);
+    assert.equal(p.state().segments.length, 0);
+    assert.equal(p.state().pending.command_id, 'CMD1');
+  }
+});
+
+test('malformed nested result view cannot publish partial committed prose', async () => {
+  const f = fixture({submit: async () => ({
+    status: 'committed', receipt: receipt(),
+    view: view({own_status: {private_canary: 981}}),
+  })});
+  const p = f.make();
+  await p.refresh(); p.select('C1');
+  await assert.rejects(() => p.continueSelection(), /invalid actor view/);
+  assert.deepEqual(p.state().segments, []);
+  assert.equal(p.state().pending.command_id, 'CMD1');
+  assert.equal((await p.reconcile()).status, 'committed');
+  assert.equal(p.state().segments.length, 1);
+});
+
+test('saved presentation cannot import private nested command state', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  const saved = p.snapshot();
+  const bad = clone(saved);
+  bad.selected.private_motive = 'hidden';
+  assert.throws(() => f.make(bad), /invalid saved selection/);
+  const poisoned = clone(saved);
+  poisoned.view.own_status.private_canary = 17;
+  assert.throws(() => f.make(poisoned), /invalid actor view/);
+});
+
+test('conflicting refused travel progress fails before the action is narrated', async () => {
+  const f = fixture({submit: async () => ({status: 'committed', receipt:
+    receipt({outcome: 'refused', own_effects: [{kind: 'travel_progress', traversed_mm: 50, remaining_mm: 500}]})})});
+  const p = f.make();
+  await p.refresh(); p.select('C1');
+  await assert.rejects(() => p.continueSelection(), /contradictory travel outcome/);
+  assert.deepEqual(p.state().segments, []);
+});
+
+test('an E2 rewind after a committed E1 receipt clears abandoned segments even with null view', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'committed');
+  assert.equal(p.state().view, null);
+  assert.equal(p.state().segments.length, 1);
+  // A technical same-epoch refresh keeps the actual accepted receipt.
+  f.setView(view({actor_visible_revision: 2, now_ms: 2500, choices: []}));
+  await p.refresh();
+  assert.equal(p.state().segments.length, 1);
+  // A deliberate world rewind changes epoch. The abandoned future must disappear.
+  f.setView(view({epoch_id: 'E2', choices: []}));
+  await p.refresh();
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.equal(p.state().segments.length, 0);
+  assert.equal(p.state().pending, null);
+});
