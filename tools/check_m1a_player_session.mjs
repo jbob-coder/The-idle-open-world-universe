@@ -49,3 +49,16 @@ test('failed postcommit refresh never re-enables stale choice',async()=>{
   await session.continue();assert.equal(JSON.parse(store.read()).revision,1);
   const restored=await session.refresh();assert.equal(restored.view.revision,1);
 });
+
+test('player can switch options without predicted duration or advancing time until Continue',async()=>{
+  const {session,store}=setup(),before=store.read();
+  const s=await session.refresh(),wait=s.view.choices.find(c=>c.id.startsWith('WAIT'));
+  const travel=s.view.choices.find(c=>c.id.startsWith('TRAVEL'));
+  assert.equal(wait.label,'Wait here');
+  assert.ok(!s.view.choices.some(c=>/seconds|minutes|hours/i.test(c.label)));
+  session.select(travel.id);const selected=session.select(wait.id);
+  assert.equal(selected.selected,wait.id);assert.equal(store.read(),before);
+  const r=await session.continue();const prior=JSON.parse(before),after=JSON.parse(store.read());
+  assert.equal(r.view.revision,1);assert.equal(after.world.now_ms-prior.world.now_ms,5000);
+  assert.equal(r.selected,null);assert.equal(r.passages.length,1);
+});

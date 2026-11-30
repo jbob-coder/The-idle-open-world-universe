@@ -7,7 +7,7 @@ export function createM1aPlayerSession({gateway,newCommandId}){
     const s=flow.state(),v=s.view;
     return {busy,pending:!!s.pending,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??('In transit — '+v.location.remaining_mm+' mm remaining'),
-        actor:v.actor_id,choices:v.choices.map(c=>({id:c.choice_id,label:c.label})),
+        actor:v.actor_id,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label})),
         revision:v.actor_visible_revision}:null,
       passages:s.segments.map(x=>({key:x.key,text:x.text}))};
   }

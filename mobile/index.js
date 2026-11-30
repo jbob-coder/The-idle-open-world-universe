@@ -98,7 +98,6 @@ function App(){
       onContentSizeChange={()=>{if(model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
       ListFooterComponent={<View>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
-        {!!model?.selected&&!model?.pending&&<Control label="Clear selection" compact disabled={busy} onPress={()=>setModel(sessionRef.current.cancel())}/>}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
