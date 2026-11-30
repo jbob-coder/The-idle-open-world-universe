@@ -238,3 +238,58 @@ test('row, public-head and outcome contradictions fail closed before narrative a
     assert.equal(p.state().pending.command_id, 'CMD1');
   }
 });
+
+test('in-flight old view is ignored after an acknowledged commit', async () => {
+  let delayed, reads = 0;
+  const gateway = {
+    readView: async () => (++reads === 1 ? view() : new Promise(resolve => { delayed = resolve; })),
+    submit: async command => ({status: 'committed', receipt: receipt({command_id: command.command_id})}),
+    reconcile: async () => ({status: 'rejected'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD1'});
+  await p.refresh(); p.select('C1');
+  const oldRefresh = p.refresh();
+  await Promise.resolve();
+  assert.equal((await p.continueSelection()).status, 'committed');
+  delayed(view()); // Outdated C1 from before the commit.
+  await oldRefresh;
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+});
+
+test('a rejected command requires a fresh authorized choice set', async () => {
+  const f = fixture({submit: async () => ({status: 'rejected'})}), p = f.make();
+  await p.refresh(); p.select('C1');
+  assert.equal((await p.continueSelection()).status, 'rejected');
+  assert.equal(p.state().view, null);
+  assert.throws(() => p.select('C1'), /view not loaded/);
+  await p.refresh(); p.select('C1');
+  assert.equal(p.state().selected.choice_id, 'C1');
+});
+
+test('late E1 acknowledgement cannot overwrite a newer E2 pending command', async () => {
+  let resolveOld, count = 0, current = view(), idCount = 0;
+  const gateway = {
+    readView: async () => clone(current),
+    submit: async () => {
+      if (++count === 1) return new Promise(resolve => {resolveOld = resolve;});
+      throw Error('ack lost');
+    },
+    reconcile: async () => ({status: 'pending'}),
+  };
+  const p = createNarrativePlayerFlow({gateway, newCommandId: () => 'CMD' + (++idCount)});
+  await p.refresh(); p.select('C1');
+  const original = p.continueSelection();
+  current = view({epoch_id: 'E2', choices: [{
+    ...view().choices[0], choice_id: 'C2', epoch_id: 'E2',
+  }]});
+  await p.refresh();
+  p.select('C2');
+  assert.equal((await p.continueSelection()).status, 'uncertain');
+  assert.equal(p.state().pending.command_id, 'CMD2');
+  resolveOld({status: 'committed', receipt: receipt()});
+  assert.equal((await original).status, 'stale');
+  assert.equal(p.state().pending.command_id, 'CMD2');
+  assert.equal(p.state().view.epoch_id, 'E2');
+  assert.deepEqual(p.state().segments, []);
+});
