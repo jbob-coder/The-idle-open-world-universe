@@ -136,8 +136,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const command={world_id:s.world_id,epoch_id:s.epoch_id,
      expected_revision:s.revision,start_ms:start,end_ms:until,travel,
      work:privateIntent==='work'?buildWork(s,until,event):null};
-   const staged=stageM1aTravelWorkBoundary(s,command,{
-      travel:(t,i)=>stageLocalTravelInterval(graph,t,i),work:stageM1aWork});
+   // The reviewed travel/work boundary requires a staged domain action.
+   // An independent NPC refusal while the player waits still advances the
+   // fictional clock, but must not invent work or distance.
+   const staged=(!isMove&&privateIntent==='refuse')?
+     {state:{...s,revision:s.revision+1,now_ms:until},private_effects:{travel:null,earned_minor:0}}:
+     stageM1aTravelWorkBoundary(s,command,{
+       travel:(t,i)=>stageLocalTravelInterval(graph,t,i),work:stageM1aWork});
    if(privateIntent==='refuse'){
      const fact={world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,
        actor_id:s.npc.actor_id,at_ms:until,opportunity_id:'FIX-WORK-OP',
