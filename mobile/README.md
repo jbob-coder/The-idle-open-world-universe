@@ -1,5 +1,7 @@
 # Godseed native preview — development only
 
+**Agent entry point for narration:** [Narration implementation and verification](NARRATION_HANDOFF.md). Follow this guide when extending story presentation; preserve the authoritative simulation and scoped receipts.
+
 Base: PR #127 @ 40134c01d0f024ef74ea33436a4f225ad3ec8a2b. Design sources: docs/INTERFACE.md, docs/CHARACTER_CREATION.md, docs/GAMEPLAY.md, docs/PROTOTYPE_PLATFORM.md.
 
 The native shell uses the documented violet/amber title and centered menu direction; static fragments are a first pass, not final motion/geometry. The game view is text-only and uses actual gateway choices, committed receipt text and time/location. No fake health or money. New Game enters a clearly labeled engineering fixture; Continue resumes only the current process. Saved Characters/Settings and character creation are not implemented. Memory-only; closing the app loses the fixture. No SQLite replacement, production authority, real NPC roster, or release claim.
