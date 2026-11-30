@@ -175,9 +175,9 @@ export function validateM1aScopedReceipt(receipt, binding) {
 }
 
 // A complete frame is optional for legacy gateways. The M1-A gateway supplies
-// one atomic view and its full, bounded, committed actor receipt chain.
+// one atomic view and its full committed actor receipt chain (paging remains future work).
 function recoverHistory(receipts, view) {
-  if (!Array.isArray(receipts) || receipts.length > 128 ||
+  if (!Array.isArray(receipts) ||
       receipts.length !== view.actor_visible_revision) fail('invalid history length');
   const history = new Map(), commandIds = new Set();
   let end = null;

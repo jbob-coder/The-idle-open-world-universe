@@ -5,6 +5,7 @@ import {stdin,stdout} from 'node:process';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {openDurableWorldStore} from './durable_world_store.mjs';
+import {openSegmentedWorldStore} from './world_journal_segments.mjs';
 import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
@@ -14,15 +15,16 @@ const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_de
 const args=process.argv.slice(2);
 const smoke=args.includes('--smoke');
 const options=args.filter(x=>x!=='--smoke');
-if(options.length!==0&&!(options.length===2&&['--save-create','--save-open'].includes(options[0])&&options[1]&&!options[1].startsWith('--')))
- throw Error('usage: [--smoke] [--save-create PATH | --save-open PATH]');
-if(smoke&&options[0]==='--save-open')throw Error('smoke requires a fresh world');
+if(options.length!==0&&!(options.length===2&&['--save-create','--save-open','--segmented-create','--segmented-open'].includes(options[0])&&options[1]&&!options[1].startsWith('--')))
+ throw Error('usage: [--smoke] [--save-create PATH | --save-open PATH | --segmented-create PATH | --segmented-open PATH]');
+if(smoke&&options[0]?.endsWith('-open'))throw Error('smoke requires a fresh world');
 const identity={world_id:'M1A-FIX',seed:'M1A-FIXTURE-v1'};
+const openStore=options[0]?.startsWith('--segmented-')?openSegmentedWorldStore:openDurableWorldStore;
 const store=options.length===0?createAtomicMemoryStore():
- openDurableWorldStore(options[1],{mode:options[0]==='--save-create'?'create':'open',identity,recordFormat:'m1a-demo-gateway-v1'});
+ openStore(options[1],{mode:options[0].endsWith('-create')?'create':'open',identity,recordFormat:'m1a-demo-gateway-v1'});
 let gateway;
 try{
- if(options[0]==='--save-open'&&store.read()===null)throw Error('uninitialized save; refusing implicit reset');
+ if(options[0]?.endsWith('-open')&&store.read()===null)throw Error('uninitialized save; refusing implicit reset');
  gateway=createM1aDemoGateway({store,fixture,routeCatalog,seed:identity.seed});
 }catch(error){store.close?.();throw error;}
 const player=createNarrativePlayerFlow({gateway,newCommandId:()=>randomUUID()});
