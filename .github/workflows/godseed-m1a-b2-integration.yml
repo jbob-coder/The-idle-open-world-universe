@@ -1,0 +1,32 @@
+name: Godseed M1-A B2 integration native verification
+on:
+  pull_request:
+    branches: [fix/godseed-typed-local-routes]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-b2:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'integration/godseed-m1a-gateway-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check peer source integrity and run native Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/world_calendar.mjs)" = 0ff8c58a413f2d6dd99de7b41a3efc9fd960e826
+          test "$(git hash-object tools/npc_life_m1a.mjs)" = 1b225967bce2df891346216ea2b7a98a76f8a7c7
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 420f664540df603c18609143fff7ffc38b8902e8
+          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = 41aa1a1222208f4698e69180749ec232b100d692
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 68558c2c0328a23b8375354b11a93f21b3879fd9
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
+          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs
