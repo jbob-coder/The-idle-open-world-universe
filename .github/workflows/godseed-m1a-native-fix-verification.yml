@@ -1,0 +1,44 @@
+name: Godseed M1-A native Node fix verification
+on:
+  pull_request:
+    branches:
+      - fix/godseed-d6-stale-ack-20261130
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-node:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'verify/godseed-125-native-m1a-node-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Select native Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: cd9d1a83cc964e55f41658b008593edc997bace3
+          persist-credentials: false
+      - name: PR 125 exact-head native narrative regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = cd9d1a83cc964e55f41658b008593edc997bace3
+          node --version
+          node -e 'if (process.versions.node.split(".")[0] !== "22") process.exit(1)'
+          node --test tools/check_narrative_player_flow.mjs
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4f3e44f7a50cdc0300d8c5489e3771c925975e1b
+          persist-credentials: false
+          clean: true
+      - name: PR 113 exact-head native NPC regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4f3e44f7a50cdc0300d8c5489e3771c925975e1b
+          node --test tools/check_npc_life_m1a.mjs
