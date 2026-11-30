@@ -1,5 +1,7 @@
 # Godseed native preview — development only
 
+**Pending delegated task:** [GS-NARR-001 — narration implementation](tasks/NARRATION_IMPLEMENTATION.md). Documentation only; a separate agent/session must implement and verify it.
+
 **Agent entry point for narration:** [Narration implementation and verification](NARRATION_HANDOFF.md). Follow this guide when extending story presentation; preserve the authoritative simulation and scoped receipts.
 
 Base: PR #127 @ 40134c01d0f024ef74ea33436a4f225ad3ec8a2b. Design sources: docs/INTERFACE.md, docs/CHARACTER_CREATION.md, docs/GAMEPLAY.md, docs/PROTOTYPE_PLATFORM.md.

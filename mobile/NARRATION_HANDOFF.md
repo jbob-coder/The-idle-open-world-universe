@@ -1,5 +1,7 @@
 # GODSEED — Narration implementation and verification
 
+**Delegated implementation:** [GS-NARR-001](tasks/NARRATION_IMPLEMENTATION.md) is pending. This guide is a permanent standard, not a claim that the remaining work is complete.
+
 Owner clarification, 30 November 2026: the player experiences the story, not the background mechanics. Use this handoff when extending the current native preview (#131). This does not replace the shared narrative contract or authorize changes to another agent's files. Read [narrative rules](../docs/NARRATIVE_VARIATION.md), [gameplay](../docs/GAMEPLAY.md), [world](../docs/WORLD.md), [owner decisions](../docs/OWNER_DECISIONS.md), and [coordination](../docs/AGENT_COORDINATION.md). Verify the active branch and current HEAD before editing.
 
 ## Player-facing writing
