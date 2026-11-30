@@ -41,6 +41,10 @@ const apply = (w,i)=>w.commit('tx'+(i+1),i,commands[i]);
 const equal=(a,b)=>{if(canonicalWorldJson(a)!==canonicalWorldJson(b))throw Error("values differ: "+JSON.stringify([a,b]))};
 const ok=x=>{if(!x)throw Error("assertion failed")};
 const rejects=fn=>{let failed=false;try{fn()}catch{failed=true}ok(failed)};
+function makePendingStore(){
+ let value=null;
+ return {read:()=>value,compareAndSwap:(expected,next)=>{if(value!==expected)return false;value=next;return true}};
+}
 function setup(){
  const store=createAtomicMemoryStore();
  const w=world(store,{...adapters,projectOutcome:r=>r.actor_id==='P'?{
@@ -57,6 +61,7 @@ function setup(){
    if(s.status==='ready'&&!s.player_activity)return 'ready';
    throw Error('unavailable fixture phase');
  };
+ const pendingStore=makePendingStore();
  let lose=false,calls=0;
  const submit=choice=>{
    calls++;
@@ -67,7 +72,7 @@ function setup(){
    if(lose){lose=false;throw Error('PRIVATE_ACK_CANARY');}
    return true;
  };
- return {w,store,phase,submit,ui:createWorkChoicePreview(phase,submit),lose:()=>{lose=true},calls:()=>calls};
+ return {w,store,phase,submit,pendingStore,ui:createWorkChoicePreview(phase,submit,pendingStore),lose:()=>{lose=true},calls:()=>calls};
 }
 const tests=[
  ["reading, selection and cancellation do not commit or advance time",()=>{const s=setup(),before=s.store.read();equal(s.ui.view().phase,'ready');s.ui.select('start_work');s.ui.view();s.ui.select(null);equal(s.ui.confirm(),'no_selection');equal(s.store.read(),before);equal(s.calls(),0);}],
@@ -76,9 +81,17 @@ const tests=[
  ["resume completes real player and independent NPC without fake effects",()=>{const s=setup();s.ui.select('start_work');s.ui.confirm();s.ui.select('resume_work');equal(s.ui.confirm(),'acknowledged');equal(s.ui.view().phase,'complete');equal(s.ui.view().choices,[]);const v=s.w.recover();equal(v.revision,11);equal(v.checkpoint.executor.now,20);equal(v.checkpoint.executor.outcomes.filter(x=>x.actor_id==='P').map(x=>[x.outcome,x.credited_units]),[['completed',10]]);ok(v.checkpoint.executor.outcomes.some(x=>x.actor_id==='A'&&x.outcome==='completed'));equal(s.w.bindActor('P').forNarrative().observations.flatMap(o=>o.claims),[{key:'self_work_outcome',value:'completed'}]);ok(!s.w.bindActor('B').forNarrative().observations.flatMap(o=>o.claims).some(c=>c.key==='self_work_outcome'));}],
  ["lost acknowledgement retains choice and replays exact start",()=>{const s=setup();s.ui.select('start_work');s.lose();equal(s.ui.confirm(),'unknown');const before=s.store.read();equal(s.ui.view().phase,'reconcile');equal(s.ui.view().choices,[]);rejects(()=>s.ui.select('resume_work'));rejects(()=>s.ui.select(null));ok(!JSON.stringify(s.ui.view()).includes('PRIVATE_ACK_CANARY'));equal(s.ui.confirm(),'acknowledged');equal(s.store.read(),before);equal(s.ui.view().phase,'paused');}],
  ["lost final acknowledgement and replay do not duplicate outcome",()=>{const s=setup();s.ui.select('start_work');s.ui.confirm();s.ui.select('resume_work');s.lose();equal(s.ui.confirm(),'unknown');const before=s.store.read();equal(s.ui.confirm(),'acknowledged');equal(s.store.read(),before);equal(s.ui.view().phase,'complete');equal(s.ui.confirm(),'no_selection');}],
- ["new preview reconstructs current phase from same trusted host",()=>{const s=setup();s.ui.select('start_work');s.ui.confirm();const fresh=createWorkChoicePreview(s.phase,s.submit);equal(fresh.view().phase,'paused');equal(fresh.view().selected,null);}],
- ["stale local selection clears without submission",()=>{let p='ready',calls=0;const ui=createWorkChoicePreview(()=>p,()=>{calls++;return true});ui.select('start_work');p='paused';equal(ui.confirm(),'no_selection');equal(calls,0);equal(ui.view().selected,null);}],
- ["invalid host phase rejects without leaking private data",()=>{const ui=createWorkChoicePreview(()=>({private:'SECRET'}),()=>true);rejects(()=>ui.view());}]
+ ["new preview reconstructs current phase from same trusted host",()=>{const s=setup();s.ui.select('start_work');s.ui.confirm();const fresh=createWorkChoicePreview(s.phase,s.submit,s.pendingStore);equal(fresh.view().phase,'paused');equal(fresh.view().selected,null);}],
+ ["stale local selection clears without submission",()=>{let p='ready',calls=0;const ui=createWorkChoicePreview(()=>p,()=>{calls++;return true},makePendingStore());ui.select('start_work');p='paused';equal(ui.confirm(),'no_selection');equal(calls,0);equal(ui.view().selected,null);}],
+ ["invalid host phase rejects without leaking private data",()=>{const ui=createWorkChoicePreview(()=>({private:'SECRET'}),()=>true,makePendingStore());rejects(()=>ui.view());}],
+ ["lost start acknowledgement survives controller recreation",()=>{const s=setup();s.ui.select('start_work');s.lose();equal(s.ui.confirm(),'unknown');const before=s.store.read();const fresh=createWorkChoicePreview(s.phase,s.submit,s.pendingStore);equal(fresh.view().phase,'reconcile');equal(fresh.view().selected,'start_work');rejects(()=>fresh.select('resume_work'));equal(fresh.confirm(),'acknowledged');equal(s.store.read(),before);equal(fresh.view().phase,'paused');equal(s.pendingStore.read(),null);}],
+ ["lost final acknowledgement survives controller recreation",()=>{const s=setup();s.ui.select('start_work');s.ui.confirm();s.ui.select('resume_work');s.lose();equal(s.ui.confirm(),'unknown');const before=s.store.read();const fresh=createWorkChoicePreview(s.phase,s.submit,s.pendingStore);equal(fresh.view().selected,'resume_work');equal(fresh.confirm(),'acknowledged');equal(fresh.view().phase,'complete');equal(s.store.read(),before);}],
+ ["pending binding recorded before world write",()=>{const s=setup();const ui=createWorkChoicePreview(s.phase,p=>{equal(s.pendingStore.read(),p);return s.submit(p)},s.pendingStore);ui.select('start_work');equal(ui.confirm(),'acknowledged');}],
+ ["failed pending write does not submit",()=>{const s=setup(),before=s.store.read();const ui=createWorkChoicePreview(s.phase,s.submit,{read:()=>null,compareAndSwap:()=>false});ui.select('start_work');equal(ui.confirm(),'unknown');equal(s.calls(),0);equal(s.store.read(),before);}],
+ ["failed acknowledgement clear retains original binding",()=>{const s=setup();let fail=true;const p={read:s.pendingStore.read,compareAndSwap:(a,b)=>b===null&&fail?(fail=false,false):s.pendingStore.compareAndSwap(a,b)};const ui=createWorkChoicePreview(s.phase,s.submit,p);ui.select('start_work');equal(ui.confirm(),'unknown');const before=s.store.read();const fresh=createWorkChoicePreview(s.phase,s.submit,p);equal(fresh.view().selected,'start_work');equal(fresh.confirm(),'acknowledged');equal(s.store.read(),before);}],
+ ["reentrant Continue never starts another submission",()=>{const s=setup();let ui;ui=createWorkChoicePreview(s.phase,p=>{equal(ui.confirm(),'unknown');return s.submit(p)},s.pendingStore);ui.select('start_work');equal(ui.confirm(),'acknowledged');equal(s.calls(),1);}],
+ ["invalid pending state and read failures fail closed",()=>{const s=setup(),before=s.store.read();for(const read of [()=>({secret:'PRIVATE'}),()=>{throw Error('PRIVATE')}]){const ui=createWorkChoicePreview(s.phase,s.submit,{read,compareAndSwap:()=>true});rejects(()=>ui.view());equal(ui.confirm(),'unknown');}equal(s.calls(),0);equal(s.store.read(),before);}]
+
 ];
 for(const [name,fn] of tests){fn();console.log("PASS "+name)}
 console.log(tests.length+"/"+tests.length+" passed");
