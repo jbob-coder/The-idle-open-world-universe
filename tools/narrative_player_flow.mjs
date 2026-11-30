@@ -264,14 +264,36 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
         if (recovered.get(key)?.receipt_bytes !== old.receipt_bytes) fail('committed history regressed or diverged');
       }
     }
+    // A complete authoritative frame may contain our committed command even
+    // when its original acknowledgement was lost. Resolve the exact binding
+    // before publishing the new view; never leave pending without its selection.
+    const matchesSelection = item => next.choices.some(choice =>
+      choice.choice_id === item.choice_id && choice.row_id === item.row_id &&
+      choice.prepared_ms === item.prepared_ms &&
+      choice.actor_visible_revision === item.actor_visible_revision);
+    if (pending && !changedScope) {
+      const committed = framed ? response.receipts.find(receipt =>
+        receipt.command_id === pending.command_id) : null;
+      if (committed) {
+        validateM1aScopedReceipt(committed, pending);
+        pending = null; selected = null;
+      } else if (!matchesSelection(pending)) {
+        // Another command or policy update advanced the view. The pending
+        // result is still uncertain: retain its original coherent snapshot
+        // until reconcile returns a definitive outcome (or scope changes).
+        if (view === null && restoredView !== null) {
+          view = restoredView; restoredView = null;
+        }
+        return state();
+      }
+    }
     if (changedScope) {
       selected = null; pending = null; segments.clear();
     }
     if (recovered) { segments.clear(); for (const [key, segment] of recovered) segments.set(key, segment); }
     view = next; restoredView = null;
     lastScope = {world_id: next.world_id, epoch_id: next.epoch_id, actor_id: next.actor_id};
-    if (selected && !view.choices.some(c => c.choice_id === selected.choice_id &&
-        c.actor_visible_revision === selected.actor_visible_revision)) selected = null;
+    if (selected && !matchesSelection(selected)) selected = null;
     return state();
   }
   function select(choiceId) {
