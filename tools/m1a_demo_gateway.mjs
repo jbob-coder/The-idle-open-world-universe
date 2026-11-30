@@ -157,7 +157,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
         remaining_mm:route.distance_m*1000-after.progress_mm}]):[];
    return {state:staged.state,receipt:{start_ms:start,end_ms:until,
      outcome:isMove&&!arrived?'interrupted':'completed',own_effects:effects,
-     activity_view:after?{remaining_mm:route.distance_m*1000-after.progress_mm}:null}};
+     activity_view:after?{remaining_mm:graph.route(after.route_id).distance_m*1000-after.progress_mm}:null}};
  }
  function submit(command){
    ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
