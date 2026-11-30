@@ -1,5 +1,7 @@
 # Godseed native preview — development only
 
+**Pending phone and quest handoffs:** [GS-PHONE-001 — smartphone and communication](tasks/SMARTPHONE_AND_COMMUNICATION.md); [GS-QUEST-001 — chapter journal and quests](tasks/CHAPTERS_AND_QUEST_JOURNAL.md). Separate implementation sessions; portrait artwork remains undecided.
+
 **Undecided UI proposal:** [GS-UI-002 — generated image assets](tasks/UI_IMAGE_ASSETS_PROPOSAL.md). Pending owner design decision; not authorized for implementation or a change to text-only gameplay.
 
 **Pending owner-design handoffs:** [GS-STORY-001 — opening and story progression](tasks/STORY_PROGRESSION.md); [GS-ALIGN-001 — alignment and NPC perception](tasks/ALIGNMENT_PERCEPTION.md). Separate implementation sessions only.
