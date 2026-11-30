@@ -209,6 +209,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   if (!gateway || typeof gateway.readView !== 'function' || typeof gateway.submit !== 'function' ||
       typeof gateway.reconcile !== 'function' || typeof newCommandId !== 'function') fail('invalid gateway');
   let view = null, restoredView = null, selected = null, pending = null;
+  // Keep the original authorized choice projection until acknowledgement resolves.
+  let pendingView = null;
   // Preserve scope even when a commit invalidates the old view until refresh.
   let lastScope = null;
   const segments = new Map();
@@ -243,9 +245,10 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
           !restoredView.choices.some(choice => choice.choice_id === item.choice_id &&
             choice.row_id === item.row_id && choice.prepared_ms === item.prepared_ms)))))
       fail('invalid saved selection scope');
+    if (pending) pendingView = restoredView;
   }
   const state = () => copy({view, selected, pending, segments: [...segments.values()]});
-  const snapshot = () => copy({view, selected, pending}); // Presentation cache is not authoritative history.
+  const snapshot = () => copy({view: pending ? pendingView : (view ?? restoredView), selected, pending}); // Presentation cache is not authoritative history.
   async function refresh() {
     const request = ++refreshGeneration;
     const framed = typeof gateway.readFrame === 'function';
@@ -265,12 +268,12 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       }
     }
     if (changedScope) {
-      selected = null; pending = null; segments.clear();
+      selected = null; pending = null; pendingView = null; segments.clear();
     }
     if (recovered) { segments.clear(); for (const [key, segment] of recovered) segments.set(key, segment); }
     view = next; restoredView = null;
     lastScope = {world_id: next.world_id, epoch_id: next.epoch_id, actor_id: next.actor_id};
-    if (selected && !view.choices.some(c => c.choice_id === selected.choice_id &&
+    if (selected && !pending && !view.choices.some(c => c.choice_id === selected.choice_id &&
         c.actor_visible_revision === selected.actor_visible_revision)) selected = null;
     return state();
   }
@@ -293,7 +296,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (result.status === 'pending') return {status: 'pending', ...state()};
     if (result.status === 'rejected') {
       ++refreshGeneration;
-      view = null; pending = null; selected = null;
+      view = null; pending = null; pendingView = null; selected = null;
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
@@ -317,7 +320,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     // Without a new gateway-issued view, no old prepared choice remains selectable.
     view = result.view === undefined ? null : nextView;
     lastScope = {world_id: receipt.world_id, epoch_id: receipt.epoch_id, actor_id: receipt.actor_id};
-    pending = null; selected = null;
+    pending = null; pendingView = null; selected = null;
     return {status: 'committed', segment: copy(segments.get(key)), ...state()};
   }
   async function continueSelection() {
@@ -325,6 +328,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     const command_id = newCommandId();
     if (!id(command_id)) fail('invalid command identity');
     pending = {...selected, command_id};
+    pendingView = view;
     const binding = {...pending};
     let result;
     try { result = await gateway.submit({choice_id: pending.choice_id, command_id}); }
