@@ -29,7 +29,18 @@ function describe(view){
 console.log('GODSEED — Apartment B2 (synthetic integration demo)');
 console.log('This is an in-memory development slice, not the production RPG.');
 try{
- for(;;){
+ if(process.argv.includes('--smoke')){
+   const first=await player.refresh();
+   if(first.view.location.anchor_id!=='LOC-0001')throw Error('B2 opening missing');
+   player.select('TRAVEL-0');
+   const acted=await player.continueSelection();
+   if(acted.status!=='committed'||!acted.segment.text.includes('3000 millimeters'))
+     throw Error('first travel receipt missing');
+   const second=await player.refresh();
+   if(second.view.active_activity?.remaining_mm!==3000||second.view.now_ms!==first.view.now_ms+3000)
+     throw Error('shared world did not advance');
+   console.log('SMOKE PASS: B2 -> first travel -> committed receipt -> authorized refresh');
+ }else for(;;){
    const state=await player.refresh(),view=state.view;
    describe(view);
    const selection=(await prompt('Select an option: ')).toLowerCase();
