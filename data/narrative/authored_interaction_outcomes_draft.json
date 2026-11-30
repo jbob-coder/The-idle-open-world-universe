@@ -1,0 +1,396 @@
+{
+  "version": "authored-interactions-v0.1",
+  "source_version": "narrative-fixture-v0.1",
+  "status": "draft_inactive",
+  "note": "Preview-only authored descriptions of already committed outcomes. No dialogue quotation, unobserved reason, reward, destination, or new fact may be inferred from an outcome. Detailed public response facts and effects must come from the trusted gateway. All rows remain inactive.",
+  "rows": [
+    {
+      "row_id": "I-001",
+      "variants": {
+        "completed": [
+          "You finish preparing for the day."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-002",
+      "variants": {
+        "completed": [
+          "You reach the lobby."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-003",
+      "variants": {
+        "completed": [
+          "Your inquiry about building access is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-004",
+      "variants": {
+        "completed": [
+          "You finish making your offer of assistance."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-005",
+      "variants": {
+        "completed": [
+          "Your inquiry about available supplies is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-006",
+      "variants": {
+        "completed": [
+          "The purchase is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-007",
+      "variants": {
+        "completed": [
+          "You finish the lesson."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-008",
+      "variants": {
+        "completed": [
+          "You finish asking for clarification."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-009",
+      "variants": {
+        "completed": [
+          "Your inquiry about a vacancy is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-010",
+      "variants": {
+        "completed": [
+          "You finish the agreed work activity."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-011",
+      "variants": {
+        "completed": [
+          "The assessment is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-012",
+      "variants": {
+        "completed": [
+          "The treatment activity is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-013",
+      "variants": {
+        "completed": [
+          "You finish the exercise."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-014",
+      "variants": {
+        "completed": [
+          "Your inquiry about waterfront activity is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-015",
+      "variants": {
+        "completed": [
+          "You finish reading the report."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-016",
+      "variants": {
+        "completed": [
+          "The repair assessment is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    },
+    {
+      "row_id": "I-017",
+      "variants": {
+        "completed": [
+          "Your withdrawal attempt is resolved."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-018",
+      "variants": {
+        "completed": [
+          "Your technique attempt is resolved."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-019",
+      "variants": {
+        "completed": [
+          "You finish resting."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "The requested action is refused."
+        ]
+      }
+    },
+    {
+      "row_id": "I-020",
+      "variants": {
+        "completed": [
+          "The conversation is complete."
+        ],
+        "interrupted": [
+          "Your activity is interrupted before it is complete.",
+          "The activity ends before completion."
+        ],
+        "failed_actual": [
+          "The attempt ends without the intended result.",
+          "The intended result does not occur."
+        ],
+        "refused": [
+          "Your request is declined.",
+          "The other person declines your request."
+        ]
+      }
+    }
+  ]
+}

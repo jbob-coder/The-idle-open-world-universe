@@ -1,0 +1,21 @@
+{
+  "version": "appointment-branches-draft-v1",
+  "status": "draft_inactive",
+  "appointment_id": "FIX-APPOINTMENT",
+  "opening_ms": 63924365100000,
+  "start_ms": 63924797100000,
+  "end_ms": 63924800700000,
+  "branches": {
+    "life": "You continue with your chosen activity.",
+    "early:met": "You meet the person before the planned appointment.",
+    "early:unavailable": "You cannot meet the person on this occasion.",
+    "early:refused": "The person declines your request to meet early.",
+    "scheduled:met": "You meet the person during the planned appointment.",
+    "scheduled:unavailable": "The meeting does not take place on this occasion.",
+    "scheduled:refused": "The person declines the meeting.",
+    "late:met": "You meet the person after the planned appointment window.",
+    "late:unavailable": "You cannot meet the person on this occasion.",
+    "late:refused": "The person declines your request to meet.",
+    "objective": "You fulfill the objective of this meeting."
+  }
+}
