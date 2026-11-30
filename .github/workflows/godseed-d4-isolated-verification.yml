@@ -1,0 +1,43 @@
+name: Godseed D4 isolated travel composition
+on:
+  pull_request:
+    branches:
+      - fix/godseed-typed-local-routes
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  travel:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'verify/godseed-120-travel-composition'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8a2562fe3e899227eca9de1cd65313de89cd6e53
+          persist-credentials: false
+          path: travel
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: feeba848941e93b51e290e0b8978a0517b35dddb
+          persist-credentials: false
+          path: calendar
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4f3e44f7a50cdc0300d8c5489e3771c925975e1b
+          persist-credentials: false
+          path: npc
+      - name: Verify pinned sources and native travel checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C travel rev-parse HEAD)" = 8a2562fe3e899227eca9de1cd65313de89cd6e53
+          test "$(git -C calendar rev-parse HEAD)" = feeba848941e93b51e290e0b8978a0517b35dddb
+          test "$(git -C npc rev-parse HEAD)" = 4f3e44f7a50cdc0300d8c5489e3771c925975e1b
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node travel/tools/check_local_route_design.mjs
+          node travel/tools/check_local_travel_interval.mjs
+          node travel/tools/check_local_travel_work_composition.mjs calendar/tools/world_calendar.mjs npc/tools/npc_life_m1a.mjs npc/data/npcs/m1a_synthetic.json
