@@ -29,6 +29,6 @@ jobs:
           export PATH="$node22/x64/bin:$PATH"
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
-          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs
+          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_durable_gateway.mjs
           node --check tools/play_m1a_b2_demo.mjs
           node tools/play_m1a_b2_demo.mjs --smoke

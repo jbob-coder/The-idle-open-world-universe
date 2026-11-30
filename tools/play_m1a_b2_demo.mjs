@@ -1,18 +1,31 @@
 // Synthetic B2 terminal exercise: node tools/play_m1a_b2_demo.mjs
-// Developer-only memory session. Not a shipped game, durable save or Android app.
+// Developer-only session; optional shared SQLite current-head save. Not a shipped game.
 import {createInterface} from 'node:readline/promises';
 import {stdin,stdout} from 'node:process';
 import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {openDurableWorldStore} from './durable_world_store.mjs';
 import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
 
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
-const store=createAtomicMemoryStore();
-const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-let commandSerial=0;
-const player=createNarrativePlayerFlow({gateway,newCommandId:()=>`DEMO-CMD-${++commandSerial}`});
+const args=process.argv.slice(2);
+const smoke=args.includes('--smoke');
+const options=args.filter(x=>x!=='--smoke');
+if(options.length!==0&&!(options.length===2&&['--save-create','--save-open'].includes(options[0])&&options[1]&&!options[1].startsWith('--')))
+ throw Error('usage: [--smoke] [--save-create PATH | --save-open PATH]');
+if(smoke&&options[0]==='--save-open')throw Error('smoke requires a fresh world');
+const identity={world_id:'M1A-FIX',seed:'M1A-FIXTURE-v1'};
+const store=options.length===0?createAtomicMemoryStore():
+ openDurableWorldStore(options[1],{mode:options[0]==='--save-create'?'create':'open',identity,recordFormat:'m1a-demo-gateway-v1'});
+let gateway;
+try{
+ if(options[0]==='--save-open'&&store.read()===null)throw Error('uninitialized save; refusing implicit reset');
+ gateway=createM1aDemoGateway({store,fixture,routeCatalog,seed:identity.seed});
+}catch(error){store.close?.();throw error;}
+const player=createNarrativePlayerFlow({gateway,newCommandId:()=>randomUUID()});
 const ui=createInterface({input:stdin,output:stdout,terminal:stdin.isTTY===true});
 async function prompt(text){
   try{return (await ui.question(text)).trim();}
@@ -27,9 +40,9 @@ function describe(view){
  console.log('Q. Exit');
 }
 console.log('GODSEED — Apartment B2 (synthetic integration demo)');
-console.log('This is an in-memory development slice, not the production RPG.');
+console.log(options.length?'Developer-only durable current-head session.':'Developer-only memory session.');
 try{
- if(process.argv.includes('--smoke')){
+ if(smoke){
    const first=await player.refresh();
    if(first.view.location.anchor_id!=='LOC-0001')throw Error('B2 opening missing');
    player.select('TRAVEL-0');
@@ -66,5 +79,6 @@ try{
  }
 }finally{
  ui.close();
- console.log('Demo ended; in-memory state is not saved to disk.');
+ store.close?.();
+ console.log(options.length?'Demo ended; committed world state retained.':'Demo ended; in-memory state discarded.');
 }

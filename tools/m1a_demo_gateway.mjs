@@ -1,7 +1,7 @@
 // Developer-only M1-A B2 slice. Deliberately synthetic, not a production authority.
 // Pinned domain code is imported unchanged on the isolated integration branch.
-// This gateway owns one atomic memory CAS, private ledger and scoped player receipts.
-// No disk save, authentication provider, global NPC scheduler or Android runtime.
+// This gateway owns one atomic CAS, private ledger and scoped player receipts.
+// Store may be memory or the shared SQLite adapter. No production auth/scheduler/rewind.
 import {toTick,fromTick,CALENDAR_VERSION,MAX_TICK} from './world_calendar.mjs';
 import {compileLocalRouteDesign} from './local_route_design.mjs';
 import {stageLocalTravelInterval} from './local_travel_interval.mjs';
@@ -25,11 +25,12 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  npcPolicy=()=> 'work',canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcPolicy=()=> 'work',canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
  ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
     'unsupported demo actor or trusted policy');
+ ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
@@ -40,15 +41,16 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
- const initialRoot={version:'m1a-demo-gateway-v1',world:initial,receipts:[]};
+ const initialRoot={format:'m1a-demo-gateway-v1',world_id:initial.world_id,seed,revision:0,world:initial,receipts:[]};
  if(store.read()===null)ok(store.compareAndSwap(null,canonicalWorldJson(initialRoot)),
    'concurrent fixture initialization');
  function read(){
    const raw=store.read();
    ok(typeof raw==='string'&&raw.length<3000000,'missing or oversized fixture checkpoint');
    const root=JSON.parse(raw);
-   ok(canonicalWorldJson(root)===raw&&exact(root,['version','world','receipts'])&&
-      root.version==='m1a-demo-gateway-v1'&&Array.isArray(root.receipts)&&
+   ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
+      root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
+      int(root.revision)&&root.revision===root.world?.revision&&Array.isArray(root.receipts)&&root.receipts.length===root.revision&&
       root.receipts.length<=128&&root.world?.version==='m1a-boundary-review-v1'&&
       root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
@@ -181,7 +183,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      visible_counterparty_response:null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
      content_version:'m1a-demo-v1'};
-   const next={version:root.version,world:result.state,
+   const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
    if(!store.compareAndSwap(raw,canonicalWorldJson(next)))return {status:'pending'};
@@ -192,6 +194,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const receipt=read().root.receipts.find(x=>x.command_id===command.command_id);
    return receipt?{status:'committed',receipt:copy(receipt.receipt)}:{status:'pending'};
  }
+ read(); // Reject incompatible stored data before exposing a gateway.
  return Object.freeze({readView:async()=>view(read().root.world),
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command)});
