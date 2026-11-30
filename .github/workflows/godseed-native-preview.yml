@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: node --version
-      - run: node --test tools/check_m1a_player_session.mjs
+      - run: node --test tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs
       - run: |
           if test -f package-lock.json; then
             npm ci --no-audit --no-fund

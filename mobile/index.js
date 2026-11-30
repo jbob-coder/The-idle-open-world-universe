@@ -1,20 +1,54 @@
-import React,{useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
-import {ActivityIndicator,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {createAtomicMemoryStore} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
+import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
 
 const C={bg:'#100e15',title:'#100b18',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 const words=["存在","ORIGIN","世界","011010","Χρόνος","生命","ÉVOLUTION","源","واقع","VOID","未来","存在する","意识","DESTINO","01","神","無限","MEMORY"];
 const colors=["#6552b6","#d19a48","#8f879f","#51576f","#b78ee8"];
-function Fragments(){
+function Fragments({menu=false}){
   const [bounds,setBounds]=useState({width:0,height:0});
-  return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onLayout={e=>setBounds(e.nativeEvent.layout)}>
-    {bounds.width>0&&Array.from({length:85},(_,i)=><Text key={i} style={{position:'absolute',left:((i*83+17)%370-15)*bounds.width/340,top:((i*47+12)%590)*bounds.height/580,fontSize:(i%13===0?29:i%7===0?19:7+(i*3)%8)*Math.min(1.25,bounds.width/340),fontFamily:i%3===0?'serif':'monospace',fontWeight:i%5===0?'bold':'normal',color:colors[(i*7)%5],opacity:.12+(i%9)*.065}}>{words[(i*7)%18]}</Text>)}
+  // Start static until accessibility preference is known.
+  const [reduced,setReduced]=useState(true),[active,setActive]=useState(AppState.currentState==='active');
+  const phases=useRef(null);
+  if(!phases.current)phases.current=Array.from({length:GROUP_COUNT},()=>new Animated.Value(0));
+  useEffect(()=>{
+    let mounted=true,changed=false;
+    const motion=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>{changed=true;setReduced(v);});
+    const app=AppState.addEventListener('change',v=>setActive(v==='active'));
+    AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted&&!changed)setReduced(v);}).catch(()=>{});
+    setActive(AppState.currentState==='active');
+    return ()=>{mounted=false;motion.remove();app.remove();};
+  },[]);
+  useEffect(()=>{
+    if(reduced||!active||!bounds.width||!bounds.height)return;
+    const loops=phases.current.map((phase,i)=>{
+      phase.setValue(0);
+      const m=motionSpec(i,bounds.width,bounds.height);
+      const loop=Animated.loop(Animated.sequence([
+        Animated.delay(m.delay),
+        Animated.timing(phase,{toValue:1,duration:m.duration,easing:Easing.linear,useNativeDriver:true,isInteraction:false})
+      ]));
+      loop.start();return loop;
+    });
+    return ()=>loops.forEach(loop=>loop.stop());
+  },[reduced,active,bounds.width,bounds.height]);
+  const animated=!reduced&&active&&bounds.width>0&&bounds.height>0;
+  const fragments=Array.from({length:FRAGMENT_COUNT},(_,i)=>({...fragmentSpec(i,bounds.width,bounds.height,menu),i}));
+  return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill,{overflow:'hidden'}]} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old.width===width&&old.height===height?old:{width,height});}}>
+    {bounds.width>0&&Array.from({length:GROUP_COUNT},(_,g)=>{
+      const m=motionSpec(g,bounds.width,bounds.height),phase=phases.current[g];
+      const effect=animated?{opacity:phase.interpolate({inputRange:m.input,outputRange:m.alpha}),transform:[{translateX:phase.interpolate({inputRange:[0,1],outputRange:[0,m.dx]})},{translateY:phase.interpolate({inputRange:[0,1],outputRange:[0,m.dy]})}]}:{opacity:1};
+      return <Animated.View key={g} pointerEvents="none" style={[StyleSheet.absoluteFill,effect]}>
+        {fragments.filter(f=>f.group===g).map(f=><Text key={f.i} style={{position:'absolute',left:f.x,top:f.y,fontSize:f.size,fontFamily:f.i%3===0?'serif':'monospace',fontWeight:f.i%5===0?'bold':'normal',color:colors[f.color],opacity:f.opacity}}>{words[f.word]}</Text>)}
+      </Animated.View>;
+    })}
   </View>;
 }
 function Control({label,onPress,disabled=false,selected=false,primary=false,compact=false}){
@@ -57,9 +91,9 @@ function App(){
  const showMenu=()=>{if(!lock.current){setStatusOpen(false);setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  const isGame=screen==='game';
- return <SafeAreaView style={[styles.safe,!isGame&&styles.titleBg]} edges={['top','bottom','left','right']}>
+ return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
-  {!isGame&&<Fragments/>}
+  {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'}/>}
   {screen==='title'&&<View style={styles.titleScreen}><Brand/><View style={styles.enterWrap}><Control label="ENTER" primary onPress={()=>setScreen('menu')}/></View></View>}
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>

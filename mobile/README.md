@@ -19,3 +19,6 @@ The branch-specific GitHub Actions workflow uses a standard public-repository Li
 
 ## First owner device feedback (2026-11-30)
 Owner reports the first standalone test APK opens, buttons work and game time advances, and considers the test APK successful. This is owner-reported basic smoke evidence, not full device QA or performance measurement. Owner requests no predicted time duration in choice labels, no Clear selection button; choose either available action, optionally switch to another, then Continue. Preserve actual clock and committed outcomes; no change to durations or engine. Internal cancel/recovery API remains available for safe navigation. The initial APK on Google Drive remains the original baseline; the revised build needs separate verification.
+
+## Title/menu motion — owner refinement 2026-11-30
+Multilingual fragments drift gently upward and sideways, fading in and out in five staggered layers. No bounce, fake loading delay, extra button, or gameplay-clock effect. Native opacity/transform animation, static reduced-motion fallback, stop while inactive or outside title/menu. Device animation smoothness and visual parity require owner retest. Exact previous APK remains available.
