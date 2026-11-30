@@ -293,3 +293,99 @@ test('late E1 acknowledgement cannot overwrite a newer E2 pending command', asyn
   assert.equal(p.state().view.epoch_id, 'E2');
   assert.deepEqual(p.state().segments, []);
 });
+
+test('strict nested view allowlist rejects private canaries in status, facts and choices', async () => {
+  const variants = [
+    {own_status: {private_canary: 981}},
+    {own_status: {health: {current: 9, max: 10, npc_private_injury: 'secret'}}},
+    {location: {anchor_id: 'LOC-0001', private_route_closure: true}},
+    {visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 900, private_motive: 'hidden'}]},
+    {visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 1500, text: 'future'}]},
+    {known_capabilities: [{core_id: 'CORE1', technique_id: 'TECH1', learned_level: 1, hidden_condition: 'secret'}]},
+    {active_activity: {kind: 'travel', route_id: 'R1', traversed_mm: 100, remaining_mm: 900, private_schedule: 9}},
+    {choices: [{...view().choices[0], preview: {kind: 'exact',
+      authorized_deltas: [{field: 'health', delta: 1, private_reason: 'secret'}]}}]},
+    {choices: [{...view().choices[0], warnings: [{text: 'unsafe', private_reason: 'secret'}]}]},
+    {choices: [{...view().choices[0], preview: {kind: 'conditional', authorized_deltas: [{field: 'health', delta: 1}]}}]},
+  ];
+  for (const bad of variants) {
+    const f = fixture(), p = f.make();
+    f.setView(view(bad));
+    await assert.rejects(() => p.refresh(), /invalid actor view|invalid prepared choice/);
+    assert.equal(p.state().view, null);
+  }
+});
+
+test('M1-A safe typed subset preserves verified public own data and witnessed facts', async () => {
+  const safe = view({
+    own_status: {display_name: 'Visitor', health: {current: 8, max: 10},
+      credits: {clean_minor: 120, dirty_minor: 0}, alignment: 'Undefined', background: 'civilian'},
+    location: {anchor_id: 'LOC-0001', label: 'Lobby'},
+    visible_facts: [{fact_id: 'F1', source_id: 'EV1', as_of_ms: 900,
+      text: 'You observed the gate open.', certainty: 'observed'}],
+    known_capabilities: [{core_id: 'CORE1', technique_id: 'TECH1', learned_level: 1}],
+    active_activity: {kind: 'travel', route_id: 'R1', traversed_mm: 100, remaining_mm: 900},
+    choices: [{...view().choices[0], preview: {kind: 'exact',
+      authorized_deltas: [{field: 'clean_credits_minor', delta: -10}]}, warnings: ['Actual fees may change.']}],
+  });
+  const f = fixture(), p = f.make();
+  f.setView(safe);
+  assert.deepEqual((await p.refresh()).view, safe);
+  assert.equal(f.writes, 0);
+});
+
+test('receipt nested private canaries fail closed and preserve the pending command', async () => {
+  const variants = [
+    {observed_facts: [{fact_id: 'F2', source_id: 'EV2', as_of_ms: 1900, private_motive: 'secret'}]},
+    {observed_facts: [{fact_id: 'F2', source_id: 'EV2', as_of_ms: 3100, text: 'future'}]},
+    {own_effects: [{kind: 'travel_progress', traversed_mm: 1000, remaining_mm: 8000,
+      private_balance: 123456}]},
+    {visible_counterparty_response: {source_id: 'EV2', text: 'No vacancy.', hidden_reason: 'secret'}},
+    {activity_view: {remaining_mm: 8000, internal_checkpoint: 'private'}},
+    {visible_event_ids: ['EV1', {id: 'EV2', hidden: true}]},
+    {own_effects: [{kind: 'unreviewed_private_award', amount_minor: 900}]},
+  ];
+  for (const patch of variants) {
+    const f = fixture({submit: async () => ({status: 'committed', receipt: receipt(patch)})});
+    const p = f.make();
+    await p.refresh(); p.select('C1');
+    await assert.rejects(() => p.continueSelection(), /invalid scoped receipt/);
+    assert.equal(p.state().segments.length, 0);
+    assert.equal(p.state().pending.command_id, 'CMD1');
+  }
+});
+
+test('malformed nested result view cannot publish partial committed prose', async () => {
+  const f = fixture({submit: async () => ({
+    status: 'committed', receipt: receipt(),
+    view: view({own_status: {private_canary: 981}}),
+  })});
+  const p = f.make();
+  await p.refresh(); p.select('C1');
+  await assert.rejects(() => p.continueSelection(), /invalid actor view/);
+  assert.deepEqual(p.state().segments, []);
+  assert.equal(p.state().pending.command_id, 'CMD1');
+  assert.equal((await p.reconcile()).status, 'committed');
+  assert.equal(p.state().segments.length, 1);
+});
+
+test('saved presentation cannot import private nested command state', async () => {
+  const f = fixture(), p = f.make();
+  await p.refresh(); p.select('C1');
+  const saved = p.snapshot();
+  const bad = clone(saved);
+  bad.selected.private_motive = 'hidden';
+  assert.throws(() => f.make(bad), /invalid saved selection/);
+  const poisoned = clone(saved);
+  poisoned.view.own_status.private_canary = 17;
+  assert.throws(() => f.make(poisoned), /invalid actor view/);
+});
+
+test('conflicting refused travel progress fails before the action is narrated', async () => {
+  const f = fixture({submit: async () => ({status: 'committed', receipt:
+    receipt({outcome: 'refused', own_effects: [{kind: 'travel_progress', traversed_mm: 50, remaining_mm: 500}]})})});
+  const p = f.make();
+  await p.refresh(); p.select('C1');
+  await assert.rejects(() => p.continueSelection(), /contradictory travel outcome/);
+  assert.deepEqual(p.state().segments, []);
+});
