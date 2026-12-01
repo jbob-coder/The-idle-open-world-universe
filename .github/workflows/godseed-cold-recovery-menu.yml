@@ -1,0 +1,32 @@
+name: Godseed cold recovery menu native check
+on:
+  push:
+    branches: [fix/godseed-cold-recovery-menu]
+    paths:
+      - '.github/workflows/godseed-cold-recovery-menu.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c9f46083439ed37e3f3046fd383d86ff855bad95
+          persist-credentials: false
+      - name: Verify exact source and run native menu and journal tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = c9f46083439ed37e3f3046fd383d86ff855bad95
+          test "$(git hash-object mobile/saved_previews.mjs)" = 7dc7157c3550432eed576bf7528ba2de9439759a
+          test "$(git hash-object mobile/check_saved_previews.mjs)" = 114d993fec3d2245e259e31f4591c5553b611621
+          test "$(git hash-object mobile/index.js)" = 3c3b65be62ceae83001d242d8a875ef4fef3000d
+          test "$(git hash-object mobile/pending_action_journal.mjs)" = 2b8d90a075730427c1f43f4d47a91470bf784f2f
+          test "$(git hash-object mobile/check_pending_action_journal.mjs)" = 8db28886f5c8820a55456a7b3e59ed6bb267aa16
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node --experimental-sqlite --test mobile/check_saved_previews.mjs mobile/check_pending_action_journal.mjs
