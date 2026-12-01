@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {statusFields} from './player_preferences.mjs';
+import {initialHumanAttributes} from './initial_human_attributes.mjs';
 import {alignments,backgrounds,disciplines,stages,validStage,changeAllocation,spent,BUDGET,draftSummary} from './character_draft.mjs';
 const C={ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 function Action({label,onPress,disabled=false,selected=false}){return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} onPress={onPress} disabled={disabled} style={[s.action,selected&&s.selected,disabled&&s.disabled]}><Text style={[s.actionText,selected&&{color:C.amber}]}>{label}</Text></Pressable>}
@@ -33,16 +34,18 @@ export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,bus
 }
 const categories=[['Physical',['Strength','Agility','Endurance','Movement speed','Durability','Dexterity','Flexibility','Coordination','Balance','Recovery']],['Mental',['Intelligence','Perception','Willpower','Awareness','Composure','Memory','Concentration','Reasoning','Creativity','Adaptability']],['Social',['Charisma','Persuasion','Empathy','Leadership','Deception','Intimidation','Negotiation','Social awareness']],['Combat',['Attack power','Defense','Reaction speed','Accuracy','Evasion','Combat proficiency','Combat awareness','Weapon handling','Precision','Tactical reasoning']],['Superhuman attributes',['Power output','Control','Resistance','Efficiency','Capacity','Precision','Potential']]];
 export function CharacterStatus({view,profile,onClose}){
- const [expanded,setExpanded]=useState({});
- const status=statusFields(view);
- const values={'Name':view?.ownStatus?.display_name,'Health':status.health,'Alignment':null,'Declared path':status.alignment,'Background':status.background,'Clean credits':status.clean,'Dirty credits':status.dirty};
+ const [expanded,setExpanded]=useState({'Identity and health':true,Physical:true,Mental:true,Social:true,'Field mastery':true});
+ const status=statusFields(view,profile),baseline=initialHumanAttributes(profile);
+ const values={'Name':status.name,'Alias':profile?.alias??null,'Health':status.health,'Alignment':null,'Declared path':status.alignment,'Background':backgrounds.find(([id])=>id===status.background)?.[1]??status.background,'Clean credits':status.clean,'Dirty credits':status.dirty,...(baseline?.values??{})};
  const section=(title,fields)=><View key={title} style={s.section}><Action label={title+(expanded[title]?' −':' +')} onPress={()=>setExpanded(old=>({...old,[title]:!old[title]}))}/>{expanded[title]&&fields.map(label=><Row key={label} label={label} value={values[label]}/>)}</View>;
  return <View style={{flex:1}}><ScrollView contentContainerStyle={s.status}><Label>CHARACTER STATUS</Label><Row label="Actor" value={view?.actor}/>{profile&&<View style={s.section}><Label>SELECTED CREATION PROFILE</Label><Row label="Name" value={profile.name}/><Row label="Starting age" value={String(profile.age)}/><Row label="Alias" value={profile.alias??'None'}/><Row label="Background" value={backgrounds.find(([id])=>id===profile.background)?.[1]}/><Row label="Intended alignment" value={profile.alignment}/>{disciplines.flatMap(([title,attrs],i)=>attrs.map((attr,j)=>profile.allocation[i+':'+j]?<Row key={i+':'+j} label={attr+' (allocated)'} value={String(profile.allocation[i+':'+j])}/>:null))}<Text style={s.note}>Saved creation choices; not current attributes or learned skills.</Text></View>}<Row label="Location" value={view?.location}/><Row label="Time" value={view?.date}/><Text style={s.note}>— = not supplied by this fixture. Alignment percentage requires known conduct; the declared path is not a reputation score.</Text>
  {section('Identity and health',['Name','Level','Species','Health','Alias','Title','Class','Affiliation','Declared path','Alignment','Background','Condition'])}
- {categories.map(([title,fields])=>section(title,fields))}
+ <Label>STARTING HUMAN ATTRIBUTES</Label><Text style={s.note}>{baseline?'Profile-derived initial values on the 0–20 human scale. Live training, injuries and modifiers are not connected.'+(baseline.provisionalAgeFive?' Age-five balance is provisional.':''):'This developer save has no creation profile. No initial attributes can be derived. Existing saves are preserved.'}</Text>
+ {categories.slice(0,3).map(([title,fields])=>section(title,fields))}
+ <Label>LIVE COMBAT AND SUPERHUMAN ATTRIBUTES</Label><Text style={s.note}>Not connected to this fixture; no invented values.</Text>{categories.slice(3).map(([title,fields])=>section(title,fields))}
  {section('Superhuman profile',['Ability','Classification','Power rank','Mastery'])}
  {section('Public standing',['Hero rank','Threat classification','Public reputation','Criminal status','Fame','Infamy'])}
- {section('Field mastery',['Learned disciplines','Field experience'])}
+ {section('Field mastery',['Learned disciplines','Field experience'])}{profile&&expanded['Field mastery']&&disciplines.map(([title,attrs],i)=><View key={title}><Row label={title+' (initial points)'} value={String(attrs.reduce((sum,_,j)=>sum+(profile.allocation[i+':'+j]??0),0))}/>{attrs.map((label,j)=><Row key={label} label={label+' (allocated)'} value={String(profile.allocation[i+':'+j]??0)}/>)}</View>)}
  {section('Progression and credits',['General experience','Clean credits','Dirty credits'])}
  </ScrollView><Action label="Return to story" onPress={onClose}/></View>;
 }
