@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectB2PracticeHistory} from './b2_practice_history.mjs';
+import {validTrainingReceipt} from './b2_training.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
 import {toTick} from './world_calendar.mjs';
 const scope={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P'};
 const start=toTick({year:2026,month:12,day:1,hour:23,minute:59,second:30,millisecond:0});
@@ -45,3 +48,14 @@ test('controlled drills count after the foundation, not before, and preserve mid
  assert.equal(projectB2PracticeHistory(view(a+60000,1),early,activity(60000,1,0,1)),null);
 });
 
+
+test('stationary practice cannot report transit in any public projection',()=>{
+ const v={...view(start+60000,1),location:{anchor_id:'LOC-0001',label:'Apartment B2'},choices:[]};
+ const valid=JSON.parse(receipt(0,'TRAIN_BALANCE',start,start+60000).receipt_bytes);
+ for(const activity_view of [null,undefined,{remaining_mm:1000}]){
+  const r={...valid,activity_view},seg={receipt_bytes:JSON.stringify(r),text:'fallback'},ok=activity_view===null;
+  assert.equal(validTrainingReceipt(r),ok);
+  assert.equal(projectB2Exploration(v,[seg])!==null,ok);
+  assert.equal(resolveNovelPassage(seg).variant_id,ok?'practice.balance.v1':null);
+ }
+});
