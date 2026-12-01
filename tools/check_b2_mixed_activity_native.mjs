@@ -63,7 +63,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   state=await reopen(state);
   state=await act('TRAIN_CONTROL');assert.equal(state.view.activity.balance_control_sessions,1);
   state=await act('TRAIN_BALANCE');assert.equal(state.view.activity.balance_foundation_sessions,3);
-  assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1});
+  assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1,control_spacing_remaining_ms:60000});
   assert.equal(state.view.practice.total_ms,300000);assert.equal(state.view.practice.sessions,5);assert.equal(state.view.practice.control_sessions,1);assert.equal(state.view.practice.foundation_sessions,3);
   state=await reopen(state);assert.equal(state.view.activity.balance_control_sessions,1);
   const practice=state.view.practice;
