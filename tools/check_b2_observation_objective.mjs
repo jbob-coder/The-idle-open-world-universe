@@ -4,12 +4,38 @@ import {readFileSync} from 'node:fs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
 import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {chronicleAction,stageChronicleAction} from '../mobile/chronicle_actions.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
 function setup(clock=true){
  const memory=createAtomicMemoryStore();let fail=false,n=0;
  const store={read:()=>memory.read(),compareAndSwap:(a,b)=>{if(fail){fail=false;return false}return memory.compareAndSwap(a,b)}};
  const bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,...(clock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{})});
+
+
+test('Chronicle stages real exploration and observation choices without advancing time or modifying the save',async()=>{
+ const a=setup(),p=a.host();let s=await p.refresh();
+ let choice=chronicleAction(s,'exploration');assert.ok(choice);
+ let bytes=a.store.read();const revision=s.view.revision;
+ s=stageChronicleAction(p,'exploration',choice.id);
+ assert.equal(s.selected,choice.id);assert.equal(s.view.revision,revision);assert.equal(a.store.read(),bytes);
+ await p.continue();assert.equal(stageChronicleAction(p,'exploration',choice.id),null);
+ for(const row of ['RESUME','TRAVEL','RESUME','RESUME'])await act(p,row);
+ s=p.state();assert.equal(chronicleAction(s,'exploration'),null);
+ choice=chronicleAction(s,'observation');assert.ok(choice);bytes=a.store.read();
+ assert.equal(stageChronicleAction(p,'observation',choice.id).selected,choice.id);assert.equal(a.store.read(),bytes);
+ s=await p.continue();assert.equal(s.journal.observationObjective.status,'completed');assert.equal(chronicleAction(s,'observation'),null);
+ assert.equal(stageChronicleAction(p,'observation',choice.id),null);
+});
+test('Chronicle rejects stale, unavailable, ambiguous, busy and pending objective actions',async()=>{
+ const a=setup(),p=a.host();await p.refresh();await lobby(p);const s=p.state(),choice=chronicleAction(s,'observation');
+ assert.ok(choice);const bytes=a.store.read();
+ for(const state of [{...s,busy:true},{...s,pending:true},{...s,view:{...s.view,revision:s.view.revision+1}},{...s,view:{...s.view,choices:[...s.view.choices,choice]}},{...s,journal:null}]){
+  assert.equal(chronicleAction(state,'observation'),null);
+ }
+ assert.equal(stageChronicleAction(p,'observation','LOOK-999'),null);assert.equal(a.store.read(),bytes);
+ await act(p,'RETURN');assert.equal(chronicleAction(p.state(),'observation'),null);assert.equal(stageChronicleAction(p,'observation',choice.id),null);
+});
  const host=()=>createM1aPlayerSession({gateway:bind(),newCommandId:()=> 'Q-CMD-'+(++n),clockObjectives:clock});
  return {store,host,fail:()=>{fail=true}};
 }
