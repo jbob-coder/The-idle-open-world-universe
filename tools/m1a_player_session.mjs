@@ -65,6 +65,14 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(result.status==='committed'||result.status==='rejected'){await flow.refresh();return;}
       notice='Send unresolved. Recover the same action; do not send another.';
     }),
+    move:id=>run(async()=>{
+      const s=flow.state(),choice=s.view?.choices.find(c=>c.choice_id===id&&['TRAVEL','RETURN','RESUME'].includes(c.row_id));
+      if(s.pending||cleanupBlocked||!choice){notice='Walking option unavailable. Recover or refresh before moving.';return;}
+      flow.select(choice.choice_id);
+      const r=await flow.continueSelection();
+      if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
+      notice='Movement unresolved. Recover the same action; do not submit another.';
+    }),
     continue:()=>run(async()=>{
       const s=flow.state();
       if(s.pending||cleanupBlocked){notice='Recover the pending action first.';return;}

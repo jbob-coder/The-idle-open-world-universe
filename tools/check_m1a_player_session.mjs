@@ -149,3 +149,27 @@ for(const worldMode of ['legacy','clock'])test('scoped journal + actual gateway:
  p=make();s=await p.refresh();assert.equal(s.pending,true);assert.equal(submits.length,1);
  s=await p.refresh();assert.equal(s.pending,false);assert.equal(s.view.revision,1);assert.equal(s.passages.length,1);assert.equal(kv.size,0);assert.equal(ids,1);assert.deepEqual(submits,[submits[0],submits[0]]);
 });
+
+test('StreetHop executes only current admitted walking choices through the shared world action',async()=>{
+ const {session,store}=setup();const initial=await session.refresh(),before=store.read();
+ const travel=initial.view.choices.find(c=>c.id.startsWith('TRAVEL-')),wait=initial.view.choices.find(c=>c.id.startsWith('WAIT-'));
+ session.select(wait.id);assert.equal(store.read(),before);
+ let s=await session.move(wait.id);assert.equal(s.selected,wait.id);assert.equal(store.read(),before);
+ s=await session.move('TRAVEL-99');assert.equal(s.selected,wait.id);assert.equal(store.read(),before);
+ await Promise.all([session.move(travel.id),session.move(travel.id)]);
+ s=session.state();assert.equal(s.view.revision,1);assert.equal(s.map.current,'In transit');assert.equal(s.passages.length,1);assert.equal(s.selected,null);
+ const bytes=store.read();await session.move(travel.id);assert.equal(store.read(),bytes);
+ s=await session.move(s.view.choices.find(c=>c.id.startsWith('RESUME-')).id);assert.equal(s.view.location,'Upper-floor landing');assert.equal(s.map.current,s.view.location);
+ s=await session.move(s.view.choices.find(c=>c.id.startsWith('RETURN-')).id);assert.equal(s.view.location,'In transit');assert.equal(s.view.revision,3);
+ s=await session.move(s.view.choices.find(c=>c.id.startsWith('RESUME-')).id);assert.equal(s.view.location,'Apartment B2');assert.equal(s.passages.length,4);
+});
+test('StreetHop failed CAS retains the same pending command and recovers without duplicate movement',async()=>{
+ const memory=createAtomicMemoryStore();let fail=false,attempts=[];
+ const store={read:()=>memory.read(),compareAndSwap:(old,next)=>{if(fail){fail=false;return false;}return memory.compareAndSwap(old,next)}};
+ const gateway=createM1aDemoGateway({store,fixture,routeCatalog}),session=createM1aPlayerSession({gateway:{...gateway,submit:async c=>{attempts.push({...c});return gateway.submit(c)}},newCommandId:()=> 'SH-'+(attempts.length+1)});
+ const initial=await session.refresh(),choice=initial.view.choices.find(c=>c.id.startsWith('TRAVEL-')),before=store.read();
+ fail=true;assert.equal((await session.move(choice.id)).pending,true);assert.equal(store.read(),before);
+ assert.equal((await session.move(choice.id)).pending,true);assert.equal(attempts.length,1);
+ const restored=await session.refresh();assert.equal(restored.pending,false);assert.equal(restored.view.revision,1);assert.equal(restored.passages.length,1);assert.deepEqual(attempts,[attempts[0],attempts[0]]);
+ const bytes=store.read();await session.move(choice.id);assert.equal(store.read(),bytes);
+});
