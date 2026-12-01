@@ -1,7 +1,8 @@
 // Native/terminal host boundary for the review-only B2 engine. No new authority.
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
 import {projectB2Exploration} from './b2_chronicle.mjs';
-export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null}){
+import {projectB2ObservationObjective} from './b2_observation_objective.mjs';
+export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null,clockObjectives=false}){
   if(pendingStore!==null&&(typeof pendingStore.read!=='function'||typeof pendingStore.write!=='function'))throw Error('invalid pending store');
   const saved=pendingStore?.read()??null;
   if(saved!==null&&!saved.pending)throw Error('invalid pending journal');
@@ -19,7 +20,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label})),
         revision:v.actor_visible_revision}:null,
-      journal:exploration?.journal??null,map:exploration?.map??null,
+      journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,
       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
   }
   async function run(action){
