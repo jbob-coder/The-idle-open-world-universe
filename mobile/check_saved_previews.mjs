@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inspectSavedPreview,readySummary,pendingSummary,saveExists,continueTarget,savedPreviewLabel,canCreatePreview} from './saved_previews.mjs';
+import {inspectSavedPreview,readySummary,pendingSummary,saveExists,continueTarget,savedPreviewLabel,canCreatePreview,inspectCreationAdmission} from './saved_previews.mjs';
 const absent={state:'absent',profile:null},unavailable={state:'unavailable',profile:null};
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 const profile={name:'Ada'};
@@ -106,4 +106,23 @@ test('creation cannot bypass active or cold recovery, unknown or checking storag
  assert.equal(canCreatePreview({legacy:absent,clock:absent},'clock',true),false);
  assert.equal(canCreatePreview({legacy:absent,clock:absent},'other'),false);
  assert.equal(canCreatePreview(null,'clock'),false);
+});
+
+
+test('final admission rechecks storage after the wizard was opened',()=>{
+ const j=localJournals();let existing=false,opened=0,closed=0;
+ const access={exists:m=>m==='legacy'&&existing,open:()=>{opened++;return {readProfile:()=>profile,close:()=>closed++};},readPending:m=>j.journal(m).read()};
+ assert.equal(inspectCreationAdmission(access,'clock',false).allowed,true);
+ existing=true;j.journal('legacy').write(snapshot('LATE'));const writes=j.writes(),prior=[...j.bytes];
+ const result=inspectCreationAdmission(access,'clock',false);
+ assert.equal(result.allowed,false);assert.equal(result.saves.legacy.recovery,true);assert.equal(result.saves.clock.state,'absent');
+ assert.equal(opened,1);assert.equal(closed,1);assert.equal(j.writes(),writes);assert.deepEqual([...j.bytes],prior);
+ j.journal('legacy').write(null);assert.equal(inspectCreationAdmission(access,'clock',false).allowed,true);
+ assert.equal(inspectCreationAdmission(access,'clock',true).allowed,false);
+});
+test('final admission rejects newly occupied target and unreadable other world',()=>{
+ const access={exists:m=>m==='clock',open:()=>({readProfile:()=>profile,close:()=>{}})};
+ assert.equal(inspectCreationAdmission(access,'clock',false).allowed,false);
+ const corrupt={...access,exists:m=>{if(m==='legacy')throw Error('unreadable');return false;}};
+ const result=inspectCreationAdmission(corrupt,'clock',false);assert.equal(result.allowed,false);assert.equal(result.saves.legacy.state,'unavailable');
 });

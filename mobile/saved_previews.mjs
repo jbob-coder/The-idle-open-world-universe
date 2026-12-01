@@ -47,3 +47,12 @@ export function canCreatePreview(saves,mode,activePending=false){
  return activePending===false&&PREVIEW_MODES.includes(mode)&&saves?.[mode]?.state==='absent'&&
    PREVIEW_MODES.every(m=>saves[m]?.state==='absent'||(saves[m]?.state==='ready'&&saves[m].recovery===false));
 }
+
+// Recheck both stores at the actual creation boundary, not only at wizard entry.
+export function inspectPreviewSaves(access){
+ return Object.fromEntries(PREVIEW_MODES.map(mode=>[mode,inspectSavedPreview(mode,access)]));
+}
+export function inspectCreationAdmission(access,mode,activePending){
+ const saves=inspectPreviewSaves(access);
+ return {saves,allowed:canCreatePreview(saves,mode,activePending)};
+}

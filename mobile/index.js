@@ -7,7 +7,7 @@ import Storage from 'expo-sqlite/kv-store';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {openNativePreview,previewExists} from './native_preview_store';
 import {previewGatewayOptions,previewOpenDecision} from './preview_modes.mjs';
-import {PREVIEW_MODES,pendingSummary,readySummary,inspectSavedPreview,saveExists,continueTarget,savedPreviewLabel,canCreatePreview} from './saved_previews.mjs';
+import {PREVIEW_MODES,pendingSummary,readySummary,inspectSavedPreview,saveExists,continueTarget,savedPreviewLabel,canCreatePreview,inspectPreviewSaves,inspectCreationAdmission} from './saved_previews.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
@@ -100,8 +100,9 @@ function App(){
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
  const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
  const resumeTarget=continueTarget(saves,activeMode.current,!!model?.pending);
- const inspectMode=mode=>inspectSavedPreview(mode,{exists:previewExists,open:m=>openNativePreview('open',null,m),readPending:m=>createPendingActionJournal(Storage,{worldMode:m,identity:previewIdentity(m)}).read()});
- function refreshSaves(){if(!lock.current)setSaves(Object.fromEntries(PREVIEW_MODES.map(mode=>[mode,inspectMode(mode)])));}
+ const saveAccess={exists:previewExists,open:m=>openNativePreview('open',null,m),readPending:m=>createPendingActionJournal(Storage,{worldMode:m,identity:previewIdentity(m)}).read()};
+ const inspectMode=mode=>inspectSavedPreview(mode,saveAccess);
+ function refreshSaves(){if(!lock.current)setSaves(inspectPreviewSaves(saveAccess));}
  function updateSaveSummary(mode,summary){setSaves(old=>({...old,[mode]:summary}));}
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
@@ -126,6 +127,11 @@ function App(){
   if(lock.current)return;
   lock.current=true;setBusy(true);setError(null);let store=null;
   try{
+    if(mode==='create'){
+      const admission=inspectCreationAdmission(saveAccess,targetMode,!!sessionRef.current?.state().pending);
+      setSaves(admission.saves);
+      if(!admission.allowed){setError('New world creation blocked: local storage changed or an action needs recovery. Your draft and existing saves are preserved.');return;}
+    }
     const decision=previewOpenDecision({activeMode:activeMode.current,pending:!!sessionRef.current?.state().pending,targetMode,operation:mode,exists:previewExists(targetMode)});
     if(decision==='resume'){setScreen('game');return;}
     if(decision==='deny'){setError('Preview unavailable or another world has an unresolved action. Return to that world to recover it.');return;}
