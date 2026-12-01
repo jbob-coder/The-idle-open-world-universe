@@ -30,8 +30,9 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null}
   }
   async function recover(){
     if(flow.state().pending){
-      const r=await flow.reconcile();
-      if(r.status!=='committed'&&r.status!=='rejected'){notice='Action unresolved. Recover the same action; do not submit another.';return;}
+      let r=await flow.reconcile();
+      if(r.status==='pending')r=await flow.retryPending();
+      if(r.status!=='committed'&&r.status!=='rejected'&&r.status!=='resolved'){notice='Action unresolved. Recover the same action; do not submit another.';return;}
     }
     await flow.refresh();
   }
