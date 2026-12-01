@@ -29,3 +29,5 @@ test('Dayframe availability follows valid calendar projection',()=>assert(phoneA
 test('Threadline availability follows scoped contact projection',()=>assert(phoneAvailabilityLabel('partial','threadline',false,false,false,true)==='Contact permissions'&&phoneAvailabilityLabel('partial','threadline')==='Not connected','contacts'));
 
 test('Whisper availability follows scoped message projection',()=>assert(phoneAvailabilityLabel('partial','whisper',false,false,false,false,true)==='Outgoing messages'&&phoneAvailabilityLabel('partial','whisper')==='Not connected','whisper'));
+
+test('StreetHop readiness follows actual walking projection',()=>assert(phoneAvailabilityLabel('partial','streethop',false,false,false,false,false,true)==='Walking options'&&phoneAvailabilityLabel('partial','streethop')==='Not connected','movement'));
