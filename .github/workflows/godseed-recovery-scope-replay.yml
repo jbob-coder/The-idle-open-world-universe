@@ -1,0 +1,35 @@
+name: Godseed recovery scope and replay native check
+on:
+  push:
+    branches: [fix/godseed-recovery-scope-replay-014]
+    paths:
+      - '.github/workflows/godseed-recovery-scope-replay.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8b5d691633469fdcc590acda4d4fc19a7bdb130e
+          persist-credentials: false
+      - name: Verify exact source and run native recovery and replay tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 8b5d691633469fdcc590acda4d4fc19a7bdb130e
+          test "$(git hash-object mobile/pending_action_journal.mjs)" = bf97a93d32c23c5f74851c387d75a6989490fb45
+          test "$(git hash-object mobile/check_pending_action_journal.mjs)" = f7761deb276bf436b108d4a6c9124af435c306d7
+          test "$(git hash-object mobile/saved_previews.mjs)" = 7dc7157c3550432eed576bf7528ba2de9439759a
+          test "$(git hash-object mobile/check_saved_previews.mjs)" = ce20ce72fa8be9f27d51a1fc525e2e3ca7a59fbb
+          test "$(git hash-object mobile/check_preview_store.mjs)" = c02678ca41f017e11443609ddaaa93cb0b803ba1
+          test "$(git hash-object mobile/preview_store.mjs)" = 53baa004f44da5402ed0c42888fa9ec5496ff4ab
+          test "$(git hash-object mobile/b2_novel.mjs)" = bafe205219ba89c9151e9b76eba42492057e0d17
+          test "$(git hash-object mobile/check_b2_novel.mjs)" = e6a318cd09ae5991c3680928b1ab65d0aabdc292
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node --experimental-sqlite --test mobile/check_pending_action_journal.mjs mobile/check_saved_previews.mjs mobile/check_preview_store.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs tools/check_m1a_player_session.mjs
