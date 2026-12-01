@@ -11,6 +11,7 @@ import {canonicalWorldJson} from './world_persistence_reference.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
 import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
+import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -48,16 +49,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
- // Reconstruct from the admitted opening, not from a caller-supplied cursor.
- // Bounded chunks use the same deterministic windows, including idle periods.
- function auditNpcClock(world){
-   let expected={npc:initial.npc,cursor:initial.npc_clock};
-   while(expected.cursor.observed_ms<world.now_ms){
-     const start=expected.cursor.observed_ms;
-     expected=stageNpcClockWindows(expected,{start_ms:start,end_ms:Math.min(world.now_ms,start+1800000)});
-   }
-   ok(equal(expected.cursor,world.npc_clock)&&equal(expected.npc,world.npc),'fixture NPC clock causal mismatch');
- }
+ // Validate every claimed NPC state against deterministic replay. Reuse only
+ // a previously verified, locally derived checkpoint within this gateway instance.
+ const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
  const nextLeg=location=>location==='LOC-0001'?['RTE-0001','LOC-0002']:
    location==='LOC-0002'?['RTE-0002','LOC-0003']:null;
  // Replay only deterministic fixture player movement, not NPC decisions or
