@@ -161,7 +161,7 @@ test('greeting after observation preserves independent work and replays actual r
  await act(reopen,'RETURN','G-LEAVE');assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='GREET'));
  await act(reopen,'RESUME','G-LEAVE2');await act(reopen,'RESUME','G-LEAVE3');
  await act(reopen,'TRAVEL','G-BACK1');await act(reopen,'RESUME','G-BACK2');await act(reopen,'RESUME','G-BACK3');
- assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='GREET'));await act(reopen,'LOOK','G-NEWLOOK');assert.ok((await reopen.readView()).choices.some(c=>c.row_id==='GREET'));
+ assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='GREET'));await act(reopen,'LOOK','G-NEWLOOK');assert.ok((await reopen.readView()).choices.some(c=>c.row_id==='GREET_AGAIN'));
  const saved=a.store.read(),again=await createM1aPlayerSession({gateway:setup(a.store).gateway,newCommandId:()=> 'G-REOPEN',renderPassage:novelPassage}).refresh();assert.equal(again.map.current,'Building lobby');assert.deepEqual(again.journal,s.journal);assert.deepEqual(again.map.routes,s.map.routes);assert.equal(a.store.read(),saved);
 });
 test('actual deterministic NPC timeline can choose acknowledgement when not working',()=>{
@@ -174,4 +174,41 @@ test('actual deterministic NPC timeline can choose acknowledgement when not work
   if(last&&last.at_ms>opening){const reply=resolveM1aGreeting(snapshot.npc,last.at_ms-5000,last.at_ms);assert.equal(reply.outcome,'completed');assert.equal(reply.response.text,'Hello.');accepted=true;}
  }
  assert.ok(accepted);
+});
+
+test('NPC recalls a greeting across departure and reopen using committed evidence only',async()=>{
+ const {store,gateway}=setup();
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET','RETURN','RESUME','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(gateway,row,'MEM-'+i);
+ let v=await gateway.readView();assert.ok(!v.choices.some(c=>c.row_id.startsWith('GREET')));
+ await act(gateway,'LOOK','LOOK-AGAIN');const before=store.read();
+ const reopened=setup(store).gateway;v=await reopened.readView();
+ assert.ok(v.choices.some(c=>c.row_id==='GREET_AGAIN'));assert.equal(store.read(),before);
+ assert.ok(!/recipient_id|LOBBY-VISITOR|heard_action|FIX-W/.test(JSON.stringify(v)));
+ const session=createM1aPlayerSession({gateway:reopened,newCommandId:()=> 'REPEAT',renderPassage:novelPassage});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('GREET_AGAIN')).id);
+ s=await session.continue();assert.match(s.passages.at(-1).text,/Hello again\. Not right now/);assert.equal(s.journal.entries.length,2);assert.equal(s.map.current,'Building lobby');assert.equal(s.map.routes.length,2);
+ const frame=await reopened.readFrame(),r=frame.receipts.at(-1),bytes=store.read();
+ assert.equal(r.source_row_id,'GREET_AGAIN');assert.equal(r.outcome,'refused');
+ assert.deepEqual((await setup(store).gateway.submit({choice_id:'GREET_AGAIN-14',command_id:'REPEAT'})).receipt,r);
+ assert.equal(store.read(),bytes);
+ const fake=JSON.parse(bytes);fake.receipts.at(-1).receipt.visible_counterparty_response.text='Not right now, please.';
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(fake),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+});
+test('failed greeting commit cannot create prior encounter memory',async()=>{
+ const live=createAtomicMemoryStore();let fail=false;
+ const store={read:()=>live.read(),compareAndSwap:(old,next)=>fail?false:live.compareAndSwap(old,next)};
+ const {gateway}=setup(store);
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'].entries())await act(gateway,row,'NO-MEM-'+i);
+ const before=store.read();fail=true;
+ assert.deepEqual(await gateway.submit({choice_id:'GREET-6',command_id:'FAILED'}),{status:'pending'});assert.equal(store.read(),before);
+ assert.ok((await setup(store).gateway.readView()).choices.some(c=>c.row_id==='GREET'));
+ assert.ok(!(await gateway.readView()).choices.some(c=>c.row_id==='GREET_AGAIN'));
+});
+
+test('obsolete prepared first greeting is rejected without writing after recall is available',async()=>{
+ const {store,gateway}=setup();
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET'].entries())await act(gateway,row,'OLD-'+i);
+ const v=await gateway.readView(),before=store.read();assert.ok(v.choices.some(c=>c.row_id==='GREET_AGAIN'));assert.ok(!v.choices.some(c=>c.row_id==='GREET'));
+ assert.deepEqual(await gateway.submit({choice_id:'GREET-'+v.actor_visible_revision,command_id:'OLD-PREPARED'}),{status:'rejected'});assert.equal(store.read(),before);
+ await act(gateway,'GREET_AGAIN','NEW-PREPARED');assert.equal((await gateway.readFrame()).receipts.length,8);
 });
