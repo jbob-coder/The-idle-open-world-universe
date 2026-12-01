@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newDraft,validStage,changeAllocation,spent,draftSummary,profileFromDraft,validatePreviewProfile} from './character_draft.mjs';
+import {newDraft,validStage,changeAllocation,spent,draftSummary,profileFromDraft,validatePreviewProfile,canSkipCreationProfile,profileForNewPreview} from './character_draft.mjs';
 test('identity required name and approved age limits, optional alias',()=>{
  const d=newDraft();assert.equal(validStage(d,'name'),false);assert.equal(validStage({...d,name:'  A  '},'name'),true);
  for(const age of ['4','19','5.5','05',''])assert.equal(validStage({...d,age},'age'),false);
@@ -52,4 +52,16 @@ test('invalid drafts fail closed without advancing or editing allocation',()=>{
  for(const a of [null,[],{'0:0':7},{'0:0':'6'},{bad:1}]){
   const d={...complete(),allocation:a};assert.equal(changeAllocation(d,'0:0',-1),d);
  }
+});
+
+test('only explicit legacy developer creation permits skipping the profile',()=>{
+ assert.equal(canSkipCreationProfile('legacy'),true);
+ for(const mode of ['clock',null,undefined,'unknown'])assert.equal(canSkipCreationProfile(mode),false);
+ assert.equal(canSkipCreationProfile('legacy',true),false);
+ assert.equal(profileForNewPreview('legacy',false,null),null);
+ assert.throws(()=>profileForNewPreview('clock',false,complete()),/Complete the character profile/);
+ for(const mode of ['legacy','clock'])assert.deepEqual(profileForNewPreview(mode,true,complete()),profileFromDraft(complete()));
+ for(const mode of ['legacy','clock'])assert.throws(()=>profileForNewPreview(mode,true,newDraft()),/Incomplete creation profile/);
+ assert.throws(()=>profileForNewPreview('other',false,null),/Invalid creation mode/);
+ assert.throws(()=>profileForNewPreview('clock','true',complete()),/Invalid creation mode/);
 });
