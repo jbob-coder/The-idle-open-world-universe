@@ -96,3 +96,15 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   const frame=await g.readFrame();assert.equal(frame.receipts.length,1);assert.equal(frame.receipts[0].source_row_id,'TRAIN_BALANCE');assert.equal(frame.view.now_ms,initial.now_ms+60000);
  }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSegmentedWorldStore]])test(name+' foundation unlock and control practice survive close/reopen',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'godseed-control-native-')),path=join(dir,'clock.sqlite');let a;
+ try{
+  a=open(path,{...opts,mode:'create'});let g=bind(a);
+  for(let i=0;i<3;i++)assert.equal((await submit(g,'TRAIN_BALANCE',i,'FOUND-'+i)).status,'committed');
+  const bytes=a.read();a.close();a=open(path,opts);g=bind(a);assert.equal(a.read(),bytes);
+  assert.ok((await g.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
+  const result=await submit(g,'TRAIN_CONTROL',3,'SQL-CONTROL');assert.equal(result.status,'committed');
+  const after=a.read();a.close();a=open(path,opts);g=bind(a);assert.deepEqual(await submit(g,'TRAIN_CONTROL',3,'SQL-CONTROL'),result);assert.equal(a.read(),after);
+ }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
+});

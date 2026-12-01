@@ -4,3 +4,17 @@ export const BALANCE_PRACTICE_ROW='TRAIN_BALANCE';
 export const BALANCE_PRACTICE_MS=60000;
 export const canPracticeBalance=(player,npcClock)=>npcClock===true&&player?.location_id==='LOC-0001'&&player.transit===null;
 export const isBalancePractice=row=>row===BALANCE_PRACTICE_ROW;
+
+// Version 1 provisional training-course milestone, separate from natural Balance.
+// Repeated basic drills beyond the foundation milestone give no extra unlock credit.
+export const CONTROL_PRACTICE_ROW='TRAIN_CONTROL';
+export const FOUNDATION_REQUIRED=3;
+export const trainingRows=Object.freeze([BALANCE_PRACTICE_ROW,CONTROL_PRACTICE_ROW]);
+export const isTrainingPractice=row=>trainingRows.includes(row);
+export function advanceFoundation(count,row){
+ if(!Number.isSafeInteger(count)||count<0||count>FOUNDATION_REQUIRED)throw Error('invalid foundation progress');
+ return isBalancePractice(row)?Math.min(FOUNDATION_REQUIRED,count+1):count;
+}
+export function canPracticeTraining(player,npcClock,row,foundation){
+ return canPracticeBalance(player,npcClock)&&(isBalancePractice(row)||(row===CONTROL_PRACTICE_ROW&&foundation===FOUNDATION_REQUIRED));
+}

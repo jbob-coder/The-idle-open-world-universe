@@ -63,7 +63,7 @@ test('clock lobby observation preserves discovered map and completed tutorial th
 test('live activity counters follow committed walking, waiting and observation; reopen is read only',async()=>{
  const {session,store,make}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
  let s=await session.refresh(),before=store.read();
- const zero={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0};
+ const zero={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0};
  assert.deepEqual(s.view.activity,zero);
  session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);assert.deepEqual(session.state().view.activity,zero);assert.equal(store.read(),before);
  s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.walked_mm,3000);assert.equal(s.view.activity.arrivals,0);
@@ -142,4 +142,20 @@ test('distance evidence reconciles each interruption and last committed remainde
  assert.equal(projectB2Exploration(view(1,transit(4000,6000)),[first]),null);
  assert.equal(projectB2Exploration(view(1,transit(3000,5000)),[first]),null);
  assert.equal(projectB2Exploration(view(1,atLanding),[receipt(0,'TRAVEL',{kind:'arrival',location_label:'Upper-floor landing'},'completed')]).activity.walked_mm,null);
+});
+
+test('foundation milestone unlocks controlled practice without awarding an attribute',async()=>{
+ const {session,store,make,gateway}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});let s=await session.refresh();
+ const control=()=>s.view.choices.find(c=>c.id.startsWith('TRAIN_CONTROL-'));
+ const opening=store.read();assert.equal(control(),undefined);
+ assert.deepEqual(await gateway.submit({choice_id:'TRAIN_CONTROL-0',command_id:'EARLY-CONTROL'}),{status:'rejected'});assert.equal(store.read(),opening);
+ for(let i=1;i<=3;i++){s=await act(session,'TRAIN_BALANCE');assert.equal(s.view.activity.balance_foundation_sessions,i);assert.equal(!!control(),i===3);}
+ s=await act(session,'TRAIN_BALANCE');assert.equal(s.view.activity.balance_foundation_sessions,3);assert.equal(s.view.activity.balance_sessions,4);
+ const before=store.read();session.select(control().id);assert.equal(store.read(),before);assert.equal(session.state().view.activity.balance_control_sessions,0);
+ s=await session.continue();assert.equal(s.view.activity.balance_control_sessions,1);assert.equal(s.view.activity.balance_sessions,5);assert.equal(s.view.activity.balance_practice_ms,300000);assert.equal(s.view.activity.elapsed_ms,300000);assert.deepEqual(s.view.ownStatus,{});
+ const frame=await gateway.readFrame(),r=frame.receipts.at(-1);assert.equal(r.source_row_id,'TRAIN_CONTROL');assert.match(novelPassage({receipt_bytes:JSON.stringify(r),text:'fallback'}),/controlled weight shifts/);
+ const bytes=store.read(),again=await make().refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.equal(store.read(),bytes);
+ assert.deepEqual((await gateway.submit({choice_id:r.source_choice_id,command_id:r.command_id})).receipt,r);assert.equal(store.read(),bytes);
+ s=await act(session,'TRAVEL');assert.equal(control(),undefined);s=await act(session,'RESUME');assert.equal(control(),undefined);
+ for(const row of ['RETURN','RESUME'])s=await act(session,row);assert.ok(control());assert.equal(s.view.activity.walked_mm,12000);
 });
