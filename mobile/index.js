@@ -11,9 +11,8 @@ import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
-import {projectB2Journal} from './b2_journal.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
-import {firstAppendedPassage,recoveryOffset,MAX_ANCHOR_ATTEMPTS} from './reading_anchor.mjs';
+import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
@@ -77,34 +76,17 @@ function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
- const [readingHeight,setReadingHeight]=useState(0);
- const headerHeight=useRef(0),anchor=useRef(null),queuedAnchor=useRef(null),readingGeneration=useRef(0);
- const retryAnchor=useRef(()=>{});
- const onVisible=useRef(()=>retryAnchor.current()).current;
- function cancelAnchor(){readingGeneration.current++;anchor.current=null;queuedAnchor.current=null;}
- function attemptAnchor(){
-  const target=anchor.current;
-  if(!target||!list.current||target.attempts>=MAX_ANCHOR_ATTEMPTS){anchor.current=null;return;}
-  target.attempts++;target.failed=false;
-  list.current.scrollToIndex({index:target.index,viewPosition:0,animated:false});
-  if(!target.failed&&anchor.current===target)anchor.current=null;
- }
- function onAnchorFailure(info){
-  const target=anchor.current;
-  if(!target||info.index!==target.index)return;
-  target.failed=true;
-  const offset=recoveryOffset(info.index,info.averageItemLength,headerHeight.current);
-  if(offset===null||target.attempts>=MAX_ANCHOR_ATTEMPTS){anchor.current=null;return;}
-  list.current?.scrollToOffset({offset,animated:false});
- }
- retryAnchor.current=()=>{if(anchor.current?.failed)attemptAnchor();};
+ const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
+ const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
  useEffect(()=>{
-  const target=queuedAnchor.current;
-  if(!target)return;
-  queuedAnchor.current=null;
-  if(screen!=='game'||phoneScreen!=='story'||model?.passages?.[target.index]?.key!==target.key)return;
-  anchor.current={...target,attempts:0,failed:false};attemptAnchor();
+  const proposal=pendingAnchor.current;
+  if(proposal&&model?.passages===proposal.after){
+   pendingAnchor.current=null;
+   if(screen==='game'&&phoneScreen==='story')anchor.current.queue(proposal.token,proposal.before,proposal.after);
+  }
+  if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);
  },[model,screen,phoneScreen]);
+ function cancelAnchor(){anchor.current.cancel();pendingAnchor.current=null;}
  const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null);
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
@@ -119,15 +101,9 @@ function App(){
  async function act(method){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
-  const generation=readingGeneration.current;
-  const before=model?.passages??[];
-  try{const next=await sessionRef.current[method]();
-   if(generation===readingGeneration.current){
-    queuedAnchor.current=firstAppendedPassage(before,next.passages);
-    if(queuedAnchor.current)anchor.current=null;
-   }
-   setModel(next);
-  }
+  anchor.current.cancel();pendingAnchor.current=null;
+  const token=anchor.current.token(),before=model?.passages??[];
+  try{const next=await sessionRef.current[method]();pendingAnchor.current={token,before,after:next.passages};setModel(next);}
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -138,7 +114,7 @@ function App(){
   try{
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,projectJournal:projectB2Journal});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     setProfile(store.readProfile());storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
@@ -184,12 +160,11 @@ function App(){
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
     <View style={{flex:1}} onLayout={e=>setReadingHeight(e.nativeEvent.layout.height)}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
-      renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<View onLayout={e=>{headerHeight.current=e.nativeEvent.layout.height;}}><Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text></View>}
-      onScrollToIndexFailed={onAnchorFailure}
-      onViewableItemsChanged={onVisible}
-      onContentSizeChange={()=>retryAnchor.current()}
-      onScrollBeginDrag={cancelAnchor}
+      renderItem={({item})=><Text onLayout={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current,item.key);}} style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
+      ListHeaderComponent={<View onLayout={e=>anchor.current.setHeaderHeight(e.nativeEvent.layout.height)}><Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text></View>}
+      onContentSizeChange={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current);}}
+      onScrollToIndexFailed={info=>anchor.current.failed(info,list.current)}
+      onScrollBeginDrag={()=>anchor.current.cancel()}
       ListFooterComponent={<View style={{minHeight:model?.passages?.length?readingHeight:0}}>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}

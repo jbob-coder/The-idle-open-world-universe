@@ -1,22 +1,47 @@
-// Presentation only: identify an actual append, never a replace/rewind or selection.
-export function firstAppendedPassage(before, after) {
+// Presentation-only anchor for the existing virtualized story list.
+// No world effects, timers, or automatic scrolling on ordinary content changes.
+export function appendedPassageAnchor(before, after) {
   if (!Array.isArray(before) || !Array.isArray(after) || after.length <= before.length) return null;
   const seen = new Set();
   for (let i = 0; i < after.length; i++) {
-    const row = after[i];
-    if (typeof row?.key !== 'string' || !row.key || typeof row.text !== 'string' || seen.has(row.key)) return null;
-    seen.add(row.key);
-    if (i < before.length && (row.key !== before[i]?.key || row.text !== before[i]?.text)) return null;
+    const key = after[i]?.key;
+    if (typeof key !== 'string' || !key || seen.has(key) ||
+        typeof after[i]?.text !== 'string' || (i < before.length && (before[i]?.key !== key || before[i]?.text !== after[i].text))) return null;
+    seen.add(key);
   }
-  return {index:before.length,key:after[before.length].key};
+  return {key: after[before.length].key, index: before.length};
 }
-// The native list may not yet have measured a virtualized cell. Approximate
-// its neighborhood; the next layout/viewability callback retries the exact anchor.
-export function recoveryOffset(index, averageItemLength, headerHeight) {
-  if (!Number.isSafeInteger(index) || index < 0 ||
-      !Number.isFinite(averageItemLength) || averageItemLength <= 0 ||
-      !Number.isFinite(headerHeight) || headerHeight < 0) return null;
-  const offset = headerHeight + index * averageItemLength;
-  return Number.isFinite(offset) ? offset : null;
+
+export function createReadingAnchor() {
+  let generation = 0, target = null, headerHeight = 0;
+  const setHeaderHeight = n => { if (Number.isFinite(n) && n >= 0) headerHeight=n; };
+  const cancel = () => { generation++; target = null; };
+  function queue(token, before, after) {
+    if (token !== generation) return false;
+    const next = appendedPassageAnchor(before, after);
+    if (!next) return false;
+    target = {...next, attempts: 0, failed: false};
+    return true;
+  }
+  function attempt(list, key = null) {
+    if (!target || !list || (key !== null && key !== target.key)) return false;
+    const current = target;
+    if (current.attempts >= 3) { target = null; return false; }
+    current.attempts++; current.failed = false;
+    list.scrollToIndex({index: current.index, viewPosition: 0, animated: false});
+    // FlatList reports an unmeasured index synchronously through its failure callback.
+    if (target === current && !current.failed) target = null;
+    return true;
+  }
+  function failed(info, list) {
+    if (!target || info?.index !== target.index || !target.attempts) return false;
+    target.failed = true;
+    if (target.attempts >= 3) { target = null; return false; }
+    // Approach the unmeasured cell once; later layout events can retry exact alignment.
+    if (target.attempts === 1 && Number.isFinite(info.averageItemLength) && info.averageItemLength > 0) {
+      list?.scrollToOffset({offset: Math.max(0, headerHeight + info.averageItemLength * target.index), animated: false});
+    }
+    return true;
+  }
+  return Object.freeze({token: () => generation, queue, cancel, attempt, failed, setHeaderHeight});
 }
-export const MAX_ANCHOR_ATTEMPTS = 3;

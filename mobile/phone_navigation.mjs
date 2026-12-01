@@ -1,6 +1,10 @@
 // Presentation-only phone state. No gateway, save, action or clock authority.
 const rows=[["status","Status","Character status","ready"],["maps","Maps","Current location","partial"],["whisper","Whisper","Messages","pending"],["threadline","Threadline","Contacts","pending"],["streethop","StreetHop","Transportation","pending"],["dayframe","Dayframe","Calendar","pending"],["pulsewire","Pulsewire","News","pending"],["chronicle","Chronicle","Story journal & quests","partial"]];
 export const PHONE_APPS=Object.freeze(rows.map(([id,name,label,availability])=>Object.freeze({id,name,label,availability})));
+export function phoneAvailabilityLabel(availability,appId=null,hasJournal=false){
+ if(appId==='chronicle')return hasJournal&&availability==='partial'?'Exploration journal':'Not connected';
+ return availability==='ready'?'Available':availability==='partial'?'Location only':'Not connected';
+}
 export function transitionPhone(route,action,appId){
  const valid=route==='story'||route==='home'||route==='direct-status'||PHONE_APPS.some(a=>a.id===route);
  if(!valid)throw Error('Invalid phone route');
