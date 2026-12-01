@@ -17,3 +17,5 @@ test('status shows only approved own data, distinguishes zero from unknown',()=>
  assert.equal(formatMinor(Number.MAX_SAFE_INTEGER),'90071992547409.91');
  assert.equal(formatMinor(-1),null);
 });
+
+test('saved creation identity fills missing display fields without inventing health or credits',()=>{const s=statusFields({actor:'FIX-P',ownStatus:{}},{name:'Ada',alignment:'Hero',background:'family'});assert.equal(s.name,'Ada');assert.equal(s.alignment,'Hero');assert.equal(s.background,'family');assert.equal(s.health,null);assert.equal(s.clean,null);assert.equal(s.dirty,null);});

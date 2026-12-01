@@ -1,6 +1,14 @@
 // Decorative motion only; no clock, save, or gameplay dependencies.
 export const FRAGMENT_COUNT=85;
 export const GROUP_COUNT=5;
+// Begin on the visible portion of each cycle, not at the transparent wrap.
+export function initialPhase(group){
+  if(!Number.isInteger(group)||group<0||group>=GROUP_COUNT)throw Error('invalid group');
+  return .22+group*.09;
+}
+export function motionEnabled({preference,reduced,appState,width,height}){
+  return preference===true&&reduced===false&&(appState===null||appState==='active')&&width>0&&height>0;
+}
 export function fragmentSpec(i,width,height,menu=false){
   const group=i%GROUP_COUNT;
   return {group,x:((i*83+17)%370-15)*width/340,y:((i*47+12)%590)*height/580,

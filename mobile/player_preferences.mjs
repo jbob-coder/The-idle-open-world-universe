@@ -21,9 +21,9 @@ export function formatMinor(n){
  const s=String(n).padStart(3,'0'),tail=s.slice(-2);
  return s.slice(0,-2)+(tail==='00'?'':'.'+tail);
 }
-export function statusFields(v){
+export function statusFields(v,profile=null){
  const s=v?.ownStatus??{},h=s.health,c=s.credits;
- return {name:s.display_name??v?.actor??null,health:h? h.current+'/'+h.max:null,
+ return {name:s.display_name??profile?.name??v?.actor??null,health:h? h.current+'/'+h.max:null,
  clean:formatMinor(c?.clean_minor),dirty:formatMinor(c?.dirty_minor),
- alignment:s.alignment??null,background:s.background??null};
+ alignment:s.alignment??profile?.alignment??null,background:s.background??profile?.background??null};
 }
