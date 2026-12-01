@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inspectSavedPreview,readySummary,pendingSummary,saveExists,continueTarget,savedPreviewLabel} from './saved_previews.mjs';
+import {inspectSavedPreview,readySummary,pendingSummary,saveExists,continueTarget,savedPreviewLabel,canCreatePreview} from './saved_previews.mjs';
 const absent={state:'absent',profile:null},unavailable={state:'unavailable',profile:null};
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 const profile={name:'Ada'};
@@ -89,4 +89,21 @@ test('cold menu refuses a journal bound to a different actor even when all snaps
  const foreign=JSON.stringify(envelope);j.bytes.set(key,foreign);const writes=j.writes();
  const result=inspectSavedPreview('legacy',{exists:()=>true,open:()=>assert.fail('foreign journal must not open store'),readPending:m=>j.journal(m).read()});
  assert.deepEqual(result,unavailable);assert.equal(saveExists(result),null);assert.equal(j.bytes.get(key),foreign);assert.equal(j.writes(),writes);
+});
+
+test('primary clock creation preserves legacy saves, and legacy remains explicitly creatable',()=>{
+ const ready=readySummary(profile);
+ assert.equal(canCreatePreview({legacy:ready,clock:absent},'clock'),true);
+ assert.equal(canCreatePreview({legacy:absent,clock:ready},'legacy'),true);
+ assert.equal(canCreatePreview({legacy:absent,clock:absent},'clock'),true);
+ assert.equal(canCreatePreview({legacy:ready,clock:ready},'clock'),false);
+});
+test('creation cannot bypass active or cold recovery, unknown or checking storage',()=>{
+ for(const other of [readySummary(profile,true),unavailable,pendingSummary(),undefined,{state:'ready'}]){
+  assert.equal(canCreatePreview({legacy:other,clock:absent},'clock'),false);
+  assert.equal(canCreatePreview({legacy:absent,clock:other},'legacy'),false);
+ }
+ assert.equal(canCreatePreview({legacy:absent,clock:absent},'clock',true),false);
+ assert.equal(canCreatePreview({legacy:absent,clock:absent},'other'),false);
+ assert.equal(canCreatePreview(null,'clock'),false);
 });

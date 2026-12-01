@@ -7,7 +7,7 @@ import Storage from 'expo-sqlite/kv-store';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {openNativePreview,previewExists} from './native_preview_store';
 import {previewGatewayOptions,previewOpenDecision} from './preview_modes.mjs';
-import {PREVIEW_MODES,pendingSummary,readySummary,inspectSavedPreview,saveExists,continueTarget,savedPreviewLabel} from './saved_previews.mjs';
+import {PREVIEW_MODES,pendingSummary,readySummary,inspectSavedPreview,saveExists,continueTarget,savedPreviewLabel,canCreatePreview} from './saved_previews.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
@@ -98,6 +98,7 @@ function App(){
  function cancelAnchor(){anchor.current.cancel();pendingAnchor.current=null;}
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
+ const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
  const resumeTarget=continueTarget(saves,activeMode.current,!!model?.pending);
  const inspectMode=mode=>inspectSavedPreview(mode,{exists:previewExists,open:m=>openNativePreview('open',null,m),readPending:m=>createPendingActionJournal(Storage,{worldMode:m,identity:previewIdentity(m)}).read()});
  function refreshSaves(){if(!lock.current)setSaves(Object.fromEntries(PREVIEW_MODES.map(mode=>[mode,inspectMode(mode)])));}
@@ -170,18 +171,18 @@ function App(){
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
-     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
+     <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
      <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>
      <View style={styles.menuRule}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>
      <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>
-     <MenuOption label="NPC CLOCK TEST" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
+     <MenuOption label="TEST WORLDS" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
     </View>
-    <Text style={styles.note}>Developer preview · separate legacy and NPC clock test worlds</Text>
+    <Text style={styles.note}>New Game opens the NPC-enabled preview. Legacy saves remain available in Test Worlds.</Text>
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Test worlds</Text><Text style={styles.paragraph}>NPC-enabled world</Text><Text style={styles.note}>Conversations, contacts, fictional time and optional objectives.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume NPC-enabled world" disabled={busy||hasClockSave!==true||!!model?.pending&&activeMode.current!=='clock'} onPress={()=>openPreview('open',false,'clock')}/><Text style={styles.heading}>Legacy B2 preview</Text><Text style={styles.note}>Separate earlier movement fixture; existing saves are not converted.</Text><Control label="Create legacy test" disabled={!canStart('legacy')} onPress={()=>{if(!canStart('legacy'))return;setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume legacy test" disabled={busy||hasSave!==true||!!model?.pending&&activeMode.current!=='legacy'} onPress={()=>openPreview('open',false,'legacy')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text>
    {PREVIEW_MODES.map(mode=><View key={mode}><Text style={styles.heading}>{mode==='legacy'?'B2 preview':'NPC clock test'}</Text><Text style={styles.paragraph}>{savedPreviewLabel(saves[mode])}</Text>{saves[mode].profile&&<Text style={styles.small}>Starting age: {saves[mode].profile.age}</Text>}{saves[mode].state==='ready'&&saves[mode].recovery&&<Text style={styles.note}>Pending action recorded. Open this world to inspect and recover it.</Text>}{saves[mode].state==='ready'&&<Control label={(activeMode.current===mode&&model?.pending)||saves[mode].recovery?'Recover this world':'Open saved character'} primary disabled={busy||!!model?.pending&&activeMode.current!==mode} onPress={()=>openPreview('open',false,mode)}/>}</View>)}

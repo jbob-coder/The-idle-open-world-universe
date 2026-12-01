@@ -41,3 +41,9 @@ export function savedPreviewLabel(summary){
  default:return 'Checking local storage…';
  }
 }
+
+// Creation is opt-in and must not bypass a pending or unreadable world.
+export function canCreatePreview(saves,mode,activePending=false){
+ return activePending===false&&PREVIEW_MODES.includes(mode)&&saves?.[mode]?.state==='absent'&&
+   PREVIEW_MODES.every(m=>saves[m]?.state==='absent'||(saves[m]?.state==='ready'&&saves[m].recovery===false));
+}
