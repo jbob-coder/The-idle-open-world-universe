@@ -16,7 +16,9 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
   let busy=false,notice=null;
   function state(){
     const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments);
-    return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
+    const selectedChoice=!busy&&!s.pending&&!cleanupBlocked&&s.selected?v?.choices.find(c=>c.choice_id===s.selected.choice_id):null;
+    const selectedWarnings=selectedChoice?[...new Set([...selectedChoice.warnings,...(selectedChoice.preview.warning_text?[selectedChoice.preview.warning_text]:[])])]:[];
+    return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,selectedWarnings,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
         revision:v.actor_visible_revision}:null,

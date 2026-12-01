@@ -161,7 +161,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:row==='TALK'?['The person may decline. Time passes even if the conversation is refused.']:['GREET','GREET_AGAIN'].includes(row)?['A reply is not guaranteed.']:[]
  });
  function available(world,observed=false,memory=null,relationship=null){
    const p=world.player, choices=[];
