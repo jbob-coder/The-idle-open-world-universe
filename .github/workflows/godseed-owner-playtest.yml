@@ -1,7 +1,8 @@
 name: Godseed owner playtest ARM64 2026-12-01
 on:
-  push:
-    branches: [verification/godseed-owner-playtest-20261201]
+  pull_request:
+    branches: [work/godseed-b2-whisper-outgoing]
+    types: [synchronize]
     paths:
       - '.github/workflows/godseed-owner-playtest.yml'
 permissions:
@@ -9,6 +10,7 @@ permissions:
   actions: read
 jobs:
   apk:
+    if: github.event.pull_request.number == 199 && github.head_ref == 'verification/godseed-owner-playtest-20261201'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -54,6 +56,11 @@ jobs:
           printf '%s  package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
           test "$(git hash-object package-lock.json)" = ecf89dae51c8addcedfb3b81826e526105f0022f
           rm -f "$zipfile"
+      - name: Stamp identifiable owner playtest version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed Playtest";a.expo.version="0.1.1";a.expo.android.versionCode=2;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
       - name: Install exact locked npm graph and export Android bundle
         shell: bash
         run: |
@@ -67,10 +74,15 @@ jobs:
         run: |
           set -euo pipefail
           bash mobile/build-preview-apk.sh
+          grep -F "versionCode='2' versionName='0.1.1'" godseed-preview-output/apk-info.txt
+          grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' godseed-preview-output/signature.txt
+          mv godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/Godseed-Playtest-0.1.1-0137610-arm64.apk
+          (cd godseed-preview-output && sha256sum Godseed-Playtest-0.1.1-0137610-arm64.apk package-lock.json > SHA256SUMS)
+          printf '%s\n' 'Source: 013761018a7b2accb245214d02358a4ce9195082' 'Android version: 0.1.1 (2)' 'Build-only app metadata override; gameplay source unchanged.' > godseed-preview-output/PLAYTEST-VERSION.txt
           printf '%s  godseed-preview-output/package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-owner-playtest-arm64-20261201
+          name: godseed-playtest-0.1.1-0137610-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
