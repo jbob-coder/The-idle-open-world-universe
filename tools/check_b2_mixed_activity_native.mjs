@@ -66,6 +66,14 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1});
   assert.equal(state.view.practice.total_ms,300000);assert.equal(state.view.practice.sessions,5);assert.equal(state.view.practice.control_sessions,1);assert.equal(state.view.practice.foundation_sessions,3);
   state=await reopen(state);assert.equal(state.view.activity.balance_control_sessions,1);
+  const practice=state.view.practice;
+  state=await act('WAIT_MINUTE');
+  assert.equal(state.view.activity.wait_ms,65000);assert.equal(state.view.activity.elapsed_ms,377000);
+  assert.equal(state.view.activity.actions,11);assert.equal(state.view.activity.walked_mm,12000);
+  assert.equal(state.view.activity.other_ms,300000);assert.equal(state.view.practice.total_ms,practice.total_ms);
+  assert.equal(state.view.practice.sessions,practice.sessions);
+  assert.match(state.passages.at(-1).text,/full minute/);
+  state=await reopen(state);assert.equal(state.view.activity.wait_ms,65000);
   assert.deepEqual(state.view.ownStatus,{});
   assert.doesNotMatch(JSON.stringify(state.view.activity),/FIX-W|receipt_bytes|earned_minor|npc_clock/);
  }finally{store?.close();rmSync(dir,{recursive:true,force:true});}

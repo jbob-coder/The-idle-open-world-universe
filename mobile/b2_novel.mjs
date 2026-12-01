@@ -1,6 +1,7 @@
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
 import {BALANCE_PRACTICE_MS,isBalancePractice,isTrainingPractice} from '../tools/b2_training.mjs';
+import {validMinuteWaitReceipt} from '../tools/b2_wait.mjs';
 import {isB2Message,b2MessageText} from '../tools/b2_whisper.mjs';
 export const PROSE_VERSION='b2-novel-v1';
 export const OPENING='You are in Apartment B2. The apartment has a bedroom, a bathroom, a kitchen and a living area. Beyond the apartment is the shared upper-floor landing.';
@@ -39,6 +40,7 @@ function baseVariant(r){
  if(r.source_row_id==='TALK'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'talk.'+r.outcome,text:r.outcome==='completed'?'You share a brief conversation with the person in the lobby.':'You ask whether the person has a moment to talk.'};
  if(['GREET','GREET_AGAIN'].includes(r.source_row_id)&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:(r.source_row_id==='GREET_AGAIN'?'greet.again.':'greet.')+r.outcome,text:r.outcome==='failed_actual'?'You greet the person, but receive no reply.':r.source_row_id==='GREET_AGAIN'?'You greet the person again.':'You greet the person in the lobby.'};
  if(r.source_row_id==='LOOK'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'look.lobby',text:'You take a moment to look around the shared lobby.'};
+ if(validMinuteWaitReceipt(r))return {id:'wait.minute.v1',text:'You remain in the apartment for a full minute. The time passes while you stay where you are.'};
  if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
  if(!['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
  const e=r.own_effects[0];
