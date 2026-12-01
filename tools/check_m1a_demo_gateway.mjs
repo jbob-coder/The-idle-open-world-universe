@@ -193,3 +193,48 @@ test('fixture credentials and world IDs are verified on initialization',async()=
  assert.throws(()=>createM1aDemoGateway({store,fixture:{...fixture,status:'active'},routeCatalog}),/fixture/);
  assert.equal(store.read(),null);
 });
+
+function corruptReceiptStore(store, mutate){
+ const root=privateState(store);mutate(root);
+ const bytes=canonicalWorldJson(root);
+ return {read:()=>bytes,compareAndSwap:()=>{throw Error('must not write')}};
+}
+test('well-shaped fabricated arrival cannot replace actual partial movement',async()=>{
+ const {store,gateway}=make();await submit(gateway);
+ const fake=corruptReceiptStore(store,root=>{
+   const r=root.receipts[0].receipt;r.outcome='completed';
+   r.own_effects=[{kind:'arrival',location_label:'Building lobby'}];r.activity_view=null;
+ });
+ assert.throws(()=>make({store:fake}),/fixture receipt causal mismatch/);
+});
+test('a WAIT receipt cannot claim movement or unauthorized facts',async()=>{
+ const {store,gateway}=make();await submit(gateway,'WAIT');
+ for(const mutate of [
+   r=>{r.own_effects=[{kind:'arrival',location_label:'Building lobby'}]},
+   r=>{r.observed_facts=[{fact_id:'FAKE',source_id:'FAKE',as_of_ms:r.end_ms,text:'Not observed'}]},
+   r=>{r.visible_event_ids=['FAKE-EVENT']},
+   r=>{r.visible_counterparty_response={source_id:'FAKE',text:'Not heard'}}
+ ]){
+   const fake=corruptReceiptStore(store,root=>mutate(root.receipts[0].receipt));
+   assert.throws(()=>make({store:fake}),/fixture receipt causal mismatch/);
+ }
+});
+test('receipt and clock cannot agree on a fabricated action duration',async()=>{
+ const {store,gateway}=make();await submit(gateway,'WAIT');
+ const fake=corruptReceiptStore(store,root=>{root.receipts[0].receipt.end_ms+=1;root.world.now_ms+=1;});
+ assert.throws(()=>make({store:fake}),/fixture receipt interval mismatch/);
+});
+test('receipt chain must reconstruct exact player head including paused transit',async()=>{
+ const {store,gateway}=make();await submit(gateway);
+ const fake=corruptReceiptStore(store,root=>{root.world.player.transit.progress_mm+=1;});
+ assert.throws(()=>make({store:fake}),/fixture receipt player head mismatch/);
+});
+test('historical checks never call current access or NPC policies',async()=>{
+ const {store,gateway}=make();await submit(gateway);await submit(gateway,'WAIT','CMD-2');
+ await submit(gateway,'RESUME','CMD-3');
+ const before=store.read(), reopened=make({store,npcPolicy:()=>{throw Error('historical NPC policy')},canTraverse:()=>false}).gateway;
+ const frame=await reopened.readFrame();
+ assert.equal(frame.view.location.anchor_id,'LOC-0002');assert.equal(frame.receipts.length,3);
+ assert.equal((await reopened.reconcile({command_id:'CMD-1'})).status,'committed');
+ assert.equal(store.read(),before);
+});
