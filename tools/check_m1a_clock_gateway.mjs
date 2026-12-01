@@ -1,5 +1,6 @@
 // Actual gateway integration against explicit fresh clock-mode fixture.
 import test from 'node:test';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
@@ -54,4 +55,21 @@ test('legacy fixtures remain unchanged; opt-in mode refuses incompatible seed an
  const clock=setup();const saved=clock.store.read();
  assert.throws(()=>createM1aDemoGateway({store:clock.store,fixture,routeCatalog,seed:NPC_CLOCK_FIXTURE_SEED}),/incompatible NPC clock/);
  assert.equal(clock.store.read(),saved);
+});
+
+test('clock mode: explicit failed-CAS recovery preserves exact partial window and NPC effects',async()=>{
+ const memory=createAtomicMemoryStore();let fail=false,lose=false,attempts=[];
+ const store={read:()=>memory.read(),compareAndSwap:(old,next)=>{if(fail){fail=false;return false}return memory.compareAndSwap(old,next)}};
+ const {gateway}=setup(store);
+ const session=createM1aPlayerSession({gateway:{...gateway,submit:async c=>{attempts.push({...c});const r=await gateway.submit(c);if(lose){lose=false;throw Error('lost ack')}return r}},newCommandId:()=> 'UI-'+(attempts.length+1)});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL')).id);s=await session.continue();
+ assert.equal(s.view.revision,1);assert.equal(state(store).npc_clock.observed_ms-state(store).npc_clock.closed_ms,3000);
+ const before=store.read();session.select(s.view.choices.find(c=>c.id.startsWith('RESUME')).id);
+ fail=true;assert.equal((await session.continue()).pending,true);assert.equal(store.read(),before);
+ lose=true;assert.equal((await session.refresh()).pending,true);
+ s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.revision,2);assert.equal(s.passages.length,2);
+ assert.deepEqual(attempts[1],attempts[2]);assert.equal(attempts.length,3);
+ const world=state(store);assert.equal(world.npc.allocations.length,1);assert.equal(world.npc_clock.observed_ms-world.npc_clock.closed_ms,1000);assert.equal(world.npc.agreement.earned_minor,2);
+ const saved=store.read(),reopened=setup(store).gateway;await reopened.readFrame();assert.equal(store.read(),saved);
+ assert.ok(!JSON.stringify(s).includes('earned_minor'));
 });
