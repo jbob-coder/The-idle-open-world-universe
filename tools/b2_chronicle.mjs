@@ -13,7 +13,7 @@ export function projectB2Exploration(view,segments){
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
- let end=null,position=0,target=null;
+ let end=null,position=0,target=null,observed=false;
  const visited=new Set(), traversed=new Set();
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
@@ -21,14 +21,20 @@ export function projectB2Exploration(view,segments){
   if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT','LOOK','TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
+  if(r.source_row_id==='GREET'){
+   if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
+   continue;
+  }
   if(r.source_row_id==='WAIT'||r.source_row_id==='LOOK'){
    if(r.source_row_id==='LOOK'&&(position!==2||target!==null))return null;
    if(r.outcome!=='completed'||r.own_effects.length!==0)return null;
+   if(r.source_row_id==='LOOK')observed=true;
    continue;
   }
+  observed=false;
   if(target===null){
    if(r.source_row_id==='RESUME')return null;
    target=position+(r.source_row_id==='RETURN'?-1:1);
