@@ -16,7 +16,7 @@ test('accepted conversation only once per civil completion day; refusals neutral
  x=advanceB2Relationship(x,receipt('D','GREET',0));
  x=advanceB2Relationship(x,receipt('E','TALK',5000,'refused'));assert.equal(x.rapport,0);
  x=advanceB2Relationship(x,receipt('F','TALK',10000));assert.equal(x.rapport,1);
- x=advanceB2Relationship(x,receipt('G','TALK',15000));assert.equal(x.rapport,1);assert.equal(x.last_rapport_evidence,'RCPT-F');
+ x=advanceB2Relationship(x,receipt('G','TALK',15000));assert.equal(x.rapport,1);assert.equal(x.last_rapport_evidence,'RCPT-F');assert.equal(x.last_rapport_ms,15000);
  x=advanceB2Relationship(x,receipt('H','TALK',86400000-5000));assert.equal(x.rapport,2);assert.equal(x.last_rapport_evidence,'RCPT-H');
  x=advanceB2Relationship(x,receipt('I','TALK',86400000,'refused'));assert.equal(x.rapport,2);
 });

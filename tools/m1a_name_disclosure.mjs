@@ -10,13 +10,13 @@ export function resolveB2Name(npc,start,end,relationship,workReserved){
     typeof workReserved!=='boolean'||relationship?.policy!=='b2-relationship-review-v1'||
     relationship.world_id!==npc.world_id||relationship.epoch_id!==npc.epoch_id||relationship.recipient_id!==npc.actor_id||
     relationship.visitor!=='LOBBY-VISITOR'||!Number.isSafeInteger(relationship.rapport)||relationship.rapport<1||
-    typeof relationship.last_rapport_evidence!=='string'||!Number.isSafeInteger(relationship.last_end_ms)||relationship.last_end_ms>start)
+    typeof relationship.last_rapport_evidence!=='string'||!Number.isSafeInteger(relationship.last_rapport_ms)||relationship.last_rapport_ms<npc.opening_ms||relationship.last_rapport_ms>start||!Number.isSafeInteger(relationship.last_end_ms)||relationship.last_end_ms>start)
    throw Error('invalid name disclosure authority');
  const profile={world_id:npc.world_id,actor_id:npc.actor_id,actor_revision:0,now:w.begin,life_status:'active',
    risk_aversion:0,stress:0,needs:dims(),values:{...dims(),connection:4,rest:npc.goals.includes('preserve_privacy')?5:0},goals:[]};
  const claim={key:'prior-consented-talk',value:'LOBBY-VISITOR',channels:['direct']};
  const knowledge={schema_version:'0.1-proposal',world_id:npc.world_id,actor_id:npc.actor_id,as_of_tick:w.begin,
-   revision:1,observations:[{id:'prior-consented-talk',acquired_tick:relationship.last_end_ms,channel:'direct',claims:[{key:claim.key,value:claim.value}]}]};
+   revision:1,observations:[{id:'prior-consented-talk',acquired_tick:relationship.last_rapport_ms,channel:'direct',claims:[{key:claim.key,value:claim.value}]}]};
  const common={world_id:npc.world_id,actor_id:npc.actor_id,goal_ids:[],risk:0,effort:0,requirements:[claim],valid_until:w.begin};
  const intent=decideNpcReference(profile,knowledge,[
   {...common,id:'share-name',kind:'action',action_id:'share-name',effects:{...dims(),connection:3,rest:-1},perceived_feasible:!workReserved},

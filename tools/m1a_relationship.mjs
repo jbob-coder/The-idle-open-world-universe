@@ -8,7 +8,7 @@ const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
 export function openB2Relationship(npc){
  if(npc?.world_id!=='M1A-FIX'||npc.epoch_id!=='E1'||npc.actor_id!=='FIX-W'||!tick(npc.opening_ms))throw Error('invalid relationship scope');
  return Object.freeze({policy:'b2-relationship-review-v1',world_id:npc.world_id,epoch_id:npc.epoch_id,recipient_id:npc.actor_id,
-   visitor:'LOBBY-VISITOR',familiarity:0,rapport:0,familiarity_evidence:null,last_rapport_evidence:null,last_rapport_day:null,
+   visitor:'LOBBY-VISITOR',familiarity:0,rapport:0,familiarity_evidence:null,last_rapport_evidence:null,last_rapport_day:null,last_rapport_ms:null,
    last_end_ms:npc.opening_ms,last_receipt_id:null});
 }
 export function advanceB2Relationship(prior,r){
@@ -29,7 +29,7 @@ export function advanceB2Relationship(prior,r){
  // Refusal never penalizes either dimension. Earlier evidence remains in receipts.
  const day=Math.floor(r.end_ms/DAY);
  if(r.source_row_id==='TALK'&&r.outcome==='completed'&&day!==prior.last_rapport_day){
-   next.rapport++;next.last_rapport_day=day;next.last_rapport_evidence=r.receipt_id;
+   next.rapport++;next.last_rapport_day=day;next.last_rapport_ms=r.end_ms;next.last_rapport_evidence=r.receipt_id;
  }
  return Object.freeze(next);
 }
