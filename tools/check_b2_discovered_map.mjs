@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {openingGuide} from '../mobile/opening_guide.mjs';
+import {novelPassage} from '../mobile/b2_novel.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
@@ -37,4 +39,22 @@ test('blocked movement and inconsistent frame fail closed',async()=>{
  const v=await gateway.readView();assert.equal(projectB2Exploration({...v,actor_id:'OTHER'},[]),null);
  assert.equal(projectB2Exploration({...v,location:{anchor_id:'LOC-0001',label:'Forged'}},[]),null);
  assert.equal(projectB2Exploration({...v,actor_visible_revision:1},[]),null);
+});
+
+test('clock lobby observation preserves discovered map and completed tutorial through return and reopen',async()=>{
+ const store=createAtomicMemoryStore(),gateway=createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ let n=0;const make=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'TOUR-'+(++n),renderPassage:novelPassage});
+ let session=make(),s=await session.refresh();assert.ok(openingGuide(s.view,s.journal));
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])s=await act(session,row);
+ const map=s.map,journal=s.journal,before=store.read();
+ const look=s.view.choices.find(c=>c.id.startsWith('LOOK-'));assert.ok(look);
+ session.select(look.id);assert.equal(store.read(),before);
+ s=await session.continue();assert.deepEqual(s.map,map);assert.deepEqual(s.journal,journal);
+ assert.match(s.passages.at(-1).text,/Someone else is present in the shared lobby/);
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])s=await act(session,row);
+ assert.equal(s.map.current,'Apartment B2');assert.equal(s.map.routes.length,2);assert.equal(s.map.locations.length,3);
+ assert.equal(s.journal.objective.status,'completed');assert.equal(openingGuide(s.view,s.journal),null);
+ const bytes=store.read(),reopened=await make().refresh();assert.deepEqual(reopened.map,s.map);assert.deepEqual(reopened.journal,s.journal);
+ assert.deepEqual(reopened.passages,s.passages);assert.equal(openingGuide(reopened.view,reopened.journal),null);assert.equal(store.read(),bytes);
+ assert.ok(!/FIX-W|earned_minor|npc_clock|receipt_bytes/.test(JSON.stringify(reopened)));
 });
