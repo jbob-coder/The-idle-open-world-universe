@@ -48,7 +48,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   state=await act('RETURN');state=await act('RESUME');
   assert.equal(state.map.current,'Apartment B2');assert.equal(state.view.activity.walked_mm,12000);
   state=await act('TRAIN_BALANCE');
-  assert.deepEqual(state.view.activity,{actions:7,elapsed_ms:137000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:120000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:120000,balance_sessions:2,balance_foundation_sessions:2,balance_control_sessions:0});
+  assert.deepEqual(state.view.activity,{actions:7,elapsed_ms:137000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:120000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:120000,balance_sessions:2,balance_foundation_sessions:2,balance_control_sessions:0,control_spacing_remaining_ms:0});
   assert.deepEqual(state.view.ownStatus,{});
   assert.equal(state.map.locations.length,2);assert.equal(state.map.routes.length,1);
   const frame=await gateway.readFrame(),last=frame.receipts.at(-1),bytes=store.read();
