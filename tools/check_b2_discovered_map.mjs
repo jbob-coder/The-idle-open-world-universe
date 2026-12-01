@@ -63,7 +63,7 @@ test('clock lobby observation preserves discovered map and completed tutorial th
 test('live activity counters follow committed walking, waiting and observation; reopen is read only',async()=>{
  const {session,store,make}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
  let s=await session.refresh(),before=store.read();
- const zero={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
+ const zero={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0};
  assert.deepEqual(s.view.activity,zero);
  session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);assert.deepEqual(session.state().view.activity,zero);assert.equal(store.read(),before);
  s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.arrivals,0);
@@ -104,4 +104,23 @@ for(const clock of [false,true])test('lobby objective never recommends resuming 
  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])s=await act(session,row);
  assert.equal(s.journal.objective.status,'completed');
  assert.equal(openingGuide(s.view,s.journal),null);
+});
+
+test('balance practice is a real apartment-only action; no reward or duplicate progress',async()=>{
+ const {session,store,make,gateway}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ const legacy=setup();assert.ok(!(await legacy.gateway.readView()).choices.some(c=>c.row_id==='TRAIN_BALANCE'));
+ let s=await session.refresh(),before=store.read(),choice=s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-'));assert.ok(choice);assert.match(choice.consequence,/One minute/);
+ const map=s.map,journal=s.journal;session.select(choice.id);assert.equal(store.read(),before);assert.equal(session.state().view.activity.balance_sessions,0);
+ s=await session.continue();assert.equal(s.view.activity.balance_sessions,1);assert.equal(s.view.activity.balance_practice_ms,60000);assert.equal(s.view.activity.elapsed_ms,60000);assert.equal(s.view.activity.other_ms,60000);
+ assert.deepEqual(s.map,map);assert.deepEqual(s.journal,journal);assert.deepEqual(s.view.ownStatus,{});
+ const frame=await gateway.readFrame(),receipt=frame.receipts[0];assert.deepEqual(receipt.own_effects,[]);assert.match(novelPassage({receipt_bytes:JSON.stringify(receipt),text:'fallback'}),/practising balance/);
+ const bytes=store.read();assert.deepEqual((await make().refresh()).view.activity,s.view.activity);assert.equal(store.read(),bytes);
+ assert.equal((await gateway.submit({choice_id:choice.id,command_id:receipt.command_id})).status,'committed');assert.equal(store.read(),bytes);
+ s=await act(session,'TRAVEL');assert.ok(!s.view.choices.some(c=>c.id.startsWith('TRAIN_BALANCE-')));
+ const transitBytes=store.read();assert.deepEqual(await gateway.submit({choice_id:'TRAIN_BALANCE-'+s.view.revision,command_id:'INVALID-TRAIN'}),{status:'rejected'});assert.equal(store.read(),transitBytes);
+ s=await act(session,'RESUME');assert.ok(!s.view.choices.some(c=>c.id.startsWith('TRAIN_BALANCE-')));
+ for(const row of ['RETURN','RESUME'])s=await act(session,row);assert.equal(s.view.location,'Apartment B2');
+ s=await act(session,'TRAIN_BALANCE');assert.equal(s.view.activity.balance_sessions,2);assert.equal(s.view.activity.balance_practice_ms,120000);
+ const after=await gateway.readFrame(),segments=after.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));
+ const forged=JSON.parse(segments[0].receipt_bytes);forged.end_ms-=1000;segments[0].receipt_bytes=JSON.stringify(forged);assert.equal(projectB2Exploration(after.view,segments),null);
 });

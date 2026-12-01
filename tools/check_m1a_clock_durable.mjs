@@ -85,3 +85,14 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
  });
 }
+
+for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSegmentedWorldStore]])test(name+' balance practice survives SQLite close and reopen',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'godseed-practice-native-')),path=join(dir,'clock.sqlite');let a;
+ try{
+  a=open(path,{...opts,mode:'create'});let g=bind(a);const initial=await g.readView();
+  const result=await submit(g,'TRAIN_BALANCE',0,'SQL-TRAIN');assert.equal(result.status,'committed');assert.equal(result.receipt.end_ms-initial.now_ms,60000);
+  const bytes=a.read();a.close();a=open(path,opts);g=bind(a);
+  assert.deepEqual(await submit(g,'TRAIN_BALANCE',0,'SQL-TRAIN'),result);assert.equal(a.read(),bytes);
+  const frame=await g.readFrame();assert.equal(frame.receipts.length,1);assert.equal(frame.receipts[0].source_row_id,'TRAIN_BALANCE');assert.equal(frame.view.now_ms,initial.now_ms+60000);
+ }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
+});
