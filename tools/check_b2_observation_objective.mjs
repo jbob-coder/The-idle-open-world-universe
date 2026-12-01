@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {projectDayframe} from '../mobile/dayframe.mjs';
+import {toTick} from './world_calendar.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
@@ -38,4 +40,22 @@ test('departure preserves optional objective; failed CAS cannot complete it',asy
 test('legacy preview never receives clock objective',async()=>{
  const a=setup(false),p=a.host();await p.refresh();await lobby(p);
  assert.equal(Object.hasOwn(p.state().journal,'observationObjective'),false);
+});
+
+test('calendar follows committed time and objective survives remembered greeting and reopen',async()=>{
+ const a=setup(),p=a.host();let s=await p.refresh();
+ const stamp=v=>{const c=projectDayframe(v);assert.ok(c);const [year,month,day]=c.date.split('-').map(Number),[hour,minute,second]=c.time.split(':').map(Number);return toTick({year,month,day,hour,minute,second,millisecond:0})};
+ const start=stamp(s.view);
+ await lobby(p);s=p.state();assert.equal(stamp(s.view),start+15000);
+ const before=a.store.read(),calendar=projectDayframe(s.view);
+ p.select(s.view.choices.find(c=>c.id.startsWith('LOOK-')).id);
+ assert.deepEqual(projectDayframe(p.state().view),calendar);assert.equal(a.store.read(),before);
+ s=await p.continue();const done=s.journal.observationObjective;
+ assert.equal(done.status,'completed');assert.equal(stamp(s.view),start+20000);
+ s=await act(p,'GREET');assert.equal(stamp(s.view),start+25000);
+ for(const row of ['RETURN','RESUME','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET_AGAIN'])s=await act(p,row);
+ assert.deepEqual(s.journal.observationObjective,done);assert.equal(stamp(s.view),start+53000);
+ const bytes=a.store.read(),reopened=await a.host().refresh();
+ assert.deepEqual(projectDayframe(reopened.view),projectDayframe(s.view));assert.deepEqual(reopened.journal,s.journal);assert.equal(a.store.read(),bytes);
+ assert.equal(projectDayframe(s.view).appointments,'not_connected');
 });
