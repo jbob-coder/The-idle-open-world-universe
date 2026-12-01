@@ -11,6 +11,7 @@ import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
+import {projectB2Journal} from './b2_journal.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
 import {firstAppendedPassage,recoveryOffset,MAX_ANCHOR_ATTEMPTS} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
@@ -137,7 +138,7 @@ function App(){
   try{
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,projectJournal:projectB2Journal});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     setProfile(store.readProfile());storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
@@ -203,7 +204,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal}/>}
   </View>}
  </SafeAreaView>;
 }

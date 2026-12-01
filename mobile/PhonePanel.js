@@ -5,7 +5,7 @@ import {PHONE_APPS,phoneFacts} from './phone_navigation.mjs';
 const C={bg:'#100e15',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 const symbols={status:'ST',maps:'MAP',whisper:'W',threadline:'T',streethop:'SH',dayframe:'D',pulsewire:'P',chronicle:'C'};
 function Button({label,onPress}){return <Pressable accessibilityRole="button" onPress={onPress} style={s.button}><Text style={s.action}>{label}</Text></Pressable>;}
-export function PhonePanel({route,dispatch,view,profile}){
+export function PhonePanel({route,dispatch,view,profile,journal}){
  const facts=phoneFacts(view), app=PHONE_APPS.find(a=>a.id===route);
  if(route==='status'||route==='direct-status')return <View style={s.overlay}>
   {route==='status'&&<Button label="Back to phone" onPress={()=>dispatch('back')}/>}
@@ -16,7 +16,15 @@ export function PhonePanel({route,dispatch,view,profile}){
   <ScrollView contentContainerStyle={s.body}>
    {route==='home'?<><View style={s.grid}>{PHONE_APPS.map(a=><Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.name+', '+a.label+', '+(a.availability==='pending'?'not connected':a.availability)} onPress={()=>dispatch('app',a.id)} style={s.tile}><View style={s.symbol}><Text style={s.symbolText}>{symbols[a.id]}</Text></View><Text style={s.name}>{a.name}</Text><Text style={s.small}>{a.label}</Text>{a.availability==='pending'&&<Text style={s.pending}>Not connected</Text>}</Pressable>)}</View><Text style={s.small}>Development preview · no real device services</Text></>:<>
     <Text style={s.heading}>{app?.label}</Text>
-    {route==='maps'?<><Text style={s.name}>Current location</Text><Text style={s.heading}>{facts.location??'Unknown'}</Text><Text style={s.small}>Map geometry and route navigation are not connected to this preview.</Text></>:<Text style={s.small}>This app is not connected to the world simulation yet. No data or actions are available.</Text>}
+    {route==='maps'?<><Text style={s.name}>Current location</Text><Text style={s.heading}>{facts.location??'Unknown'}</Text><Text style={s.small}>Map geometry and route navigation are not connected to this preview.</Text></>:route==='chronicle'?<>
+     {journal?<><Text style={s.name}>{journal.title}</Text>
+       <Text style={s.small}>{journal.status==='completed'?'Completed exploration':journal.status==='available'?'Suggested exploration · optional':'Movement currently unavailable'}</Text>
+       {journal.instruction&&<Text style={s.small}>{journal.instruction}</Text>}
+       {journal.decision&&<Text style={s.small}>Decision: {journal.decision}</Text>}
+       {journal.outcome&&<Text style={s.small}>{journal.outcome}</Text>}
+     </>:<Text style={s.small}>Exploration journal unavailable. Refresh the story.</Text>}
+     <Text style={s.small}>Chapter objectives, side quests and deadlines are not active in this preview.</Text>
+    </>:<Text style={s.small}>This app is not connected to the world simulation yet. No data or actions are available.</Text>}
     <Button label="Back to phone" onPress={()=>dispatch('back')}/>
    </>}
   </ScrollView>
