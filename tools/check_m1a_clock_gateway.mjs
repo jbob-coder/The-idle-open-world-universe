@@ -1,6 +1,7 @@
 // Actual gateway integration against explicit fresh clock-mode fixture.
 import test from 'node:test';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
+import {openB2Relationship,advanceB2Relationship} from './m1a_relationship.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
@@ -220,7 +221,7 @@ test('conversation request requires observation and greeting; busy NPC refuses w
  await act(a.gateway,'GREET','T-GREET');const before=a.store.read();
  const session=createM1aPlayerSession({gateway:a.gateway,newCommandId:()=> 'TALK-ONCE',renderPassage:novelPassage});
  let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('TALK')).id);assert.equal(a.store.read(),before);
- s=await session.continue();assert.match(s.passages.at(-1).text,/cannot talk right now/);assert.equal(s.journal.entries.length,2);
+ s=await session.continue();assert.match(s.passages.at(-1).text,/cannot talk right now/);assert.equal(s.journal.entries.length,2);assert.match(s.view.choices.find(x=>x.id.startsWith('TALK-')).consequence,/Rapport \+1 if/);assert.match(s.view.choices.find(x=>x.id.startsWith('GREET_AGAIN-')).consequence,/Familiarity \+0/);
  for(let i=0;i<6;i++)await act(b.gateway,'WAIT','T-WAIT-'+i);
  assert.deepEqual(state(a.store).npc,state(b.store).npc);assert.deepEqual(state(a.store).npc_clock,state(b.store).npc_clock);
  const frame=await a.gateway.readFrame(),r=frame.receipts.at(-1),bytes=a.store.read();
@@ -259,8 +260,10 @@ test('actual gateway admits a short conversation in a free window and recovers t
  }
  assert.ok(expected,'expected a naturally available NPC interval');
  const v=await gateway.readView(),c=v.choices.find(x=>x.row_id==='TALK');assert.ok(c);
+ assert.match(c.preview.warning_text,/Rapport \+1 if/);
  const command={choice_id:c.choice_id,command_id:'ACCEPTED-TALK'},before=store.read();
  fail=true;assert.deepEqual(await gateway.submit(command),{status:'pending'});assert.equal(store.read(),before);
+ assert.match((await gateway.readView()).choices.find(x=>x.row_id==='TALK').preview.warning_text,/Rapport \+1 if/);
  fail=false;const r=await gateway.submit(command);assert.equal(r.status,'committed');assert.equal(r.receipt.outcome,'completed');
  assert.match(r.receipt.visible_counterparty_response.text,/I have a moment/);
  const after=state(store);assert.deepEqual(after.npc,expected.npc);assert.deepEqual(after.npc_clock,expected.cursor);
@@ -269,4 +272,6 @@ test('actual gateway admits a short conversation in a free window and recovers t
  assert.deepEqual(await reopened.submit(command),r);assert.equal(store.read(),bytes);
  const session=await createM1aPlayerSession({gateway:reopened,newCommandId:()=> 'AFTER-TALK',renderPassage:novelPassage}).refresh();
  assert.match(session.passages.at(-1).text,/brief conversation/);assert.equal(session.journal.entries.length,2);assert.equal(session.map.current,'Building lobby');assert.equal(session.map.routes.length,2);
+ assert.match(session.view.choices.find(x=>x.id.startsWith('TALK-')).consequence,/Rapport \+0/);assert.ok(!/recipient_id|last_rapport_evidence|FIX-W/.test(JSON.stringify(session)));
+ const frame=await reopened.readFrame();const projection=frame.receipts.filter(x=>['GREET','GREET_AGAIN','TALK'].includes(x.source_row_id)).reduce(advanceB2Relationship,openB2Relationship(after.npc));assert.equal(projection.familiarity,1);assert.equal(projection.rapport,1);assert.equal(projection.last_rapport_evidence,r.receipt.receipt_id);assert.equal(store.read(),bytes);
 });

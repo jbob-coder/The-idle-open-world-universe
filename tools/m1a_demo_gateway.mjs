@@ -15,6 +15,7 @@ import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
+import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './m1a_relationship.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -126,7 +127,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
-   let end = opening, player = initial.player, observed=false, memory=null;
+   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
@@ -144,6 +145,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory);
      if(['GREET','GREET_AGAIN'].includes(r.source_row_id))memory=rememberM1aGreeting(root.world.npc,r,memory);
+     if(['GREET','GREET_AGAIN','TALK'].includes(r.source_row_id))relationship=advanceB2Relationship(relationship,r);
      if(moving(r.source_row_id))observed=false;
      if(r.source_row_id==='LOOK')observed=true;
      commands.add(item.command_id); end=r.end_ms;
@@ -152,16 +154,16 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
-   return {raw,root,observed,memory};
+   return {raw,root,observed,memory,relationship};
  }
- const makeChoice=(world,row,label,durationMs)=>({
+ const makeChoice=(world,row,label,durationMs,relationship=null)=>({
    choice_id:`${row}-${world.revision}`,row_id:row,row_version:'m1a-demo-v1',
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional'},warnings:[]
+   label,preview:{kind:'conditional',...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
- function available(world,observed=false,memory=null){
+ function available(world,observed=false,memory=null,relationship=null){
    const p=world.player, choices=[];
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
@@ -178,13 +180,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    if(npcClock&&p.transit===null&&p.location_id==='LOC-0003')choices.push(makeChoice(world,'LOOK','Look around the lobby',5000));
    if(observed&&canObserve(p,world.npc))choices.push(makeChoice(world,memory?'GREET_AGAIN':'GREET',
-     memory?'Greet the person again':'Greet the person in the lobby',5000));
+     memory?'Greet the person again':'Greet the person in the lobby',5000,relationship));
    if(observed&&memory&&canObserve(p,world.npc))
-     choices.push(makeChoice(world,'TALK','Ask for a brief conversation',conversationWindow(opening,world.now_ms).end-world.now_ms));
+     choices.push(makeChoice(world,'TALK','Ask for a brief conversation',conversationWindow(opening,world.now_ms).end-world.now_ms,relationship));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
  }
- function view(world,observed=false,memory=null){
+ function view(world,observed=false,memory=null,relationship=null){
    const t=world.player.transit;
    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
    const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
@@ -195,7 +197,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      location,own_status:{},visible_facts:[],known_capabilities:[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
-     choices:available(world,observed,memory)};
+     choices:available(world,observed,memory,relationship)};
  }
  const buildWork=(s,end,event)=>({
    world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
@@ -289,13 +291,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function submit(command){
    ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
       'invalid submitted command');
-   const {raw,root,observed,memory}=read();
+   const {raw,root,observed,memory,relationship}=read();
    const replay=root.receipts.find(x=>x.command_id===command.command_id);
    if(replay){
      ok(replay.choice_id===command.choice_id,'divergent command identity');
      return {status:'committed',receipt:copy(replay.receipt)};
    }
-   const choice=available(root.world,observed,memory).find(c=>c.choice_id===command.choice_id);
+   const choice=available(root.world,observed,memory,relationship).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
    const result=stage(root.world,choice,memory);
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
@@ -315,6 +317,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory),result.state.player),
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);
+   if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
@@ -355,8 +358,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {status:'pending'};
  }
  read(); // Reject incompatible stored data before exposing a gateway.
- return Object.freeze({readView:async()=>{const {root,observed,memory}=read();return view(root.world,observed,memory)},
-   readFrame:async()=>{const {root,observed,memory}=read();return {view:view(root.world,observed,memory),receipts:root.receipts.map(item=>copy(item.receipt))};},
+ return Object.freeze({readView:async()=>{const {root,observed,memory,relationship}=read();return view(root.world,observed,memory,relationship)},
+   readFrame:async()=>{const {root,observed,memory,relationship}=read();return {view:view(root.world,observed,memory,relationship),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command),
    reconcilePrepared:async binding=>reconcilePrepared(binding)});
