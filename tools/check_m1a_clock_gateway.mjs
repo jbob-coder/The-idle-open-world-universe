@@ -358,6 +358,6 @@ test('failed practice CAS and exact retry never duplicate elapsed time',async()=
  const {gateway}=setup(store),session=createM1aPlayerSession({gateway,newCommandId:()=> 'TRAIN-RETRY',renderPassage:novelPassage});
  let s=await session.refresh(),before=store.read();session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
  fail=true;s=await session.continue();assert.equal(s.pending,true);assert.equal(store.read(),before);assert.equal(s.view.activity.balance_sessions,0);
- fail=false;s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.activity.balance_sessions,1);assert.equal(s.view.activity.elapsed_ms,60000);assert.equal(s.passages.length,1);
- const bytes=store.read(),again=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'TRAIN-REOPEN'}).refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.equal(store.read(),bytes);
+ fail=false;s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.activity.balance_sessions,1);assert.equal(s.view.practice.total_ms,60000);assert.equal(s.view.practice.sessions,1);assert.ok(s.view.practice.distinct_days>=1);assert.equal(s.view.practice.last_seven_days_ms,60000);assert.equal(s.view.activity.elapsed_ms,60000);assert.equal(s.passages.length,1);
+ const bytes=store.read(),again=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'TRAIN-REOPEN'}).refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.deepEqual(again.view.practice,s.view.practice);assert.equal(store.read(),bytes);
 });
