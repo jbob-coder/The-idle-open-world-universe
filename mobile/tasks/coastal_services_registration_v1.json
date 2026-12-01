@@ -1,0 +1,516 @@
+{
+  "version": "coastal-services-registration-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "base_commit": "ce63d250d0adecbe169e9c15cd07bcd1213e45b1",
+    "source_blobs": {
+      "mobile/tasks/coastal_image_registration_v2.json": "8c33669e4d7af451d2859d7886e8d2207e4e0363",
+      "mobile/tasks/coastal_visual_trace_v1.json": "7a47241973ad04f77c9218238c75d0953c30124b",
+      "mobile/tasks/coastal_bridge_visual_trace_v1.json": "49b0c8b47b423ed61f6dbc3e3e1db84f535f1884",
+      "mobile/tasks/coastal_b2_registration_v1.json": "50607b0ad15cb84cfb4139a8c50f12f5516d995a"
+    }
+  },
+  "buildings": [
+    {
+      "id": "BLD-0007",
+      "area_id": "AREA-0002",
+      "location_ids": [
+        "LOC-0008"
+      ],
+      "building_type": "grocery_store",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        596,
+        470
+      ],
+      "roof_outline_px": [
+        [
+          591,
+          468
+        ],
+        [
+          596,
+          466
+        ],
+        [
+          601,
+          468
+        ],
+        [
+          600,
+          473
+        ],
+        [
+          592,
+          473
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0008",
+      "area_id": "AREA-0002",
+      "location_ids": [
+        "LOC-0009"
+      ],
+      "building_type": "clinic",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        522,
+        393
+      ],
+      "roof_outline_px": [
+        [
+          515,
+          386
+        ],
+        [
+          526,
+          386
+        ],
+        [
+          529,
+          398
+        ],
+        [
+          517,
+          400
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0009",
+      "area_id": "AREA-0002",
+      "location_ids": [
+        "LOC-0010"
+      ],
+      "building_type": "repair_workshop",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        608,
+        519
+      ],
+      "roof_outline_px": [
+        [
+          604,
+          515
+        ],
+        [
+          612,
+          515
+        ],
+        [
+          612,
+          524
+        ],
+        [
+          604,
+          523
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0010",
+      "area_id": "AREA-0003",
+      "location_ids": [
+        "LOC-0011"
+      ],
+      "building_type": "school",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        651,
+        357
+      ],
+      "roof_outline_px": [
+        [
+          648,
+          352
+        ],
+        [
+          653,
+          354
+        ],
+        [
+          654,
+          362
+        ],
+        [
+          650,
+          362
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0011",
+      "area_id": "AREA-0002",
+      "location_ids": [
+        "LOC-0020"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        605,
+        458
+      ],
+      "roof_outline_px": [
+        [
+          601,
+          455
+        ],
+        [
+          608,
+          455
+        ],
+        [
+          608,
+          462
+        ],
+        [
+          601,
+          462
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0012",
+      "area_id": "AREA-0002",
+      "location_ids": [
+        "LOC-0021"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        613,
+        471
+      ],
+      "roof_outline_px": [
+        [
+          610,
+          468
+        ],
+        [
+          616,
+          467
+        ],
+        [
+          616,
+          475
+        ],
+        [
+          610,
+          475
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0013",
+      "area_id": "AREA-0003",
+      "location_ids": [
+        "LOC-0022"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        666,
+        353
+      ],
+      "roof_outline_px": [
+        [
+          662,
+          351
+        ],
+        [
+          669,
+          351
+        ],
+        [
+          669,
+          355
+        ],
+        [
+          662,
+          355
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0014",
+      "area_id": "AREA-0003",
+      "location_ids": [
+        "LOC-0023"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        682,
+        356
+      ],
+      "roof_outline_px": [
+        [
+          679,
+          353
+        ],
+        [
+          686,
+          354
+        ],
+        [
+          687,
+          359
+        ],
+        [
+          680,
+          359
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0015",
+      "area_id": "AREA-0004",
+      "location_ids": [
+        "LOC-0024"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        482,
+        623
+      ],
+      "roof_outline_px": [
+        [
+          476,
+          620
+        ],
+        [
+          487,
+          620
+        ],
+        [
+          487,
+          628
+        ],
+        [
+          477,
+          628
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    },
+    {
+      "id": "BLD-0016",
+      "area_id": "AREA-0004",
+      "location_ids": [
+        "LOC-0025"
+      ],
+      "building_type": "dwelling",
+      "type_source": "existing fictional gameplay role; not identifiable from raster",
+      "pin_px": [
+        544,
+        651
+      ],
+      "roof_outline_px": [
+        [
+          540,
+          649
+        ],
+        [
+          545,
+          646
+        ],
+        [
+          550,
+          650
+        ],
+        [
+          546,
+          655
+        ],
+        [
+          540,
+          654
+        ]
+      ],
+      "footprint": null,
+      "entrance_px": null,
+      "surface_patch_id": null,
+      "status": "roof_visual_candidate"
+    }
+  ],
+  "location_adjustments": [
+    {
+      "id": "LOC-0008",
+      "old_pin_px": [
+        604,
+        486
+      ],
+      "new_pin_px": [
+        596,
+        470
+      ],
+      "building_id": "BLD-0007"
+    },
+    {
+      "id": "LOC-0009",
+      "old_pin_px": [
+        521,
+        410
+      ],
+      "new_pin_px": [
+        522,
+        393
+      ],
+      "building_id": "BLD-0008"
+    },
+    {
+      "id": "LOC-0010",
+      "old_pin_px": [
+        591,
+        517
+      ],
+      "new_pin_px": [
+        608,
+        519
+      ],
+      "building_id": "BLD-0009"
+    },
+    {
+      "id": "LOC-0011",
+      "old_pin_px": [
+        685,
+        345
+      ],
+      "new_pin_px": [
+        651,
+        357
+      ],
+      "building_id": "BLD-0010"
+    },
+    {
+      "id": "LOC-0020",
+      "old_pin_px": [
+        604,
+        463
+      ],
+      "new_pin_px": [
+        605,
+        458
+      ],
+      "building_id": "BLD-0011"
+    },
+    {
+      "id": "LOC-0021",
+      "old_pin_px": [
+        616,
+        473
+      ],
+      "new_pin_px": [
+        613,
+        471
+      ],
+      "building_id": "BLD-0012"
+    },
+    {
+      "id": "LOC-0022",
+      "old_pin_px": [
+        654,
+        339
+      ],
+      "new_pin_px": [
+        666,
+        353
+      ],
+      "building_id": "BLD-0013"
+    },
+    {
+      "id": "LOC-0023",
+      "old_pin_px": [
+        674,
+        349
+      ],
+      "new_pin_px": [
+        682,
+        356
+      ],
+      "building_id": "BLD-0014"
+    },
+    {
+      "id": "LOC-0024",
+      "old_pin_px": [
+        512,
+        642
+      ],
+      "new_pin_px": [
+        482,
+        623
+      ],
+      "building_id": "BLD-0015"
+    },
+    {
+      "id": "LOC-0025",
+      "old_pin_px": [
+        535,
+        650
+      ],
+      "new_pin_px": [
+        544,
+        651
+      ],
+      "building_id": "BLD-0016"
+    }
+  ],
+  "surface_holds": [
+    {
+      "id": "SURF-0003",
+      "status": "unsafe_do_not_certify",
+      "reason": "Prior rectangular land sample visibly includes marina basin; do not use to establish land for any event. Retain historical ID, replace polygon only through reviewed geography revision.",
+      "example_water_pixel": [
+        604,
+        585
+      ]
+    }
+  ],
+  "limitations": [
+    "Roof samples are visually interpreted portions, not physical ground footprints; building purposes are fictional assignments from existing roles.",
+    "Surface holds are review instructions only; prior registration remains non-runtime. No substitute surface polygon inferred.",
+    "No metric scale, entrances, district boundary or traversable routes certified."
+  ]
+}
