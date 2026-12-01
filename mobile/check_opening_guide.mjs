@@ -25,3 +25,12 @@ test('guide is deterministic, read-only, and has no story or command effects',()
  assert.deepEqual(openingGuide(v),openingGuide(v));assert.ok(Object.isFrozen(openingGuide(v)));
  assert.match(openingGuide(v).instructions,/does not advance game time/);
 });
+
+test('completed exploration stays complete while backtracking; no journal fallback is unchanged',()=>{
+ const completed=Object.freeze({objective:Object.freeze({title:'Explore the building lobby',status:'completed'})});
+ for(const location of ['Apartment B2','Upper-floor landing','In transit','Building lobby'])
+  assert.equal(openingGuide(view(location),completed),null);
+ assert.ok(openingGuide(view(),null));
+ assert.ok(openingGuide(view(),{objective:{title:'Explore the building lobby',status:'available'}}));
+ assert.ok(openingGuide(view(),{objective:{title:'Different objective',status:'completed'}}));
+});
