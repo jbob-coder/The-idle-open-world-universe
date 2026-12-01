@@ -311,6 +311,13 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
+    // A framed M1-A acknowledgement must be admissible to the same history
+    // chain as recovery; keep the pending binding if it cannot be replayed.
+    if (typeof gateway.readFrame === 'function' &&
+        (receipt.content_version !== 'm1a-demo-v1' ||
+         receipt.resulting_public_head.actor_visible_revision !== pending.actor_visible_revision + 1 ||
+         receipt.start_ms !== pending.prepared_ms || receipt.end_ms <= receipt.start_ms))
+      fail('invalid scoped receipt binding');
     const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
     const bytes = JSON.stringify(receipt);
     const previous = segments.get(key);
