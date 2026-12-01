@@ -25,7 +25,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
  const reopen=async expected=>{
   const bytes=store.read();store.close();store=open(path,opts);bind();
   const state=await session.refresh();assert.equal(store.read(),bytes);
-  assert.deepEqual(state.view.activity,expected.view.activity);
+  assert.deepEqual(state.view.activity,expected.view.activity);assert.deepEqual(state.view.practice,expected.view.practice);
   assert.deepEqual(state.map,expected.map);assert.deepEqual(state.journal,expected.journal);
   assert.deepEqual(state.passages,expected.passages);return state;
  };
@@ -33,7 +33,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   const before=session.state(),bytes=store.read();
   const choice=before.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(choice,row+' not admitted');
   session.select(choice.id);
-  assert.equal(store.read(),bytes);assert.deepEqual(session.state().view.activity,before.view.activity);
+  assert.equal(store.read(),bytes);assert.deepEqual(session.state().view.activity,before.view.activity);assert.deepEqual(session.state().view.practice,before.view.practice);
   return session.continue();
  };
  try{
@@ -56,6 +56,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   assert.equal((await gateway.submit({choice_id:last.source_choice_id,command_id:last.command_id})).status,'committed');
   assert.equal(store.read(),bytes);state=await reopen(state);
   assert.equal(state.view.activity.balance_sessions,2);assert.equal(state.view.activity.walked_mm,12000);
+  assert.equal(state.view.practice.total_ms,120000);assert.equal(state.view.practice.sessions,2);
   assert.ok(!state.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
   state=await act('TRAIN_BALANCE');assert.equal(state.view.activity.balance_foundation_sessions,3);
   assert.ok(state.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
@@ -63,6 +64,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   state=await act('TRAIN_CONTROL');assert.equal(state.view.activity.balance_control_sessions,1);
   state=await act('TRAIN_BALANCE');assert.equal(state.view.activity.balance_foundation_sessions,3);
   assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1});
+  assert.equal(state.view.practice.total_ms,300000);assert.equal(state.view.practice.sessions,5);assert.equal(state.view.practice.control_sessions,1);assert.equal(state.view.practice.foundation_sessions,3);
   state=await reopen(state);assert.equal(state.view.activity.balance_control_sessions,1);
   assert.deepEqual(state.view.ownStatus,{});
   assert.doesNotMatch(JSON.stringify(state.view.activity),/FIX-W|receipt_bytes|earned_minor|npc_clock/);
