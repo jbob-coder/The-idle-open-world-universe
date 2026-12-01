@@ -2,6 +2,7 @@
 import test from 'node:test';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
 import {openB2Relationship,advanceB2Relationship} from './m1a_relationship.mjs';
+import {resolveB2Name} from './m1a_name_disclosure.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
@@ -225,7 +226,7 @@ test('conversation request requires observation and greeting; busy NPC refuses w
  for(let i=0;i<6;i++)await act(b.gateway,'WAIT','T-WAIT-'+i);
  assert.deepEqual(state(a.store).npc,state(b.store).npc);assert.deepEqual(state(a.store).npc_clock,state(b.store).npc_clock);
  const frame=await a.gateway.readFrame(),r=frame.receipts.at(-1),bytes=a.store.read();
- assert.equal(r.outcome,'refused');assert.equal(r.end_ms-r.start_ms,5000);
+ assert.equal(r.outcome,'refused');assert.equal(r.end_ms-r.start_ms,5000);assert.ok(!frame.view.choices.some(x=>x.row_id==='ASK_NAME'));assert.ok(!JSON.stringify(frame).includes('Mara'));
  assert.deepEqual((await setup(a.store).gateway.submit({choice_id:'TALK-7',command_id:'TALK-ONCE'})).receipt,r);assert.equal(a.store.read(),bytes);
  const fake=JSON.parse(bytes);fake.receipts.at(-1).receipt.outcome='completed';
  assert.throws(()=>setup({read:()=>canonicalWorldJson(fake),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
@@ -274,4 +275,20 @@ test('actual gateway admits a short conversation in a free window and recovers t
  assert.match(session.passages.at(-1).text,/brief conversation/);assert.equal(session.journal.entries.length,2);assert.equal(session.map.current,'Building lobby');assert.equal(session.map.routes.length,2);
  assert.match(session.view.choices.find(x=>x.id.startsWith('TALK-')).consequence,/Rapport \+0/);assert.ok(!/recipient_id|last_rapport_evidence|FIX-W/.test(JSON.stringify(session)));
  const frame=await reopened.readFrame();const projection=frame.receipts.filter(x=>['GREET','GREET_AGAIN','TALK'].includes(x.source_row_id)).reduce(advanceB2Relationship,openB2Relationship(after.npc));assert.equal(projection.familiarity,1);assert.equal(projection.rapport,1);assert.equal(projection.last_rapport_evidence,r.receipt.receipt_id);assert.equal(store.read(),bytes);
+ const nameView=await reopened.readView();assert.ok(!JSON.stringify(nameView).includes('Mara'));assert.ok(nameView.choices.some(x=>x.row_id==='ASK_NAME'));
+ const w=state(store),end=conversationWindow(w.npc.opening_ms,w.now_ms).end;
+ assert.equal(resolveB2Name(w.npc,w.now_ms,end,projection,true).outcome,'refused');
+ assert.throws(()=>resolveB2Name(w.npc,w.now_ms,end,{...projection,epoch_id:'OTHER'},false),/invalid name disclosure authority/);
+ let free=false;for(let i=0;i<360;i++){
+  const x=state(store),next=stageNpcClockWindows({npc:x.npc,cursor:x.npc_clock},{start_ms:x.now_ms,end_ms:x.now_ms+5000});
+  if(!next.npc.allocations.some(a=>a.start_ms<x.now_ms+5000&&x.now_ms<a.end_ms)){free=true;break;}
+  await act(reopened,'WAIT','NAME-WAIT-'+i);
+ }
+ assert.ok(free);const request=(await reopened.readView()).choices.find(x=>x.row_id==='ASK_NAME'),priorBytes=store.read();
+ fail=true;assert.deepEqual(await reopened.submit({choice_id:request.choice_id,command_id:'NAME'}),{status:'pending'});assert.equal(store.read(),priorBytes);assert.ok(!(await reopened.readView()).visible_facts.length);
+ fail=false;const named=await reopened.submit({choice_id:request.choice_id,command_id:'NAME'});assert.equal(named.receipt.outcome,'completed');assert.equal(named.receipt.visible_counterparty_response.text,'My name is Mara.');
+ const nameBytes=store.read(),restored=setup(store).gateway,known=await restored.readView();assert.equal(known.visible_facts[0].text,'My name is Mara.');assert.equal(known.visible_facts[0].certainty,'reported');assert.ok(!known.choices.some(x=>x.row_id==='ASK_NAME'));
+ assert.deepEqual(await restored.submit({choice_id:request.choice_id,command_id:'NAME'}),named);assert.equal(store.read(),nameBytes);
+ const reopenedSession=await createM1aPlayerSession({gateway:restored,newCommandId:()=> 'AFTER-NAME',renderPassage:novelPassage}).refresh();assert.match(reopenedSession.passages.at(-1).text,/My name is Mara/);assert.equal(reopenedSession.map.current,'Building lobby');
+ const fakeName=JSON.parse(nameBytes);fakeName.receipts.at(-1).receipt.visible_counterparty_response.text='My name is Someone Else.';assert.throws(()=>setup({read:()=>canonicalWorldJson(fakeName),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
 });
