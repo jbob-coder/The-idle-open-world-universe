@@ -65,3 +65,58 @@ test('unrecognized evidence or effects never receive a false catalog identity',(
  const r={content_version:'m1a-demo-v1',world_id:'M1A-FIX',actor_id:'FIX-P',visible_counterparty_response:null,observed_facts:[],source_row_id:'TRAVEL',outcome:'interrupted',own_effects:[null],resulting_public_head:{actor_visible_revision:1}};
  assert.equal(resolveNovelPassage({text:'canonical',receipt_bytes:JSON.stringify(r)}).variant_id,null);
 });
+
+const replayReceipt={content_version:'m1a-demo-v1',world_id:'M1A-FIX',actor_id:'FIX-P',
+ visible_counterparty_response:null,observed_facts:[],source_row_id:'WAIT',outcome:'completed',
+ own_effects:[],resulting_public_head:{actor_visible_revision:1}};
+
+test('receipt catalog version must be a known string without property-key coercion',()=>{
+ for(const content_version of [undefined,null,false,1,[],['m1a-demo-v1'],{},
+  {toString:null},{toString:'m1a-demo-v1'},'future','__proto__','constructor']){
+  const segment={text:'canonical fallback',receipt_bytes:JSON.stringify({...replayReceipt,content_version})};
+  const before=JSON.stringify(segment);
+  assert.deepEqual(resolveNovelPassage(segment),{text:'canonical fallback',version:null,
+   variant_id:null,reason:'unsupported_scope_or_version'},JSON.stringify(content_version));
+  assert.equal(novelPassage(segment),'canonical fallback');
+  assert.equal(JSON.stringify(segment),before);
+ }
+});
+
+test('published movement prose and identities survive revision cycles and RETURN without mutation',()=>{
+ // Golden strings from owner-playtest c9fbb60, independent of renderer constants.
+ assert.equal(OPENING,'You are in Apartment B2. The apartment has a bedroom, a bathroom, a kitchen and a living area. Beyond the apartment is the shared upper-floor landing.');
+ const waits=['You remain where you are for a moment.',
+  'You let a little time pass without moving from your present location.',
+  'You wait a little longer, staying where you are.'];
+ const progress=['You make your way a little farther along the route. You have not reached your destination yet.',
+  'You move farther along the way, but there is still some distance left to cover.',
+  'You continue along the route. Your destination is still ahead.'];
+ const arrivals=[
+  ['Apartment B2','arrival.b2','You reach Apartment B2.'],
+  ['Upper-floor landing','arrival.landing','You reach the upper-floor landing, a shared corridor with access to the stairs.'],
+  ['Building lobby','arrival.lobby','You reach the building lobby, the shared entrance hall on the ground floor.'],
+  ['Courtyard','arrival.named','You arrive at Courtyard.'],
+  ['$& {location_label}','arrival.named','You arrive at $& {location_label}.']
+ ];
+ for(const revision of [1,2,3,4,5,6,Number.MAX_SAFE_INTEGER]){
+  const receipt={...replayReceipt,resulting_public_head:{actor_visible_revision:revision}},slot=(revision-1)%3;
+  const check=(r,variant_id,text)=>{
+   const segment={text:'canonical fallback',receipt_bytes:JSON.stringify(r)},before=JSON.stringify(segment);
+   const expected={text,version:'b2-novel-v1',variant_id,facts:[],reply_source_id:null,reason:null};
+   const result=resolveNovelPassage(segment);
+   assert.deepEqual(result,expected);assert.equal(novelPassage(segment),text);
+   assert.ok(Object.isFrozen(result));assert.ok(Object.isFrozen(result.facts));
+   assert.equal(JSON.stringify(segment),before);
+   // Presentation is reconstructed from committed bytes, never mutable cache metadata.
+   assert.deepEqual(resolveNovelPassage({...segment,text:'spoofed',version:'future',variant_id:'spoofed',
+    resulting_public_head:{actor_visible_revision:revision+1}}),expected);
+   assert.deepEqual(resolveNovelPassage(JSON.parse(before)),expected);
+  };
+  check(receipt,'wait.'+slot,waits[slot]);
+  for(const source_row_id of ['TRAVEL','RESUME','RETURN']){
+   check({...receipt,source_row_id,outcome:'interrupted',own_effects:[{kind:'travel_progress',traversed_mm:1,remaining_mm:1}]},'progress.'+slot,progress[slot]);
+   for(const [location_label,variant_id,text] of arrivals)
+    check({...receipt,source_row_id,own_effects:[{kind:'arrival',location_label}]},variant_id,text);
+  }
+ }
+});
