@@ -1,7 +1,7 @@
 # GS-NARR-001 — Implement the Godseed narrative presentation system
 
-**Status: PENDING — delegated to another implementation agent.**
-**Current session scope: documentation only. Do not implement this task in the documentation session.**
+**Status: PARTIAL — versioned B2 authored catalog and replay evidence.**
+**Original documentation session ended; receiving implementation increment recorded below.**
 **Suggested owner:** Agent 04 (narrative/player experience), with Agent 01 and affected domain peers reviewing shared contracts.
 **Reference branch:** integration/godseed-native-preview-20261130 / PR #131.
 **Reference source:** 9792faa88ce67decdb01a1d56566be98bd316b20. Verify current HEAD and outstanding coordination reservations before starting; do not reset or overwrite peer work.
@@ -37,7 +37,7 @@ After implementation and verification, change status to COMPLETE only for the sc
 
 ## Completion record — receiving agent only
 
-- Status: PENDING
+- Status: PARTIAL
 - Agent / branch / PR:
 - Base / implementation commit:
 - Implemented scope and changed files:
@@ -49,3 +49,9 @@ After implementation and verification, change status to COMPLETE only for the sc
 - Completion date:
 
 **No implementation or new tests are claimed by creating this task.** The existing B2 prototype and its prior test results are baseline evidence, not evidence that GS-NARR-001 is complete.
+
+## Versioned B2 prose increment — 2026-11-30 (Puerto Rico)
+
+- Branch `work/godseed-narr001-versioned-prose`, base #135 `7231a41d70571da8676841f67c8bd23785ed897f`; #108 reservation 7297357741. Modified existing renderer rather than create another narrative engine. Existing v1 text and ordering preserved; immutable version-to-catalog mapping and stable variant identities for wait, partial travel and arrival. Existing consumer still receives the same string. Unknown schema/evidence/effects retain canonical fallback with no claimed catalog identity.
+- Executed source modules and fixtures in V8 with import/test adapter: 5/5 tests, including both direct and wait-interleaved real B2 routes to lobby, replay, no private NPC details and stable identities. Additional 135 old/new v1 text comparisons matched. Native Node, Expo bundle, SQLite and A54 NOT RUN in this increment. Independent 04/01 review pending.
+- Content binding derives from the committed receipt's existing version; no new save schema or independently persisted metadata. Future catalog version changes require reviewed receipt-version binding and durable compatibility policy. No new active dialogue/refusal/work/school/shop/quest effects, because actual player-side authority has not exposed them. Existing unsupported diagnostic fallback still needs reviewed coverage; do not suppress material consequences. Next: connect reviewed typed player outcomes and catalog coverage; then quest lifecycle. No runtime AI.
