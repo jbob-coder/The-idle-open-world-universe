@@ -15,7 +15,9 @@ for(const npcClock of [false,true]){
    attempts++;if(override!==undefined){assert.equal(a,override);override=b;return true;}
    return inner.compareAndSwap(a,b);
   }};
-  const bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,...(npcClock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{})});
+  // The legacy idle fixture path preserves this artificial extension; the legacy
+  // work/travel boundary correctly rejects unknown world fields.
+  const bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,...(npcClock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{npcPolicy:()=> 'idle'})});
   let gateway=bind();
   const old=await gateway.submit({choice_id:'WAIT-0',command_id:'CAP-FIRST'});
   assert.equal(old.status,'committed');
