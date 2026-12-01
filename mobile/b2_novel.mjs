@@ -7,28 +7,67 @@ const arrivals=Object.freeze({
  'Upper-floor landing':'You reach the upper-floor landing, a shared corridor with access to the stairs.',
  'Building lobby':'You reach the building lobby, the shared entrance hall on the ground floor.'
 });
-const progress=[
+const progress=Object.freeze([
  'You make your way a little farther along the route. You have not reached your destination yet.',
  'You move farther along the way, but there is still some distance left to cover.',
  'You continue along the route. Your destination is still ahead.'
-];
-const waits=[
+]);
+const waits=Object.freeze([
  'You remain where you are for a moment.',
  'You let a little time pass without moving from your present location.',
  'You wait a little longer, staying where you are.'
-];
-// Segment bytes are validated by narrative_player_flow before reaching this adapter.
-// Unsupported schemas/effects keep the original validated passage rather than hide consequences.
-export function novelPassage(segment){
- const fallback=segment.text;
- let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return fallback;}
- if(!r||r.content_version!=='m1a-demo-v1'||r.world_id!=='M1A-FIX'||r.actor_id!=='FIX-P'||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0||!Array.isArray(r.own_effects))return fallback;
+ ]);
+// Receipt-version mapping is immutable for the existing B2 fixture.
+// Only validated actor-visible facts are supplied; never consult private state.
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION});
+const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
+const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
+const positive=x=>Number.isSafeInteger(x)&&x>0;
+const time=x=>Number.isSafeInteger(x)&&x>=0;
+const exact=(x,required,optional=[])=>x&&typeof x==='object'&&!Array.isArray(x)&&required.every(k=>Object.hasOwn(x,k))&&Object.keys(x).every(k=>required.includes(k)||optional.includes(k));
+function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
- if(!Number.isSafeInteger(rev)||rev<1)return fallback;
- if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return waits[(rev-1)%waits.length];
- if(!['TRAVEL','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return fallback;
+ if(!positive(rev)||!Array.isArray(r.own_effects))return null;
+ const slot=(rev-1)%3;
+ if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
+ if(!['TRAVEL','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
  const e=r.own_effects[0];
- if(e.kind==='arrival'&&r.outcome==='completed'&&typeof e.location_label==='string')return Object.hasOwn(arrivals,e.location_label)?arrivals[e.location_label]:'You arrive at '+e.location_label+'.';
- if(e.kind==='travel_progress'&&r.outcome==='interrupted'&&Number.isSafeInteger(e.traversed_mm)&&e.traversed_mm>0&&Number.isSafeInteger(e.remaining_mm)&&e.remaining_mm>0)return progress[(rev-1)%progress.length];
- return fallback;
+ if(exact(e,['kind','location_label'])&&e.kind==='arrival'&&r.outcome==='completed'&&safeText(e.location_label,128)){
+  const labels={'Apartment B2':'b2','Upper-floor landing':'landing','Building lobby':'lobby'};
+  return Object.hasOwn(arrivals,e.location_label)?{id:'arrival.'+labels[e.location_label],text:arrivals[e.location_label]}:{id:'arrival.named',text:'You arrive at '+e.location_label+'.'};
+ }
+ if(exact(e,['kind','traversed_mm','remaining_mm'])&&e.kind==='travel_progress'&&r.outcome==='interrupted'&&positive(e.traversed_mm)&&positive(e.remaining_mm))
+  return {id:'progress.'+slot,text:progress[slot]};
+ return null;
 }
+function scopedDetails(r){
+ if(!Array.isArray(r.observed_facts)||r.observed_facts.length>256)return null;
+ const lines=[],facts=[],seen=new Set();
+ for(const f of r.observed_facts){
+  if(!exact(f,['fact_id','source_id','as_of_ms'],['text','certainty'])||!id(f.fact_id)||!id(f.source_id)||
+     !time(f.as_of_ms)||!time(r.end_ms)||f.as_of_ms>r.end_ms||seen.has(f.fact_id)||!safeText(f.text)||
+     (f.certainty!==undefined&&!['observed','reported','unknown'].includes(f.certainty)))return null;
+  seen.add(f.fact_id);
+  const prefix=f.certainty==='observed'?'You observe: ':f.certainty==='reported'?'A report states: ':'You receive unverified information: ';
+  lines.push(prefix+'“'+f.text+'”');
+  facts.push(Object.freeze({fact_id:f.fact_id,source_id:f.source_id,certainty:f.certainty??'unknown'}));
+ }
+ const reply=r.visible_counterparty_response;
+ if(reply!==null){
+  if(!exact(reply,['source_id','text'])||!id(reply.source_id)||!safeText(reply.text))return null;
+  lines.push('You hear the reply: “'+reply.text+'”');
+ }
+ return {lines,facts:Object.freeze(facts),replySource:reply?.source_id??null};
+}
+// Identity is rederived from committed receipt bytes, not a second save authority.
+// Existing v1 movement/wait/arrival text remains byte-identical.
+export function resolveNovelPassage(segment){
+ const fallback=reason=>Object.freeze({text:segment.text,version:null,variant_id:null,reason});
+ let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return fallback('invalid_receipt');}
+ if(!r||!Object.hasOwn(versions,r.content_version)||r.world_id!=='M1A-FIX'||r.actor_id!=='FIX-P')return fallback('unsupported_scope_or_version');
+ const base=baseVariant(r);if(!base)return fallback('unsupported_effect');
+ const details=scopedDetails(r);if(!details)return fallback('unsupported_observation');
+ return Object.freeze({text:[base.text,...details.lines].join('\n\n'),version:versions[r.content_version],
+   variant_id:base.id,facts:details.facts,reply_source_id:details.replySource,reason:null});
+}
+export function novelPassage(segment){return resolveNovelPassage(segment).text;}
