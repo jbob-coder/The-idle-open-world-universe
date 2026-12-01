@@ -15,6 +15,7 @@ import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec,initialPhase,motionEnabled} from './fragment_motion.mjs';
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
+import {stageChronicleAction} from './chronicle_actions.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
 import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
@@ -169,6 +170,12 @@ function App(){
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
+ function chooseObjective(kind,id){
+  if(lock.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
+  const next=stageChronicleAction(sessionRef.current,kind,id);
+  if(next){setModel(next);dispatchPhone('close');}
+  else setModel(sessionRef.current.state());
+ }
  const isGame=screen==='game';
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
@@ -204,7 +211,9 @@ function App(){
     </View>
     <View style={styles.toolbar}>
       <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel="Open character status" onPress={()=>dispatchPhone('direct-status')} style={styles.bubble}><Text style={{color:C.ink,fontSize:20,letterSpacing:1}}>•••</Text></Pressable>
+      <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel="Open character status" onPress={()=>dispatchPhone('direct-status')} style={styles.bubble}><Text style={{color:C.ink,fontSize:20,letterSpacing:1}}>•••</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Open phone" onPress={()=>dispatchPhone('open')} style={styles.bubble}><View style={{width:16,height:25,borderRadius:3,borderColor:C.ink,borderWidth:1.5,alignItems:'center',justifyContent:'flex-end',paddingBottom:3}}><View style={{width:5,height:1,backgroundColor:C.ink}}/></View></Pressable>
+      </View>
       </View>
       <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
@@ -230,7 +239,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
   </View>}
  </SafeAreaView>;
 }
