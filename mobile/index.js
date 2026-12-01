@@ -11,7 +11,7 @@ import {previewIdentity} from './preview_store.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
-import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
+import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec,initialPhase,motionEnabled} from './fragment_motion.mjs';
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {transitionPhone} from './phone_navigation.mjs';
@@ -28,31 +28,36 @@ const colors=["#6552b6","#d19a48","#8f879f","#51576f","#b78ee8"];
 function Fragments({menu=false,motion=true}){
   const [bounds,setBounds]=useState({width:0,height:0});
   // Start static until accessibility preference is known.
-  const [reduced,setReduced]=useState(true),[active,setActive]=useState(AppState.currentState==='active');
+  const [reduced,setReduced]=useState(null),[appState,setAppState]=useState(AppState.currentState);
   const phases=useRef(null);
-  if(!phases.current)phases.current=Array.from({length:GROUP_COUNT},()=>new Animated.Value(0));
+  if(!phases.current)phases.current=Array.from({length:GROUP_COUNT},(_,i)=>new Animated.Value(initialPhase(i)));
   useEffect(()=>{
     let mounted=true,changed=false;
     const motion=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>{changed=true;setReduced(v);});
-    const app=AppState.addEventListener('change',v=>setActive(v==='active'));
+    const app=AppState.addEventListener('change',v=>setAppState(v));
     AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted&&!changed)setReduced(v);}).catch(()=>{});
-    setActive(AppState.currentState==='active');
+    setAppState(AppState.currentState);
     return ()=>{mounted=false;motion.remove();app.remove();};
   },[]);
+  const animated=motionEnabled({preference:motion,reduced,appState,width:bounds.width,height:bounds.height});
   useEffect(()=>{
-    if(!motion||reduced||!active||!bounds.width||!bounds.height)return;
-    const loops=phases.current.map((phase,i)=>{
-      phase.setValue(0);
-      const m=motionSpec(i,bounds.width,bounds.height);
-      const loop=Animated.loop(Animated.sequence([
-        Animated.delay(m.delay),
-        Animated.timing(phase,{toValue:1,duration:m.duration,easing:Easing.linear,useNativeDriver:true,isInteraction:false})
-      ]));
-      loop.start();return loop;
+    if(!animated)return;
+    let disposed=false;
+    const runs=phases.current.map((phase,i)=>{
+      const m=motionSpec(i,bounds.width,bounds.height),start=initialPhase(i);
+      phase.setValue(start);
+      const timing=duration=>Animated.timing(phase,{toValue:1,duration,easing:Easing.linear,useNativeDriver:true,isInteraction:false});
+      const run={first:timing(Math.round(m.duration*(1-start))),loop:null};
+      run.first.start(({finished})=>{
+        if(!finished||disposed)return;
+        phase.setValue(0);
+        run.loop=Animated.loop(timing(m.duration),{resetBeforeIteration:true});
+        run.loop.start();
+      });
+      return run;
     });
-    return ()=>loops.forEach(loop=>loop.stop());
-  },[motion,reduced,active,bounds.width,bounds.height]);
-  const animated=motion&&!reduced&&active&&bounds.width>0&&bounds.height>0;
+    return ()=>{disposed=true;for(const run of runs){run.first.stop();run.loop?.stop();}};
+  },[animated,bounds.width,bounds.height]);
   const fragments=Array.from({length:FRAGMENT_COUNT},(_,i)=>({...fragmentSpec(i,bounds.width,bounds.height,menu),i}));
   return <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill,{overflow:'hidden'}]} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old.width===width&&old.height===height?old:{width,height});}}>
     {bounds.width>0&&Array.from({length:GROUP_COUNT},(_,g)=>{
@@ -77,7 +82,7 @@ function MenuOption({label,onPress,disabled=false,kind='secondary'}){
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
- const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
+ const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy');
  const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false),list=useRef(null);
  const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
  const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
@@ -98,7 +103,7 @@ function App(){
  useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
  function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
- const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
+ const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
  useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setLegacyProfile(saved.readProfile());}}catch{setHasSave(null);setError('Unable to inspect legacy preview storage safely. Existing data preserved.');}finally{saved?.close();}try{setHasClockSave(previewExists('clock'));}catch{setHasClockSave(null);}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  async function act(method,arg){
@@ -147,7 +152,7 @@ function App(){
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
-     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>setScreen('preview')}/>
+     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>{setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
      <MenuOption label="CONTINUE" kind="continue" disabled={busy||hasSave!==true} onPress={()=>openPreview('open')}/>
      <View style={styles.menuRule}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy||hasSave===null} onPress={()=>setScreen('saves')}/>
@@ -158,10 +163,10 @@ function App(){
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>openPreview('create',false,'clock')}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>{setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?(legacyProfile?legacyProfile.name+' · saved B2 preview':'Apartment B2 · saved test world'):'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
-  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={useDraft=>openPreview('create',useDraft)} busy={busy} error={error}/>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={useDraft=>openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
     <View style={styles.header}>
