@@ -1,0 +1,124 @@
+name: Godseed owner repair 0.1.5 ARM64
+on:
+  pull_request:
+    branches: [build/godseed-owner-playtest-014]
+    types: [synchronize]
+    paths:
+      - '.github/workflows/godseed-owner-playtest-015.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    if: github.event.pull_request.number == 213 && github.head_ref == 'build/godseed-owner-playtest-015'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 1d4b0ebd24c9c32fc2e597322feb9fc430b3c501
+          persist-credentials: false
+      - name: Verify exact candidate source and select Node 22 and Java 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 1d4b0ebd24c9c32fc2e597322feb9fc430b3c501
+          test "$(git hash-object package.json)" = a3f1831e566784b0bed6c4c239a92e36e0e5162c
+          test "$(git hash-object app.json)" = 0a210d9fc9368222529a4770d8b0f644667c2783
+          test "$(git hash-object mobile/build-preview-apk.sh)" = d20247cd3895f1ef8413a227d24037c30b7c17a0
+          test "$(git hash-object mobile/index.js)" = 3c3b65be62ceae83001d242d8a875ef4fef3000d
+          test "$(git hash-object mobile/preview_store.mjs)" = 53baa004f44da5402ed0c42888fa9ec5496ff4ab
+          test "$(git hash-object mobile/pending_action_journal.mjs)" = bf97a93d32c23c5f74851c387d75a6989490fb45
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = aafd829d90f3ddebe87731c6ddc4755f8a778d0f
+          test "$(git hash-object tools/m1a_npc_clock_audit.mjs)" = e458679348d434e4ccf12fd12f8edceb1b5cc9cd
+          test "$(git hash-object tools/m1a_player_session.mjs)" = f008feff6d46eabcd67583c62a7da1920a3aa4e5
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 6c24f186ffbd90cebf3c93addc11e2723299d3ae
+          test "$(git hash-object mobile/CharacterPanels.js)" = 8a4122aa0a8a528c7ba2552798b5da9c303cf764
+          test "$(git hash-object mobile/PhonePanel.js)" = ffea3bb06742da87015ff03efae6b20f1552e12a
+          test "$(git hash-object mobile/ApprovedMapPanel.js)" = 0a79420f192131f6ca3dba5193522940816d1dae
+          test "$(git hash-object mobile/approved_map_reference.mjs)" = 78895031ea9a796c962b28b4eae2cfda5db34b36
+          test "$(git hash-object mobile/initial_human_attributes.mjs)" = ca0ac719cb0e5482c4cee817a5fddbde1a195001
+          test "$(git hash-object mobile/fragment_motion.mjs)" = 1c6c0ed875d5577fa952b477ebf5ea2329b45b37
+          test "$(git hash-object mobile/check_approved_map_reference.mjs)" = 145d81b7017b42687c17f4a4929876ea18570c9a
+          test "$(git hash-object mobile/check_initial_human_attributes.mjs)" = b7de6ac032e5073d6eb708dcabf31bdf456a0cca
+          test "$(git hash-object mobile/check_preview_store.mjs)" = c02678ca41f017e11443609ddaaa93cb0b803ba1
+          test "$(git hash-object mobile/check_fragment_motion.mjs)" = 47b8d13adf9690aa27a2f61a7a2291bee10fb2e2
+          test "$(git hash-object mobile/player_preferences.mjs)" = 975fecbfb83f040f97960b8253d9c15cafb8cd12
+          test "$(git hash-object mobile/check_player_preferences.mjs)" = bac5432251f0a06aeffd50c3fdee0a84a6b53758
+          test "$(git hash-object mobile/approved_map_pins.mjs)" = b6ba78836dca4d8d824dd3150f4fa6bb56820bd3
+          test "$(git hash-object mobile/check_approved_map_pins.mjs)" = f68a83727ee9ded8240a0667e03a065f05e9c430
+          test "$(git hash-object mobile/saved_previews.mjs)" = 7dc7157c3550432eed576bf7528ba2de9439759a
+          test "$(git hash-object mobile/check_saved_previews.mjs)" = ce20ce72fa8be9f27d51a1fc525e2e3ca7a59fbb
+          test "$(git hash-object mobile/streethop.mjs)" = fd2d7f5e4e49b0215dc9fa2c61b0c2d8b0b515c6
+          test "$(git hash-object mobile/check_streethop.mjs)" = b97f5fe086a2152bee4f21d2e038397a8dab55a3
+          test "$(git hash-object mobile/phone_navigation.mjs)" = ceff2568988e0ab32dd12c8337cd1f9f9d4b04ad
+          test "$(git hash-object mobile/check_phone_navigation.mjs)" = 3019cda26b4512afa4b75f050ee03826065f48bf
+          test "$(git hash-object mobile/character_draft.mjs)" = 26ffb11f294c4c9738c62985618eec260426e573
+          test "$(git hash-object mobile/check_character_draft.mjs)" = 68d31f7cf5aeb59402e116e456c180aaaff1d361
+          test "$(git hash-object mobile/b2_novel.mjs)" = bafe205219ba89c9151e9b76eba42492057e0d17
+          test "$(git hash-object mobile/check_b2_novel.mjs)" = e6a318cd09ae5991c3680928b1ab65d0aabdc292
+          test "$(git hash-object mobile/check_pending_action_journal.mjs)" = f7761deb276bf436b108d4a6c9124af435c306d7
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Native Node and SQLite suite
+        run: |
+          node --version
+          node --experimental-sqlite --test tools/check_m1a_player_session.mjs mobile/check_initial_human_attributes.mjs mobile/check_approved_map_pins.mjs mobile/check_saved_previews.mjs mobile/check_streethop.mjs mobile/check_approved_map_reference.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_b2_contacts.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+      - name: Standalone core and both terminal smoke modes
+        run: |
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke
+          node tools/play_m1a_b2_demo.mjs --npc-clock --smoke
+      - name: Recover and verify exact previously built dependency lock
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test ! -e package-lock.json
+          zipfile="$RUNNER_TEMP/godseed-previous-15445369332.zip"
+          curl --fail --silent --show-error --location --retry 2 --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/vnd.github+json' 'https://api.github.com/repos/jbob-coder/The-idle-open-world-universe/actions/artifacts/15445369332/zip' --output "$zipfile"
+          printf '%s  %s\n' 'd9586867b4e27b930750692f3369dbee889e8ee294624ba1957ec641e2c2bf16' "$zipfile" | sha256sum --check
+          unzip -p "$zipfile" package-lock.json > package-lock.json
+          printf '%s  package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+          test "$(git hash-object package-lock.json)" = ecf89dae51c8addcedfb3b81826e526105f0022f
+          rm -f "$zipfile"
+      - name: Stamp identifiable owner playtest version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed Playtest";a.expo.version="0.1.5";a.expo.android.versionCode=6;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+      - name: Install exact locked npm graph and export Android bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm ci --no-audit --no-fund
+          printf '%s  package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+          npm run bundle:android
+      - name: Assemble and verify developer APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash mobile/build-preview-apk.sh
+          grep -F "versionCode='6' versionName='0.1.5'" godseed-preview-output/apk-info.txt
+          grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' godseed-preview-output/signature.txt
+          mv godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/Godseed-Playtest-0.1.5-1d4b0eb-arm64.apk
+          (cd godseed-preview-output && sha256sum Godseed-Playtest-0.1.5-1d4b0eb-arm64.apk package-lock.json > SHA256SUMS)
+          printf '%s\n' 'Source: 1d4b0ebd24c9c32fc2e597322feb9fc430b3c501' 'Android version: 0.1.5 (6)' 'Build-only app metadata override; gameplay source unchanged.' > godseed-preview-output/PLAYTEST-VERSION.txt
+          printf '%s  godseed-preview-output/package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-playtest-0.1.5-1d4b0eb-arm64
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14
