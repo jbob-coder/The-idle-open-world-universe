@@ -17,6 +17,7 @@ export function projectQuestLifecycle(offer,facts,now_ms){
    (offer.prior_instance_id===null||(id(offer.prior_instance_id)&&offer.prior_instance_id!==offer.instance_id))&&Array.isArray(facts),
    'invalid quest offer or clock');
  let status='available',accepted_ms=null,complete_by_ms=null,terminal_ms=null,terminal_evidence_id=null,terminal_reason=null;
+ let accepted_event_id=null,acceptance_evidence_id=null,terminal_event_id=null;
  let last=offer.offered_ms;
  const seen=new Map();
  function expire(at){
@@ -39,17 +40,18 @@ export function projectQuestLifecycle(offer,facts,now_ms){
      ok(status==='available'&&(fact.complete_by_ms===null||
        (tick(fact.complete_by_ms)&&fact.complete_by_ms>fact.at_ms)),'invalid quest acceptance');
      status='accepted';accepted_ms=fact.at_ms;complete_by_ms=fact.complete_by_ms;
+     accepted_event_id=fact.event_id;acceptance_evidence_id=fact.evidence_id;
    }else if(kind==='resolve'){
      ok(status==='accepted'&&['completed','refused','failed_actual'].includes(fact.outcome),'invalid quest resolution');
      status=fact.outcome==='completed'?'completed':'closed';
-     terminal_ms=fact.at_ms;terminal_evidence_id=fact.evidence_id;terminal_reason=fact.outcome;
+     terminal_ms=fact.at_ms;terminal_event_id=fact.event_id;terminal_evidence_id=fact.evidence_id;terminal_reason=fact.outcome;
    }else{
      ok(['cancelled','eligibility_lost','counterparty_unavailable'].includes(fact.reason),'invalid quest closure');
-     status='closed';terminal_ms=fact.at_ms;terminal_evidence_id=fact.evidence_id;terminal_reason=fact.reason;
+     status='closed';terminal_ms=fact.at_ms;terminal_event_id=fact.event_id;terminal_evidence_id=fact.evidence_id;terminal_reason=fact.reason;
    }
    last=fact.at_ms;seen.set(fact.event_id,mark);
  }
  expire(now_ms);
- return Object.freeze({...offer,status,accepted_ms,complete_by_ms,terminal_ms,terminal_evidence_id,terminal_reason,
+ return Object.freeze({...offer,status,accepted_ms,accepted_event_id,acceptance_evidence_id,complete_by_ms,terminal_ms,terminal_event_id,terminal_evidence_id,terminal_reason,
    active_deadline_ms:status==='available'?offer.accept_by_ms:status==='accepted'?complete_by_ms:null});
 }

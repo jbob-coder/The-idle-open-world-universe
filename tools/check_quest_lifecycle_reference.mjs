@@ -73,3 +73,15 @@ test('invalid deadlines, unsafe clocks and malformed or unknown events fail clos
  assert.throws(()=>project(offer,[{...accept,coins:10}],199),/scope/);
  assert.throws(()=>project(offer,[{...accept,event_id:'OFFER-1'}],199),/scope/);
 });
+test('acceptance and terminal provenance are retained; inferred expiry never invents an event',()=>{
+ const ended=project(offer,[accept,resolve],400);
+ assert.equal(ended.accepted_event_id,'ACCEPT-1');
+ assert.equal(ended.acceptance_evidence_id,'ADMITTED-1');
+ assert.equal(ended.terminal_event_id,'DONE-1');
+ assert.equal(ended.terminal_evidence_id,'ACTUAL-1');
+ const expired=project(offer,[accept],400);
+ assert.equal(expired.accepted_event_id,'ACCEPT-1');
+ assert.equal(expired.terminal_event_id,null);
+ assert.equal(expired.terminal_evidence_id,null);
+ assert.equal(project(offer,[close],200).terminal_event_id,'CLOSE-1');
+});
