@@ -287,9 +287,33 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const receipt=read().root.receipts.find(x=>x.command_id===command.command_id);
    return receipt?{status:'committed',receipt:copy(receipt.receipt)}:{status:'pending'};
  }
+ // B2 has a fixed epoch and an append-only actor revision chain. A superseded
+ // revision cannot admit the original choice again. Absence alone is not rejection.
+ function reconcilePrepared(binding){
+   ok(exact(binding,['command_id','choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id','actor_visible_revision'])&&
+      id(binding.command_id)&&id(binding.choice_id)&&id(binding.row_id)&&
+      int(binding.actor_visible_revision)&&int(binding.prepared_ms)&&
+      binding.choice_id===binding.row_id+'-'+binding.actor_visible_revision,'invalid reconciliation binding');
+   const {root}=read(),w=root.world;
+   ok(binding.world_id===w.world_id&&binding.epoch_id===w.epoch_id&&binding.actor_id===playerId,'foreign reconciliation binding');
+   const committed=root.receipts.find(x=>x.command_id===binding.command_id);
+   if(committed){
+     const receipt=validateM1aScopedReceipt(committed.receipt,binding);
+     ok(receipt.resulting_public_head.actor_visible_revision===binding.actor_visible_revision+1&&
+        receipt.start_ms===binding.prepared_ms,'invalid committed binding');
+     return {status:'committed',receipt:copy(receipt)};
+   }
+   if(root.revision>binding.actor_visible_revision){
+     const successor=root.receipts[binding.actor_visible_revision].receipt;
+     ok(successor.start_ms===binding.prepared_ms,'invalid superseded binding time');
+     return {status:'rejected'};
+   }
+   return {status:'pending'};
+ }
  read(); // Reject incompatible stored data before exposing a gateway.
  return Object.freeze({readView:async()=>view(read().root.world),
    readFrame:async()=>{const {root}=read();return {view:view(root.world),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
-   reconcile:async command=>reconcile(command)});
+   reconcile:async command=>reconcile(command),
+   reconcilePrepared:async binding=>reconcilePrepared(binding)});
 }

@@ -7,6 +7,8 @@ import Storage from 'expo-sqlite/kv-store';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {openNativePreview,previewExists} from './native_preview_store';
 import {previewGatewayOptions,previewOpenDecision} from './preview_modes.mjs';
+import {previewIdentity} from './preview_store.mjs';
+import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
@@ -115,9 +117,11 @@ function App(){
     const decision=previewOpenDecision({activeMode:activeMode.current,pending:!!sessionRef.current?.state().pending,targetMode,operation:mode,exists:previewExists(targetMode)});
     if(decision==='resume'){setScreen('game');return;}
     if(decision==='deny'){setError('Preview unavailable or another world has an unresolved action. Return to that world to recover it.');return;}
+    const pendingStore=createPendingActionJournal(Storage,{worldMode:targetMode,identity:previewIdentity(targetMode)});
+    if(mode==='create'&&pendingStore.read()!==null)throw Error('existing pending journal preserved');
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null,targetMode);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog,...previewGatewayOptions(targetMode)});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     const nextProfile=store.readProfile();
