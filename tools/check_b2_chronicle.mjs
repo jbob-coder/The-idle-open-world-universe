@@ -56,3 +56,12 @@ test('reject inconsistent scope, receipt chain and forged WAIT arrival',async()=
  assert.equal(projectB2Chronicle(frame.view,[{receipt_bytes:JSON.stringify(fake)}]),null);
  assert.equal(projectB2Chronicle({...frame.view,location:{anchor_id:'LOC-0003'}},[{receipt_bytes:JSON.stringify(r)}]),null);
 });
+
+test('first-visit milestones survive backtracking, repeat exploration and reopening',async()=>{
+ const {session,store,make}=setup();await session.refresh();
+ for(const row of ['TRAVEL','RESUME','RETURN','RESUME','TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(session,row);
+ const initial=session.state().journal;assert.equal(initial.objective.status,'completed');assert.equal(initial.entries.length,2);
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])await act(session,row);
+ assert.equal(session.state().view.location,'Apartment B2');assert.deepEqual(session.state().journal,initial);
+ const bytes=store.read(),reopened=await make().refresh();assert.deepEqual(reopened.journal,initial);assert.equal(store.read(),bytes);
+});
