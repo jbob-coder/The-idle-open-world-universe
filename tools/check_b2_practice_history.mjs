@@ -4,7 +4,7 @@ import {projectB2PracticeHistory} from './b2_practice_history.mjs';
 import {toTick} from './world_calendar.mjs';
 const scope={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P'};
 const start=toTick({year:2026,month:12,day:1,hour:23,minute:59,second:30,millisecond:0});
-const receipt=(i,row,a,b)=>({receipt_bytes:JSON.stringify({...scope,content_version:'m1a-demo-v1',receipt_id:'P-'+i,source_row_id:row,source_choice_id:row+'-'+i,resulting_public_head:{actor_visible_revision:i+1},start_ms:a,end_ms:b,outcome:'completed',own_effects:[],observed_facts:[],visible_counterparty_response:null})});
+const receipt=(i,row,a,b)=>({receipt_bytes:JSON.stringify({...scope,content_version:'m1a-demo-v1',receipt_id:'P-'+i,source_row_id:row,source_choice_id:row+'-'+i,resulting_public_head:{actor_visible_revision:i+1},start_ms:a,end_ms:b,outcome:'completed',own_effects:[],observed_facts:[],visible_counterparty_response:null,activity_view:null})});
 const view=(now,n)=>({...scope,now_ms:now,actor_visible_revision:n});
 const activity=(ms,n,f=Math.min(n,3),c=0)=>({activity:{balance_practice_ms:ms,balance_sessions:n,balance_foundation_sessions:f,balance_control_sessions:c}});
 test('daily practice splits midnight, excludes wait and never double counts',()=>{
@@ -27,7 +27,7 @@ test('reject foreign, invalid, unvalidated and mismatched practice evidence',()=
  assert.equal(projectB2PracticeHistory(v,seg,activity(60001,1)),null);
  assert.equal(projectB2PracticeHistory({...v,actor_id:'OTHER'},seg,activity(60000,1)),null);
  assert.equal(projectB2PracticeHistory(view(start+60001,1),seg,activity(60000,1)),null);
- for(const patch of [{epoch_id:'OTHER'},{outcome:'refused'},{end_ms:start+59999},{own_effects:[{kind:'reward'}]},{source_choice_id:'TRAIN_BALANCE-9'}]){
+ for(const patch of [{epoch_id:'OTHER'},{outcome:'refused'},{end_ms:start+59999},{own_effects:[{kind:'reward'}]},{source_choice_id:'TRAIN_BALANCE-9'},{activity_view:{remaining_mm:1000}},{activity_view:undefined}]){
   const bad=[{receipt_bytes:JSON.stringify({...JSON.parse(seg[0].receipt_bytes),...patch})}];
   assert.equal(projectB2PracticeHistory(v,bad,activity(60000,1)),null);
  }
@@ -44,3 +44,4 @@ test('controlled drills count after the foundation, not before, and preserve mid
  const early=[receipt(0,'TRAIN_CONTROL',a,a+60000)];
  assert.equal(projectB2PracticeHistory(view(a+60000,1),early,activity(60000,1,0,1)),null);
 });
+
