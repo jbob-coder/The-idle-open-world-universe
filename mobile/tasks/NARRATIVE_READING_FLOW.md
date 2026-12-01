@@ -1,6 +1,6 @@
 # GS-UI-003 — Narrative reading flow and choice presentation
 
-**Status: PENDING IMPLEMENTATION.** Owner discussion 2026-11-30. Documentation only; separate implementation session. Native preview PR #131, inspected baseline fc9bddbda4c009fe260a59bdadf82d58f6c65ebe. Suggested lead: 04 narrative/player experience; coordinate 01 for prepared actions and receipts. Read ../../docs/INTERFACE.md, ../../docs/GAMEPLAY.md, ../../docs/AGENT_COORDINATION.md, ../NARRATION_HANDOFF.md and STORY_PROGRESSION.md.
+**Status: PARTIAL — passage-start scrolling implemented; nondecision continuation and device acceptance pending.** Owner discussion 2026-11-30. Documentation only; separate implementation session. Native preview PR #131, inspected baseline fc9bddbda4c009fe260a59bdadf82d58f6c65ebe. Suggested lead: 04 narrative/player experience; coordinate 01 for prepared actions and receipts. Read ../../docs/INTERFACE.md, ../../docs/GAMEPLAY.md, ../../docs/AGENT_COORDINATION.md, ../NARRATION_HANDOFF.md and STORY_PROGRESSION.md.
 
 ## Owner-confirmed direction
 
@@ -49,3 +49,11 @@ A presentation-only continuation must not create a fake world effect. A real act
 ## Handoff
 
 No gameplay code, image assets, palette tokens or release gates changed by this document. Implementation and actual device testing are pending. The owner rejected copying the generated mockup wholesale. Treat this written requirement and existing approved interface sources as authoritative.
+
+## Implementation checkpoint — 2026-11-30
+
+- Branch `work/godseed-reading-flow-20261130`; base #132 `43ce915eb5db09a2d649c045ae094c1415ff0ec0`. Implementation `db165d701da439e469cd8a4f75c28ae6a2ac2e0c`, React render-order hardening `d78672e70300a943cb06feb9eff038ee7ff95f70`.
+- `mobile/index.js`: removes unconditional scrollToEnd, queues an anchor only after a confirmed append/recovered receipt and the new list renders. Uses first new passage's stable key and scrollToIndex viewPosition 0, keeps virtualized list and footer space. Manual drag, new action, phone navigation and menu cancel pending requests; initial history load, unchanged history and settings do not request scroll. Preserves palette, phone, choice design, current Continue and gateway. No mutation of game state or new actions.
+- `mobile/reading_anchor.mjs` and `mobile/check_reading_anchor.mjs`: pure presentation helper, one approximate approach to unmeasured cell and at most three exact attempts; no timer loop. Local Node v22.16.0 command `node --test check_reading_anchor.mjs`: **6/6 PASS**; exact repository readback blob hashes e84a7c982810cfc1e91ee16126eacd838010a9f7 / 0795c5e52c45ef67d84e1ccc44f5a05e0c0fe96f match native-tested files. Tests use fake list API, not React Native renderer or physical device. Render-order change affects UI only, not tested helper blobs.
+- Decision: use immediate nonanimated alignment for predictable reading and reduced-motion compatibility; temporary full viewport footer minimum to allow last passage start alignment. Device layout may require tuning. If a cell cannot be measured after three attempts, leave reader at current position rather than loop. No claim of pixel-accurate scroll, device performance, or overlay scroll restoration. No new APK/bundle or full native suite executed. Independent 04 review pending.
+- Remaining: authored Continue-only passage contract (do not simulate it with fake WAIT or a hidden option); native short/long passage, manual scroll, font changes, phone return and Galaxy A54 tests. Integrator should include this test in existing native workflow after review. Keep this task PARTIAL until remaining acceptance is met. No changes to main/peer branches or actual saves.
