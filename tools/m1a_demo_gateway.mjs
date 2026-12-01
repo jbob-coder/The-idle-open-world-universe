@@ -14,6 +14,7 @@ import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.
 import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
+const MAX_CHECKPOINT_CHARS=3000000;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(x,message)=>{if(!x)throw Error(message)};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&
@@ -89,7 +90,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    'concurrent fixture initialization');
  function read(){
    const raw=store.read();
-   ok(typeof raw==='string'&&raw.length<3000000,'missing or oversized fixture checkpoint');
+   ok(typeof raw==='string'&&raw.length<MAX_CHECKPOINT_CHARS,'missing or oversized fixture checkpoint');
    const root=JSON.parse(raw);
    ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
       root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
@@ -272,7 +273,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
-   if(!store.compareAndSwap(raw,canonicalWorldJson(next)))return {status:'pending'};
+   const nextBytes=canonicalWorldJson(next);
+   // Reject a commit the same gateway could not reopen. This is a fixture
+   // capacity boundary, not a production history-retention policy.
+   if(nextBytes.length>=MAX_CHECKPOINT_CHARS)return {status:'rejected'};
+   if(!store.compareAndSwap(raw,nextBytes))return {status:'pending'};
    // Match the stable byte ordering used when reading persisted receipts.
    return {status:'committed',receipt:JSON.parse(canonicalWorldJson(receipt))};
  }
