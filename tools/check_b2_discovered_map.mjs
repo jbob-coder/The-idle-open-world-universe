@@ -75,3 +75,26 @@ test('live activity counters follow committed walking, waiting and observation; 
  assert.equal(expected.elapsed_ms,expected.movement_ms+expected.wait_ms+expected.other_ms);
  assert.ok(!/FIX-W|receipt_bytes|earned_minor/.test(JSON.stringify(expected)));
 });
+
+for(const clock of [false,true])test('lobby objective never recommends resuming a backward leg: '+clock,async()=>{
+ const {session,store,make}=setup(clock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{});
+ let s=await session.refresh();
+ s=await act(session,'TRAVEL');
+ assert.equal(s.journal.objective.status,'available');
+ assert.match(s.journal.objective.instruction,/Upper-floor landing/);
+ s=await act(session,'RESUME');
+ assert.match(s.journal.objective.instruction,/Building lobby/);
+ s=await act(session,'RETURN');
+ assert.equal(s.map.current,'In transit');
+ assert.ok(s.map.movement.some(label=>label.includes('Apartment B2')));
+ assert.equal(s.journal.objective.status,'unavailable');assert.equal(s.journal.objective.instruction,null);
+ assert.equal(openingGuide(s.view,s.journal).action,null);
+ const before=store.read(),reopened=await make().refresh();
+ assert.deepEqual(reopened.journal,s.journal);assert.deepEqual(reopened.map,s.map);
+ assert.deepEqual(reopened.view.activity,s.view.activity);assert.equal(store.read(),before);
+ s=await act(session,'RESUME');assert.equal(s.map.current,'Apartment B2');
+ assert.equal(s.journal.objective.status,'available');assert.match(s.journal.objective.instruction,/Upper-floor landing/);
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])s=await act(session,row);
+ assert.equal(s.journal.objective.status,'completed');
+ assert.equal(openingGuide(s.view,s.journal),null);
+});
