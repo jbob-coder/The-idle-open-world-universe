@@ -10,6 +10,8 @@ import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
+import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
+export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(x,message)=>{if(!x)throw Error(message)};
@@ -27,22 +29,35 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
  ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
     'unsupported demo actor or trusted policy');
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
+ ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
+ const worldVersion=npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
  const admission={world_id:'M1A-FIX',epoch_id:'E1',region_id:'FIX-REGION',
     reservation_id:'FIX-RESERVATION',generation_version:'g1',opening_key:fixture.opening_key,
     opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'};
- const initial={version:'m1a-boundary-review-v1',calendar_version:CALENDAR_VERSION,
+ const initial={version:worldVersion,calendar_version:CALENDAR_VERSION,
     world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
+ if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
+ // Reconstruct from the admitted opening, not from a caller-supplied cursor.
+ // Bounded chunks use the same deterministic windows, including idle periods.
+ function auditNpcClock(world){
+   let expected={npc:initial.npc,cursor:initial.npc_clock};
+   while(expected.cursor.observed_ms<world.now_ms){
+     const start=expected.cursor.observed_ms;
+     expected=stageNpcClockWindows(expected,{start_ms:start,end_ms:Math.min(world.now_ms,start+1800000)});
+   }
+   ok(equal(expected.cursor,world.npc_clock)&&equal(expected.npc,world.npc),'fixture NPC clock causal mismatch');
+ }
  const nextLeg=location=>location==='LOC-0001'?['RTE-0001','LOC-0002']:
    location==='LOC-0002'?['RTE-0002','LOC-0003']:null;
  // Replay only deterministic fixture player movement, not NPC decisions or
@@ -85,7 +100,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
       root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
       int(root.revision)&&root.revision===root.world?.revision&&Array.isArray(root.receipts)&&root.receipts.length===root.revision&&
-      root.world?.version==='m1a-boundary-review-v1'&&
+      root.world?.version===worldVersion&&
       root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
@@ -111,6 +126,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    ok(end===root.world.now_ms,'fixture receipt head time mismatch');
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
+   if(npcClock)auditNpcClock(root.world);
+   else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
    return {raw,root};
  }
  const makeChoice=(world,row,label,durationMs)=>({
@@ -189,6 +206,19 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        rate_mm_per_s:1000,can_traverse:true,resume:s.player.transit.paused,
        interrupt_at_end:true};
    }
+   // The fixture clock mode stages the NPC independently of player action boundaries.
+   // Reuse the existing travel reducer with the original boundary record shape.
+   if(npcClock){
+     const clock=stageNpcClockWindows({npc:world.npc,cursor:world.npc_clock},{start_ms:start,end_ms:until});
+     const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
+     const player=moved?{actor_id:playerId,location_id:moved.location_id,transit:moved.transit}:s.player;
+     const after=player.transit,arrived=isMove&&!after;
+     const effects=isMove?(arrived?[{kind:'arrival',location_label:graph.location(player.location_id).name}]:
+       [{kind:'travel_progress',traversed_mm:moved.advanced_mm,remaining_mm:route.distance_m*1000-after.progress_mm}]):[];
+     return {state:{...s,player,npc:clock.npc,npc_clock:clock.cursor,revision:s.revision+1,now_ms:until},
+       receipt:{start_ms:start,end_ms:until,outcome:isMove&&!arrived?'interrupted':'completed',own_effects:effects,
+       activity_view:after?{remaining_mm:graph.route(after.route_id).distance_m*1000-after.progress_mm}:null}};
+   }
    const privateIntent=npcPolicy(copy(world.npc),{start_ms:start,end_ms:until});
    ok(['work','refuse','idle'].includes(privateIntent),'invalid NPC intent');
    const event=`FIX-NPC-${s.revision+1}`;
@@ -244,6 +274,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
    ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision),result.state.player),
       'fixture staged player mismatch');
+   if(npcClock)auditNpcClock(result.state);
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
