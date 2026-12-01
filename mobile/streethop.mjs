@@ -8,7 +8,8 @@ export function projectStreetHop(view,map){
  const expected=new Set(['TRAVEL','RETURN','RESUME'].map(row=>row+'-'+view.revision));
  const seen=new Set(),actions=[];
  for(const c of view.choices){
-   if(!expected.has(c?.id))continue;
+   if(typeof c?.id!=='string'||!/^(TRAVEL|RETURN|RESUME)-/.test(c.id))continue;
+   if(!expected.has(c.id))return null;
    if(seen.has(c.id)||typeof c.label!=='string'||!c.label.trim()||
       (map.remaining_mm!==null)!==c.id.startsWith('RESUME-'))return null;
    seen.add(c.id);actions.push(c.label);
