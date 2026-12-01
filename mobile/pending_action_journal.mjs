@@ -10,7 +10,12 @@ export function createPendingActionJournal(storage,{worldMode,identity}){
  const scope={worldMode,name:identity.name,appId:identity.appId,seed:identity.seed};
  const key=worldMode==='legacy'?'godseed-b2-legacy-pending-v1':`godseed-pending:${scope.name}:${scope.seed}`;
  function checked(s){
-  ok(exact(s,['view','selected','pending'])&&s.view&&s.selected&&s.pending&&id(s.pending.command_id),'invalid pending snapshot');
+  const fields=['world_id','epoch_id','actor_id','actor_visible_revision','choice_id','row_id','prepared_ms'];
+  ok(exact(s,['view','selected','pending'])&&s.view&&typeof s.view==='object'&&!Array.isArray(s.view)&&
+    exact(s.selected,fields)&&exact(s.pending,[...fields,'command_id'])&&
+    ['world_id','epoch_id','actor_id','choice_id','row_id','command_id'].every(k=>id(s.pending[k]))&&
+    ['actor_visible_revision','prepared_ms'].every(k=>Number.isSafeInteger(s.pending[k])&&s.pending[k]>=0),
+    'invalid pending snapshot');
   for(const field of ['world_id','epoch_id','actor_id','actor_visible_revision'])ok(s.view[field]===s.pending[field]&&s.selected[field]===s.pending[field],'invalid pending scope');
   for(const field of ['choice_id','row_id','prepared_ms'])ok(s.selected[field]===s.pending[field],'invalid pending binding');
   return s;
