@@ -52,8 +52,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // Validate every claimed NPC state against deterministic replay. Reuse only
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
- const nextLeg=location=>location==='LOC-0001'?['RTE-0001','LOC-0002']:
-   location==='LOC-0002'?['RTE-0002','LOC-0003']:null;
+ const nextLeg=(location,row)=>row==='RETURN'?
+   (location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
+   row==='TRAVEL'?(location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision){
@@ -63,8 +64,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(move){
      let transit=player.transit;
      if(transit===null){
-       const leg=nextLeg(player.location_id);
-       ok(leg&&r.source_row_id==='TRAVEL','fixture receipt route mismatch');
+       const leg=nextLeg(player.location_id,r.source_row_id);
+       ok(leg,'fixture receipt route mismatch');
        transit={calendar_version:CALENDAR_VERSION,route_id:leg[0],from:player.location_id,
          to:leg[1],mode:'walk',started_ms:start,last_ms:start,progress_mm:0,carry:0,paused:false};
      }else ok(r.source_row_id==='RESUME'&&transit.paused,'fixture receipt route mismatch');
@@ -107,7 +108,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RESUME','WAIT'].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT'].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -139,11 +140,12 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
           from:t.from,to:t.to,at_ms:world.now_ms})===true)
        choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));
    }else {
-     const next=p.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
-       p.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
-     if(next&&canTraverse({actor_id:playerId,route_id:next[0],
-          from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
-       choices.push(makeChoice(world,'TRAVEL',`Walk toward ${graph.location(next[1]).name}`,3000));
+     for(const row of ['TRAVEL','RETURN']){
+       const next=nextLeg(p.location_id,row);
+       if(next&&canTraverse({actor_id:playerId,route_id:next[0],
+            from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
+         choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,3000));
+     }
    }
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
@@ -178,9 +180,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(until<=MAX_TICK,'fictional time overflow');
    if(isMove){
      if(s.player.transit===null){
-       const next=s.player.location_id==='LOC-0001'?['RTE-0001','LOC-0002']:
-         s.player.location_id==='LOC-0002'?['RTE-0002','LOC-0003']:null;
-       ok(next&&choice.row_id==='TRAVEL','invalid first route');
+       const next=nextLeg(s.player.location_id,choice.row_id);
+       ok(next,'invalid first route');
        route=graph.route(next[0]);
        ok(route&&canTraverse({actor_id:playerId,route_id:route.id,from:s.player.location_id,
          to:next[1],at_ms:start})===true,'route not authorized');
