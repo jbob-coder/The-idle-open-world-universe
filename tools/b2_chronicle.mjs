@@ -73,8 +73,11 @@ export function projectB2Exploration(view,segments){
   if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
  }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0)return null;
  const completed=entries.length===2;
- const movement=view.choices.find(c=>c?.actor_visible_revision===view.actor_visible_revision&&
-   (c.row_id==='TRAVEL'||c.row_id==='RESUME')&&typeof c.label==='string');
+ // The optional lobby objective can only recommend a forward leg.
+ // A return in progress remains available on the map, but does not advance this objective.
+ const forwardRow=target===null?(position<2?'TRAVEL':null):target>position?'RESUME':null;
+ const movement=forwardRow===null?null:view.choices.find(c=>c?.actor_visible_revision===view.actor_visible_revision&&
+   c.row_id===forwardRow&&c.choice_id===forwardRow+'-'+view.actor_visible_revision&&typeof c.label==='string');
  const journal={objective:{title:'Explore the building lobby',status:completed?'completed':movement?'available':'unavailable',
    instruction:completed?null:movement?.label??null,deadline:null},
    entries,questAvailability:'not_connected'};

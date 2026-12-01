@@ -34,3 +34,17 @@ test('completed exploration stays complete while backtracking; no journal fallba
  assert.ok(openingGuide(view(),{objective:{title:'Explore the building lobby',status:'available'}}));
  assert.ok(openingGuide(view(),{objective:{title:'Different objective',status:'completed'}}));
 });
+
+test('known objective unavailability suppresses backward guidance without hiding general instructions',()=>{
+ const v={...view('In transit',[{id:'RESUME-3',label:'Resume toward Apartment B2'}]),revision:3};
+ const journal={objective:{title:'Explore the building lobby',status:'unavailable',instruction:null}};
+ const g=openingGuide(v,journal);assert.equal(g.action,null);assert.equal(g.objective,null);
+ assert.match(g.instructions,/Continue/);
+});
+test('known available objective must match its current choice revision and instruction',()=>{
+ const journal={objective:{title:'Explore the building lobby',status:'available',instruction:'Resume toward Building lobby'}};
+ const v={...view('In transit',[{id:'RESUME-3',label:'Resume toward Building lobby'}]),revision:3};
+ assert.equal(openingGuide(v,journal).action,journal.objective.instruction);
+ assert.equal(openingGuide({...v,revision:4},journal).action,null);
+ assert.equal(openingGuide({...v,choices:[{id:'RESUME-3',label:'Resume toward Apartment B2'}]},journal).action,null);
+});
