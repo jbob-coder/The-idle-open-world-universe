@@ -23,11 +23,11 @@ function WhisperPanel({whisper,busy,pending,notice,onSend,onRecover}){
   <Text style={s.small}>Delivery and autonomous replies are not connected. Reading or selecting a message does not advance time.</Text>
  </View>;
 }
-export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whisper,busy,pending,notice,onSend,onRecover}){
+export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whisper,busy,pending,notice,onSend,onRecover,onCompleteProfile}){
  const facts=phoneFacts(view), calendar=projectDayframe(view), app=PHONE_APPS.find(a=>a.id===route);
  if(route==='status'||route==='direct-status')return <View style={s.overlay} accessibilityViewIsModal>
   {route==='status'&&<Button label="Back to phone" onPress={()=>dispatch('back')}/>}
-  <CharacterStatus view={view} profile={profile} onClose={()=>dispatch('close')}/>
+  <CharacterStatus view={view} profile={profile} onCompleteProfile={onCompleteProfile} onClose={()=>dispatch('close')}/>
  </View>;
  return <View style={s.overlay} accessibilityViewIsModal>
   <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='home'?'Phone':app?.name??'Phone'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>
