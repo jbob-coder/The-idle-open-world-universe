@@ -131,6 +131,9 @@ export function stageM1aWork(source, fact) {
     'invalid eligible interval');
   requireThat(!state.allocations.some(x => fact.start_ms < x.end_ms && x.start_ms < fact.end_ms),
     'actor time already allocated');
+  requireThat(state.allocations.length === 0 ||
+    fact.start_ms >= state.allocations[state.allocations.length - 1].end_ms,
+    'work must extend chronological history');
   const numerator = BigInt(state.agreement.rate_minor_per_hour) * BigInt(fact.eligible_elapsed_ms) +
     BigInt(state.agreement.carry_numerator);
   const earned = numerator / DENOMINATOR, carry = numerator % DENOMINATOR;
