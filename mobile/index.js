@@ -97,7 +97,7 @@ function App(){
  const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
  useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
  function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
- const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view):null;
+ const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
  useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setLegacyProfile(saved.readProfile());}}catch{setHasSave(null);setError('Unable to inspect legacy preview storage safely. Existing data preserved.');}finally{saved?.close();}try{setHasClockSave(previewExists('clock'));}catch{setHasClockSave(null);}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
