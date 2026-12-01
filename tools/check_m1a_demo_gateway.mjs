@@ -238,3 +238,25 @@ test('historical checks never call current access or NPC policies',async()=>{
  assert.equal((await reopened.reconcile({command_id:'CMD-1'})).status,'committed');
  assert.equal(store.read(),before);
 });
+
+test('combined recovery retains 260+ committed receipts and exact first-command replay',async()=>{
+ const {store,gateway}=make({npcPolicy:()=> 'idle'});
+ const first=await gateway.readView();let earliest;
+ for(let i=0;i<260;i++){
+   const result=await gateway.submit({choice_id:'WAIT-'+i,command_id:'LONG-'+i});
+   assert.equal(result.status,'committed');
+   if(i===0)earliest=result;
+ }
+ const bytes=store.read(),reopened=make({store,npcPolicy:()=> 'idle'}).gateway;
+ const wrapped={...reopened,submit:async c=>{await reopened.submit(c);throw Error('lost acknowledgement');}};
+ const p=createNarrativePlayerFlow({gateway:wrapped,newCommandId:()=> 'LONG-260'});
+ let s=await p.refresh();assert.equal(s.segments.length,260);
+ assert.equal(s.view.now_ms,first.now_ms+260*5000);
+ assert.deepEqual(await reopened.submit({choice_id:'WAIT-0',command_id:'LONG-0'}),earliest);
+ assert.equal(store.read(),bytes);
+ p.select('WAIT-260');assert.equal((await p.continueSelection()).status,'uncertain');
+ s=await p.refresh();assert.equal(s.pending,null);assert.equal(s.segments.length,261);
+ const after=store.read(),restored=createNarrativePlayerFlow({gateway:reopened,newCommandId:()=> 'NEXT',saved:p.snapshot()});
+ assert.deepEqual((await restored.refresh()).segments,s.segments);
+ assert.equal(store.read(),after);
+});
