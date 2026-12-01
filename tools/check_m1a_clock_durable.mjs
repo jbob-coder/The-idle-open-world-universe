@@ -67,3 +67,21 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
  });
 }
+
+for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSegmentedWorldStore]]){
+ test(name+' relationship evidence survives close and reopen without counting refused conversation as rapport',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'godseed-relationship-native-')),path=join(dir,'world.sqlite');let a;
+  try{
+   a=open(path,{...opts,mode:'create'});let g=bind(a);
+   for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'].entries())assert.equal((await submit(g,row,i,'REL-'+i)).status,'committed');
+   assert.match((await g.readView()).choices.find(c=>c.row_id==='GREET').preview.warning_text,/Familiarity \+1 if/);
+   assert.equal((await submit(g,'GREET',6,'REL-6')).receipt.outcome,'refused');
+   const talk=await submit(g,'TALK',7,'REL-7');assert.equal(talk.receipt.outcome,'refused');
+   const bytes=a.read();a.close();a=open(path,opts);g=bind(a);
+   const view=await g.readView();assert.match(view.choices.find(c=>c.row_id==='GREET_AGAIN').preview.warning_text,/Familiarity \+0/);
+   assert.match(view.choices.find(c=>c.row_id==='TALK').preview.warning_text,/Rapport \+1 if/);
+   assert.deepEqual(await submit(g,'TALK',7,'REL-7'),talk);assert.equal(a.read(),bytes);
+   assert.doesNotMatch(JSON.stringify(await g.readFrame()),/recipient_id|last_rapport_evidence|FIX-W/);
+  }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
+ });
+}
