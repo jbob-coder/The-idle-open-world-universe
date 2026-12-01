@@ -1,5 +1,6 @@
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
+import {isB2Message,b2MessageText} from '../tools/b2_whisper.mjs';
 export const PROSE_VERSION='b2-novel-v1';
 export const OPENING='You are in Apartment B2. The apartment has a bedroom, a bathroom, a kitchen and a living area. Beyond the apartment is the shared upper-floor landing.';
 const arrivals=Object.freeze({
@@ -29,6 +30,7 @@ function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
+ if(isB2Message(r.source_row_id)&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'message.'+r.source_row_id,text:'You send Mara a message: '+b2MessageText(r.source_row_id)+' No delivery or reply has been recorded.'};
  if(r.source_row_id==='ASK_CONTACT'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'contact.'+r.outcome,text:'You ask whether you can exchange contact information.'};
  if(r.source_row_id==='END_CONTACT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'contact.withdraw',text:'You withdraw your contact permission. You can no longer use the contact.'};
  if(r.source_row_id==='ASK_NAME'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'name.'+r.outcome,text:'You ask the person’s name.'};

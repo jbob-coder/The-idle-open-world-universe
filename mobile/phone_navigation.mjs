@@ -1,7 +1,8 @@
 // Presentation-only phone state. No gateway, save, action or clock authority.
-const rows=[["status","Status","Character status","ready"],["maps","Maps","Current location","partial"],["whisper","Whisper","Messages","pending"],["threadline","Threadline","Contacts","partial"],["streethop","StreetHop","Transportation","pending"],["dayframe","Dayframe","Calendar","partial"],["pulsewire","Pulsewire","News","pending"],["chronicle","Chronicle","Story journal & quests","partial"]];
+const rows=[["status","Status","Character status","ready"],["maps","Maps","Current location","partial"],["whisper","Whisper","Messages","partial"],["threadline","Threadline","Contacts","partial"],["streethop","StreetHop","Transportation","pending"],["dayframe","Dayframe","Calendar","partial"],["pulsewire","Pulsewire","News","pending"],["chronicle","Chronicle","Story journal & quests","partial"]];
 export const PHONE_APPS=Object.freeze(rows.map(([id,name,label,availability])=>Object.freeze({id,name,label,availability})));
-export function phoneAvailabilityLabel(availability,appId=null,hasJournal=false,hasMap=false,hasCalendar=false,hasContacts=false){
+export function phoneAvailabilityLabel(availability,appId=null,hasJournal=false,hasMap=false,hasCalendar=false,hasContacts=false,hasWhisper=false){
+ if(appId==='whisper')return hasWhisper&&availability==='partial'?'Outgoing messages':'Not connected';
  if(appId==='threadline')return hasContacts&&availability==='partial'?'Contact permissions':'Not connected';
  if(appId==='dayframe')return hasCalendar&&availability==='partial'?'Fictional calendar':'Not connected';
  if(appId==='maps'&&availability==='partial'&&hasMap)return 'Explored locations';
