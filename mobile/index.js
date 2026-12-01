@@ -14,6 +14,7 @@ import {PhonePanel} from './PhonePanel';
 import {transitionPhone} from './phone_navigation.mjs';
 import {firstAppendedPassage,recoveryOffset,MAX_ANCHOR_ATTEMPTS} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
+import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
@@ -107,6 +108,10 @@ function App(){
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
  function updatePrefs(patch){try{const next=changePrefs(prefs,patch);Storage.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to save preferences. Previous settings retained.');}}
+ const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
+ useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
+ function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
+ const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
  useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setProfile(saved.readProfile());}}catch{setError('Unable to inspect local preview storage safely. Existing data preserved.');}finally{saved?.close();}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
@@ -185,6 +190,13 @@ function App(){
       onContentSizeChange={()=>retryAnchor.current()}
       onScrollBeginDrag={cancelAnchor}
       ListFooterComponent={<View style={{minHeight:model?.passages?.length?readingHeight:0}}>
+        {guide&&<View style={{paddingVertical:8}}>
+          {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
+          {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
+          <Text style={styles.note}>{guide.instructions}</Text>
+          <Control label="Skip tutorial" compact onPress={skipGuide}/>
+        </View>}
+        {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}

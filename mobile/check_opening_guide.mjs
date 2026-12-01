@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {openingGuide,readGuideDismissed,GUIDE_KEY} from './opening_guide.mjs';
+const view=(location='Apartment B2',choices=[{id:'TRAVEL-0',label:'Walk toward Upper-floor landing'},{id:'WAIT-0',label:'Wait here'}])=>({actor:'FIX-P',revision:0,location,choices});
+test('opening guide reflects actual available movement and does not alter choices',()=>{
+ const v=view(),before=JSON.stringify(v),g=openingGuide(v);
+ assert.equal(g.objective,'Explore the building lobby at your own pace.');
+ assert.equal(g.action,v.choices[0].label);assert.equal(JSON.stringify(v),before);
+});
+test('paused travel uses the available resume choice, not a fabricated command',()=>{
+ assert.equal(openingGuide(view('In transit',[{id:'RESUME-1',label:'Resume toward Upper-floor landing'}])).action,'Resume toward Upper-floor landing');
+});
+test('unavailable movement is not presented as an eligible goal or choice',()=>{
+ const g=openingGuide(view('Apartment B2',[{id:'WAIT-0',label:'Wait here'}]));assert.equal(g.action,null);assert.equal(g.objective,null);
+});
+test('lobby and unknown, foreign or absent views do not expose the opening guide',()=>{
+ for(const v of [view('Building lobby'),view('Unknown'),{...view(),actor:'OTHER'},null,{...view(),revision:-1},{...view(),choices:null}])assert.equal(openingGuide(v),null);
+});
+test('dismissal survives preference reopen; malformed or absent data does not claim dismissal',()=>{
+ assert.equal(GUIDE_KEY,'godseed-opening-guide-v1');assert.equal(readGuideDismissed('dismissed'),true);
+ for(const v of [null,undefined,'true','',true,{},'dismissed '])assert.equal(readGuideDismissed(v),false);
+});
+test('guide is deterministic, read-only, and has no story or command effects',()=>{
+ const v=Object.freeze({...view(),choices:Object.freeze(view().choices.map(Object.freeze))});
+ assert.deepEqual(openingGuide(v),openingGuide(v));assert.ok(Object.isFrozen(openingGuide(v)));
+ assert.match(openingGuide(v).instructions,/does not advance game time/);
+});

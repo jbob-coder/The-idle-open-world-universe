@@ -1,0 +1,13 @@
+// Local tutorial preference, not a quest or world-state record.
+export const GUIDE_KEY='godseed-opening-guide-v1';
+export function readGuideDismissed(raw){return raw==='dismissed';}
+export function openingGuide(view){
+ if(!view||view.actor!=='FIX-P'||!Number.isSafeInteger(view.revision)||view.revision<0||!Array.isArray(view.choices))return null;
+ const at=view.location;
+ if(at==='Building lobby')return null;
+ if(!['Apartment B2','Upper-floor landing','In transit'].includes(at))return null;
+ const movement=view.choices.find(c=>typeof c?.id==='string'&&/^(TRAVEL|RESUME)-\d+$/.test(c.id)&&typeof c.label==='string');
+ return Object.freeze({objective:movement?'Explore the building lobby at your own pace.':null,
+  action:movement?movement.label:null,
+  instructions:'Select an available action, then press Continue to confirm it. You can change your selection before confirming. The phone opens your status and other available information. Reading or using the phone does not advance game time.'});
+}
