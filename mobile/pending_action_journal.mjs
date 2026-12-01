@@ -17,6 +17,9 @@ export function createPendingActionJournal(storage,{worldMode,identity}){
     ['actor_visible_revision','prepared_ms'].every(k=>Number.isSafeInteger(s.pending[k])&&s.pending[k]>=0),
     'invalid pending snapshot');
   for(const field of ['world_id','epoch_id','actor_id','actor_visible_revision'])ok(s.view[field]===s.pending[field]&&s.selected[field]===s.pending[field],'invalid pending scope');
+  // Both developer previews have a fixed actor/world/epoch. Envelope
+  // identity alone does not establish the scope of a restored snapshot.
+  ok(s.pending.world_id==='M1A-FIX'&&s.pending.epoch_id==='E1'&&s.pending.actor_id==='FIX-P','foreign pending actor scope');
   for(const field of ['choice_id','row_id','prepared_ms'])ok(s.selected[field]===s.pending[field],'invalid pending binding');
   return s;
  }

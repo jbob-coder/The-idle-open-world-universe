@@ -17,3 +17,22 @@ test('legacy raw snapshot reads only in legacy mode and upgrades on exact write'
 test('different pending action cannot replace original journal',isolated(path=>{const db=open(path);try{const l=journal(db,'legacy');l.write(snap('ONE'));assert.throws(()=>l.write(snap('TWO')),/different pending/);assert.deepEqual(l.read(),snap('ONE'));l.write(snap('ONE'));assert.deepEqual(l.read(),snap('ONE'));}finally{db.close();}}));
 test('malformed bytes and invalid binding fail closed without deletion',isolated(path=>{const db=open(path);try{const l=journal(db,'legacy');const bad=snap('ONE');bad.pending.actor_id='OTHER';assert.throws(()=>l.write(bad),/scope/);db.setItemSync(key,'{broken');assert.throws(()=>l.read());assert.throws(()=>l.write(null));assert.equal(db.getItemSync(key),'{broken');}finally{db.close();}}));
 test('missing or invalid scope and binding fields cannot be stored or cleared',isolated(path=>{const db=open(path);try{const l=journal(db,'legacy');for(const field of ['world_id','epoch_id','actor_id','actor_visible_revision','choice_id','row_id','prepared_ms']){for(const value of [undefined,null,-1]){const bad=snap('ONE');for(const part of ['view','selected','pending'])if(Object.hasOwn(bad[part],field)){if(value===undefined)delete bad[part][field];else bad[part][field]=value;}assert.throws(()=>l.write(bad),/invalid pending/);assert.equal(db.getItemSync(key),null);const raw=JSON.stringify(bad);db.setItemSync(key,raw);assert.throws(()=>l.read(),/invalid pending/);assert.throws(()=>l.write(null),/invalid pending/);assert.equal(db.getItemSync(key),raw);db.removeItemSync(key);}}}finally{db.close();}}));
+
+test('internally consistent foreign scope is rejected and preserved in both journal formats',isolated(path=>{
+ const db=open(path);try{
+  for(const [mode,k] of [['legacy',key],['clock',clockKey]]){
+   const j=journal(db,mode);
+   j.write(snap('VALID'));const envelope=JSON.parse(db.getItemSync(k));j.write(null);
+   for(const [field,value] of [['world_id','OTHER-WORLD'],['epoch_id','E2'],['actor_id','OTHER-ACTOR']]){
+    const bad=snap('FOREIGN');for(const part of ['view','selected','pending'])bad[part][field]=value;
+    assert.throws(()=>j.write(bad),/foreign pending actor scope/);assert.equal(db.getItemSync(k),null);
+    const variants=[JSON.stringify({...envelope,snapshot:bad})];if(mode==='legacy')variants.push(JSON.stringify(bad));
+    for(const raw of variants){
+     db.setItemSync(k,raw);assert.throws(()=>j.read(),/foreign pending actor scope/);
+     assert.throws(()=>j.write(null),/foreign pending actor scope/);assert.throws(()=>j.write(snap('VALID')),/foreign pending actor scope/);
+     assert.equal(db.getItemSync(k),raw);db.removeItemSync(k);
+    }
+   }
+  }
+ }finally{db.close();}
+}));
