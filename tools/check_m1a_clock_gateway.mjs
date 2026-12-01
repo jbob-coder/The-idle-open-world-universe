@@ -8,6 +8,7 @@ import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {contactAction,stageContactAction} from '../mobile/contact_actions.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
@@ -305,6 +306,12 @@ test('actual gateway admits a short conversation in a free window and recovers t
   await act(restored,'WAIT','CONTACT-WAIT-'+i);
  }
  assert.ok(contactFree);const contact=(await restored.readView()).choices.find(x=>x.row_id==='ASK_CONTACT'),contactBytes=store.read();
+ const requestHost=createM1aPlayerSession({gateway:restored,newCommandId:()=> 'CONTACT-STAGE'});const requestModel=await requestHost.refresh();
+ const prepared=contactAction(requestModel);assert.equal(prepared.id,contact.choice_id);assert.match(prepared.consequence,/decline/);
+ assert.equal(stageContactAction(requestHost,'ASK_CONTACT-999'),null);
+ assert.equal(contactAction({...requestModel,pending:true}),null);assert.equal(contactAction({...requestModel,busy:true}),null);
+ assert.equal(contactAction({...requestModel,view:{...requestModel.view,choices:[...requestModel.view.choices,prepared]}}),null);
+ assert.equal(stageContactAction(requestHost,prepared.id).selected,prepared.id);assert.equal(store.read(),contactBytes);assert.deepEqual(requestHost.state().contacts,[]);
  fail=true;assert.deepEqual(await restored.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),{status:'pending'});assert.equal(store.read(),contactBytes);
  assert.ok(!(await restored.readView()).visible_facts.some(f=>f.fact_id.startsWith('FIX-CONTACT-')));
  fail=false;const grant=await restored.submit({choice_id:contact.choice_id,command_id:'CONTACT'});assert.equal(grant.receipt.outcome,'completed');
@@ -323,7 +330,12 @@ test('actual gateway admits a short conversation in a free window and recovers t
  const reopenedWhisper=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'REOPEN-WHISPER'}).refresh();assert.deepEqual(reopenedWhisper.whisper,sendModel.whisper);assert.deepEqual(reopenedWhisper.view.activity,sendModel.view.activity);
  await act(again,'RETURN','CONTACT-LEAVE');assert.ok(!(await again.readView()).choices.some(x=>x.row_id==='END_CONTACT'));
  await act(again,'RESUME','CONTACT-LEAVE2');await act(again,'RESUME','CONTACT-LEAVE3');
- const withdrawal=await act(again,'END_CONTACT','CONTACT-END');assert.equal(withdrawal.receipt.visible_counterparty_response,null);
+ const withdrawalHost=createM1aPlayerSession({gateway:again,newCommandId:()=> 'CONTACT-END'});const withdrawalModel=await withdrawalHost.refresh(),withdrawalBytes=store.read();
+ const withdraw=contactAction(withdrawalModel);assert.ok(withdraw.id.startsWith('END_CONTACT-'));assert.match(withdraw.consequence,/Withdraw/);
+ assert.equal(stageContactAction(withdrawalHost,withdraw.id).selected,withdraw.id);assert.equal(store.read(),withdrawalBytes);
+ assert.equal(withdrawalHost.state().contacts.length,1);
+ const resolvedWithdrawal=await withdrawalHost.continue();assert.deepEqual(resolvedWithdrawal.contacts,[]);assert.equal(resolvedWithdrawal.whisper.history.length,1);assert.equal(contactAction(resolvedWithdrawal),null);
+ const withdrawal=(await again.readFrame()).receipts.at(-1);assert.equal(withdrawal.visible_counterparty_response,null);
  const revokedBytes=store.read(),revoked=setup(store).gateway,revokedSession=await createM1aPlayerSession({gateway:revoked,newCommandId:()=> 'AFTER-END',renderPassage:novelPassage}).refresh();
  assert.deepEqual(revokedSession.contacts,[]);assert.equal(revokedSession.whisper.active,false);assert.equal(revokedSession.whisper.history.length,1);assert.deepEqual(revokedSession.whisper.choices,[]);assert.deepEqual(await revoked.submit({choice_id:'MSG_HELLO-'+(await revoked.readView()).actor_visible_revision,command_id:'AFTER-REVOKE'}),{status:'rejected'});assert.equal(revokedSession.map.current,'Upper-floor landing');
  assert.equal((await revoked.readView()).visible_facts.length,1);assert.deepEqual(await revoked.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),grant);
