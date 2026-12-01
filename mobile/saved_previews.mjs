@@ -1,16 +1,21 @@
 // Read-only menu projection for the two existing developer worlds.
 export const PREVIEW_MODES=Object.freeze(['legacy','clock']);
 export const pendingSummary=()=>({state:'checking',profile:null});
-export const readySummary=profile=>({state:'ready',profile});
-export function inspectSavedPreview(mode,{exists,open}){
+export const readySummary=(profile,recovery=false)=>({state:'ready',profile,recovery:recovery===true});
+export function inspectSavedPreview(mode,{exists,open,readPending=()=>null}){
  if(!PREVIEW_MODES.includes(mode))throw Error('invalid preview mode');
  let result;
  try{
+  // A journal is independent of the database. Never classify an orphan or
+  // unreadable journal as an empty slot, and never clear it from the menu.
+  const pending=readPending(mode);
+  if(pending!==null&&(typeof pending!=='object'||!pending.pending))throw Error('invalid recovery summary');
+  const recovery=pending!==null;
   const present=exists(mode);
-  if(present===false)return {state:'absent',profile:null};
+  if(present===false){if(recovery)throw Error('orphan recovery journal');return {state:'absent',profile:null};}
   if(present!==true)throw Error('unknown storage state');
   const store=open(mode);
-  try{result=readySummary(store.readProfile());}finally{store.close();}
+  try{result=readySummary(store.readProfile(),recovery);}finally{store.close();}
  }catch{return {state:'unavailable',profile:null};}
  return result;
 }
@@ -22,6 +27,9 @@ export function continueTarget(saves,activeMode=null,pending=false){
  if(PREVIEW_MODES.some(mode=>saves[mode]?.state==='checking'))return null;
  const ready=PREVIEW_MODES.filter(mode=>saves[mode]?.state==='ready');
  if(ready.length===0)return null;
+ const recovery=ready.filter(mode=>saves[mode].recovery===true);
+ if(recovery.length===1)return recovery[0];
+ if(recovery.length>1)return 'choose';
  if(ready.length===1&&PREVIEW_MODES.every(mode=>mode===ready[0]||saves[mode]?.state==='absent'))return ready[0];
  return 'choose';
 }
