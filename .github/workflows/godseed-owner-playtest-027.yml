@@ -17,13 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 69e92049e0c7ddfaf9675d6706b30e2bff4bf9c5
+          ref: 8248e0bd5f8aa7f1c039d72829298bf66862bfc2
           persist-credentials: false
       - name: Verify exact candidate source and select Node 22 and Java 17
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 69e92049e0c7ddfaf9675d6706b30e2bff4bf9c5
+          test "$(git rev-parse HEAD)" = 8248e0bd5f8aa7f1c039d72829298bf66862bfc2
           test "$(git hash-object package.json)" = a3f1831e566784b0bed6c4c239a92e36e0e5162c
           test "$(git hash-object app.json)" = 0a210d9fc9368222529a4770d8b0f644667c2783
           test "$(git hash-object mobile/build-preview-apk.sh)" = 6c9c8855aa4ea27f69c785a62a71fc5a943b29a7
@@ -100,7 +100,7 @@ jobs:
           test "$(git hash-object tools/b2_training.mjs)" = 1377f4971cc41d32d7831db0525b7560e0d5c05a
           test "$(git hash-object tools/b2_practice_history.mjs)" = 244ca3f838639cc90c51b283df9c5e95cc305fc6
           test "$(git hash-object tools/check_b2_practice_history.mjs)" = 2173a894c6ce104078e6c9550c2076a0a938668f
-          test "$(git hash-object tools/check_b2_mixed_activity_native.mjs)" = e62ffd33a3bfde1eaa0e635ad3bdd4d4f5b54f53
+          test "$(git hash-object tools/check_b2_mixed_activity_native.mjs)" = 659d5a418f6a43ece6cac9d54ef3cd88e0a5f0bb
           test "$(git hash-object tools/b2_wait.mjs)" = 7ea512735fa3c4c2df43b34550028958d63b1d37
           test "$(git hash-object tools/check_b2_minute_wait.mjs)" = f6b57f69f4e8de368f568bd4dfa608754e246d3f
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
@@ -163,13 +163,13 @@ jobs:
           fi
           grep -F "versionCode='18' versionName='0.2.7'" godseed-preview-output/apk-info.txt
           grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' godseed-preview-output/signature.txt
-          mv godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/Godseed-Playtest-0.2.7-69e9204-arm64.apk
-          (cd godseed-preview-output && sha256sum Godseed-Playtest-0.2.7-69e9204-arm64.apk package-lock.json > SHA256SUMS)
-          printf '%s\n' 'Source: 69e92049e0c7ddfaf9675d6706b30e2bff4bf9c5' 'Android version: 0.2.7 (18)' 'Build-only app metadata override; gameplay source unchanged.' > godseed-preview-output/PLAYTEST-VERSION.txt
+          mv godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/Godseed-Playtest-0.2.7-8248e0b-arm64.apk
+          (cd godseed-preview-output && sha256sum Godseed-Playtest-0.2.7-8248e0b-arm64.apk package-lock.json > SHA256SUMS)
+          printf '%s\n' 'Source: 8248e0bd5f8aa7f1c039d72829298bf66862bfc2' 'Android version: 0.2.7 (18)' 'Build-only app metadata override; gameplay source unchanged.' > godseed-preview-output/PLAYTEST-VERSION.txt
           printf '%s  godseed-preview-output/package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-playtest-0.2.7-69e9204-arm64
+          name: godseed-playtest-0.2.7-8248e0b-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
