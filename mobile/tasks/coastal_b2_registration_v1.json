@@ -1,0 +1,319 @@
+{
+  "version": "coastal-b2-registration-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "parent_trace_blob": "7a47241973ad04f77c9218238c75d0953c30124b",
+    "legacy_registration_blob": "8c33669e4d7af451d2859d7886e8d2207e4e0363",
+    "bridge_trace_blob": "49b0c8b47b423ed61f6dbc3e3e1db84f535f1884",
+    "base_commit": "d252049c205c143babdf0e1eeb8141e606f3e11b"
+  },
+  "scope": {
+    "area_id": "AREA-0001",
+    "crop_px": [
+      370,
+      475,
+      465,
+      595
+    ]
+  },
+  "buildings": [
+    {
+      "id": "BLD-0002",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "location_ids": [
+        "LOC-0016"
+      ],
+      "pin_px": [
+        444,
+        520
+      ],
+      "roof_outline_px": [
+        [
+          442,
+          518
+        ],
+        [
+          447,
+          518
+        ],
+        [
+          448,
+          522
+        ],
+        [
+          443,
+          523
+        ]
+      ],
+      "footprint": null,
+      "building_type": "residential_dwelling",
+      "type_source": "legacy_gameplay_role_not_image_inference",
+      "status": "roof_visual_candidate",
+      "entrance_px": null
+    },
+    {
+      "id": "BLD-0003",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "location_ids": [
+        "LOC-0017"
+      ],
+      "pin_px": [
+        423,
+        559
+      ],
+      "roof_outline_px": [
+        [
+          420,
+          556
+        ],
+        [
+          425,
+          556
+        ],
+        [
+          427,
+          559
+        ],
+        [
+          424,
+          561
+        ],
+        [
+          420,
+          560
+        ]
+      ],
+      "footprint": null,
+      "building_type": "residential_dwelling",
+      "type_source": "legacy_gameplay_role_not_image_inference",
+      "status": "roof_visual_candidate",
+      "entrance_px": null
+    },
+    {
+      "id": "BLD-0004",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "location_ids": [
+        "LOC-0018"
+      ],
+      "pin_px": [
+        441,
+        565
+      ],
+      "roof_outline_px": [
+        [
+          438,
+          563
+        ],
+        [
+          445,
+          563
+        ],
+        [
+          446,
+          567
+        ],
+        [
+          438,
+          567
+        ]
+      ],
+      "footprint": null,
+      "building_type": "residential_dwelling",
+      "type_source": "legacy_gameplay_role_not_image_inference",
+      "status": "roof_visual_candidate",
+      "entrance_px": null
+    },
+    {
+      "id": "BLD-0005",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "location_ids": [
+        "LOC-0019"
+      ],
+      "pin_px": [
+        403,
+        525
+      ],
+      "roof_outline_px": [
+        [
+          401,
+          523
+        ],
+        [
+          405,
+          523
+        ],
+        [
+          406,
+          526
+        ],
+        [
+          402,
+          527
+        ]
+      ],
+      "footprint": null,
+      "building_type": "residential_dwelling",
+      "type_source": "legacy_gameplay_role_not_image_inference",
+      "status": "roof_visual_candidate",
+      "entrance_px": null
+    },
+    {
+      "id": "BLD-0006",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "location_ids": [
+        "LOC-0026"
+      ],
+      "pin_px": [
+        393,
+        534
+      ],
+      "roof_outline_px": [
+        [
+          391,
+          530
+        ],
+        [
+          394,
+          530
+        ],
+        [
+          396,
+          535
+        ],
+        [
+          393,
+          537
+        ],
+        [
+          391,
+          535
+        ]
+      ],
+      "footprint": null,
+      "building_type": "residential_dwelling",
+      "type_source": "legacy_gameplay_role_not_image_inference",
+      "status": "roof_visual_candidate",
+      "entrance_px": null
+    }
+  ],
+  "roads": [
+    {
+      "id": "ROAD-0005",
+      "name": "Western residential local street sample",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "line_px": [
+        [
+          411,
+          516
+        ],
+        [
+          410,
+          534
+        ],
+        [
+          410,
+          550
+        ],
+        [
+          410,
+          555
+        ],
+        [
+          409,
+          573
+        ],
+        [
+          409,
+          586
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null
+    }
+  ],
+  "location_adjustments": [
+    {
+      "id": "LOC-0016",
+      "old_pin_px": [
+        441,
+        533
+      ],
+      "new_pin_px": [
+        444,
+        520
+      ],
+      "building_id": "BLD-0002",
+      "reason": "Relocate legacy dwelling to a separate visible roof candidate; roof is not ground geometry."
+    },
+    {
+      "id": "LOC-0017",
+      "old_pin_px": [
+        419,
+        555
+      ],
+      "new_pin_px": [
+        423,
+        559
+      ],
+      "building_id": "BLD-0003",
+      "reason": "Relocate legacy dwelling to a separate visible roof candidate; roof is not ground geometry."
+    },
+    {
+      "id": "LOC-0018",
+      "old_pin_px": [
+        442,
+        573
+      ],
+      "new_pin_px": [
+        441,
+        565
+      ],
+      "building_id": "BLD-0004",
+      "reason": "Relocate legacy dwelling to a separate visible roof candidate; roof is not ground geometry."
+    },
+    {
+      "id": "LOC-0019",
+      "old_pin_px": [
+        409,
+        570
+      ],
+      "new_pin_px": [
+        403,
+        525
+      ],
+      "building_id": "BLD-0005",
+      "reason": "Relocate legacy dwelling to a separate visible roof candidate; roof is not ground geometry."
+    },
+    {
+      "id": "LOC-0026",
+      "old_pin_px": [
+        398,
+        532
+      ],
+      "new_pin_px": [
+        393,
+        534
+      ],
+      "building_id": "BLD-0006",
+      "reason": "Relocate legacy dwelling to a separate visible roof candidate; roof is not ground geometry."
+    }
+  ],
+  "unresolved": {
+    "entrance_geometry": "unknown; no door positions inferred from roofs",
+    "route_topology": "ROAD-0005 appears to intersect ROAD-0003; no junction or legacy route mapping certified",
+    "building_geometry": "roof outline candidates only; ground footprints, heights and interiors unknown",
+    "scale": "unknown; no metric distances or travel times changed",
+    "coverage": "only five selected roofs, not exhaustive; all other visible buildings unregistered"
+  }
+}

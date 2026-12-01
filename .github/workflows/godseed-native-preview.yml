@@ -1,0 +1,47 @@
+name: Godseed native preview smoke
+on:
+  push:
+    branches: [integration/godseed-native-preview-20261130]
+    paths:
+      - 'mobile/**'
+      - 'tools/**'
+      - 'data/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - 'metro.config.js'
+      - '.github/workflows/godseed-native-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --version
+      - run: node --test tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs
+      - run: |
+          if test -f package-lock.json; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - run: npm run bundle:android
+      - name: Verify Java and APK build script
+        run: |
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          bash -n mobile/build-preview-apk.sh
+      - name: Assemble and verify standalone ARM64 test APK
+        run: bash mobile/build-preview-apk.sh
+      - name: Upload test APK and build evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-preview-arm64
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14

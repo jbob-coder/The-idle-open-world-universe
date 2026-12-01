@@ -1,0 +1,79 @@
+# GS-PHONE-001 — In-game smartphone and autonomous communication
+
+**Status: PENDING IMPLEMENTATION.** Owner discussion 2026-11-30. Suggested leads: narrative/UI and NPC life/society, with world/transport peer review. No code in this documentation session.
+
+## Confirmed owner requirements
+- A small phone icon immediately to the right of the three-dot character-status bubble, both on the left of the existing gameplay toolbar, opens a dedicated in-game interface. Include text messages, ride requests, schedules (work and other commitments), news, and story/quest journal. Keep the existing novel gameplay screen available on return.
+- NPCs can independently initiate contact only after the player has interacted sufficiently and formed a link with that NPC. They can ignore messages, decline invitations, respond later or block contact. Respect their actual personality, relationship, schedule and circumstances.
+- Texting is the supported way to initiate remote conversations and plan meetings in the quest flow. The owner specifically corrected calling to texting. Do not assume voice calls are approved.
+- Quest guidance can offer texting, arranging a meeting or visiting an NPC in person as appropriate. Coordinate [GS-QUEST-001](CHAPTERS_AND_QUEST_JOURNAL.md).
+- News provides brief descriptions of actual world events, including relevant Heroes/Villains. Preserve source attribution, rumor uncertainty and knowledge limits.
+
+## Owner-confirmed UI refinement (2026-11-30)
+
+- Preserve the current native gameplay screen, header, reading column, staged choices and Continue. Place the phone next to the left-side status bubble; do not replace that bubble or move unrelated controls. Custom icon artwork and precise dimensions remain pending.
+- Retain the names accepted in the spoken design discussion, with plain function labels for clarity. Treat these as the selected working names, not a completed brand clearance or asset set.
+
+| App | Function |
+|---|---|
+| Whisper | Messages |
+| Threadline | Contacts |
+| StreetHop | Transportation |
+| Dayframe | Calendar |
+| Pulsewire | News |
+| Chronicle | Story journal and quests |
+
+- Whisper must not contain a free-text input or player-authored message composer. Offer three to five meaningful prepared message choices when context supports them; fewer when necessary rather than inventing filler. Determine eligibility from the actual conversation, relationship, contact access, known information and circumstances. Use bundled authored text and approved typed substitutions only.
+- Select one prepared message, optionally change the selection, then press Send. Selection and reading do not advance time or send a message. Send submits the selected eligible intent once through the authoritative action boundary. Revalidate stale options and permissions at submission. Send is the message-specific confirmation, not a second required Continue tap. Exact message action duration remains a reviewed engineering decision.
+- NPC replies remain autonomous, including delay, refusal, silence and blocking. An ignore/close option is not a transmitted message. Do not invent recipient replies or make commitments merely by displaying a message option. Preserve message history and the underlying story selection when returning.
+
+Illustrative noncanonical response choices to a real invitation: "Sure. Where should we meet?", "What did you want to talk about?", "Can we meet tomorrow instead?", "I'm busy right now." Display only options supported by the current state. An ignore option may be separate from Send.
+
+## Proposed implementation boundaries (not additional owner decisions)
+- Use the six working app names and functions above. Custom icons and detailed app navigation remain open. Keep accessible labels, compact text and return-to-story behavior. No invented contact list, schedules, messages or destinations. Only approved locally bundled authored text and typed substitutions, no runtime AI.
+- Treat contact exchange and mutual permissions as explicit possible interaction outcomes, not automatic unlocking on first encounter. Define the link eligibility rule and reciprocity through reviewed NPC relationship contracts. Do not equate relationship strength with consent. Use actual contact channels; no unsolicited personal messages from strangers under this rule. Define separately any public/service/emergency messaging exceptions before enabling them.
+- NPC outreach follows the shared fictional clock and independent intent scheduler; browsing or reading never advances time. Messages, transport requests, appointments and related state changes use typed authoritative actions with appropriate fictional duration; follow the approved select-then-Send message UX and review timing and confirmation for other actions rather than creating a second clock or bypassing the authoritative transaction boundary. Delivery and response are separate events; do not guarantee immediate replies or meetings.
+- Rides depend on actual services, origin/destination access, availability, fare and travel duration. No teleporting, phantom payment or fabricated availability. Calendar uses actual accepted commitments and their time windows; handle cancellation, conflict and rescheduling. News draws from prepared, eligible, scoped event records rather than fabricating events.
+- Preserve message history, delivery states, contact permission/blocking, schedules and commitments across save/reopen/approved rewind. No hidden NPC motives, private calendar entries, or inaccessible investigation facts displayed.
+- Character artwork was raised as a possibility, not approved. [GS-UI-002](UI_IMAGE_ASSETS_PROPOSAL.md) remains PENDING DESIGN DECISION. Do not generate or add portraits, or change text-only gameplay rules in this task.
+
+## Suggested interface flow (text-only)
+```mermaid
+flowchart TD
+ A[Novel screen] --> B[Phone icon]
+ B --> C[Whisper and Threadline]
+ B --> D[StreetHop]
+ B --> E[Dayframe]
+ B --> F[Pulsewire]
+ B --> G[Chronicle]
+ C --> L[Select prepared message]
+ L --> M[Send once]
+ M --> I[Authoritative action resolution]
+ H[Prepare eligible action]
+ D --> H
+ E --> H
+ G --> H
+ H --> I
+ I --> J[Committed outcome and updated views]
+ C --> K[Return to story]
+ D --> K
+ E --> K
+ F --> K
+ G --> K
+ J --> K
+```
+
+## Acceptance and implementation sequence
+1. Read actual phone-related domain contracts and reserve affected interfaces. Build read-only scoped projections before enabling real actions. No mock data as playable facts.
+2. Verify opening/closing/browsing preserves clock, story, scroll and staged choices. Phone cannot bypass current access or age requirements.
+3. Verify unlinked NPC cannot initiate personal outreach; eligible linked NPC can do so based on its own intent; delay, refusal, ignore and blocking have distinct real effects. Player cannot force a response. Repeated requests do not duplicate messages or appointments.
+4. Verify accepted appointment appears in calendar; canceled/conflicting/rescheduled events reflect real changes. Ride request succeeds or fails according to actual service; successful ride changes location/time/cost exactly once. Do not activate unreviewed services.
+5. Verify news references actual permitted facts and labels uncertain reports; no omniscient disclosure. Reopen preserves messages and commitments; replay/rewind obeys shared world rules.
+6. Run affected core/native tests, real gateway regressions, Android bundle and device flow checks where available; record evidence and independent review. Implement in bounded slices, mark missing dependencies BLOCKED rather than fabricating features.
+
+Additional acceptance: verify phone is beside the existing left status bubble without moving unrelated controls; six working app labels match the table; Whisper has no text input; prepared messages are context-valid and selection is nonmutating; Send commits once, stale/blocked messages fail safely, and NPC replies remain independent. Verify ignore/close does not transmit a message and reopening preserves history. No fake conversations are counted as implementation evidence.
+
+Open details: exact icon artwork, app visual hierarchy and final brand clearance; link/contact consent thresholds; notification controls; device ownership/age/access rules; transport service/fare contracts; service messaging exceptions; exact action durations and non-message submission behavior. Portrait decision remains separate.
+
+## Handoff and completion record
+Status: PENDING IMPLEMENTATION. Documentation session only; no gameplay work authorized in this session. Receiving agent verifies HEAD, claims a scoped branch/task, coordinates with affected domain peers, and updates this record to IN PROGRESS, BLOCKED/PARTIAL or COMPLETE only with evidence. Record agent, base/implementation commits, PR, changed paths, contract versions, actual tests and results, independent review, device checks, limitations and next task. Retain the record. No self-approval. No runtime AI, no invented implementation/test results. Reference e5afb89eabec80b6b479aec12b194b96b23bf75d, PR #131. Read ../../docs/OWNER_DECISIONS.md, ../../docs/AGENT_COORDINATION.md, ../../docs/GAMEPLAY.md and ../NARRATION_HANDOFF.md.
