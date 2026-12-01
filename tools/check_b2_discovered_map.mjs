@@ -58,3 +58,20 @@ test('clock lobby observation preserves discovered map and completed tutorial th
  assert.deepEqual(reopened.passages,s.passages);assert.equal(openingGuide(reopened.view,reopened.journal),null);assert.equal(store.read(),bytes);
  assert.ok(!/FIX-W|earned_minor|npc_clock|receipt_bytes/.test(JSON.stringify(reopened)));
 });
+
+test('live activity counters follow committed walking, waiting and observation; reopen is read only',async()=>{
+ const {session,store,make}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ let s=await session.refresh(),before=store.read();
+ const zero={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
+ assert.deepEqual(s.view.activity,zero);
+ session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);assert.deepEqual(session.state().view.activity,zero);assert.equal(store.read(),before);
+ s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.arrivals,0);
+ s=await act(session,'WAIT');assert.equal(s.view.activity.wait_ms,5000);
+ for(const row of ['RESUME','TRAVEL','RESUME','RESUME','LOOK'])s=await act(session,row);
+ assert.deepEqual(s.view.activity,{...zero,actions:7,elapsed_ms:25000,movement_ms:15000,wait_ms:5000,other_ms:5000,arrivals:2,observations:1});
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])s=await act(session,row);
+ assert.equal(s.view.activity.arrivals,4);assert.equal(s.view.activity.movement_ms,30000);assert.equal(s.view.activity.elapsed_ms,40000);
+ const expected=s.view.activity,bytes=store.read();const reopened=await make().refresh();assert.deepEqual(reopened.view.activity,expected);assert.equal(store.read(),bytes);
+ assert.equal(expected.elapsed_ms,expected.movement_ms+expected.wait_ms+expected.other_ms);
+ assert.ok(!/FIX-W|receipt_bytes|earned_minor/.test(JSON.stringify(expected)));
+});

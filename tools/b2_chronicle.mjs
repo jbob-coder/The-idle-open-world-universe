@@ -16,6 +16,7 @@ export function projectB2Exploration(view,segments){
  const entries=[],seen=new Set();
  let end=null,position=0,target=null,observed=false;
  const visited=new Set(), traversed=new Set();
+ const activity={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
@@ -25,18 +26,24 @@ export function projectB2Exploration(view,segments){
      !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...messageRows].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
+  const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
+  if(['TRAVEL','RETURN','RESUME'].includes(r.source_row_id))activity.movement_ms+=duration;
+  else if(r.source_row_id==='WAIT')activity.wait_ms+=duration;
+  else activity.other_ms+=duration;
   if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT'].includes(r.source_row_id)){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
+   if(r.source_row_id==='TALK'&&r.outcome==='completed')activity.accepted_conversations++;
    continue;
   }
   if(r.source_row_id==='END_CONTACT'||isB2Message(r.source_row_id)){
    if(target!==null||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null)return null;
+   if(isB2Message(r.source_row_id))activity.messages_sent++;
    continue;
   }
   if(r.source_row_id==='WAIT'||r.source_row_id==='LOOK'){
    if(r.source_row_id==='LOOK'&&(position!==2||target!==null))return null;
    if(r.outcome!=='completed'||r.own_effects.length!==0)return null;
-   if(r.source_row_id==='LOOK')observed=true;
+   if(r.source_row_id==='LOOK'){observed=true;activity.observations++;}
    continue;
   }
   observed=false;
@@ -49,7 +56,7 @@ export function projectB2Exploration(view,segments){
   const effect=r.own_effects[0];
   if(r.outcome==='interrupted'&&effect?.kind==='travel_progress')continue;
   if(r.outcome!=='completed'||effect?.kind!=='arrival'||effect.location_label!==locations[target])return null;
-  traversed.add(Math.min(position,target));position=target;target=null;
+  traversed.add(Math.min(position,target));position=target;target=null;activity.arrivals++;
   if(position!==0&&!visited.has(position)){
    visited.add(position);const expected=locations[position];
    entries.push({id:'b2-exploration-'+entries.length,at:date(r.end_ms),
@@ -75,7 +82,7 @@ export function projectB2Exploration(view,segments){
    locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
    routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),
    movement:view.choices.filter(c=>['TRAVEL','RETURN','RESUME'].includes(c?.row_id)&&c.actor_visible_revision===view.actor_visible_revision&&typeof c.label==='string').map(c=>c.label)};
- return {journal,map};
+ return {journal,map,activity:Object.freeze(activity)};
 }
 export function projectB2Chronicle(view,segments){return projectB2Exploration(view,segments)?.journal??null;}
 

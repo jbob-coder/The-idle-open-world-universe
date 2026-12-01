@@ -31,3 +31,14 @@ test('Threadline availability follows scoped contact projection',()=>assert(phon
 test('Whisper availability follows scoped message projection',()=>assert(phoneAvailabilityLabel('partial','whisper',false,false,false,false,true)==='Outgoing messages'&&phoneAvailabilityLabel('partial','whisper')==='Not connected','whisper'));
 
 test('StreetHop readiness follows actual walking projection',()=>assert(phoneAvailabilityLabel('partial','streethop',false,false,false,false,false,true)==='Walking options'&&phoneAvailabilityLabel('partial','streethop')==='Not connected','movement'));
+
+test('direct character status is read-only and returns to the same story route',()=>{
+ const staged=Object.freeze({selected:'WAIT-7',revision:7,now:12345,pending:false});
+ const recovering=Object.freeze({...staged,pending:true});
+ for(const before of [staged,recovering]){
+  const bytes=JSON.stringify(before),route=transitionPhone('story','direct-status');
+  assert(route==='direct-status','direct status');
+  assert(transitionPhone(route,'back')==='story'&&transitionPhone(route,'close')==='story','return');
+  assert(JSON.stringify(before)===bytes,'preserve story state');
+ }
+});
