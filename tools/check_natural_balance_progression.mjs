@@ -39,3 +39,18 @@ test('known origin, exact policy and full scoped history are mandatory',()=>{
   const bad=frame(start,rows());bad.segments[3].receipt_bytes=JSON.stringify({...JSON.parse(bad.segments[3].receipt_bytes),...patch});assert.equal(project(bad,o),null);
  }
 });
+
+
+test('stationary training with contradictory or absent activity_view cannot award natural Balance',()=>{
+ const f=frame(start,rows()),o=origin();
+ assert.equal(project(f,o).natural_balance,9);
+ for(const index of [0,3]){
+  for(const activity of [{remaining_mm:500},undefined]){
+   const bad=frame(start,rows());
+   const receipt=JSON.parse(bad.segments[index].receipt_bytes);
+   receipt.activity_view=activity;
+   bad.segments[index].receipt_bytes=JSON.stringify(receipt);
+   assert.equal(project(bad,o),null);
+  }
+ }
+});
