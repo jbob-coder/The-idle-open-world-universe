@@ -362,6 +362,14 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (typeof gateway.readFrame !== 'function') return {status:'pending', ...state()};
     await refresh();
     if (!samePending(binding)) return {status:'resolved', ...state()};
+    if (view && view.world_id === binding.world_id && view.epoch_id === binding.epoch_id &&
+        view.actor_id === binding.actor_id && view.actor_visible_revision > binding.actor_visible_revision &&
+        typeof gateway.reconcilePrepared === 'function') {
+      let terminal;
+      try { terminal=await gateway.reconcilePrepared(binding); }
+      catch { return {status:samePending(binding)?'uncertain':'stale', ...state()}; }
+      return apply(terminal,binding);
+    }
     if (!view || view.world_id !== binding.world_id || view.epoch_id !== binding.epoch_id ||
         view.actor_id !== binding.actor_id || view.actor_visible_revision !== binding.actor_visible_revision ||
         !view.choices.some(c => c.choice_id === binding.choice_id && c.row_id === binding.row_id &&
