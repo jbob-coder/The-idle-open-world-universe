@@ -64,3 +64,13 @@ export function profileFromDraft(d){
  if(!validatePreviewProfile(p))throw Error('Invalid creation profile');
  return p;
 }
+
+// Primary New Game requires a validated creation profile. The explicit legacy
+// developer fixture may remain profile-less; existing saves are not migrated.
+export function canSkipCreationProfile(mode,completing=false){return mode==='legacy'&&completing===false;}
+export function profileForNewPreview(mode,useDraft,draft){
+ if(!['legacy','clock'].includes(mode)||typeof useDraft!=='boolean')throw Error('Invalid creation mode');
+ if(useDraft)return profileFromDraft(draft);
+ if(canSkipCreationProfile(mode))return null;
+ throw Error('Complete the character profile before starting the NPC-enabled world');
+}
