@@ -30,3 +30,12 @@ test('malformed or absent input does not claim readiness; input unchanged',()=>{
  for(const bad of [null,{}, {...map,movement:null},{...map,remaining_mm:-1}])assert.equal(project(view,bad),null);
  assert.equal(project(null,map),null);
 });
+
+test('stale or malformed movement rows cannot look like a valid empty walking list',()=>{
+ const empty={...map,movement:[]};
+ for(const id of ['RETURN-6','TRAVEL-8','RESUME-','RETURN-07']){
+  assert.equal(project({...view,choices:[{id,label:'Old route'}]},empty),null);
+ }
+ assert.equal(project({...view,choices:[view.choices[0],{id:'RETURN-6',label:'Old route'}]},map),null);
+ assert.deepEqual(project({...view,choices:[{id:'WAIT-6',label:'Wait here'}]},empty).actions,[]);
+});
