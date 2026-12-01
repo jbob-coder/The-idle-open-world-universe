@@ -5,13 +5,13 @@ const view={revision:7,location:'Building lobby',choices:[{id:'RETURN-7',label:'
 const map={current:'Building lobby',remaining_mm:null,movement:['Return toward Upper-floor landing']};
 test('current admitted movement only; unrelated choices and private data omitted',()=>{
  const v=project({...view,secret:'hidden'},{...map,secret:'hidden'});
- assert.deepEqual(v,{location:'Building lobby',remaining_mm:null,actions:map.movement});
- assert.ok(Object.isFrozen(v)&&Object.isFrozen(v.actions));
+ assert.deepEqual(v,{location:'Building lobby',remaining_mm:null,actions:map.movement,choices:[view.choices[0]]});
+ assert.ok(Object.isFrozen(v)&&Object.isFrozen(v.actions)&&Object.isFrozen(v.choices)&&Object.isFrozen(v.choices[0]));
 });
 test('transit uses committed remaining distance and resume only',()=>{
  const v={revision:8,location:'In transit',choices:[{id:'RESUME-8',label:'Resume toward Apartment B2'}]};
  assert.deepEqual(project(v,{current:'In transit',remaining_mm:3500,movement:[v.choices[0].label]}),
- {location:'In transit',remaining_mm:3500,actions:[v.choices[0].label]});
+ {location:'In transit',remaining_mm:3500,actions:[v.choices[0].label],choices:v.choices});
  assert.equal(project(v,{current:'In transit',remaining_mm:0,movement:[]}),null);
 });
 test('no movement is valid, never fabricate a route',()=>{
@@ -38,4 +38,9 @@ test('stale or malformed movement rows cannot look like a valid empty walking li
  }
  assert.equal(project({...view,choices:[view.choices[0],{id:'RETURN-6',label:'Old route'}]},map),null);
  assert.deepEqual(project({...view,choices:[{id:'WAIT-6',label:'Wait here'}]},empty).actions,[]);
+});
+
+test('selectable movement IDs are exactly the current revision and not unrelated story choices',()=>{
+ const v=project(view,map);assert.deepEqual(v.choices,[view.choices[0]]);assert.notEqual(v.choices[0],view.choices[0]);assert.ok(!v.choices.some(c=>c.id.startsWith('WAIT')));
+ assert.deepEqual(project({...view,choices:[]},{...map,movement:[]}).choices,[]);
 });
