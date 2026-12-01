@@ -1,0 +1,5 @@
+# Consolidated native verification candidate — 2026-11-30
+
+Baseline #159 `a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19`, reservation #108 comment 7298104525. This branch adds test-only CI; no gameplay source changes. Single public repository Linux job, 8-minute cap, no npm install, Android build, APK upload or external service. Existing workflows untouched. Exact baseline parent and 24 unique test modules pinned, plus seven core/UI/storage sources. Uses runner Node 22 and actual node:sqlite. Standalone cognition, segmented journal, durable store and terminal smoke included. Existing source is a bounded development fixture, not production Godseed.
+
+Local environment Node v22.16.0 confirmed, git ls-remote failed DNS and no Android SDK/adb found. Native execution is not assumed from the workflow definition. Record official run ID, exact head, test output and conclusion once available. Do not claim Android or device proof. New peer #157/#158/#160/#161 changes remain outside this pinned verification.
