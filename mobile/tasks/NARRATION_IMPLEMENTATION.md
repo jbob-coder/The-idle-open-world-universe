@@ -48,6 +48,37 @@ After implementation and verification, change status to COMPLETE only for the sc
 - Remaining limitations / follow-up:
 - Completion date:
 
+### Active-stack replay validation completed — 2026-12-01
+
+- Branch `fix/godseed-current-narrative-replay`, based on owner-playtest
+  `c9fbb60`; runtime/test commit `82d63f97eb6c35adf8a386f4732e27caa4797f73`.
+- The established versioned renderer already supports RETURN, observations,
+  greetings, conversations, name/contact permissions and outgoing messages.
+  Retained those paths and both APIs rather than replacing them with an older
+  narrow catalog or incompatible variant identities. This supersedes the
+  implementation proposal in PR #202; no peer branch is overwritten.
+- Fixed non-string catalog-version coercion. A receipt version array could
+  select a published catalog, and some objects could throw during property-key
+  conversion. Explicit string validation now uses safe canonical fallback.
+  The new regression failed before the fix and passed afterward.
+- Added golden movement/wait/arrival/RETURN prose and identity coverage, plus
+  actual SQLite v1/v2 normal close/reopen verification. Passage metadata,
+  checkpoint bytes, database-file bytes and schema versions remain unchanged.
+  See [compatibility policy](../NARRATIVE_CONTENT_COMPATIBILITY.md).
+- Actual validation on Node v24.22.3: targeted renderer/catalog/SQLite tests
+  **28/28**, full existing native workflow inventory **244/244**. Dependencies
+  installed with `npm ci` from the committed lockfile. Android export passed
+  (**652 modules**); one existing noble-hashes subpath warning remains, with
+  successful file-based fallback. No new APK/device test was performed.
+- Independent reviewer `committed_narrative_review` accepted exact runtime/test
+  commit `82d63f97eb6c35adf8a386f4732e27caa4797f73` and independently passed
+  **28/28** renderer/catalog/SQLite tests. Existing behavior and variant IDs
+  are unchanged; no blocking findings. Lockfile/generated-output exclusions
+  are byte-identical to the separately reviewed build preparation.
+- Overall task remains **PARTIAL**: broader gameplay/content coverage,
+  production fallback and future content migration require their own reviewed
+  contracts. Physical-device narrative/readability checks remain separate.
+
 **No implementation or new tests are claimed by creating this task.** The existing B2 prototype and its prior test results are baseline evidence, not evidence that GS-NARR-001 is complete.
 
 ## Versioned B2 prose increment — 2026-11-30 (Puerto Rico)

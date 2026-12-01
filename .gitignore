@@ -1,0 +1,7 @@
+# Local native preview dependencies and generated build output.
+/node_modules/
+/.expo/
+/.godseed-bundle/
+/android/
+/ios/
+/godseed-preview-output/
