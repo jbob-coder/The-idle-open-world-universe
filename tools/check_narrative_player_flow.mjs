@@ -464,3 +464,34 @@ test('receipt-backed refresh resolves exact committed acknowledgement across reo
   assert.equal(reopened.state().pending,null);
   assert.equal(writes,1);
 });
+
+test('framed malformed immediate acknowledgements retain exact pending command for recovery', async () => {
+  const choice = {...view().choices[0], choice_id:'TRAVEL-0', row_id:'TRAVEL',
+    actor_visible_revision:0};
+  const initial = {view:view({actor_visible_revision:0,choices:[choice]}), receipts:[]};
+  const committed = receipt({source_choice_id:'TRAVEL-0',source_row_id:'TRAVEL',
+    content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:1}});
+  for (const patch of [
+    {resulting_public_head:{actor_visible_revision:0}},
+    {resulting_public_head:{actor_visible_revision:2}},
+    {start_ms:1500},
+    {end_ms:1000},
+    {content_version:'v1'},
+  ]) {
+    let sends=0;
+    const gateway={
+      readView:async()=>clone(initial.view),readFrame:async()=>clone(initial),
+      submit:async()=>{sends++;return {status:'committed',receipt:{...committed,...patch}};},
+      reconcile:async()=>({status:'committed',receipt:clone(committed)}),
+    };
+    const p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1'});
+    await p.refresh();p.select('TRAVEL-0');
+    const before=p.state();
+    await assert.rejects(()=>p.continueSelection(),/invalid scoped receipt binding/);
+    assert.deepEqual(p.state(),{...before,pending:{...before.selected,command_id:'CMD1'}});
+    assert.equal((await p.reconcile()).status,'committed');
+    assert.equal(p.state().pending,null);
+    assert.equal(p.state().segments.length,1);
+    assert.equal(sends,1);
+  }
+});
