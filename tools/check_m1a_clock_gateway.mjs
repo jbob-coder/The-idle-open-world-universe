@@ -1,5 +1,6 @@
 // Actual gateway integration against explicit fresh clock-mode fixture.
 import test from 'node:test';
+import {novelPassage} from '../mobile/b2_novel.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -104,4 +105,38 @@ test('prepared reconciliation is read-only, prioritizes exact commit, and reject
  await assert.rejects(()=>gateway.reconcilePrepared({...binding,command_id:'ABSENT',epoch_id:'E2'}),/foreign/);
  await assert.rejects(()=>gateway.reconcilePrepared({...binding,command_id:'ABSENT',prepared_ms:binding.prepared_ms+1}),/time/);
  assert.equal(store.read(),after);
+});
+
+test('lobby observation is location-scoped, committed once and independent of NPC work',async()=>{
+ const a=setup(),b=setup();
+ const original=a.store.read();assert.ok(!(await a.gateway.readView()).choices.some(c=>c.row_id==='LOOK'));
+ assert.deepEqual(await a.gateway.submit({choice_id:'LOOK-0',command_id:'REMOTE'}),{status:'rejected'});assert.equal(a.store.read(),original);
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(a.gateway,row,'MOVE-'+i);
+ for(let i=0;i<4;i++)await act(b.gateway,'WAIT','WAIT-'+i);
+ const frame=await a.gateway.readFrame(),before=a.store.read();
+ assert.equal(frame.view.visible_facts.length,0);assert.ok(frame.view.choices.some(c=>c.row_id==='LOOK'));assert.equal(a.store.read(),before);
+ const p=createM1aPlayerSession({gateway:a.gateway,newCommandId:()=> 'OBSERVE',renderPassage:novelPassage});
+ let s=await p.refresh();p.select(s.view.choices.find(c=>c.id.startsWith('LOOK')).id);assert.equal(a.store.read(),before);s=await p.continue();
+ assert.equal(s.pending,false);assert.equal(s.view.revision,6);assert.equal(s.journal.entries.length,2);assert.equal(s.journal.objective.status,'completed');
+ assert.match(s.passages.at(-1).text,/Someone else is present/);assert.ok(!/FIX-W|earned_minor|FIX-AGREEMENT|reply/.test(s.passages.at(-1).text));
+ const x=state(a.store),y=state(b.store);assert.equal(x.now_ms,y.now_ms);assert.deepEqual(x.npc,y.npc);assert.deepEqual(x.npc_clock,y.npc_clock);
+ const f=await a.gateway.readFrame(),r=f.receipts.at(-1);assert.equal(r.observed_facts.length,1);assert.equal(r.observed_facts[0].as_of_ms,r.end_ms);assert.equal(r.visible_counterparty_response,null);
+ const saved=a.store.read(),reopen=setup(a.store).gateway;
+ assert.deepEqual((await reopen.submit({choice_id:'LOOK-5',command_id:'OBSERVE'})).receipt,r);assert.equal(a.store.read(),saved);
+ const restored=await createM1aPlayerSession({gateway:reopen,newCommandId:()=> 'NEW',renderPassage:novelPassage}).refresh();assert.deepEqual(restored.passages,s.passages);
+ await act(reopen,'RETURN','LEAVE');assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='LOOK'));
+});
+test('forged observation content and source are rejected at recovery',async()=>{
+ const {store,gateway}=setup();for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(gateway,row,'MOVE-'+i);
+ await act(gateway,'LOOK','LOOK-ONCE');const bytes=store.read();
+ for(const change of [f=>{f.text='The NPC earns 1800 credits.'},f=>{f.source_id='OTHER'},f=>{f.as_of_ms--}]){
+  const root=JSON.parse(bytes);change(root.receipts.at(-1).receipt.observed_facts[0]);
+  assert.throws(()=>setup({read:()=>canonicalWorldJson(root),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+ }assert.equal(store.read(),bytes);
+});
+test('legacy lobby remains unchanged and cannot admit LOOK',async()=>{
+ const store=createAtomicMemoryStore(),g=createM1aDemoGateway({store,fixture,routeCatalog});
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(g,row,'MOVE-'+i);
+ const before=store.read();assert.ok(!(await g.readView()).choices.some(c=>c.row_id==='LOOK'));
+ assert.deepEqual(await g.submit({choice_id:'LOOK-5',command_id:'BAD'}),{status:'rejected'});assert.equal(store.read(),before);
 });

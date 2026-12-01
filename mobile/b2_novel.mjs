@@ -29,6 +29,7 @@ function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
+ if(r.source_row_id==='LOOK'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'look.lobby',text:'You take a moment to look around the shared lobby.'};
  if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
  if(!['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
  const e=r.own_effects[0];
