@@ -1,5 +1,5 @@
 // Review-only image-space road topology; no implied access, direction, scale, or gameplay navigation.
-export function buildCandidateRoadGraph(roads,anchors,buildings,routes){
+export function buildCandidateRoadGraph(roads,anchors,buildings,routes,junctions=[]){
  const need=(ok,msg)=>{if(!ok)throw new Error(msg)};
  const sorted=xs=>[...xs].sort((a,b)=>a.id.localeCompare(b.id));
  const index=(xs,prefix)=>{need(Array.isArray(xs),"missing inventory");const m=new Map();for(const x of xs){need(typeof x?.id==="string"&&x.id.startsWith(prefix)&&!m.has(x.id),"invalid or duplicate ID");m.set(x.id,x)}return m};
@@ -7,6 +7,8 @@ export function buildCandidateRoadGraph(roads,anchors,buildings,routes){
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const EPS=1e-7;
  const roadMap=index(roads,"ROAD-"),anchorMap=index(anchors,"LOC-"),buildingMap=index(buildings,"BLD-"),routeMap=index(routes,"RTE-");
+ const junctionMap=index(junctions,"JCT-");
+ for(const j of junctionMap.values())need(j.kind==="road_junction"&&j.road_ids?.length>=2,"invalid road-only junction");
  const owners=new Map();
  for(const b of buildingMap.values()){
   need(Array.isArray(b.location_ids)&&b.location_ids.length>0,"missing building locations");
@@ -36,7 +38,7 @@ export function buildCandidateRoadGraph(roads,anchors,buildings,routes){
   }
   need(hits.length===1,"junction off road or ambiguous station");return hits[0];
  }
- for(const a of anchorMap.values()){
+ for(const a of [...anchorMap.values(),...junctionMap.values()]){
   need(pvalid(a.pin_px)&&Array.isArray(a.road_ids)&&new Set(a.road_ids).size===a.road_ids.length&&a.road_ids.every(id=>roadMap.has(id)),"invalid anchor reference");
   if(a.kind!=="road_junction")continue;
   need(a.road_ids.length>0,"junction without road");
