@@ -233,3 +233,28 @@ test('actual non-work clock window admits consent without overlapping work; alig
  }
  assert.ok(found);
 });
+
+test('actual gateway admits a short conversation in a free window and recovers the exact commit',async()=>{
+ const live=createAtomicMemoryStore();let fail=false;
+ const store={read:()=>live.read(),compareAndSwap:(old,next)=>fail?false:live.compareAndSwap(old,next)};
+ const {gateway}=setup(store);
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET'].entries())await act(gateway,row,'ACCEPT-'+i);
+ let expected=null;
+ for(let i=0;i<360;i++){
+  const w=state(store),next=stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:w.now_ms+5000});
+  if(!next.npc.allocations.some(x=>x.start_ms<w.now_ms+5000&&w.now_ms<x.end_ms)){expected=next;break;}
+  await act(gateway,'WAIT','UNTIL-FREE-'+i);
+ }
+ assert.ok(expected,'expected a naturally available NPC interval');
+ const v=await gateway.readView(),c=v.choices.find(x=>x.row_id==='TALK');assert.ok(c);
+ const command={choice_id:c.choice_id,command_id:'ACCEPTED-TALK'},before=store.read();
+ fail=true;assert.deepEqual(await gateway.submit(command),{status:'pending'});assert.equal(store.read(),before);
+ fail=false;const r=await gateway.submit(command);assert.equal(r.status,'committed');assert.equal(r.receipt.outcome,'completed');
+ assert.match(r.receipt.visible_counterparty_response.text,/I have a moment/);
+ const after=state(store);assert.deepEqual(after.npc,expected.npc);assert.deepEqual(after.npc_clock,expected.cursor);
+ assert.ok(!after.npc.allocations.some(x=>x.start_ms<r.receipt.end_ms&&r.receipt.start_ms<x.end_ms));
+ const bytes=store.read(),reopened=setup(store).gateway;
+ assert.deepEqual(await reopened.submit(command),r);assert.equal(store.read(),bytes);
+ const session=await createM1aPlayerSession({gateway:reopened,newCommandId:()=> 'AFTER-TALK',renderPassage:novelPassage}).refresh();
+ assert.match(session.passages.at(-1).text,/brief conversation/);assert.equal(session.journal.entries.length,2);
+});
