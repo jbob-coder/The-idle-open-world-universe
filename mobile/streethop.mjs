@@ -18,3 +18,17 @@ export function projectStreetHop(view,map){
  if(actions.length!==map.movement.length||actions.some((label,i)=>label!==map.movement[i]))return null;
  return Object.freeze({location:view.location,remaining_mm:map.remaining_mm,actions:Object.freeze(actions)});
 }
+
+// Bind only choices that also passed the independent map consistency check.
+export function streetHopChoices(view,map){
+ if(!projectStreetHop(view,map))return null;
+ return Object.freeze(view.choices.filter(c=>typeof c?.id==='string'&&/^(TRAVEL|RETURN|RESUME)-/.test(c.id))
+  .map(c=>Object.freeze({id:c.id,label:c.label})));
+}
+// Select through the existing story session, never submit or advance the clock.
+export function stageStreetHopChoice(session,id){
+ const current=session.state();
+ if(current.busy||current.pending||!streetHopChoices(current.view,current.map)?.some(c=>c.id===id))return null;
+ const next=session.select(id);
+ return !next.busy&&!next.pending&&next.selected===id?next:null;
+}
