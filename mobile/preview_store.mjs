@@ -88,6 +88,17 @@ export function openPreviewStore(db,{mode,digest,profile=null,worldMode='legacy'
  return Object.freeze({
   read:()=>tx('BEGIN',()=>readState().raw),
   readProfile:()=>tx('BEGIN',()=>readState().profile),
+  canAttachProfile:()=>tx('BEGIN',()=>{const prior=readState();return version===VERSION&&prior.raw!==null&&prior.profile===null;}),
+  attachProfile(chosen){
+   ensure(validatePreviewProfile(chosen),'invalid completion profile');
+   const bytes=canonicalWorldJson(chosen),checksum=hash(bytes);
+   return tx('BEGIN IMMEDIATE',()=>{
+    const prior=readState();ensure(version===VERSION&&prior.raw!==null,'profile completion unsupported');
+    if(prior.profile!==null){ensure(canonicalWorldJson(prior.profile)===bytes,'existing character profile preserved');return prior.profile;}
+    db.run('UPDATE preview_profile SET bytes=?,digest=? WHERE singleton=1',bytes,checksum);
+    return readState().profile;
+   });
+  },
   compareAndSwap(expected,next){
    ensure(expected===null||typeof expected==='string','invalid expected checkpoint');
    const r=parse(next),checksum=hash(next);
