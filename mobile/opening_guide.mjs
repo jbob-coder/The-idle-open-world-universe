@@ -1,7 +1,9 @@
 // Local tutorial preference, not a quest or world-state record.
 export const GUIDE_KEY='godseed-opening-guide-v1';
 export function readGuideDismissed(raw){return raw==='dismissed';}
-export function openingGuide(view){
+export function openingGuide(view,journal=null){
+ // Completion is projected from committed receipts, not the player's current location.
+ if(journal?.objective?.title==='Explore the building lobby'&&journal.objective.status==='completed')return null;
  if(!view||view.actor!=='FIX-P'||!Number.isSafeInteger(view.revision)||view.revision<0||!Array.isArray(view.choices))return null;
  const at=view.location;
  if(at==='Building lobby')return null;
