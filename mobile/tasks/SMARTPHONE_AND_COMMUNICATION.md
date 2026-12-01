@@ -2,7 +2,7 @@
 
 > **Latest owner decision and implementation status (2026-11-30): PARTIAL — native preview implementation on `work/godseed-phone-preview-20261130`.** The single phone icon replaces the old upper-left three-dot bubble; the existing Status view is an app inside the phone. Preserve direct access when combat or device unavailability requires it. This supersedes all earlier placement and two-icon acceptance wording below (retained as history). Preserve all six named apps, add Status and Maps. See [owner confirmation](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7296982191). No change to world actions, save authority or time rules.
 
-**Status: PARTIAL IMPLEMENTATION — native developer preview, PR #132; domain connections and independent review pending.** Owner discussion 2026-11-30. Leads: narrative/UI and NPC life/society, with world/transport peer review. Historical documentation-only statements below describe the original handoff, not current implementation.
+**Status: PARTIAL IMPLEMENTATION — native developer preview, PR #132; read-only UI review accepted, domain connections and device verification pending.** See the merged-head review below. Owner discussion 2026-11-30. Leads: narrative/UI and NPC life/society, with world/transport peer review. Historical documentation-only statements below describe the original handoff, not current implementation.
 
 ## Confirmed owner requirements
 - A single phone icon in the former three-dot character-status bubble position on the left of the existing gameplay toolbar opens a dedicated in-game interface. Status is an app inside the phone; direct player-only access must remain possible during combat or when the fictional phone is unavailable. This supersedes the earlier two-icon decision. Include text messages, ride requests, schedules (work and other commitments), news, and story/quest journal. Keep the existing novel gameplay screen available on return.
@@ -117,3 +117,14 @@ Original handoff status: PENDING IMPLEMENTATION (historical documentation sessio
 - Ran Node v22.16.0 `node --test check_phone_navigation.mjs`: original 16/16 passed, expanded 18/18 passed; exact original and modified Git blob hashes matched local source. Modified blobs: navigation `bb34ace4ab45b7d754d62632094c0ef17bdd6335`, checks `aa30371a20688abc15fa2cd2319b758e62913a68`, panel `763d40c3c8f113790434dea980524d03998b67a3`. TypeScript JSX transpilation succeeded for exact modified panel (syntax only, not React Native runtime). No native bundle, APK, device or real gateway integration test run. Local git access failed DNS; connector source reads/writes succeeded.
 - Independent review on #132 was empty at inspection. Existing native workflow only triggers on its integration branch and does not include phone checks. Request designated workflow editor add phone checks to normal native verification after review; do not trigger extra paid CI or bypass branch protection. No merge.
 - Next dependency: consume a reviewed player-scoped stable location ID and registered map geometry; never infer a map pin from the location display label or unreviewed image coordinates. Then connect scoped contact/messages, schedule, news and journal projections. Device/combat context is absent; direct-status route is not wired to those conditions. Check phone opening while an already-submitted action is resolving in native acceptance; no claim that underlying in-flight resolution is paused by opening the UI.
+
+## Merged-head review — 2026-12-01
+
+PR #202 incorporates phone parent `152413cc628f379963a030efd206159e67d74c52`.
+Independent reviewer `committed_narrative_review` accepted merged implementation
+`b9c5c8f73f8f87fb8de7d6c99a2155c4bea680e9`: readiness labels and modal Status
+metadata preserve UI/simulation boundaries; both prior records remain intact.
+Independent renderer/SQLite/phone checks **34/34**; combined suite **87/87**;
+Android export **635 modules** passed. This supersedes earlier pending code-review
+wording for the read-only preview only. APK/device and live domain actions remain
+outside this acceptance.

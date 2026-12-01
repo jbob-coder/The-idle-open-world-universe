@@ -72,3 +72,21 @@ After implementation and verification, change status to COMPLETE only for the sc
 - Completion date for catalog/replay core: 2026-12-01.
 
 The existing B2 prototype and its prior test results are baseline evidence, not evidence that GS-NARR-001 is complete. The receiving implementation retains this task record and records only verified completed scope.
+
+### Published integration checkpoint
+
+[PR #202](https://github.com/jbob-coder/The-idle-open-world-universe/pull/202)
+contains implementation `96304be7cc017374f2da2e0ecd2ca60fdd661338` and updated
+phone-parent merge `b9c5c8f73f8f87fb8de7d6c99a2155c4bea680e9`. Independent
+`committed_narrative_review` accepted both exact heads for the bounded scope.
+Merged-head native/phone/gateway/controller suite **87/87**, independent
+renderer/SQLite/phone subset **34/34**, and Android export **635 modules** passed.
+
+Later-discovered parallel candidates include #137 (`58a4a1b`,
+`work/godseed-narr001-versioned-prose`) and `work/godseed-narration-catalog-20261130`
+(`845dc01`). Their variant identity conventions differ; the latter also handles
+scoped observations. Do not replace that behavior or combine catalogs by an
+unreviewed conflict resolution. PR #202 remains a reviewed B2 candidate pending
+explicit catalog/API reconciliation with the active integration stack. Preserve
+the legacy-output and real SQLite tests when consolidating. No main integration
+or complete narrative-system acceptance is claimed.
