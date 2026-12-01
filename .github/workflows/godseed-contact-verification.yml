@@ -13,15 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7bf21278c176aa901f1ae2dc6cb146547a1b8759
+          ref: 63adcb18f9d628be7a62e5698d92eab6904da892
           persist-credentials: false
       - name: Verify exact source and select Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 7bf21278c176aa901f1ae2dc6cb146547a1b8759
+          test "$(git rev-parse HEAD)" = 63adcb18f9d628be7a62e5698d92eab6904da892
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = f7b861e6a9566dfad090f9732fea7758561273cf
-          test "$(git hash-object tools/m1a_contact.mjs)" = ae80dee4de3b1a2ec9b6cf14a54f9a54a3a2559e
+          test "$(git hash-object tools/m1a_contact.mjs)" = a4cecd40ae24fde1fb9e35b6e98abc3627489e73
           test "$(git hash-object tools/b2_contacts.mjs)" = 70919e7070c2a4323018d969705a2e8a1b905969
           test "$(git hash-object tools/b2_chronicle.mjs)" = f96d6de796c4a087115535162da49bd3e00fa027
           test "$(git hash-object tools/m1a_player_session.mjs)" = 66eecb18be12e9f1cca8a0d6b25f72d16a74d10b
@@ -44,7 +44,7 @@ jobs:
           test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = a2cb6337de594fad2e90fef576c957d716b67bda
           test "$(git hash-object tools/check_narrative_player_flow.mjs)" = de6604ffd3deb5a87377a5cbdc47254f8bb15f45
           test "$(git hash-object tools/check_m1a_pending_frame_recovery.mjs)" = e5873b8a963922560532ab2aaaba2066487e8d9a
-          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = 4d16f7d59f72b689319a4c1796cd3f3a7ee1fa21
+          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = 75530db11d9fc169631e665a93d743ad10377eeb
           test "$(git hash-object tools/check_m1a_checkpoint_capacity.mjs)" = 3c84785392b139409b5a508394aad75aebb2bd0d
           test "$(git hash-object tools/check_m1a_npc_clock_windows.mjs)" = 449172860f1ff443444d9d1ca264d4686884f1c2
           test "$(git hash-object tools/check_npc_life_m1a.mjs)" = a685b5138ced9ba0fcf8b628e8669e1924d166cc
