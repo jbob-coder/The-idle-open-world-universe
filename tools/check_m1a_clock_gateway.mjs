@@ -1,5 +1,7 @@
 // Actual gateway integration against explicit fresh clock-mode fixture.
 import test from 'node:test';
+import {resolveM1aGreeting} from './m1a_greeting.mjs';
+import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
 import assert from 'node:assert/strict';
@@ -139,4 +141,37 @@ test('legacy lobby remains unchanged and cannot admit LOOK',async()=>{
  for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(g,row,'MOVE-'+i);
  const before=store.read();assert.ok(!(await g.readView()).choices.some(c=>c.row_id==='LOOK'));
  assert.deepEqual(await g.submit({choice_id:'LOOK-5',command_id:'BAD'}),{status:'rejected'});assert.equal(store.read(),before);
+});
+
+test('greeting after observation preserves independent work and replays actual refusal',async()=>{
+ const a=setup(),b=setup();for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(a.gateway,row,'G-MOVE-'+i);
+ assert.ok(!(await a.gateway.readView()).choices.some(c=>c.row_id==='GREET'));
+ await act(a.gateway,'LOOK','G-LOOK');
+ const before=a.store.read(),session=createM1aPlayerSession({gateway:a.gateway,newCommandId:()=> 'GREET-ONCE',renderPassage:novelPassage});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('GREET')).id);assert.equal(a.store.read(),before);
+ s=await session.continue();assert.equal(s.pending,false);assert.equal(s.journal.objective.status,'completed');assert.equal(s.journal.entries.length,2);assert.equal(s.map.current,'Building lobby');assert.equal(s.map.locations.length,3);assert.equal(s.map.routes.length,2);
+ assert.match(s.passages.at(-1).text,/Not right now/);assert.ok(!/FIX-W|earned_minor|privacy/.test(s.passages.at(-1).text));
+ for(let i=0;i<5;i++)await act(b.gateway,'WAIT','G-WAIT-'+i);
+ assert.deepEqual(state(a.store).npc,state(b.store).npc);assert.deepEqual(state(a.store).npc_clock,state(b.store).npc_clock);
+ const frame=await a.gateway.readFrame(),r=frame.receipts.at(-1);assert.equal(r.outcome,'refused');assert.equal(r.visible_counterparty_response.source_id,'LOBBY-PERSON');
+ const bytes=a.store.read(),reopen=setup(a.store).gateway;
+ assert.deepEqual((await reopen.submit({choice_id:'GREET-6',command_id:'GREET-ONCE'})).receipt,r);assert.equal(a.store.read(),bytes);
+ const fake=JSON.parse(bytes);fake.receipts.at(-1).receipt.visible_counterparty_response.text='Hello.';
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(fake),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+ await act(reopen,'RETURN','G-LEAVE');assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='GREET'));
+ await act(reopen,'RESUME','G-LEAVE2');await act(reopen,'RESUME','G-LEAVE3');
+ await act(reopen,'TRAVEL','G-BACK1');await act(reopen,'RESUME','G-BACK2');await act(reopen,'RESUME','G-BACK3');
+ assert.ok(!(await reopen.readView()).choices.some(c=>c.row_id==='GREET'));await act(reopen,'LOOK','G-NEWLOOK');assert.ok((await reopen.readView()).choices.some(c=>c.row_id==='GREET'));
+ const saved=a.store.read(),again=await createM1aPlayerSession({gateway:setup(a.store).gateway,newCommandId:()=> 'G-REOPEN',renderPassage:novelPassage}).refresh();assert.equal(again.map.current,'Building lobby');assert.deepEqual(again.journal,s.journal);assert.deepEqual(again.map.routes,s.map.routes);assert.equal(a.store.read(),saved);
+});
+test('actual deterministic NPC timeline can choose acknowledgement when not working',()=>{
+ const {store}=setup();const w=state(store);let snapshot={npc:w.npc,cursor:w.npc_clock};const opening=w.now_ms;
+ // Review-only policy demonstration using actual staged NPC timeline, not injected reply.
+ let accepted=false;
+ for(let i=0;i<5&&!accepted;i++){
+  const start=snapshot.cursor.observed_ms; snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:start+1800000});
+  const last=snapshot.npc.decisions.at(-1);
+  if(last&&last.at_ms>opening){const reply=resolveM1aGreeting(snapshot.npc,last.at_ms-5000,last.at_ms);assert.equal(reply.outcome,'completed');assert.equal(reply.response.text,'Hello.');accepted=true;}
+ }
+ assert.ok(accepted);
 });
