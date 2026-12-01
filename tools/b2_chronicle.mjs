@@ -8,13 +8,13 @@ const date=t=>{
  const d=fromTick(t),pad=n=>String(n).padStart(2,'0');
  return String(d.year).padStart(4,'0')+'-'+pad(d.month)+'-'+pad(d.day)+' '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);
 };
-export function projectB2Chronicle(view,segments){
+export function projectB2Exploration(view,segments){
  if(!scope(view)||!Array.isArray(view.choices)||!Array.isArray(segments)||
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
  let end=null,position=0,target=null;
- const visited=new Set();
+ const visited=new Set(), traversed=new Set();
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
@@ -37,7 +37,7 @@ export function projectB2Chronicle(view,segments){
   const effect=r.own_effects[0];
   if(r.outcome==='interrupted'&&effect?.kind==='travel_progress')continue;
   if(r.outcome!=='completed'||effect?.kind!=='arrival'||effect.location_label!==locations[target])return null;
-  position=target;target=null;
+  traversed.add(Math.min(position,target));position=target;target=null;
   if(position!==0&&!visited.has(position)){
    visited.add(position);const expected=locations[position];
    entries.push({id:'b2-exploration-'+entries.length,at:date(r.end_ms),
@@ -49,14 +49,21 @@ export function projectB2Chronicle(view,segments){
  if(end!==null&&end!==view.now_ms)return null;
  // A stale or inconsistent public location is not a completed objective.
  const anchor=view.location?.anchor_id;
+ const ids=['LOC-0001','LOC-0002','LOC-0003'],routes=['RTE-0001','RTE-0002'];
  if(anchor!==undefined){
-  const expected=['LOC-0001','LOC-0002','LOC-0003'][position];
-  if(anchor!==expected||target!==null)return null;
- }else if(target===null||view.location?.route_id!==['RTE-0001','RTE-0002'][Math.min(position,target)])return null;
+  if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
+ }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0)return null;
  const completed=entries.length===2;
  const movement=view.choices.find(c=>c?.actor_visible_revision===view.actor_visible_revision&&
    (c.row_id==='TRAVEL'||c.row_id==='RESUME')&&typeof c.label==='string');
- return {objective:{title:'Explore the building lobby',status:completed?'completed':movement?'available':'unavailable',
+ const journal={objective:{title:'Explore the building lobby',status:completed?'completed':movement?'available':'unavailable',
    instruction:completed?null:movement?.label??null,deadline:null},
    entries,questAvailability:'not_connected'};
+ const map={current:target===null?locations[position]:'In transit',remaining_mm:target===null?null:view.location.remaining_mm,
+   locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
+   routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),
+   movement:view.choices.filter(c=>['TRAVEL','RETURN','RESUME'].includes(c?.row_id)&&c.actor_visible_revision===view.actor_visible_revision&&typeof c.label==='string').map(c=>c.label)};
+ return {journal,map};
 }
+export function projectB2Chronicle(view,segments){return projectB2Exploration(view,segments)?.journal??null;}
+
