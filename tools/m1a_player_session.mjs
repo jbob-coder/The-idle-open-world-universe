@@ -21,7 +21,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
-        revision:v.actor_visible_revision}:null,
+        revision:v.actor_visible_revision,activity:exploration?.activity??null}:null,
       journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts),
       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
   }

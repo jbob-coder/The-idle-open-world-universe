@@ -203,7 +203,9 @@ function App(){
       <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.small}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
     <View style={styles.toolbar}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel="Open character status" onPress={()=>dispatchPhone('direct-status')} style={styles.bubble}><Text style={{color:C.ink,fontSize:20,letterSpacing:1}}>•••</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Open phone" onPress={()=>dispatchPhone('open')} style={styles.bubble}><View style={{width:16,height:25,borderRadius:3,borderColor:C.ink,borderWidth:1.5,alignItems:'center',justifyContent:'flex-end',paddingBottom:3}}><View style={{width:5,height:1,backgroundColor:C.ink}}/></View></Pressable>
+      </View>
       <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
