@@ -47,6 +47,7 @@ function runPerceptionTests(create){
  test("scope-specific receipt IDs unique",()=>{const s=fresh();s.ingest(direct());assert(new Set(s.exportReceipts().map(r=>r.id)).size===2)});
  test("reading view does not advance tick or revision",()=>{const s=fresh();s.ingest(direct());assert(equal(view(s),view(s)))});
  test("all channel projections omit private metadata",()=>{const s=fresh();s.ingest(direct());s.ingest(report({},undefined,11,"r"));s.ingest(record({},undefined,12,"d"));s.ingest(internal({},undefined,13,"i"));assert(!JSON.stringify([view(s),view(s,"B"),s.exportReceipts()]).includes(secret))});
+ for(const channel of ["direct","report","record","internal"])test("sparse "+channel+" claims rejected atomically and same event can retry",()=>{const s=fresh(),bad=Array(2);bad[1]=claim("x","y");const f=channel==="direct"?direct({observable_claims:bad}):channel==="report"?report({deliveries:[{recipient_id:"A",completed:true,delivered_claims:[claim("ok","ok")]},{recipient_id:"B",completed:true,delivered_claims:bad}]}):channel==="record"?record({grants:[{actor_id:"A",authorized:true,completed:true,projected_claims:[claim("ok","ok")]},{actor_id:"B",authorized:true,completed:true,projected_claims:bad}]}):internal({perceived_claims:bad});const before=s.exportCheckpoint();throws(()=>s.ingest(f));assert(equal(before,s.exportCheckpoint()));assert(s.ingest(direct())===2);const restored=create(world,JSON.parse(JSON.stringify(s.exportCheckpoint())));assert(equal(view(restored),view(s)))});
  return tests;
 }
 function runIntegrationTests(create,validate,schema){
