@@ -29,6 +29,7 @@ function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
+ if(r.source_row_id==='TALK'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'talk.'+r.outcome,text:r.outcome==='completed'?'You share a brief conversation with the person in the lobby.':'You ask whether the person has a moment to talk.'};
  if(['GREET','GREET_AGAIN'].includes(r.source_row_id)&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'greet.'+r.outcome,text:r.outcome==='failed_actual'?'You greet the person, but receive no reply.':r.source_row_id==='GREET_AGAIN'?'You greet the person again.':'You greet the person in the lobby.'};
  if(r.source_row_id==='LOOK'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'look.lobby',text:'You take a moment to look around the shared lobby.'};
  if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
