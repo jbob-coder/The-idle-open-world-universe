@@ -17,6 +17,7 @@ import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
 import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './m1a_relationship.mjs';
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
+import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -72,10 +73,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       text:'Someone else is present in the shared lobby.',certainty:'observed'}];
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
- const conversation=row=>['TALK','ASK_NAME'].includes(row);
+ const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT'].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
- function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null){
+ function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
    ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:5000)),'fixture receipt interval mismatch');
    let next=player,effects=[],outcome='completed';
@@ -112,6 +113,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      ok(observed&&memory&&relationship?.rapport>0&&!knownName&&canObserve(player,npc),'fixture name request not authorized');
      const name=replayB2Name(npc,start,end,relationship);outcome=name.outcome;response=name.response;
    }
+   if(r.source_row_id==='ASK_CONTACT'){
+     ok(observed&&memory&&relationship?.rapport>0&&knownName&&!knownContact&&canObserve(player,npc),'fixture contact request not authorized');
+     const contact=replayB2Contact(npc,start,end,relationship,knownName);outcome=contact.outcome;response=contact.response;
+   }
+   if(r.source_row_id==='END_CONTACT')ok(knownContact&&player.transit===null,'fixture contact withdrawal not authorized');
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
       equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):[])&&
@@ -133,7 +139,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
-   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null;
+   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null,knownContact=null;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
@@ -141,7 +147,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME'].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT'].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -149,8 +155,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
-     player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName);
+     player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact);
      if(r.source_row_id==='ASK_NAME'&&r.outcome==='completed')knownName={fact_id:'FIX-NAME-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
+     if(r.source_row_id==='ASK_CONTACT'&&r.outcome==='completed')knownContact={fact_id:'FIX-CONTACT-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
+     if(r.source_row_id==='END_CONTACT')knownContact=null;
      if(['GREET','GREET_AGAIN'].includes(r.source_row_id))memory=rememberM1aGreeting(root.world.npc,r,memory);
      if(['GREET','GREET_AGAIN','TALK'].includes(r.source_row_id))relationship=advanceB2Relationship(relationship,r);
      if(moving(r.source_row_id))observed=false;
@@ -161,16 +169,16 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
-   return {raw,root,observed,memory,relationship,knownName};
+   return {raw,root,observed,memory,relationship,knownName,knownContact};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
    choice_id:`${row}-${world.revision}`,row_id:row,row_version:'m1a-demo-v1',
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
- function available(world,observed=false,memory=null,relationship=null,knownName=null){
+ function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null){
    const p=world.player, choices=[];
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
@@ -192,10 +200,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      choices.push(makeChoice(world,'TALK','Ask for a brief conversation',conversationWindow(opening,world.now_ms).end-world.now_ms,relationship));
    if(observed&&memory&&relationship?.rapport>0&&!knownName&&canObserve(p,world.npc)&&conversationWindow(opening,world.now_ms).end<=MAX_TICK)
      choices.push(makeChoice(world,'ASK_NAME','Ask the person’s name',conversationWindow(opening,world.now_ms).end-world.now_ms));
+   if(observed&&memory&&relationship?.rapport>0&&knownName&&!knownContact&&canObserve(p,world.npc)&&conversationWindow(opening,world.now_ms).end<=MAX_TICK)
+     choices.push(makeChoice(world,'ASK_CONTACT','Ask to exchange contact information',conversationWindow(opening,world.now_ms).end-world.now_ms));
+   if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)choices.push(makeChoice(world,'END_CONTACT','Withdraw contact permission',5000));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
  }
- function view(world,observed=false,memory=null,relationship=null,knownName=null){
+ function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null){
    const t=world.player.transit;
    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
    const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
@@ -203,10 +214,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{},visible_facts:knownName?[copy(knownName)]:[],known_capabilities:[],
+     location,own_status:{},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
-     choices:available(world,observed,memory,relationship,knownName)};
+     choices:available(world,observed,memory,relationship,knownName,knownContact)};
  }
  const buildWork=(s,end,event)=>({
    world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
@@ -218,7 +229,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    eligible_elapsed_ms:end-s.now_ms,authorization_evidence_id:'FIX-H-AGREE',
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
- function stage(world,choice,memory=null,relationship=null){
+ function stage(world,choice,memory=null,relationship=null,knownName=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
    const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:5000);
@@ -254,9 +265,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        const {begin}=conversationWindow(opening,start);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:begin});
        const workReserved=decideM1aNpcIntent(snapshot.npc,{start_ms:begin,end_ms:until})==='work';
-       talk=choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
+       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:begin,end_ms:until});
-       ok(equal(talk,choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
+       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
@@ -300,15 +311,15 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function submit(command){
    ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
       'invalid submitted command');
-   const {raw,root,observed,memory,relationship,knownName}=read();
+   const {raw,root,observed,memory,relationship,knownName,knownContact}=read();
    const replay=root.receipts.find(x=>x.command_id===command.command_id);
    if(replay){
      ok(replay.choice_id===command.choice_id,'divergent command identity');
      return {status:'committed',receipt:copy(replay.receipt)};
    }
-   const choice=available(root.world,observed,memory,relationship,knownName).find(c=>c.choice_id===command.choice_id);
+   const choice=available(root.world,observed,memory,relationship,knownName,knownContact).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
-   const result=stage(root.world,choice,memory,relationship);
+   const result=stage(root.world,choice,memory,relationship,knownName);
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
      resolveM1aGreeting(result.state.npc,result.receipt.start_ms,result.receipt.end_ms,choice.row_id==='GREET_AGAIN'?memory:null):null;
    const receipt={receipt_id:`RCPT-${command.command_id}`,
@@ -323,7 +334,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
-   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName),result.state.player),
+   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact),result.state.player),
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);
    if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
@@ -367,8 +378,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {status:'pending'};
  }
  read(); // Reject incompatible stored data before exposing a gateway.
- return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName}=read();return view(root.world,observed,memory,relationship,knownName)},
-   readFrame:async()=>{const {root,observed,memory,relationship,knownName}=read();return {view:view(root.world,observed,memory,relationship,knownName),receipts:root.receipts.map(item=>copy(item.receipt))};},
+ return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact}=read();return view(root.world,observed,memory,relationship,knownName,knownContact)},
+   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command),
    reconcilePrepared:async binding=>reconcilePrepared(binding)});

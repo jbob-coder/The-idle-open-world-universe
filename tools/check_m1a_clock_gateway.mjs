@@ -2,6 +2,7 @@
 import test from 'node:test';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
 import {openB2Relationship,advanceB2Relationship} from './m1a_relationship.mjs';
+import {resolveB2Contact} from './m1a_contact.mjs';
 import {resolveB2Name} from './m1a_name_disclosure.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
@@ -287,8 +288,36 @@ test('actual gateway admits a short conversation in a free window and recovers t
  assert.ok(free);const request=(await reopened.readView()).choices.find(x=>x.row_id==='ASK_NAME'),priorBytes=store.read();
  fail=true;assert.deepEqual(await reopened.submit({choice_id:request.choice_id,command_id:'NAME'}),{status:'pending'});assert.equal(store.read(),priorBytes);assert.ok(!(await reopened.readView()).visible_facts.length);
  fail=false;const named=await reopened.submit({choice_id:request.choice_id,command_id:'NAME'});assert.equal(named.receipt.outcome,'completed');assert.equal(named.receipt.visible_counterparty_response.text,'My name is Mara.');
- const nameBytes=store.read(),restored=setup(store).gateway,known=await restored.readView();assert.equal(known.visible_facts[0].text,'My name is Mara.');assert.equal(known.visible_facts[0].certainty,'reported');assert.ok(!known.choices.some(x=>x.row_id==='ASK_NAME'));
+ const nameBytes=store.read(),restored=setup(store).gateway,known=await restored.readView();assert.equal(known.visible_facts[0].text,'My name is Mara.');assert.equal(known.visible_facts[0].certainty,'reported');assert.ok(!known.choices.some(x=>x.row_id==='ASK_NAME'));assert.ok(known.choices.some(x=>x.row_id==='ASK_CONTACT'));
  assert.deepEqual(await restored.submit({choice_id:request.choice_id,command_id:'NAME'}),named);assert.equal(store.read(),nameBytes);
- const reopenedSession=await createM1aPlayerSession({gateway:restored,newCommandId:()=> 'AFTER-NAME',renderPassage:novelPassage}).refresh();assert.match(reopenedSession.passages.at(-1).text,/My name is Mara/);assert.equal(reopenedSession.map.current,'Building lobby');
+ const reopenedSession=await createM1aPlayerSession({gateway:restored,newCommandId:()=> 'AFTER-NAME',renderPassage:novelPassage}).refresh();assert.match(reopenedSession.passages.at(-1).text,/My name is Mara/);assert.equal(reopenedSession.map.current,'Building lobby');assert.deepEqual(reopenedSession.contacts,[]);
  const fakeName=JSON.parse(nameBytes);fakeName.receipts.at(-1).receipt.visible_counterparty_response.text='My name is Someone Else.';assert.throws(()=>setup({read:()=>canonicalWorldJson(fakeName),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+ const cw=state(store),contactEnd=conversationWindow(cw.npc.opening_ms,cw.now_ms).end;
+ assert.equal(resolveB2Contact(cw.npc,cw.now_ms,contactEnd,projection,known.visible_facts[0],true).outcome,'refused');
+ assert.throws(()=>resolveB2Contact(cw.npc,cw.now_ms,contactEnd,projection,null,false),/invalid contact consent authority/);
+ // A later accepted conversation cannot invalidate an earlier valid name disclosure.
+ const newerRapport={...projection,rapport:projection.rapport+1,last_rapport_ms:cw.now_ms+86400000};
+ const later=cw.now_ms+86400000+5000;
+ assert.equal(resolveB2Contact(cw.npc,later,conversationWindow(cw.npc.opening_ms,later).end,newerRapport,known.visible_facts[0],false).outcome,'completed');
+ let contactFree=false;for(let i=0;i<360;i++){
+  const x=state(store),next=stageNpcClockWindows({npc:x.npc,cursor:x.npc_clock},{start_ms:x.now_ms,end_ms:x.now_ms+5000});
+  if(!next.npc.allocations.some(a=>a.start_ms<x.now_ms+5000&&x.now_ms<a.end_ms)){contactFree=true;break;}
+  await act(restored,'WAIT','CONTACT-WAIT-'+i);
+ }
+ assert.ok(contactFree);const contact=(await restored.readView()).choices.find(x=>x.row_id==='ASK_CONTACT'),contactBytes=store.read();
+ fail=true;assert.deepEqual(await restored.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),{status:'pending'});assert.equal(store.read(),contactBytes);
+ assert.ok(!(await restored.readView()).visible_facts.some(f=>f.fact_id.startsWith('FIX-CONTACT-')));
+ fail=false;const grant=await restored.submit({choice_id:contact.choice_id,command_id:'CONTACT'});assert.equal(grant.receipt.outcome,'completed');
+ const grantedBytes=store.read(),again=setup(store).gateway;
+ const contactSession=await createM1aPlayerSession({gateway:again,newCommandId:()=> 'AFTER-CONTACT',renderPassage:novelPassage}).refresh();
+ assert.deepEqual(contactSession.contacts,[{id:'LOBBY-PERSON',name:'Mara',status:'permission_granted'}]);assert.equal(contactSession.map.current,'Building lobby');
+ assert.deepEqual(await again.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),grant);assert.equal(store.read(),grantedBytes);
+ const fakeGrant=JSON.parse(grantedBytes);fakeGrant.receipts.at(-1).receipt.visible_counterparty_response.text='Here is my real phone number.';assert.throws(()=>setup({read:()=>canonicalWorldJson(fakeGrant),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+ await act(again,'RETURN','CONTACT-LEAVE');assert.ok(!(await again.readView()).choices.some(x=>x.row_id==='END_CONTACT'));
+ await act(again,'RESUME','CONTACT-LEAVE2');await act(again,'RESUME','CONTACT-LEAVE3');
+ const withdrawal=await act(again,'END_CONTACT','CONTACT-END');assert.equal(withdrawal.receipt.visible_counterparty_response,null);
+ const revokedBytes=store.read(),revoked=setup(store).gateway,revokedSession=await createM1aPlayerSession({gateway:revoked,newCommandId:()=> 'AFTER-END',renderPassage:novelPassage}).refresh();
+ assert.deepEqual(revokedSession.contacts,[]);assert.equal(revokedSession.map.current,'Upper-floor landing');
+ assert.equal((await revoked.readView()).visible_facts.length,1);assert.deepEqual(await revoked.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),grant);
+ assert.equal(store.read(),revokedBytes);assert.equal((await revoked.readView()).visible_facts.length,1);
 });

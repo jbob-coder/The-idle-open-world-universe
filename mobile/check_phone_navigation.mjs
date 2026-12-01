@@ -25,3 +25,5 @@ test('Chronicle availability follows actual projection',()=>assert(phoneAvailabi
 test('map availability reflects actual exploration projection',()=>assert(phoneAvailabilityLabel('partial','maps',false,true)==='Explored locations'&&phoneAvailabilityLabel('partial','maps',false,false)==='Location only','map'));
 
 test('Dayframe availability follows valid calendar projection',()=>assert(phoneAvailabilityLabel('partial','dayframe',false,false,true)==='Fictional calendar'&&phoneAvailabilityLabel('partial','dayframe')==='Not connected','calendar'));
+
+test('Threadline availability follows scoped contact projection',()=>assert(phoneAvailabilityLabel('partial','threadline',false,false,false,true)==='Contact permissions'&&phoneAvailabilityLabel('partial','threadline')==='Not connected','contacts'));
