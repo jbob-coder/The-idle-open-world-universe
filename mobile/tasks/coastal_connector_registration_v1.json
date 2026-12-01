@@ -1,0 +1,236 @@
+{
+  "version": "coastal-connector-registration-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "base_commit": "1721485be63abf4a687342fd28b39cac70c4cb0b",
+    "source_blobs": {
+      "mobile/tasks/coastal_visual_trace_v1.json": "7a47241973ad04f77c9218238c75d0953c30124b",
+      "mobile/tasks/coastal_bridge_visual_trace_v1.json": "49b0c8b47b423ed61f6dbc3e3e1db84f535f1884",
+      "mobile/tasks/coastal_b2_registration_v1.json": "50607b0ad15cb84cfb4139a8c50f12f5516d995a",
+      "mobile/tasks/coastal_services_registration_v1.json": "42179614cb78e3b4c379861ad91394016eea7c88",
+      "mobile/tasks/coastal_external_registration_v1.json": "3e50a77fae989918a7b5df455e9c17a1fab60ab3",
+      "data/world/local_route_design.json": "1213d7db3dbbbfef43ed3ed77cc376dcbd0b7e83"
+    }
+  },
+  "roads": [
+    {
+      "id": "ROAD-0008",
+      "name": "Residential north cross-street connector",
+      "area_ids": [
+        "AREA-0001"
+      ],
+      "line_px": [
+        [
+          411,
+          516
+        ],
+        [
+          410,
+          511
+        ],
+        [
+          425,
+          511
+        ],
+        [
+          440,
+          511
+        ],
+        [
+          455,
+          511
+        ],
+        [
+          465,
+          512
+        ],
+        [
+          473.61764705882354,
+          512
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null,
+      "surface_patch_id": null
+    },
+    {
+      "id": "ROAD-0009",
+      "name": "Arterial to coastal boulevard approach",
+      "area_ids": [
+        "AREA-0001",
+        "AREA-0004"
+      ],
+      "line_px": [
+        [
+          477,
+          590
+        ],
+        [
+          477,
+          595
+        ],
+        [
+          477,
+          600
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null,
+      "surface_patch_id": null
+    },
+    {
+      "id": "ROAD-0010",
+      "name": "Marina southern boulevard connector",
+      "area_ids": [
+        "AREA-0004"
+      ],
+      "line_px": [
+        [
+          619,
+          596
+        ],
+        [
+          630,
+          594
+        ],
+        [
+          642,
+          591
+        ],
+        [
+          653,
+          584
+        ],
+        [
+          660,
+          574
+        ],
+        [
+          667,
+          559
+        ],
+        [
+          675,
+          549
+        ],
+        [
+          681,
+          540
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null,
+      "surface_patch_id": null
+    }
+  ],
+  "junctions": [
+    {
+      "id": "JCT-0001",
+      "kind": "road_junction",
+      "pin_px": [
+        411,
+        516
+      ],
+      "road_ids": [
+        "ROAD-0005",
+        "ROAD-0008"
+      ],
+      "status": "manual_visual_candidate",
+      "access": "unverified",
+      "grade": "unverified"
+    },
+    {
+      "id": "JCT-0002",
+      "kind": "road_junction",
+      "pin_px": [
+        473.61764705882354,
+        512
+      ],
+      "road_ids": [
+        "ROAD-0001",
+        "ROAD-0008"
+      ],
+      "status": "manual_visual_candidate",
+      "access": "unverified",
+      "grade": "unverified"
+    },
+    {
+      "id": "JCT-0003",
+      "kind": "road_junction",
+      "pin_px": [
+        477,
+        590
+      ],
+      "road_ids": [
+        "ROAD-0001",
+        "ROAD-0009"
+      ],
+      "status": "manual_visual_candidate",
+      "access": "unverified",
+      "grade": "unverified"
+    },
+    {
+      "id": "JCT-0004",
+      "kind": "road_junction",
+      "pin_px": [
+        477,
+        600
+      ],
+      "road_ids": [
+        "ROAD-0002",
+        "ROAD-0009"
+      ],
+      "status": "manual_visual_candidate",
+      "access": "unverified",
+      "grade": "unverified"
+    },
+    {
+      "id": "JCT-0005",
+      "kind": "road_junction",
+      "pin_px": [
+        619,
+        596
+      ],
+      "road_ids": [
+        "ROAD-0002",
+        "ROAD-0010"
+      ],
+      "status": "manual_visual_candidate",
+      "access": "unverified",
+      "grade": "unverified"
+    }
+  ],
+  "anchor_road_additions": [
+    {
+      "id": "LOC-0012",
+      "expected_road_ids": [
+        "ROAD-0006",
+        "ROAD-0007"
+      ],
+      "add_road_ids": [
+        "ROAD-0010"
+      ]
+    }
+  ],
+  "holds": [
+    {
+      "kind": "grade_separation",
+      "pin_px": [
+        474,
+        481
+      ],
+      "description": "Northern highway appears elevated across residential arterial; no connecting turn registered."
+    }
+  ],
+  "limitations": [
+    "Candidate centerlines and junctions only. Access, grades, crosswalks, ramps, lane connectivity, direction, physical distance and travel time remain unverified.",
+    "No connection is established by proximity alone. ROAD-0004 bridge remains disconnected.",
+    "No gameplay location IDs added or changed; JCT IDs are road-only.",
+    "Untraced terrain remains unknown; absence of intersection with a sampled water polygon is not proof of land."
+  ]
+}
