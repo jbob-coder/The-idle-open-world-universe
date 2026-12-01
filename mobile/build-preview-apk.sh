@@ -16,7 +16,10 @@ test -s "$apk"
 build_tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
 test -x "$build_tools/apksigner"
 test -x "$build_tools/aapt"
+test -x "$build_tools/zipalign"
 mkdir -p godseed-preview-output
+# Verify alignment without modifying the signed APK.
+"$build_tools/zipalign" -c -v 4 "$apk" > godseed-preview-output/alignment.txt
 "$build_tools/apksigner" verify --verbose --print-certs "$apk" > godseed-preview-output/signature.txt
 "$build_tools/aapt" dump badging "$apk" > godseed-preview-output/apk-info.txt
 grep -F "package: name='com.godseed.preview'" godseed-preview-output/apk-info.txt
@@ -27,4 +30,4 @@ cp "$apk" godseed-preview-output/Godseed-preview-arm64.apk
 cp package-lock.json godseed-preview-output/package-lock.json
 { git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt
 (cd godseed-preview-output && sha256sum Godseed-preview-arm64.apk package-lock.json > SHA256SUMS)
-printf '%s\n' 'APK assembled and static signature, package, embedded JavaScript and ARM64 checks passed. Device installation NOT tested.'
+printf '%s\n' 'APK assembled and static alignment, signature, package, embedded JavaScript and ARM64 checks passed. Device installation NOT tested.'
