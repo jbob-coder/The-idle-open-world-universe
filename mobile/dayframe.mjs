@@ -9,6 +9,27 @@ export function projectDayframe(view){
  if(!m||m[0]!==view.date)return null;
  const [year,month,day,hour,minute,second]=m.slice(1).map(Number);
  let tick;try{tick=toTick({year,month,day,hour,minute,second,millisecond:0});}catch{return null;}
+
+// A month selection is presentation state only. The committed date always controls Today.
+const monthStart=(year,month)=>toTick({year,month,day:1,hour:0,minute:0,second:0,millisecond:0});
+const monthIndex=(year,month)=>(year-1)*12+month-1;
+const lastMonth=monthIndex(9999,12);
+export function projectDayframeMonth(view,selection=null){
+ const current=projectDayframe(view);if(!current)return null;
+ const [year,month]=current.date.split('-').map(Number),today=monthIndex(year,month);
+ const index=selection===null?today:selection;
+ if(!Number.isSafeInteger(index)||index<0||index>lastMonth)return null;
+ const y=Math.floor(index/12)+1,m=index%12+1,start=monthStart(y,m);
+ const end=index===lastMonth?MAX_TICK+1:monthStart(Math.floor((index+1)/12)+1,(index+1)%12+1);
+ const cells=Array.from({length:weekday(start)-1},()=>null);
+ for(let at=start;at<end;at+=DAY){
+  const civil=fromTick(at),label=date(civil);
+  cells.push(Object.freeze({day:civil.day,date:label,current:label===current.date}));
+ }
+ while(cells.length%7)cells.push(null);
+ return Object.freeze({index,today,year:y,month:m,cells:Object.freeze(cells),
+  previous:index===0?null:index-1,next:index===lastMonth?null:index+1});
+}
  const today=Math.floor(tick/DAY)*DAY,weekStart=today-(weekday(tick)-1)*DAY;
  const week=[];
  for(let i=0;i<7;i++){
