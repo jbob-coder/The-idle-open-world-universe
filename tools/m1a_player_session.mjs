@@ -1,6 +1,7 @@
 // Native/terminal host boundary for the review-only B2 engine. No new authority.
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
 import {projectB2Exploration} from './b2_chronicle.mjs';
+import {isB2Message,projectB2Whisper} from './b2_whisper.mjs';
 import {projectB2Contacts} from './b2_contacts.mjs';
 import {projectB2ObservationObjective} from './b2_observation_objective.mjs';
 export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null,clockObjectives=false}){
@@ -16,12 +17,12 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
   const flow=createNarrativePlayerFlow({gateway:boundGateway,newCommandId,saved});
   let busy=false,notice=null;
   function state(){
-    const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments);
+    const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments),contacts=projectB2Contacts(v,exploration);
     return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
-        actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
+        actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
         revision:v.actor_visible_revision}:null,
-      journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts:projectB2Contacts(v,exploration),
+      journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts),
       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
   }
   async function run(action){
@@ -38,7 +39,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     return state();
   }
   function select(id){
-    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
+    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
     return state();
   }
   function cancel(){
@@ -56,10 +57,18 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     await flow.refresh();
   }
   return Object.freeze({state,select,cancel,refresh:()=>run(recover),
+    send:id=>run(async()=>{
+      const s=flow.state();
+      if(s.pending||cleanupBlocked||!s.view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id))){notice='Message unavailable. Recover or refresh before sending.';return;}
+      flow.select(id);
+      const result=await flow.continueSelection();
+      if(result.status==='committed'||result.status==='rejected'){await flow.refresh();return;}
+      notice='Send unresolved. Recover the same action; do not send another.';
+    }),
     continue:()=>run(async()=>{
       const s=flow.state();
       if(s.pending||cleanupBlocked){notice='Recover the pending action first.';return;}
-      if(!s.selected||!s.view)return;
+      if(!s.selected||!s.view||isB2Message(s.selected.row_id))return;
       const r=await flow.continueSelection();
       if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
       notice='Action unresolved. Recover the same action; do not submit another.';

@@ -101,12 +101,12 @@ function App(){
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view);
  useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setLegacyProfile(saved.readProfile());}}catch{setHasSave(null);setError('Unable to inspect legacy preview storage safely. Existing data preserved.');}finally{saved?.close();}try{setHasClockSave(previewExists('clock'));}catch{setHasClockSave(null);}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
- async function act(method){
+ async function act(method,arg){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
   anchor.current.cancel();pendingAnchor.current=null;
   const token=anchor.current.token(),before=model?.passages??[];
-  try{const next=await sessionRef.current[method]();pendingAnchor.current={token,before,after:next.passages};setModel(next);}
+  try{const next=await sessionRef.current[method](arg);pendingAnchor.current={token,before,after:next.passages};setModel(next);}
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -195,7 +195,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onSend={id=>act('send',id)} onRecover={()=>act('refresh')}/>}
   </View>}
  </SafeAreaView>;
 }
