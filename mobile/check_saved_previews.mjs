@@ -82,3 +82,11 @@ test('resolved journal restores ordinary Continue selection',()=>{
  j.journal('clock').write(null);
  assert.equal(continueTarget({legacy:readySummary(profile),clock:inspectSavedPreview('clock',access)}),'choose');
 });
+
+test('cold menu refuses a journal bound to a different actor even when all snapshot fields agree',()=>{
+ const j=localJournals();j.journal('legacy').write(snapshot('VALID'));const [[key,raw]]=[...j.bytes];
+ const envelope=JSON.parse(raw);for(const part of ['view','selected','pending'])envelope.snapshot[part].actor_id='OTHER';
+ const foreign=JSON.stringify(envelope);j.bytes.set(key,foreign);const writes=j.writes();
+ const result=inspectSavedPreview('legacy',{exists:()=>true,open:()=>assert.fail('foreign journal must not open store'),readPending:m=>j.journal(m).read()});
+ assert.deepEqual(result,unavailable);assert.equal(saveExists(result),null);assert.equal(j.bytes.get(key),foreign);assert.equal(j.writes(),writes);
+});
