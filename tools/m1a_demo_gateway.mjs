@@ -19,6 +19,7 @@ import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
+import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice} from './b2_training.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -79,7 +80,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set()){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:5000)),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:isBalancePractice(r.source_row_id)?BALANCE_PRACTICE_MS:5000)),'fixture receipt interval mismatch');
    let next=player,effects=[],outcome='completed';
    if(move){
      let transit=player.transit;
@@ -118,6 +119,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      ok(observed&&memory&&relationship?.rapport>0&&knownName&&!knownContact&&canObserve(player,npc),'fixture contact request not authorized');
      const contact=replayB2Contact(npc,start,end,relationship,knownName);outcome=contact.outcome;response=contact.response;
    }
+   if(isBalancePractice(r.source_row_id))ok(canPracticeBalance(player,npcClock),'fixture training not authorized');
    if(isB2Message(r.source_row_id))ok(knownContact&&player.transit===null&&!sentMessages.has(r.source_row_id),'fixture message not authorized');
    if(r.source_row_id==='END_CONTACT')ok(knownContact&&player.transit===null,'fixture contact withdrawal not authorized');
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
@@ -149,7 +151,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT',...messageRows].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT',BALANCE_PRACTICE_ROW,...messageRows].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -180,7 +182,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Records practice time; does not guarantee attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
  function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set()){
    const p=world.player, choices=[];
@@ -208,6 +210,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      choices.push(makeChoice(world,'ASK_CONTACT','Ask to exchange contact information',conversationWindow(opening,world.now_ms).end-world.now_ms));
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)choices.push(makeChoice(world,'END_CONTACT','Withdraw contact permission',5000));
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)for(const row of messageRows)if(!sentMessages.has(row))choices.push(makeChoice(world,row,b2MessageText(row),5000));
+   if(canPracticeBalance(p,npcClock)&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,BALANCE_PRACTICE_ROW,'Practise balance for one minute',BALANCE_PRACTICE_MS));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
  }
@@ -237,7 +240,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function stage(world,choice,memory=null,relationship=null,knownName=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:5000);
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:isBalancePractice(choice.row_id)?BALANCE_PRACTICE_MS:5000);
+   if(isBalancePractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
    ok(until<=MAX_TICK,'fictional time overflow');
    if(isMove){
      if(s.player.transit===null){

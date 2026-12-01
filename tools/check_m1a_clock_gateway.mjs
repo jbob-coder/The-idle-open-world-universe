@@ -341,3 +341,23 @@ test('actual gateway admits a short conversation in a free window and recovers t
  assert.equal((await revoked.readView()).visible_facts.length,1);assert.deepEqual(await revoked.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),grant);
  assert.equal(store.read(),revokedBytes);assert.equal((await revoked.readView()).visible_facts.length,1);
 });
+
+test('one balance practice interval and twelve waits advance the same NPC timeline',async()=>{
+ const a=setup(),b=setup();
+ const initial=state(a.store);const committed=await act(a.gateway,'TRAIN_BALANCE','PRACTICE');
+ assert.equal(committed.receipt.end_ms-committed.receipt.start_ms,60000);assert.deepEqual(committed.receipt.own_effects,[]);
+ for(let i=0;i<12;i++)await act(b.gateway,'WAIT','PRACTICE-WAIT-'+i);
+ const x=state(a.store),y=state(b.store);assert.equal(x.now_ms,initial.now_ms+60000);assert.deepEqual(x.npc,y.npc);assert.deepEqual(x.npc_clock,y.npc_clock);assert.deepEqual(x.player,y.player);
+ const bytes=a.store.read(),forged=JSON.parse(bytes);forged.receipts[0].receipt.start_ms+=1;
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(forged),compareAndSwap:()=>assert.fail('must not write')}));
+ assert.equal(a.store.read(),bytes);
+});
+test('failed practice CAS and exact retry never duplicate elapsed time',async()=>{
+ const memory=createAtomicMemoryStore();let fail=false;
+ const store={read:()=>memory.read(),compareAndSwap:(old,next)=>fail?false:memory.compareAndSwap(old,next)};
+ const {gateway}=setup(store),session=createM1aPlayerSession({gateway,newCommandId:()=> 'TRAIN-RETRY',renderPassage:novelPassage});
+ let s=await session.refresh(),before=store.read();session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
+ fail=true;s=await session.continue();assert.equal(s.pending,true);assert.equal(store.read(),before);assert.equal(s.view.activity.balance_sessions,0);
+ fail=false;s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.activity.balance_sessions,1);assert.equal(s.view.activity.elapsed_ms,60000);assert.equal(s.passages.length,1);
+ const bytes=store.read(),again=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'TRAIN-REOPEN'}).refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.equal(store.read(),bytes);
+});

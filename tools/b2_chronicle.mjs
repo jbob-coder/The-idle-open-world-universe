@@ -1,5 +1,6 @@
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
+import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,isBalancePractice} from './b2_training.mjs';
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
@@ -16,14 +17,14 @@ export function projectB2Exploration(view,segments){
  const entries=[],seen=new Set();
  let end=null,position=0,target=null,observed=false;
  const visited=new Set(), traversed=new Set();
- const activity={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
+ const activity={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0};
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
   if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...messageRows].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',BALANCE_PRACTICE_ROW,...messageRows].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
@@ -34,6 +35,10 @@ export function projectB2Exploration(view,segments){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
    if(r.source_row_id==='TALK'&&r.outcome==='completed')activity.accepted_conversations++;
    continue;
+  }
+  if(isBalancePractice(r.source_row_id)){
+   if(position!==0||target!==null||duration!==BALANCE_PRACTICE_MS||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0)return null;
+   activity.balance_practice_ms+=duration;activity.balance_sessions++;continue;
   }
   if(r.source_row_id==='END_CONTACT'||isB2Message(r.source_row_id)){
    if(target!==null||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null)return null;
