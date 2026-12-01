@@ -16,6 +16,7 @@ import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec,initialPhase,motionEn
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {transitionPhone} from './phone_navigation.mjs';
+import {stageStreetHopChoice} from './streethop.mjs';
 import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
@@ -162,6 +163,12 @@ function App(){
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
+ function chooseWalk(id){
+  if(lock.current||phoneScreen!=='streethop'||!sessionRef.current)return;
+  const session=sessionRef.current,next=stageStreetHopChoice(session,id);
+  if(!next){setModel(session.state());return;}
+  setModel(next);dispatchPhone('close');
+ }
  const isGame=screen==='game';
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
@@ -221,7 +228,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseWalk={chooseWalk} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
   </View>}
  </SafeAreaView>;
 }
