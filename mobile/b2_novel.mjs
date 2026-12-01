@@ -30,7 +30,7 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
- if(!['TRAVEL','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
+ if(!['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
  const e=r.own_effects[0];
  if(exact(e,['kind','location_label'])&&e.kind==='arrival'&&r.outcome==='completed'&&safeText(e.location_label,128)){
   const labels={'Apartment B2':'b2','Upper-floor landing':'landing','Building lobby':'lobby'};
