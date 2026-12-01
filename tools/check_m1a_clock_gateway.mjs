@@ -1,5 +1,6 @@
 // Actual gateway integration against explicit fresh clock-mode fixture.
 import test from 'node:test';
+import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
@@ -199,4 +200,36 @@ test('failed greeting commit cannot create prior encounter memory',async()=>{
  assert.deepEqual(await gateway.submit({choice_id:'GREET-6',command_id:'FAILED'}),{status:'pending'});assert.equal(store.read(),before);
  assert.ok((await setup(store).gateway.readView()).choices.some(c=>c.row_id==='GREET'));
  assert.ok(!(await gateway.readView()).choices.some(c=>c.row_id==='GREET_AGAIN'));
+});
+
+test('conversation request requires observation and greeting; busy NPC refuses without lost work',async()=>{
+ const a=setup(),b=setup();for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'].entries())await act(a.gateway,row,'T-MOVE-'+i);
+ assert.ok(!(await a.gateway.readView()).choices.some(c=>c.row_id==='TALK'));
+ await act(a.gateway,'GREET','T-GREET');const before=a.store.read();
+ const session=createM1aPlayerSession({gateway:a.gateway,newCommandId:()=> 'TALK-ONCE',renderPassage:novelPassage});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('TALK')).id);assert.equal(a.store.read(),before);
+ s=await session.continue();assert.match(s.passages.at(-1).text,/cannot talk right now/);assert.equal(s.journal.entries.length,2);
+ for(let i=0;i<6;i++)await act(b.gateway,'WAIT','T-WAIT-'+i);
+ assert.deepEqual(state(a.store).npc,state(b.store).npc);assert.deepEqual(state(a.store).npc_clock,state(b.store).npc_clock);
+ const frame=await a.gateway.readFrame(),r=frame.receipts.at(-1),bytes=a.store.read();
+ assert.equal(r.outcome,'refused');assert.equal(r.end_ms-r.start_ms,5000);
+ assert.deepEqual((await setup(a.store).gateway.submit({choice_id:'TALK-7',command_id:'TALK-ONCE'})).receipt,r);assert.equal(a.store.read(),bytes);
+ const fake=JSON.parse(bytes);fake.receipts.at(-1).receipt.outcome='completed';
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(fake),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+});
+test('actual non-work clock window admits consent without overlapping work; alignment and replay agree',()=>{
+ const {store}=setup(),world=state(store),opening=world.now_ms;let snapshot={npc:world.npc,cursor:world.npc_clock};
+ const prior={world_id:world.world_id,epoch_id:world.epoch_id,recipient_id:'FIX-W',visitor:'LOBBY-VISITOR',heard_action:'greeting',acquired_ms:opening};
+ let found=false;
+ for(let i=0;i<5&&!found;i++){
+  const start=snapshot.cursor.observed_ms;snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:start+1800000});
+  const last=snapshot.npc.decisions.at(-1);if(!last)continue;
+  const end=last.at_ms,request=end-7000,window=conversationWindow(opening,request);
+  assert.equal(window.end,end);assert.equal(window.begin,end-5000);
+  const resolved=replayM1aConversation(snapshot.npc,request,end,prior);
+  assert.equal(resolved.outcome,'completed');assert.deepEqual(resolved.occupied,{start_ms:end-5000,end_ms:end});
+  assert.ok(!snapshot.npc.allocations.some(x=>x.start_ms<end&&window.begin<x.end_ms));
+  assert.deepEqual(resolved,resolveM1aConversation(snapshot.npc,request,end,prior,false));found=true;
+ }
+ assert.ok(found);
 });
