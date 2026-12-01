@@ -105,7 +105,7 @@ test('full B2 to landing to lobby traversal follows actual graph and independent
  assert.equal(receipts[4].own_effects[0].location_label,'Building lobby');
  const latest=await gateway.readView();
  assert.equal(latest.location.label,'Building lobby');
- assert.equal(latest.choices.length,1);
+ assert.deepEqual(latest.choices.map(c=>c.row_id),['RETURN','WAIT']);
  assert.ok(!JSON.stringify(latest).includes('paid_minor'));
 });
 
@@ -259,4 +259,25 @@ test('combined recovery retains 260+ committed receipts and exact first-command 
  const after=store.read(),restored=createNarrativePlayerFlow({gateway:reopened,newCommandId:()=> 'NEXT',saved:p.snapshot()});
  assert.deepEqual((await restored.refresh()).segments,s.segments);
  assert.equal(store.read(),after);
+});
+
+test('both building routes permit return; clock mode matches equal elapsed waits',async()=>{
+ const rows=['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','RETURN','RESUME','RESUME','RETURN','RESUME'];
+ const opts={npcClock:true,seed:'M1A-FIXTURE-clock-v1'},a=make(opts),b=make(opts);
+ for(let i=0;i<rows.length;i++)assert.equal((await submit(a.gateway,rows[i],'ROUND-'+i)).status,'committed');
+ for(let i=0;i<6;i++)assert.equal((await submit(b.gateway,'WAIT','WAIT-'+i)).status,'committed');
+ const x=privateState(a.store).world,y=privateState(b.store).world;
+ assert.equal(x.player.location_id,'LOC-0001');assert.equal(x.now_ms,initialTick+30000);
+ assert.deepEqual(x.npc,y.npc);assert.deepEqual(x.npc_clock,y.npc_clock);
+ const before=a.store.read(),reopen=make({...opts,store:a.store}).gateway;
+ assert.equal((await reopen.readView()).location.anchor_id,'LOC-0001');
+ assert.equal((await reopen.submit({choice_id:'RETURN-5',command_id:'ROUND-5'})).status,'committed');
+ assert.equal(a.store.read(),before);
+});
+test('return route authorization is directional and no unauthorized action is committed',async()=>{
+ const {gateway,store}=make({canTraverse:({from,to})=>from<to});
+ await submit(gateway,'TRAVEL','OUT-0');await submit(gateway,'RESUME','OUT-1');
+ const before=store.read();assert.equal((await firstChoice(gateway,'RETURN')),undefined);
+ assert.deepEqual(await gateway.submit({choice_id:'RETURN-2',command_id:'BLOCKED'}),{status:'rejected'});
+ assert.equal(store.read(),before);
 });
