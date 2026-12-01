@@ -29,7 +29,7 @@ jobs:
           export PATH="$node22/x64/bin:$PATH"
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
-          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_m1a_clock_gateway.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
           node tools/check_npc_cognition.mjs
           node tools/check_world_journal_segments.mjs
           node tools/check_durable_world_store.mjs
