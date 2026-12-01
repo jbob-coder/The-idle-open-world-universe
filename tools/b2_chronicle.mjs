@@ -21,10 +21,10 @@ export function projectB2Exploration(view,segments){
   if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TALK','TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
-  if(['GREET','GREET_AGAIN'].includes(r.source_row_id)){
+  if(['GREET','GREET_AGAIN','TALK'].includes(r.source_row_id)){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
    continue;
   }

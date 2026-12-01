@@ -23,3 +23,5 @@ test("unknown availability fails closed",()=>assert([null,undefined,"unknown",tr
 test('Chronicle availability follows actual projection',()=>assert(phoneAvailabilityLabel('partial','chronicle',true)==='Exploration journal'&&phoneAvailabilityLabel('partial','chronicle',false)==='Not connected','journal'));
 
 test('map availability reflects actual exploration projection',()=>assert(phoneAvailabilityLabel('partial','maps',false,true)==='Explored locations'&&phoneAvailabilityLabel('partial','maps',false,false)==='Location only','map'));
+
+test('Dayframe availability follows valid calendar projection',()=>assert(phoneAvailabilityLabel('partial','dayframe',false,false,true)==='Fictional calendar'&&phoneAvailabilityLabel('partial','dayframe')==='Not connected','calendar'));
