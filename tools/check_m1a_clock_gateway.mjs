@@ -73,3 +73,35 @@ test('clock mode: explicit failed-CAS recovery preserves exact partial window an
  const saved=store.read(),reopened=setup(store).gateway;await reopened.readFrame();assert.equal(store.read(),saved);
  assert.ok(!JSON.stringify(s).includes('earned_minor'));
 });
+
+for(const clock of [false,true])test('superseded pending choice unlocks after authoritative rejection: clock='+clock,async()=>{
+ const store=createAtomicMemoryStore();
+ const gateway=createM1aDemoGateway({store,fixture,routeCatalog,...(clock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{})});
+ let first=true,attempts=0;
+ const session=createM1aPlayerSession({gateway:{...gateway,submit:async c=>{
+   attempts++;
+   if(first){first=false;await act(gateway,'WAIT','RIVAL');return {status:'pending'}}
+   return gateway.submit(c);
+ }},newCommandId:()=> 'PLAYER-'+(attempts+1)});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL')).id);
+ assert.equal((await session.continue()).pending,true);
+ const before=store.read();
+ s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.revision,1);
+ assert.equal(s.passages.length,1);assert.equal(store.read(),before);assert.equal(attempts,1);
+ s=await session.refresh();assert.equal(s.pending,false);assert.equal(store.read(),before);
+ session.select(s.view.choices.find(c=>c.id.startsWith('WAIT')).id);
+ s=await session.continue();assert.equal(s.pending,false);assert.equal(s.view.revision,2);assert.equal(s.passages.length,2);
+});
+test('prepared reconciliation is read-only, prioritizes exact commit, and rejects foreign or invalid time bindings',async()=>{
+ const {store,gateway}=setup();
+ const v=await gateway.readView(),c=v.choices.find(x=>x.row_id==='WAIT');
+ const binding={command_id:'ORIGINAL',choice_id:c.choice_id,row_id:c.row_id,prepared_ms:c.prepared_ms,
+   world_id:v.world_id,epoch_id:v.epoch_id,actor_id:v.actor_id,actor_visible_revision:v.actor_visible_revision};
+ const before=store.read();assert.deepEqual(await gateway.reconcilePrepared(binding),{status:'pending'});assert.equal(store.read(),before);
+ await act(gateway,'WAIT','ORIGINAL');const after=store.read();
+ assert.equal((await gateway.reconcilePrepared(binding)).status,'committed');
+ assert.deepEqual(await gateway.reconcilePrepared({...binding,command_id:'ABSENT'}),{status:'rejected'});
+ await assert.rejects(()=>gateway.reconcilePrepared({...binding,command_id:'ABSENT',epoch_id:'E2'}),/foreign/);
+ await assert.rejects(()=>gateway.reconcilePrepared({...binding,command_id:'ABSENT',prepared_ms:binding.prepared_ms+1}),/time/);
+ assert.equal(store.read(),after);
+});
