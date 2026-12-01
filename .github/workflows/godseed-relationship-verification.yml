@@ -1,7 +1,7 @@
-name: Godseed relationship evidence native verification
+name: Godseed B2 consolidation native verification
 on:
   push:
-    branches: [work/godseed-b2-relationship-evidence]
+    branches: [verification/godseed-b2-consolidation]
     paths:
       - '.github/workflows/godseed-relationship-verification.yml'
 permissions:
@@ -13,17 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 3b4dc5f61bcb641de31e932a4bfe18ddf9ecf491
+          ref: 4f264fa6e3d08a2f0e911caeb30f2ca09214317f
           persist-credentials: false
       - name: Verify exact source and select Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 3b4dc5f61bcb641de31e932a4bfe18ddf9ecf491
-          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 72dade7154d4ee5c415afb69f733405e0a87d056
+          test "$(git rev-parse HEAD)" = 4f264fa6e3d08a2f0e911caeb30f2ca09214317f
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 54d545953315a4eab8c00e29aa413088403b17d9
           test "$(git hash-object tools/m1a_relationship.mjs)" = 2950ebcea85cc72cf5b1577010b6a1f1ea4248f5
-          test "$(git hash-object tools/m1a_player_session.mjs)" = a86f73a08719a14f08296b50e160fa5fc3f80f40
-          test "$(git hash-object mobile/index.js)" = 6df25c90f281ed45b10b9cc12fbbf1eb86f60abf
+          test "$(git hash-object tools/m1a_player_session.mjs)" = 43c417c81f5e0d58753bf93dda4b59515fccb3d5
+          test "$(git hash-object mobile/index.js)" = 2b805856f65c1ac3871946c8f65297f372572e8d
           test "$(git hash-object tools/check_m1a_player_session.mjs)" = 20c1ab62b2fec691f90a6565f43f94a8af736b86
           test "$(git hash-object mobile/check_fragment_motion.mjs)" = 696d14abd16b7bc3d549c9792e4c836b0c0ae895
           test "$(git hash-object mobile/check_character_draft.mjs)" = c522508bf2fec23d171621eda863ec196f86445b
@@ -37,7 +37,7 @@ jobs:
           test "$(git hash-object tools/check_b2_chronicle.mjs)" = 608572dcc704feb25eabc079a251face83aab336
           test "$(git hash-object tools/check_alignment_projection.mjs)" = f633800acb80510e7075248e9d4dce4f4eafd6be
           test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = a2cb6337de594fad2e90fef576c957d716b67bda
-          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 3eb4a98baa604757b999d2cedef0ff12c3fb1fb4
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = de6604ffd3deb5a87377a5cbdc47254f8bb15f45
           test "$(git hash-object tools/check_m1a_pending_frame_recovery.mjs)" = e5873b8a963922560532ab2aaaba2066487e8d9a
           test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = 02467291e0478869c89d9bec2a6fd82d3191b65b
           test "$(git hash-object tools/check_m1a_checkpoint_capacity.mjs)" = 3c84785392b139409b5a508394aad75aebb2bd0d
@@ -58,13 +58,15 @@ jobs:
           test "$(git hash-object tools/check_m1a_npc_intents.mjs)" = dd2bab481309307e2afc2f706b356b9b63a3a4fe
           test "$(git hash-object tools/check_segmented_text_integrity.mjs)" = cf0ddac6413512e9a92da7e0b2b1105bf133c0e7
           test "$(git hash-object tools/check_durable_world_text_integrity.mjs)" = 6d5ef0e88cf23f122bea36282590ba6577f20ba7
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 6c24f186ffbd90cebf3c93addc11e2723299d3ae
+          test "$(git hash-object tools/check_m1a_choice_warnings.mjs)" = e14c3726a570eab2f42fafc88d6243145c1eace1
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
       - name: Native Node and SQLite suite
         run: |
           node --version
-          node --experimental-sqlite --test tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+          node --experimental-sqlite --test tools/check_m1a_choice_warnings.mjs tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
       - name: Standalone core and both terminal smoke modes
         run: |
           node tools/check_npc_cognition.mjs
