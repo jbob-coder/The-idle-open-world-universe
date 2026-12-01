@@ -19,6 +19,9 @@ import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
 
+// Legacy single-preview journal; clock-mode storage needs a separate identity.
+const PENDING_KEY='godseed-b2-legacy-pending-v1';
+const pendingStore={read:()=>{const raw=Storage.getItemSync(PENDING_KEY);return raw===null?null:JSON.parse(raw);},write:s=>{if(s===null)Storage.removeItemSync(PENDING_KEY);else Storage.setItemSync(PENDING_KEY,JSON.stringify(s));}};
 const C={bg:'#100e15',title:'#100b18',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 const words=["存在","ORIGIN","世界","011010","Χρόνος","生命","ÉVOLUTION","源","واقع","VOID","未来","存在する","意识","DESTINO","01","神","無限","MEMORY"];
 const colors=["#6552b6","#d19a48","#8f879f","#51576f","#b78ee8"];
@@ -112,9 +115,10 @@ function App(){
   if(sessionRef.current){setScreen('game');return;}
   lock.current=true;setBusy(true);setError(null);let store=null;
   try{
+    if(mode==='create'&&pendingStore.read()!==null)throw Error('existing pending journal preserved');
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     setProfile(store.readProfile());storeRef.current=store;sessionRef.current=session;setHasSave(true);setModel(first);setScreen('game');
