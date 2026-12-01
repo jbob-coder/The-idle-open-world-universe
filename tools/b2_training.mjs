@@ -18,3 +18,14 @@ export function advanceFoundation(count,row){
 export function canPracticeTraining(player,npcClock,row,foundation){
  return canPracticeBalance(player,npcClock)&&(isBalancePractice(row)||(row===CONTROL_PRACTICE_ROW&&foundation===FOUNDATION_REQUIRED));
 }
+
+// Prospective admission rule, not a retroactive constraint on valid old receipts.
+// World time only. Basic drills remain available; this is a course spacing rule,
+// not simulated physiology or proof of adequate rest.
+export const CONTROL_SPACING_MS=60000;
+export function controlSpacingRemaining(lastControlEnd,now){
+ if(!Number.isSafeInteger(now)||now<0)throw Error('invalid training clock');
+ if(lastControlEnd===null)return 0;
+ if(!Number.isSafeInteger(lastControlEnd)||lastControlEnd<0||lastControlEnd>now)throw Error('invalid control practice end');
+ return Math.max(0,CONTROL_SPACING_MS-(now-lastControlEnd));
+}

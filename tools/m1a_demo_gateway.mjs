@@ -19,7 +19,7 @@ import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
-import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining} from './b2_training.mjs';
+import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute} from './b2_wait.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
@@ -145,7 +145,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
-   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0;
+   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
@@ -163,6 +163,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation);
      foundation=advanceFoundation(foundation,r.source_row_id);
+     if(r.source_row_id===CONTROL_PRACTICE_ROW)lastControlEnd=r.end_ms;
      if(r.source_row_id==='ASK_NAME'&&r.outcome==='completed')knownName={fact_id:'FIX-NAME-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
      if(r.source_row_id==='ASK_CONTACT'&&r.outcome==='completed')knownContact={fact_id:'FIX-CONTACT-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
      if(r.source_row_id==='ASK_CONTACT'&&r.outcome==='completed')sentMessages.clear();
@@ -178,16 +179,16 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
-   return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation};
+   return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
    choice_id:`${row}-${world.revision}`,row_id:row,row_version:'m1a-demo-v1',
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:'One minute of controlled balance practice. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
- function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0){
+ function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
    const p=world.player, choices=[];
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
@@ -214,12 +215,12 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)choices.push(makeChoice(world,'END_CONTACT','Withdraw contact permission',5000));
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)for(const row of messageRows)if(!sentMessages.has(row))choices.push(makeChoice(world,row,b2MessageText(row),5000));
    if(canPracticeBalance(p,npcClock)&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,BALANCE_PRACTICE_ROW,'Practise balance for one minute',BALANCE_PRACTICE_MS));
-   if(canPracticeTraining(p,npcClock,CONTROL_PRACTICE_ROW,foundation)&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,CONTROL_PRACTICE_ROW,'Practise controlled weight shifts for one minute',BALANCE_PRACTICE_MS));
+   if(canPracticeTraining(p,npcClock,CONTROL_PRACTICE_ROW,foundation)&&controlSpacingRemaining(lastControlEnd,world.now_ms)===0&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,CONTROL_PRACTICE_ROW,'Practise controlled weight shifts for one minute',BALANCE_PRACTICE_MS));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    if(canWaitMinute(p,npcClock)&&world.now_ms+MINUTE_WAIT_MS<=MAX_TICK)choices.push(makeChoice(world,MINUTE_WAIT_ROW,'Wait here for one minute',MINUTE_WAIT_MS));
    return choices;
  }
- function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0){
+ function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
    const t=world.player.transit;
    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
    const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
@@ -230,7 +231,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      location,own_status:{},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
-     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation)};
+     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};
  }
  const buildWork=(s,end,event)=>({
    world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
@@ -326,13 +327,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function submit(command){
    ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
       'invalid submitted command');
-   const {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation}=read();
+   const {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();
    const replay=root.receipts.find(x=>x.command_id===command.command_id);
    if(replay){
      ok(replay.choice_id===command.choice_id,'divergent command identity');
      return {status:'committed',receipt:copy(replay.receipt)};
    }
-   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation).find(c=>c.choice_id===command.choice_id);
+   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
    const result=stage(root.world,choice,memory,relationship,knownName);
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
@@ -393,8 +394,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {status:'pending'};
  }
  read(); // Reject incompatible stored data before exposing a gateway.
- return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation)},
-   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation),receipts:root.receipts.map(item=>copy(item.receipt))};},
+ return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)},
+   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command),
    reconcilePrepared:async binding=>reconcilePrepared(binding)});

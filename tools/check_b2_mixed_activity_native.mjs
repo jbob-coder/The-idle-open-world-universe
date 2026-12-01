@@ -48,7 +48,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   state=await act('RETURN');state=await act('RESUME');
   assert.equal(state.map.current,'Apartment B2');assert.equal(state.view.activity.walked_mm,12000);
   state=await act('TRAIN_BALANCE');
-  assert.deepEqual(state.view.activity,{actions:7,elapsed_ms:137000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:120000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:120000,balance_sessions:2,balance_foundation_sessions:2,balance_control_sessions:0});
+  assert.deepEqual(state.view.activity,{actions:7,elapsed_ms:137000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:120000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:120000,balance_sessions:2,balance_foundation_sessions:2,balance_control_sessions:0,control_spacing_remaining_ms:0});
   assert.deepEqual(state.view.ownStatus,{});
   assert.equal(state.map.locations.length,2);assert.equal(state.map.routes.length,1);
   const frame=await gateway.readFrame(),last=frame.receipts.at(-1),bytes=store.read();
@@ -61,9 +61,9 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   state=await act('TRAIN_BALANCE');assert.equal(state.view.activity.balance_foundation_sessions,3);
   assert.ok(state.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
   state=await reopen(state);
-  state=await act('TRAIN_CONTROL');assert.equal(state.view.activity.balance_control_sessions,1);
+  state=await act('TRAIN_CONTROL');assert.equal(state.view.activity.balance_control_sessions,1);assert.equal(state.view.activity.control_spacing_remaining_ms,60000);
   state=await act('TRAIN_BALANCE');assert.equal(state.view.activity.balance_foundation_sessions,3);
-  assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1});
+  assert.deepEqual(state.view.activity,{actions:10,elapsed_ms:317000,movement_ms:12000,walked_mm:12000,wait_ms:5000,other_ms:300000,arrivals:2,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:300000,balance_sessions:5,balance_foundation_sessions:3,balance_control_sessions:1,control_spacing_remaining_ms:0});
   assert.equal(state.view.practice.total_ms,300000);assert.equal(state.view.practice.sessions,5);assert.equal(state.view.practice.control_sessions,1);assert.equal(state.view.practice.foundation_sessions,3);
   state=await reopen(state);assert.equal(state.view.activity.balance_control_sessions,1);
   const practice=state.view.practice;

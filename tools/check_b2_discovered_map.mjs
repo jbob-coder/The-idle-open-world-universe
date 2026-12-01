@@ -63,7 +63,7 @@ test('clock lobby observation preserves discovered map and completed tutorial th
 test('live activity counters follow committed walking, waiting and observation; reopen is read only',async()=>{
  const {session,store,make}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
  let s=await session.refresh(),before=store.read();
- const zero={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0};
+ const zero={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
  assert.deepEqual(s.view.activity,zero);
  session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);assert.deepEqual(session.state().view.activity,zero);assert.equal(store.read(),before);
  s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.walked_mm,3000);assert.equal(s.view.activity.arrivals,0);
@@ -157,5 +157,20 @@ test('foundation milestone unlocks controlled practice without awarding an attri
  const bytes=store.read(),again=await make().refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.equal(store.read(),bytes);
  assert.deepEqual((await gateway.submit({choice_id:r.source_choice_id,command_id:r.command_id})).receipt,r);assert.equal(store.read(),bytes);
  s=await act(session,'TRAVEL');assert.equal(control(),undefined);s=await act(session,'RESUME');assert.equal(control(),undefined);
- for(const row of ['RETURN','RESUME'])s=await act(session,row);assert.ok(control());assert.equal(s.view.activity.walked_mm,12000);
+ for(const row of ['RETURN','RESUME'])s=await act(session,row);assert.equal(control(),undefined);assert.equal(s.view.activity.walked_mm,12000);assert.equal(s.view.activity.control_spacing_remaining_ms,48000);
+ s=await act(session,'WAIT_MINUTE');assert.ok(control());assert.equal(s.view.activity.control_spacing_remaining_ms,0);
+});
+
+test('controlled practice spacing follows committed time and exact boundary, not wall clock',async()=>{
+ const {session,store,make,gateway}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});let s=await session.refresh();
+ for(let i=0;i<3;i++)s=await act(session,'TRAIN_BALANCE');
+ s=await act(session,'TRAIN_CONTROL');assert.equal(s.view.activity.control_spacing_remaining_ms,60000);
+ const bytes=store.read();assert.deepEqual(await gateway.submit({choice_id:'TRAIN_CONTROL-'+s.view.revision,command_id:'TOO-SOON'}),{status:'rejected'});assert.equal(store.read(),bytes);
+ assert.equal((await make().refresh()).view.activity.control_spacing_remaining_ms,60000);assert.equal(store.read(),bytes);
+ for(let i=0;i<11;i++)s=await act(session,'WAIT');
+ assert.equal(s.view.activity.control_spacing_remaining_ms,5000);assert.ok(!s.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
+ s=await act(session,'WAIT');assert.equal(s.view.activity.control_spacing_remaining_ms,0);assert.ok(s.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
+ s=await act(session,'TRAIN_CONTROL');assert.equal(s.view.activity.balance_control_sessions,2);assert.equal(s.view.activity.control_spacing_remaining_ms,60000);
+ const frame=await gateway.readFrame(),last=frame.receipts.at(-1);const after=store.read();
+ assert.equal((await gateway.submit({choice_id:last.source_choice_id,command_id:last.command_id})).status,'committed');assert.equal(store.read(),after);
 });
