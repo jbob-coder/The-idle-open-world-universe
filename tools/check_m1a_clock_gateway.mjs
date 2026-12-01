@@ -273,7 +273,7 @@ test('actual gateway admits a short conversation in a free window and recovers t
  const bytes=store.read(),reopened=setup(store).gateway;
  assert.deepEqual(await reopened.submit(command),r);assert.equal(store.read(),bytes);
  const session=await createM1aPlayerSession({gateway:reopened,newCommandId:()=> 'AFTER-TALK',renderPassage:novelPassage}).refresh();
- assert.match(session.passages.at(-1).text,/brief conversation/);assert.equal(session.journal.entries.length,2);assert.equal(session.map.current,'Building lobby');assert.equal(session.map.routes.length,2);
+ assert.match(session.passages.at(-1).text,/brief conversation/);assert.equal(session.journal.entries.length,2);assert.equal(session.map.current,'Building lobby');assert.equal(session.map.routes.length,2);assert.equal(session.view.activity.accepted_conversations,1);
  assert.match(session.view.choices.find(x=>x.id.startsWith('TALK-')).consequence,/Rapport \+0/);assert.ok(!/recipient_id|last_rapport_evidence|FIX-W/.test(JSON.stringify(session)));
  const frame=await reopened.readFrame();const projection=frame.receipts.filter(x=>['GREET','GREET_AGAIN','TALK'].includes(x.source_row_id)).reduce(advanceB2Relationship,openB2Relationship(after.npc));assert.equal(projection.familiarity,1);assert.equal(projection.rapport,1);assert.equal(projection.last_rapport_evidence,r.receipt.receipt_id);assert.equal(store.read(),bytes);
  const nameView=await reopened.readView();assert.ok(!JSON.stringify(nameView).includes('Mara'));assert.ok(nameView.choices.some(x=>x.row_id==='ASK_NAME'));
@@ -315,12 +315,12 @@ test('actual gateway admits a short conversation in a free window and recovers t
  const fakeGrant=JSON.parse(grantedBytes);fakeGrant.receipts.at(-1).receipt.visible_counterparty_response.text='Here is my real phone number.';assert.throws(()=>setup({read:()=>canonicalWorldJson(fakeGrant),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
  const sending=createM1aPlayerSession({gateway:again,newCommandId:()=> 'WHISPER-1',renderPassage:novelPassage});
  let sendModel=await sending.refresh();const message=sendModel.whisper.choices[0];sending.select(message.id);assert.equal(sending.state().selected,null);assert.equal(store.read(),grantedBytes);
- fail=true;sendModel=await sending.send(message.id);assert.ok(sendModel.pending);assert.equal(store.read(),grantedBytes);assert.equal(sendModel.whisper.history.length,0);
- fail=false;sendModel=await sending.refresh();assert.equal(sendModel.pending,false);assert.equal(sendModel.whisper.history.length,1);assert.equal(sendModel.whisper.history[0].text,message.label);assert.equal(sendModel.whisper.choices.length,1);
+ fail=true;sendModel=await sending.send(message.id);assert.ok(sendModel.pending);assert.equal(store.read(),grantedBytes);assert.equal(sendModel.whisper.history.length,0);assert.equal(sendModel.view.activity.messages_sent,0);
+ fail=false;sendModel=await sending.refresh();assert.equal(sendModel.pending,false);assert.equal(sendModel.whisper.history.length,1);assert.equal(sendModel.view.activity.messages_sent,1);assert.equal(sendModel.whisper.history[0].text,message.label);assert.equal(sendModel.whisper.choices.length,1);
  const sentBytes=store.read(),sentFrame=await again.readFrame(),sent=sentFrame.receipts.at(-1);assert.equal(sent.visible_counterparty_response,null);assert.equal(sent.end_ms-sent.start_ms,5000);
  assert.deepEqual((await again.submit({choice_id:message.id,command_id:'WHISPER-1'})).receipt,sent);assert.equal(store.read(),sentBytes);
  assert.deepEqual(await again.submit({choice_id:sent.source_row_id+'-'+sentFrame.view.actor_visible_revision,command_id:'WHISPER-DUPLICATE'}),{status:'rejected'});assert.equal(store.read(),sentBytes);
- const reopenedWhisper=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'REOPEN-WHISPER'}).refresh();assert.deepEqual(reopenedWhisper.whisper,sendModel.whisper);
+ const reopenedWhisper=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'REOPEN-WHISPER'}).refresh();assert.deepEqual(reopenedWhisper.whisper,sendModel.whisper);assert.deepEqual(reopenedWhisper.view.activity,sendModel.view.activity);
  await act(again,'RETURN','CONTACT-LEAVE');assert.ok(!(await again.readView()).choices.some(x=>x.row_id==='END_CONTACT'));
  await act(again,'RESUME','CONTACT-LEAVE2');await act(again,'RESUME','CONTACT-LEAVE3');
  const withdrawal=await act(again,'END_CONTACT','CONTACT-END');assert.equal(withdrawal.receipt.visible_counterparty_response,null);
