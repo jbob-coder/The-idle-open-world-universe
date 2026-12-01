@@ -101,3 +101,20 @@ test('cross-mode and malformed clock checkpoints cannot commit',isolated(path=>{
  assert.throws(()=>s.compareAndSwap(prior,canon(bad)),/incompatible clock checkpoint/);assert.equal(s.read(),prior);
  }finally{s.close();}
 }));
+
+test('explicit completion of previously missing v2 creation profile preserves actual clock history and rejects replacement',isolated(async path=>{
+ let a=open(path,'create',null,'clock');const g=clockGateway(a);await g.submit({choice_id:'TRAVEL-0',command_id:'PROFILE-ADD-1'});
+ const saved=a.read();assert.equal(a.canAttachProfile(),true);
+ let b=open(path,'open',null,'clock');try{
+  assert.throws(()=>a.attachProfile({...chosen,age:19}),/invalid completion/);
+  assert.equal(a.read(),saved);assert.deepEqual(a.attachProfile(chosen),chosen);
+  assert.equal(b.canAttachProfile(),false);assert.deepEqual(b.attachProfile(chosen),chosen);
+  assert.throws(()=>b.attachProfile({...chosen,name:'Other'}),/existing character/);
+  assert.equal(b.read(),saved);assert.deepEqual(b.readProfile(),chosen);
+ }finally{a.close();b.close();}
+ a=open(path,'open',null,'clock');try{assert.deepEqual(a.readProfile(),chosen);assert.equal(a.read(),saved);assert.equal(a.canAttachProfile(),false);assert.equal((await clockGateway(a).readView()).actor_visible_revision,1);}finally{a.close();}
+}));
+test('legacy v1 completion is not an implicit migration',isolated(path=>{
+ let a=open(path,'create');a.compareAndSwap(null,root());a.close();let db=new DatabaseSync(path);db.exec('DROP TABLE preview_profile; PRAGMA user_version=1');db.close();
+ a=open(path,'open');try{assert.equal(a.canAttachProfile(),false);assert.throws(()=>a.attachProfile(chosen),/unsupported/);assert.equal(a.read(),root());}finally{a.close();}
+}));
