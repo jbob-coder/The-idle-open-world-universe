@@ -1,0 +1,56 @@
+name: Godseed consolidated ARM64 developer preview
+on:
+  push:
+    branches: [verification/godseed-native-suite-20261130]
+    paths:
+      - '.github/workflows/godseed-consolidated-arm64-preview.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
+          persist-credentials: false
+      - name: Verify exact tested source and select Node 22 and Java 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
+          test "$(git hash-object package.json)" = a3f1831e566784b0bed6c4c239a92e36e0e5162c
+          test "$(git hash-object app.json)" = 0a210d9fc9368222529a4770d8b0f644667c2783
+          test "$(git hash-object mobile/build-preview-apk.sh)" = d20247cd3895f1ef8413a227d24037c30b7c17a0
+          test "$(git hash-object mobile/index.js)" = 96ce1d0fba724b2d07388ae0551a15f9691748d0
+          test "$(git hash-object mobile/preview_store.mjs)" = f59423a955092d9d4ae668774a04ff62aa03dcdf
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 8cf6bc19113359be65649f882dc924ac67f46c24
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Resolve dependencies and export Android bundle
+        run: |
+          node --version
+          if test -f package-lock.json; then
+            npm ci --no-audit --no-fund
+          else
+            echo "::warning::No committed dependency lockfile; generated lock will be archived with APK."
+            npm install --no-audit --no-fund
+          fi
+          test -s package-lock.json
+          npm run bundle:android
+      - name: Assemble and verify developer APK
+        run: bash mobile/build-preview-apk.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-consolidated-preview-arm64
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14

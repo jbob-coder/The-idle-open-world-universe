@@ -1,0 +1,75 @@
+name: Godseed consolidated native verification
+on:
+  push:
+    branches: [verification/godseed-native-suite-20261130]
+    paths:
+      - '.github/workflows/godseed-consolidated-native-verification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: godseed-consolidated-native-verification
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
+          persist-credentials: false
+      - name: Verify exact integration candidate and Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 8cf6bc19113359be65649f882dc924ac67f46c24
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 09d0e4afecdb7df930af63087ce624fff2b11934
+          test "$(git hash-object tools/m1a_player_session.mjs)" = 5892f7c1036467f4202ef4c2e8180b0c596858a6
+          test "$(git hash-object mobile/preview_store.mjs)" = f59423a955092d9d4ae668774a04ff62aa03dcdf
+          test "$(git hash-object mobile/index.js)" = 96ce1d0fba724b2d07388ae0551a15f9691748d0
+          test "$(git hash-object mobile/preview_modes.mjs)" = 89bc4f377bbe61d6791ced92bbd867dc08094497
+          test "$(git hash-object tools/m1a_npc_clock_windows.mjs)" = dabcabd84c57727117e3b785cd964016c8a38849
+          test "$(git hash-object tools/check_m1a_player_session.mjs)" = 6d46eb17fc41fd66f1d31e7d1da4144e4fa98d7e
+          test "$(git hash-object mobile/check_fragment_motion.mjs)" = 696d14abd16b7bc3d549c9792e4c836b0c0ae895
+          test "$(git hash-object mobile/check_character_draft.mjs)" = c522508bf2fec23d171621eda863ec196f86445b
+          test "$(git hash-object mobile/check_preview_store.mjs)" = ae0024f24e341c0b50c2800cf2e72a4cbc46b914
+          test "$(git hash-object mobile/check_player_preferences.mjs)" = 5db7321276c2896352800d056e3f2e1b3b86fb94
+          test "$(git hash-object mobile/check_b2_novel.mjs)" = 1b126305fef0cefb5534181eeb23185a2135b33f
+          test "$(git hash-object mobile/check_novel_catalog.mjs)" = ca9d585115a52e65f47f74e12b96e72e029436e3
+          test "$(git hash-object mobile/check_phone_navigation.mjs)" = db935a601c9b61c54b9a8b9ef80ebcb8b95a215c
+          test "$(git hash-object mobile/check_reading_anchor.mjs)" = 36a03471fa49f1e85c7446fe81fc6e837cd4f861
+          test "$(git hash-object mobile/check_opening_guide.mjs)" = 80fb6684f0fcb19b5a6aa62bd1ac2a17ba4dbb6d
+          test "$(git hash-object tools/check_b2_chronicle.mjs)" = b1c8eb5ff49f01581d4e641650831d171dc1c9db
+          test "$(git hash-object tools/check_alignment_projection.mjs)" = f633800acb80510e7075248e9d4dce4f4eafd6be
+          test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = 387bc2d20429d4669e0a2c7b8cfda74d51c03418
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 3eb4a98baa604757b999d2cedef0ff12c3fb1fb4
+          test "$(git hash-object tools/check_m1a_pending_frame_recovery.mjs)" = e5873b8a963922560532ab2aaaba2066487e8d9a
+          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = d3c6892501a1a579888ad65c599fc35177889be3
+          test "$(git hash-object tools/check_m1a_npc_clock_windows.mjs)" = 449172860f1ff443444d9d1ca264d4686884f1c2
+          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = a685b5138ced9ba0fcf8b628e8669e1924d166cc
+          test "$(git hash-object mobile/check_preview_modes.mjs)" = 5dae626fa5aaa2cd97f4442693cd187d665cfa78
+          test "$(git hash-object tools/check_m1a_durable_gateway.mjs)" = d735c60615cac84071a10055287a0c7dfae6c247
+          test "$(git hash-object tools/check_m1a_segmented_gateway.mjs)" = 5c60d267cdfc2819bd13169358528b625d8b6747
+          test "$(git hash-object tools/check_m1a_npc_intents.mjs)" = dd2bab481309307e2afc2f706b356b9b63a3a4fe
+          test "$(git hash-object tools/check_segmented_text_integrity.mjs)" = cf0ddac6413512e9a92da7e0b2b1105bf133c0e7
+          test "$(git hash-object tools/check_durable_world_text_integrity.mjs)" = 6d5ef0e88cf23f122bea36282590ba6577f20ba7
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Native Node and SQLite suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
+          node --experimental-sqlite --test tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+      - name: Core standalone checks and terminal smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node --check tools/play_m1a_b2_demo.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke
