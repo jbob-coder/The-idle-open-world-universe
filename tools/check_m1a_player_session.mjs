@@ -1,5 +1,6 @@
 // Native Node test; real B2 gateway and actor data, no mobile APIs.
 import test from 'node:test';
+import {createPendingActionJournal} from '../mobile/pending_action_journal.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
@@ -99,4 +100,52 @@ test('persistent CAS failure requires another explicit recovery, never a retry l
   const s=await session.refresh(),before=store.read();session.select(s.view.choices[0].id);fail=true;
   await session.continue();assert.equal((await session.refresh()).pending,true);assert.equal(attempts,2);assert.equal(store.read(),before);
   fail=false;assert.equal((await session.refresh()).pending,false);assert.equal(attempts,3);assert.equal(JSON.parse(store.read()).revision,1);
+});
+
+test('durable intent survives session recreation after a failed CAS; initial reopen never submits',async()=>{
+ const memory=createAtomicMemoryStore();let fail=false,submits=[],saved=null,ids=0;
+ const store={read:()=>memory.read(),compareAndSwap:(a,b)=>{if(fail){fail=false;return false}return memory.compareAndSwap(a,b)}};
+ const gateway=createM1aDemoGateway({store,fixture,routeCatalog});
+ const pendingStore={read:()=>saved===null?null:JSON.parse(saved),write:s=>{saved=s===null?null:JSON.stringify(s)}};
+ const make=()=>createM1aPlayerSession({gateway:{...gateway,submit:async c=>{submits.push({...c});return gateway.submit(c)}},newCommandId:()=> 'DUR-'+(++ids),pendingStore});
+ let p=make(),s=await p.refresh();p.select(s.view.choices[0].id);const before=store.read();fail=true;
+ assert.equal((await p.continue()).pending,true);assert.equal(store.read(),before);assert.ok(saved);
+ p=make();s=await p.refresh();assert.equal(s.pending,true);assert.equal(submits.length,1);assert.equal(store.read(),before);
+ s=await p.refresh();assert.equal(s.pending,false);assert.equal(s.view.revision,1);assert.equal(saved,null);assert.equal(ids,1);assert.deepEqual(submits,[submits[0],submits[0]]);
+});
+test('durable intent recovers committed lost ack on reopen without resend',async()=>{
+ let saved=null,submits=0;const {gateway,store}=setup();
+ const pendingStore={read:()=>saved===null?null:JSON.parse(saved),write:s=>{saved=s===null?null:JSON.stringify(s)}};
+ const make=()=>createM1aPlayerSession({gateway:{...gateway,submit:async c=>{submits++;await gateway.submit(c);throw Error('lost ack')}},newCommandId:()=> 'ACK-DUR',pendingStore});
+ let p=make(),s=await p.refresh();p.select(s.view.choices[0].id);assert.equal((await p.continue()).pending,true);assert.ok(saved);
+ const committed=store.read();p=make();s=await p.refresh();assert.equal(s.pending,false);assert.equal(s.passages.length,1);assert.equal(saved,null);assert.equal(submits,1);assert.equal(store.read(),committed);
+});
+test('journal write failure cannot submit a world action',async()=>{
+ let fail=true,saved=null,submits=0;const {gateway,store}=setup();
+ const pendingStore={read:()=>saved,write:s=>{if(fail)throw Error('disk failure');saved=s}};
+ const p=createM1aPlayerSession({gateway:{...gateway,submit:async c=>{submits++;return gateway.submit(c)}},newCommandId:()=> 'DISK-1',pendingStore});
+ const s=await p.refresh(),before=store.read();p.select(s.view.choices[0].id);assert.equal((await p.continue()).pending,true);assert.equal(submits,0);assert.equal(store.read(),before);
+ fail=false;assert.equal((await p.refresh()).pending,false);assert.equal(submits,1);assert.equal(saved,null);
+});
+test('journal cleanup failure blocks new actions until explicit recovery clears it',async()=>{
+ let failClear=true,saved=null;const {gateway,store}=setup();
+ const pendingStore={read:()=>saved,write:s=>{if(s===null&&failClear)throw Error('disk failure');saved=s}};
+ const p=createM1aPlayerSession({gateway,newCommandId:()=> 'CLEAN-1',pendingStore});
+ let s=await p.refresh();p.select(s.view.choices[0].id);s=await p.continue();assert.equal(s.pending,true);assert.ok(saved);
+ const bytes=store.read();p.select(s.view.choices[0].id);await p.continue();assert.equal(store.read(),bytes);
+ failClear=false;s=await p.refresh();assert.equal(s.pending,false);assert.equal(saved,null);assert.equal(store.read(),bytes);
+});
+
+for(const worldMode of ['legacy','clock'])test('scoped journal + actual gateway: '+worldMode,async()=>{
+ const kv=new Map(),storage={getItemSync:k=>kv.get(k)??null,setItemSync:(k,v)=>kv.set(k,v),removeItemSync:k=>kv.delete(k)};
+ const identity=worldMode==='legacy'?{name:'godseed-b2-preview-v1.db',appId:0x47535031,seed:'M1A-FIXTURE-v1'}:{name:'godseed-b2-clock-preview-v1.db',appId:0x47535032,seed:'M1A-FIXTURE-clock-v1'};
+ const pendingStore=createPendingActionJournal(storage,{worldMode,identity});
+ const memory=createAtomicMemoryStore();let fail=false,ids=0,submits=[];
+ const store={read:()=>memory.read(),compareAndSwap:(a,b)=>{if(fail){fail=false;return false}return memory.compareAndSwap(a,b)}};
+ const gateway=createM1aDemoGateway({store,fixture,routeCatalog,seed:identity.seed,npcClock:worldMode==='clock'});
+ const make=()=>createM1aPlayerSession({gateway:{...gateway,submit:async c=>{submits.push({...c});return gateway.submit(c)}},newCommandId:()=> 'J-'+(++ids),pendingStore});
+ let p=make(),s=await p.refresh();p.select(s.view.choices.find(c=>c.id.startsWith('WAIT')).id);const initial=store.read();
+ fail=true;assert.equal((await p.continue()).pending,true);assert.equal(store.read(),initial);assert.equal(kv.size,1);
+ p=make();s=await p.refresh();assert.equal(s.pending,true);assert.equal(submits.length,1);
+ s=await p.refresh();assert.equal(s.pending,false);assert.equal(s.view.revision,1);assert.equal(s.passages.length,1);assert.equal(kv.size,0);assert.equal(ids,1);assert.deepEqual(submits,[submits[0],submits[0]]);
 });
