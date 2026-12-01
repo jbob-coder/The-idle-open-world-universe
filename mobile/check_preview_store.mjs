@@ -5,14 +5,14 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {openPreviewStore,encodeUtf8} from './preview_store.mjs';
+import {openPreviewStore,encodeUtf8,previewIdentity} from './preview_store.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
-import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
 const digest=b=>createHash('sha256').update(b).digest('hex');
-function open(path,mode,profile=null){const db=new DatabaseSync(path);return openPreviewStore({exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p),run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,close:()=>db.close()},{mode,digest,profile});}
+function open(path,mode,profile=null,worldMode='legacy'){const db=new DatabaseSync(path);return openPreviewStore({exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p),run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,close:()=>db.close()},{mode,digest,profile,worldMode});}
 const gateway=store=>createM1aDemoGateway({store,fixture,routeCatalog});
 const root=(revision=0)=>canon({format:'m1a-demo-gateway-v1',world_id:'M1A-FIX',seed:'M1A-FIXTURE-v1',revision,world:{world_id:'M1A-FIX',epoch_id:'E1',revision,player:{actor_id:'FIX-P'}},receipts:Array.from({length:revision},(_,i)=>({i}))});
 function isolated(fn){return async()=>{const dir=mkdtempSync(join(tmpdir(),'godseed-mobile-'));try{await fn(join(dir,'preview.db'));}finally{rmSync(dir,{recursive:true,force:true});}}}
@@ -61,4 +61,43 @@ test('old v1 preview remains readable without profile migration or reset',isolat
 test('profile corruption or invalid creation input cannot silently become a character',isolated(path=>{
  assert.throws(()=>open(path,'create',{...chosen,age:19}),/invalid creation/);
  const s=open(path,'create',chosen);s.compareAndSwap(null,root());s.close();const db=new DatabaseSync(path);db.exec("UPDATE preview_profile SET bytes='null'");db.close();assert.throws(()=>open(path,'open'),/profile checksum/);
+}));
+
+const clockGateway=store=>createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+test('clock and legacy storage identities are distinct and unknown mode rejected',()=>{
+ const a=previewIdentity(),b=previewIdentity('clock');
+ for(const k of ['name','appId','seed'])assert.notEqual(a[k],b[k]);
+ assert.equal(a.name,'godseed-b2-preview-v1.db');assert.equal(b.seed,NPC_CLOCK_FIXTURE_SEED);
+ for(const mode of [null,'other','__proto__'])assert.throws(()=>previewIdentity(mode),/invalid preview world mode/);
+});
+test('clock gateway persists partial window, restarts and commits the next window atomically',isolated(async path=>{
+ let s=open(path,'create',chosen,'clock');let g=clockGateway(s);
+ const r=await g.submit({choice_id:'TRAVEL-0',command_id:'CLK-1'});assert.equal(r.status,'committed');
+ const bytes=s.read(),first=JSON.parse(bytes).world;
+ assert.equal(first.npc_clock.observed_ms-first.npc_clock.closed_ms,3000);assert.equal(first.npc.allocations.length,0);
+ s.close();s=open(path,'open',null,'clock');
+ try{g=clockGateway(s);assert.equal(s.read(),bytes);assert.deepEqual(s.readProfile(),chosen);
+ const r=await g.submit({choice_id:'RESUME-1',command_id:'CLK-2'});assert.equal(r.status,'committed');
+ const after=s.read(),w=JSON.parse(after).world;assert.equal(w.npc.allocations.length,1);assert.equal(w.npc_clock.observed_ms-w.npc_clock.closed_ms,1000);
+ assert.equal((await g.submit({choice_id:'RESUME-1',command_id:'CLK-2'})).status,'committed');assert.equal(s.read(),after);
+ }finally{s.close();}
+}));
+test('wrong storage mode rejects on reopen and cannot recreate another database',isolated(async path=>{
+ let s=open(path,'create');gateway(s);const bytes=s.read();s.close();
+ assert.throws(()=>open(path,'open',null,'clock'),/incompatible preview database/);
+ assert.throws(()=>open(path,'create',null,'clock'),/existing/);
+ s=open(path,'open');assert.equal(s.read(),bytes);s.close();
+ const other=path+'.clock';s=open(other,'create',null,'clock');clockGateway(s);const clock=s.read();s.close();
+ assert.throws(()=>open(other,'open'),/incompatible preview database/);
+ assert.throws(()=>open(other,'create'),/existing/);
+ s=open(other,'open',null,'clock');assert.equal(s.read(),clock);s.close();
+}));
+test('cross-mode and malformed clock checkpoints cannot commit',isolated(path=>{
+ const s=open(path,'create',null,'clock');try{
+ assert.throws(()=>s.compareAndSwap(null,root()),/incompatible preview checkpoint/);
+ const wrong=JSON.parse(root());wrong.seed=NPC_CLOCK_FIXTURE_SEED;
+ assert.throws(()=>s.compareAndSwap(null,canon(wrong)),/incompatible clock checkpoint/);
+ clockGateway(s);const prior=s.read(),bad=JSON.parse(prior);bad.revision++;bad.world.revision++;bad.receipts.push({i:0});delete bad.world.npc_clock;
+ assert.throws(()=>s.compareAndSwap(prior,canon(bad)),/incompatible clock checkpoint/);assert.equal(s.read(),prior);
+ }finally{s.close();}
 }));

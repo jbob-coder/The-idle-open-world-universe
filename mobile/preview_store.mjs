@@ -2,8 +2,17 @@
 // No production slots, reset, migration, rewind, or alternate world authority.
 import {canonicalWorldJson} from '../tools/world_persistence_reference.mjs';
 import {validatePreviewProfile} from './character_draft.mjs';
-const APP_ID=0x47535031, VERSION=2, MAX_CHARS=2999999;
-const WORLD='M1A-FIX', SEED='M1A-FIXTURE-v1', FORMAT='m1a-demo-gateway-v1';
+const VERSION=2, MAX_CHARS=2999999;
+const WORLD='M1A-FIX', FORMAT='m1a-demo-gateway-v1';
+// Distinct development databases; never infer a mode from existing bytes.
+const modes=Object.freeze({
+ legacy:Object.freeze({name:'godseed-b2-preview-v1.db',appId:0x47535031,seed:'M1A-FIXTURE-v1'}),
+ clock:Object.freeze({name:'godseed-b2-clock-preview-v1.db',appId:0x47535032,seed:'M1A-FIXTURE-clock-v1'})
+});
+export function previewIdentity(worldMode='legacy'){
+ if(typeof worldMode!=='string'||!Object.hasOwn(modes,worldMode))throw Error('invalid preview world mode');
+ return modes[worldMode];
+}
 const ensure=(ok,m)=>{if(!ok)throw Error(m)};
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 export function encodeUtf8(s){
@@ -18,14 +27,19 @@ export function encodeUtf8(s){
  }
  return out.subarray(0,n);
 }
-export function openPreviewStore(db,{mode,digest,profile=null}){
+export function openPreviewStore(db,{mode,digest,profile=null,worldMode='legacy'}){
  let closed=false,version=null,profileBytes=null;
+ let identity;
+ try{identity=previewIdentity(worldMode);}catch(e){db.close();throw e;}
+ const {appId:APP_ID,seed:SEED}=identity;
  const requireOpen=()=>ensure(!closed,'preview store closed');
  const tx=(begin,fn)=>{requireOpen();db.exec(begin);try{const v=fn();db.exec('COMMIT');return v;}catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}};
  const parse=raw=>{
   ensure(typeof raw==='string'&&raw.length>0&&raw.length<=MAX_CHARS,'invalid checkpoint size');
   const r=JSON.parse(raw);
   ensure(canonicalWorldJson(r)===raw&&exact(r,['format','world_id','seed','revision','world','receipts'])&&r.format===FORMAT&&r.world_id===WORLD&&r.seed===SEED&&Number.isSafeInteger(r.revision)&&r.revision>=0&&r.world?.world_id===WORLD&&r.world?.epoch_id==='E1'&&r.world?.player?.actor_id==='FIX-P'&&r.world?.revision===r.revision&&Array.isArray(r.receipts)&&r.receipts.length===r.revision,'incompatible preview checkpoint');
+  if(worldMode==='clock')ensure(r.world.version==='m1a-clock-review-v1'&&r.world.npc_clock?.version==='m1a-npc-clock-v1','incompatible clock checkpoint');
+  else ensure(r.world.version!=='m1a-clock-review-v1'&&!Object.hasOwn(r.world,'npc_clock'),'incompatible legacy checkpoint');
   return r;
  };
  const hash=raw=>{const v=digest(encodeUtf8(raw));ensure(typeof v==='string'&&/^[0-9a-f]{64}$/.test(v),'invalid SHA-256 result');return v;};
@@ -66,7 +80,7 @@ export function openPreviewStore(db,{mode,digest,profile=null}){
    });
   }
   version=db.get('PRAGMA user_version')?.user_version;
-  ensure([1,VERSION].includes(version),'incompatible preview database');
+  ensure(worldMode==='clock'?version===VERSION:[1,VERSION].includes(version),'incompatible preview database');
   ensure(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported preview journal mode');
   const opened=tx('BEGIN',readState);
   if(mode==='open')ensure(opened.raw!==null,'incomplete preview initialization; preserved');
