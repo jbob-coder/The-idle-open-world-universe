@@ -1,12 +1,21 @@
 // Native/terminal host boundary for the review-only B2 engine. No new authority.
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
 import {projectB2Chronicle} from './b2_chronicle.mjs';
-export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null}){
-  const flow=createNarrativePlayerFlow({gateway,newCommandId});
+export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null}){
+  if(pendingStore!==null&&(typeof pendingStore.read!=='function'||typeof pendingStore.write!=='function'))throw Error('invalid pending store');
+  const saved=pendingStore?.read()??null;
+  if(saved!==null&&!saved.pending)throw Error('invalid pending journal');
+  let journalPresent=saved!==null,cleanupBlocked=false,restoring=saved!==null;
+  const boundGateway=pendingStore?{...gateway,submit:async command=>{
+    journalPresent=true; // Write failure must never allow the world submission.
+    pendingStore.write(flow.snapshot());
+    return gateway.submit(command);
+  }}:gateway;
+  const flow=createNarrativePlayerFlow({gateway:boundGateway,newCommandId,saved});
   let busy=false,notice=null;
   function state(){
     const s=flow.state(),v=s.view;
-    return {busy,pending:!!s.pending,notice,selected:s.selected?.choice_id??null,
+    return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label})),
         revision:v.actor_visible_revision}:null,
@@ -17,18 +26,26 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null}
     if(busy)return state();
     busy=true;notice=null;
     try{await action();}catch{notice='Unable to complete the request safely. Recover or refresh before continuing.';}
-    finally{busy=false;}
+    finally{
+      if(pendingStore&&journalPresent&&!flow.state().pending){
+        try{pendingStore.write(null);journalPresent=false;cleanupBlocked=false;}
+        catch{cleanupBlocked=true;notice='Unable to clear local action recovery. Recover before continuing.';}
+      }
+      busy=false;
+    }
     return state();
   }
   function select(id){
-    if(!busy&&!flow.state().pending){try{flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
+    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
     return state();
   }
   function cancel(){
-    if(!busy&&!flow.state().pending){flow.clearSelection();notice=null;}
+    if(!busy&&!cleanupBlocked&&!flow.state().pending){flow.clearSelection();notice=null;}
     return state();
   }
   async function recover(){
+    // Opening a saved game validates committed history, but never resubmits automatically.
+    if(restoring){await flow.refresh();restoring=false;return;}
     if(flow.state().pending){
       let r=await flow.reconcile();
       if(r.status==='pending')r=await flow.retryPending();
@@ -39,7 +56,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null}
   return Object.freeze({state,select,cancel,refresh:()=>run(recover),
     continue:()=>run(async()=>{
       const s=flow.state();
-      if(s.pending){notice='Recover the pending action first.';return;}
+      if(s.pending||cleanupBlocked){notice='Recover the pending action first.';return;}
       if(!s.selected||!s.view)return;
       const r=await flow.continueSelection();
       if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
