@@ -295,6 +295,10 @@ test('actual gateway admits a short conversation in a free window and recovers t
  const cw=state(store),contactEnd=conversationWindow(cw.npc.opening_ms,cw.now_ms).end;
  assert.equal(resolveB2Contact(cw.npc,cw.now_ms,contactEnd,projection,known.visible_facts[0],true).outcome,'refused');
  assert.throws(()=>resolveB2Contact(cw.npc,cw.now_ms,contactEnd,projection,null,false),/invalid contact consent authority/);
+ // A later accepted conversation cannot invalidate an earlier valid name disclosure.
+ const newerRapport={...projection,rapport:projection.rapport+1,last_rapport_ms:cw.now_ms+86400000};
+ const later=cw.now_ms+86400000+5000;
+ assert.equal(resolveB2Contact(cw.npc,later,conversationWindow(cw.npc.opening_ms,later).end,newerRapport,known.visible_facts[0],false).outcome,'completed');
  let contactFree=false;for(let i=0;i<360;i++){
   const x=state(store),next=stageNpcClockWindows({npc:x.npc,cursor:x.npc_clock},{start_ms:x.now_ms,end_ms:x.now_ms+5000});
   if(!next.npc.allocations.some(a=>a.start_ms<x.now_ms+5000&&x.now_ms<a.end_ms)){contactFree=true;break;}

@@ -9,10 +9,10 @@ export function resolveB2Contact(npc,start,end,relationship,name,workReserved){
     npc.location_id!=='LOC-0003'||npc.condition?.life_status!=='living'||typeof workReserved!=='boolean'||
     relationship?.policy!=='b2-relationship-review-v1'||relationship.world_id!==npc.world_id||
     relationship.epoch_id!==npc.epoch_id||relationship.recipient_id!==npc.actor_id||
-    relationship.visitor!=='LOBBY-VISITOR'||relationship.rapport<1||
+    relationship.visitor!=='LOBBY-VISITOR'||!Number.isSafeInteger(relationship.rapport)||relationship.rapport<1||
     !Number.isSafeInteger(relationship.last_rapport_ms)||relationship.last_rapport_ms<npc.opening_ms||
     relationship.last_rapport_ms>start||name?.source_id!=='LOBBY-PERSON'||name.certainty!=='reported'||
-    name.text!=='My name is Mara.'||!Number.isSafeInteger(name.as_of_ms)||name.as_of_ms<relationship.last_rapport_ms||name.as_of_ms>start)
+    name.text!=='My name is Mara.'||!Number.isSafeInteger(name.as_of_ms)||name.as_of_ms<npc.opening_ms||name.as_of_ms>start)
    throw Error('invalid contact consent authority');
  const profile={world_id:npc.world_id,actor_id:npc.actor_id,actor_revision:0,now:w.begin,life_status:'active',
   risk_aversion:0,stress:0,needs:dims(),values:{...dims(),connection:4,rest:npc.goals.includes('preserve_privacy')?5:0},goals:[]};
