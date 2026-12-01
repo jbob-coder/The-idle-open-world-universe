@@ -1,0 +1,76 @@
+name: Godseed owner playtest ARM64 2026-12-01
+on:
+  push:
+    branches: [verification/godseed-owner-playtest-20261201]
+    paths:
+      - '.github/workflows/godseed-owner-playtest.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 013761018a7b2accb245214d02358a4ce9195082
+          persist-credentials: false
+      - name: Verify native-tested source and select Node 22 and Java 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 013761018a7b2accb245214d02358a4ce9195082
+          test "$(git hash-object package.json)" = a3f1831e566784b0bed6c4c239a92e36e0e5162c
+          test "$(git hash-object app.json)" = 0a210d9fc9368222529a4770d8b0f644667c2783
+          test "$(git hash-object mobile/build-preview-apk.sh)" = d20247cd3895f1ef8413a227d24037c30b7c17a0
+          test "$(git hash-object mobile/index.js)" = 8f353d0d43de9fdf6d4dabbae28761382dfd7dbc
+          test "$(git hash-object mobile/preview_store.mjs)" = f59423a955092d9d4ae668774a04ff62aa03dcdf
+          test "$(git hash-object mobile/pending_action_journal.mjs)" = 2b8d90a075730427c1f43f4d47a91470bf784f2f
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = aafd829d90f3ddebe87731c6ddc4755f8a778d0f
+          test "$(git hash-object tools/m1a_npc_clock_audit.mjs)" = e458679348d434e4ccf12fd12f8edceb1b5cc9cd
+          test "$(git hash-object tools/m1a_player_session.mjs)" = f008feff6d46eabcd67583c62a7da1920a3aa4e5
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 6c24f186ffbd90cebf3c93addc11e2723299d3ae
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Recover and verify exact previously built dependency lock
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test ! -e package-lock.json
+          zipfile="$RUNNER_TEMP/godseed-previous-15445369332.zip"
+          curl --fail --silent --show-error --location --retry 2 --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/vnd.github+json' 'https://api.github.com/repos/jbob-coder/The-idle-open-world-universe/actions/artifacts/15445369332/zip' --output "$zipfile"
+          printf '%s  %s\n' 'd9586867b4e27b930750692f3369dbee889e8ee294624ba1957ec641e2c2bf16' "$zipfile" | sha256sum --check
+          unzip -p "$zipfile" package-lock.json > package-lock.json
+          printf '%s  package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+          test "$(git hash-object package-lock.json)" = ecf89dae51c8addcedfb3b81826e526105f0022f
+          rm -f "$zipfile"
+      - name: Install exact locked npm graph and export Android bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm ci --no-audit --no-fund
+          printf '%s  package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+          npm run bundle:android
+      - name: Assemble and verify developer APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash mobile/build-preview-apk.sh
+          printf '%s  godseed-preview-output/package-lock.json\n' 'a10043d24d6d643178a123fe834aa1ef5e6ee7c58c23759f4632a238b14332c9' | sha256sum --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-owner-playtest-arm64-20261201
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14
