@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {canonicalWorldJson,createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {toTick} from './world_calendar.mjs';
 import {openM1aNpc} from './npc_life_m1a.mjs';
 import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
@@ -44,4 +45,37 @@ test('stale cursor, gaps, wrong scope and excessive work fail without mutation',
  assert.throws(()=>step({...a,cursor:{...a.cursor,epoch_id:'OTHER'}},10000),/cursor/);
  assert.throws(()=>step(a,2000000),/batch limit/);
  assert.equal(JSON.stringify(a),before);assert.deepEqual(step(a,5000),a);
+});
+
+test('competing clock proposals commit atomically and retry without duplicate wages',()=>{
+ const store=createAtomicMemoryStore(), initial=canonicalWorldJson(fresh());
+ assert.equal(store.compareAndSwap(null,initial),true);
+ const first=store.read(), second=store.read();
+ const left=step(JSON.parse(first),3000), right=step(JSON.parse(second),10000);
+ assert.equal(store.compareAndSwap(first,canonicalWorldJson(left)),true);
+ const partial=store.read();
+ assert.equal(store.compareAndSwap(second,canonicalWorldJson(right)),false);
+ assert.equal(store.read(),partial);
+ const retry=step(JSON.parse(partial),10000);
+ assert.equal(store.compareAndSwap(partial,canonicalWorldJson(retry)),true);
+ const final=JSON.parse(store.read());
+ assert.equal(canonicalWorldJson(final),canonicalWorldJson(step(fresh(),10000)));
+ assert.equal(final.npc.agreement.earned_minor,5);
+ assert.equal(final.npc.allocations.length,2);
+ assert.equal(final.cursor.npc_revision,final.npc.revision);
+ assert.throws(()=>stageNpcClockWindows(final,{start_ms:t,end_ms:t+10000}),/noncontiguous/);
+ assert.equal(canonicalWorldJson(final),store.read());
+});
+test('failed staging never publishes a cursor or partial wage history',()=>{
+ const store=createAtomicMemoryStore(), initial=canonicalWorldJson(fresh());
+ assert.equal(store.compareAndSwap(null,initial),true);
+ const detached=JSON.parse(store.read());
+ // Fixture-only injected failure: the work reducer rejects the malformed rate.
+ detached.npc.agreement.rate_minor_per_hour=0;
+ assert.throws(()=>step(detached,5000),/invalid agreement state/);
+ assert.equal(store.read(),initial);
+ const committed=step(JSON.parse(store.read()),5000);
+ assert.equal(store.compareAndSwap(initial,canonicalWorldJson(committed)),true);
+ assert.equal(committed.npc.allocations.length,1);
+ assert.equal(committed.npc.agreement.earned_minor,2);
 });
