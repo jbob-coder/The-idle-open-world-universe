@@ -15,9 +15,9 @@ export function projectB2Exploration(view,segments){
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
- let end=null,position=0,target=null,observed=false;
+ let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0;
  const visited=new Set(), traversed=new Set();
- const activity={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0};
+ const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0};
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
@@ -59,8 +59,27 @@ export function projectB2Exploration(view,segments){
   }else if(r.source_row_id!=='RESUME')return null;
   if(r.own_effects.length!==1)return null;
   const effect=r.own_effects[0];
-  if(r.outcome==='interrupted'&&effect?.kind==='travel_progress')continue;
+  if(r.outcome==='interrupted'&&effect?.kind==='travel_progress'){
+   const {traversed_mm:delta,remaining_mm:rest}=effect;
+   if(!Number.isSafeInteger(delta)||delta<0||!Number.isSafeInteger(rest)||rest<=0||
+      !Number.isSafeInteger(delta+rest)||!Number.isSafeInteger(legProgress+delta)||
+      (remaining!==null&&remaining!==delta+rest))return null;
+   legProgress+=delta;remaining=rest;
+   if(activity.walked_mm!==null){
+    if(!Number.isSafeInteger(activity.walked_mm+delta))return null;
+    activity.walked_mm+=delta;
+   }
+   continue;
+  }
   if(r.outcome!=='completed'||effect?.kind!=='arrival'||effect.location_label!==locations[target])return null;
+  // An arrival reports no delta. Only the previous admitted remaining distance
+  // establishes that final increment. A direct arrival has unknown distance.
+  if(remaining===null)activity.walked_mm=null;
+  else if(activity.walked_mm!==null){
+   if(!Number.isSafeInteger(activity.walked_mm+remaining))return null;
+   activity.walked_mm+=remaining;
+  }
+  remaining=null;legProgress=0;
   traversed.add(Math.min(position,target));position=target;target=null;activity.arrivals++;
   if(position!==0&&!visited.has(position)){
    visited.add(position);const expected=locations[position];
@@ -76,7 +95,7 @@ export function projectB2Exploration(view,segments){
  const ids=['LOC-0001','LOC-0002','LOC-0003'],routes=['RTE-0001','RTE-0002'];
  if(anchor!==undefined){
   if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
- }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0)return null;
+ }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0||view.location.remaining_mm!==remaining||view.location.traversed_mm!==legProgress)return null;
  const completed=entries.length===2;
  // The optional lobby objective can only recommend a forward leg.
  // A return in progress remains available on the map, but does not advance this objective.
