@@ -14,6 +14,7 @@ import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.
 import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
+import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -73,7 +74,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end-start===(move?3000:5000),'fixture receipt interval mismatch');
+   ok(end===(r.source_row_id==='TALK'?conversationWindow(opening,start).end:start+(move?3000:5000)),'fixture receipt interval mismatch');
    let next=player,effects=[],outcome='completed';
    if(move){
      let transit=player.transit;
@@ -99,6 +100,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      const repeat=r.source_row_id==='GREET_AGAIN';
      ok(!repeat||memory,'missing prior encounter evidence');
      const greeting=resolveM1aGreeting(npc,start,end,repeat?memory:null);outcome=greeting.outcome;response=greeting.response;
+   }
+   if(r.source_row_id==='TALK'){
+     ok(observed&&memory&&canObserve(player,npc),'fixture conversation not authorized');
+     const talk=replayM1aConversation(npc,start,end,memory);outcome=talk.outcome;response=talk.response;
    }
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
@@ -129,7 +134,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN'].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT','LOOK','GREET','GREET_AGAIN','TALK'].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -174,6 +179,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(npcClock&&p.transit===null&&p.location_id==='LOC-0003')choices.push(makeChoice(world,'LOOK','Look around the lobby',5000));
    if(observed&&canObserve(p,world.npc))choices.push(makeChoice(world,memory?'GREET_AGAIN':'GREET',
      memory?'Greet the person again':'Greet the person in the lobby',5000));
+   if(observed&&memory&&canObserve(p,world.npc))
+     choices.push(makeChoice(world,'TALK','Ask for a brief conversation',conversationWindow(opening,world.now_ms).end-world.now_ms));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
  }
@@ -200,10 +207,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    eligible_elapsed_ms:end-s.now_ms,authorization_evidence_id:'FIX-H-AGREE',
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
- function stage(world,choice){
+ function stage(world,choice,memory=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=start+(isMove?3000:5000);
+   const until=choice.row_id==='TALK'?conversationWindow(opening,start).end:start+(isMove?3000:5000);
    ok(until<=MAX_TICK,'fictional time overflow');
    if(isMove){
      if(s.player.transit===null){
@@ -231,13 +238,22 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    // The fixture clock mode stages the NPC independently of player action boundaries.
    // Reuse the existing travel reducer with the original boundary record shape.
    if(npcClock){
-     const clock=stageNpcClockWindows({npc:world.npc,cursor:world.npc_clock},{start_ms:start,end_ms:until});
+     let snapshot={npc:world.npc,cursor:world.npc_clock},talk=null;
+     if(choice.row_id==='TALK'){
+       const {begin}=conversationWindow(opening,start);
+       snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:begin});
+       const workReserved=decideM1aNpcIntent(snapshot.npc,{start_ms:begin,end_ms:until})==='work';
+       talk=resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
+       snapshot=stageNpcClockWindows(snapshot,{start_ms:begin,end_ms:until});
+       ok(equal(talk,replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
+     }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
+     const clock=snapshot;
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
      const player=moved?{actor_id:playerId,location_id:moved.location_id,transit:moved.transit}:s.player;
      const after=player.transit,arrived=isMove&&!after;
      const effects=isMove?(arrived?[{kind:'arrival',location_label:graph.location(player.location_id).name}]:
        [{kind:'travel_progress',traversed_mm:moved.advanced_mm,remaining_mm:route.distance_m*1000-after.progress_mm}]):[];
-     return {state:{...s,player,npc:clock.npc,npc_clock:clock.cursor,revision:s.revision+1,now_ms:until},
+     return {talk,state:{...s,player,npc:clock.npc,npc_clock:clock.cursor,revision:s.revision+1,now_ms:until},
        receipt:{start_ms:start,end_ms:until,outcome:isMove&&!arrived?'interrupted':'completed',own_effects:effects,
        activity_view:after?{remaining_mm:graph.route(after.route_id).distance_m*1000-after.progress_mm}:null}};
    }
@@ -281,16 +297,16 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    const choice=available(root.world,observed,memory).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
-   const result=stage(root.world,choice);
+   const result=stage(root.world,choice,memory);
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
      resolveM1aGreeting(result.state.npc,result.receipt.start_ms,result.receipt.end_ms,choice.row_id==='GREET_AGAIN'?memory:null):null;
    const receipt={receipt_id:`RCPT-${command.command_id}`,
      command_id:command.command_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
      start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
-     outcome:greeting?.outcome??result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
+     outcome:result.talk?.outcome??greeting?.outcome??result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
      observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):[],own_effects:result.receipt.own_effects,
-     visible_counterparty_response:greeting?.response??null,activity_view:result.receipt.activity_view,
+     visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
      content_version:'m1a-demo-v1'};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
