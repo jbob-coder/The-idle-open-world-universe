@@ -63,15 +63,15 @@ test('clock lobby observation preserves discovered map and completed tutorial th
 test('live activity counters follow committed walking, waiting and observation; reopen is read only',async()=>{
  const {session,store,make}=setup({npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
  let s=await session.refresh(),before=store.read();
- const zero={actions:0,elapsed_ms:0,movement_ms:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
+ const zero={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0};
  assert.deepEqual(s.view.activity,zero);
  session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);assert.deepEqual(session.state().view.activity,zero);assert.equal(store.read(),before);
- s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.arrivals,0);
+ s=await session.continue();assert.equal(s.view.activity.movement_ms,3000);assert.equal(s.view.activity.walked_mm,3000);assert.equal(s.view.activity.arrivals,0);
  s=await act(session,'WAIT');assert.equal(s.view.activity.wait_ms,5000);
  for(const row of ['RESUME','TRAVEL','RESUME','RESUME','LOOK'])s=await act(session,row);
- assert.deepEqual(s.view.activity,{...zero,actions:7,elapsed_ms:25000,movement_ms:15000,wait_ms:5000,other_ms:5000,arrivals:2,observations:1});
+ assert.deepEqual(s.view.activity,{...zero,actions:7,elapsed_ms:25000,movement_ms:15000,walked_mm:15000,wait_ms:5000,other_ms:5000,arrivals:2,observations:1});
  for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])s=await act(session,row);
- assert.equal(s.view.activity.arrivals,4);assert.equal(s.view.activity.movement_ms,30000);assert.equal(s.view.activity.elapsed_ms,40000);
+ assert.equal(s.view.activity.arrivals,4);assert.equal(s.view.activity.movement_ms,30000);assert.equal(s.view.activity.walked_mm,30000);assert.equal(s.view.activity.elapsed_ms,40000);
  const expected=s.view.activity,bytes=store.read();const reopened=await make().refresh();assert.deepEqual(reopened.view.activity,expected);assert.equal(store.read(),bytes);
  assert.equal(expected.elapsed_ms,expected.movement_ms+expected.wait_ms+expected.other_ms);
  assert.ok(!/FIX-W|receipt_bytes|earned_minor/.test(JSON.stringify(expected)));
@@ -104,4 +104,23 @@ for(const clock of [false,true])test('lobby objective never recommends resuming 
  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])s=await act(session,row);
  assert.equal(s.journal.objective.status,'completed');
  assert.equal(openingGuide(s.view,s.journal),null);
+});
+
+test('distance evidence reconciles each interruption and last committed remainder; never guesses direct arrivals',()=>{
+ const scope={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P'};
+ const receipt=(i,row,effect,outcome)=>({receipt_bytes:JSON.stringify({...scope,content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:i+1},receipt_id:'DIST-'+i,start_ms:i*3000,end_ms:(i+1)*3000,source_row_id:row,source_choice_id:row+'-'+i,outcome,own_effects:[effect]})});
+ const progress=(n,r)=>({kind:'travel_progress',traversed_mm:n,remaining_mm:r});
+ const first=receipt(0,'TRAVEL',progress(3000,6000),'interrupted');
+ const second=receipt(1,'RESUME',progress(3000,3000),'interrupted');
+ const arrival=receipt(2,'RESUME',{kind:'arrival',location_label:'Upper-floor landing'},'completed');
+ const view=(n,location)=>({...scope,actor_visible_revision:n,now_ms:n*3000,choices:[],location});
+ const transit=(n,r)=>({route_id:'RTE-0001',traversed_mm:n,remaining_mm:r});
+ const atLanding={anchor_id:'LOC-0002',label:'Upper-floor landing'};
+ assert.equal(projectB2Exploration(view(1,transit(3000,6000)),[first]).activity.walked_mm,3000);
+ assert.equal(projectB2Exploration(view(2,transit(6000,3000)),[first,second]).activity.walked_mm,6000);
+ assert.equal(projectB2Exploration(view(3,atLanding),[first,second,arrival]).activity.walked_mm,9000);
+ assert.equal(projectB2Exploration(view(2,transit(6000,3000)),[first,receipt(1,'RESUME',progress(3000,4000),'interrupted')]),null);
+ assert.equal(projectB2Exploration(view(1,transit(4000,6000)),[first]),null);
+ assert.equal(projectB2Exploration(view(1,transit(3000,5000)),[first]),null);
+ assert.equal(projectB2Exploration(view(1,atLanding),[receipt(0,'TRAVEL',{kind:'arrival',location_label:'Upper-floor landing'},'completed')]).activity.walked_mm,null);
 });
