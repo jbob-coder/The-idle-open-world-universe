@@ -1,6 +1,6 @@
 # GS-UI-003 — Narrative reading flow and choice presentation
 
-**Status: PENDING IMPLEMENTATION.** Owner discussion 2026-11-30. Documentation only; separate implementation session. Native preview PR #131, inspected baseline fc9bddbda4c009fe260a59bdadf82d58f6c65ebe. Suggested lead: 04 narrative/player experience; coordinate 01 for prepared actions and receipts. Read ../../docs/INTERFACE.md, ../../docs/GAMEPLAY.md, ../../docs/AGENT_COORDINATION.md, ../NARRATION_HANDOFF.md and STORY_PROGRESSION.md.
+**Status: PARTIAL — GS-UI-003 first-new-passage anchor candidate.** Owner discussion 2026-11-30. Documentation only; separate implementation session. Native preview PR #131, inspected baseline fc9bddbda4c009fe260a59bdadf82d58f6c65ebe. Suggested lead: 04 narrative/player experience; coordinate 01 for prepared actions and receipts. Read ../../docs/INTERFACE.md, ../../docs/GAMEPLAY.md, ../../docs/AGENT_COORDINATION.md, ../NARRATION_HANDOFF.md and STORY_PROGRESSION.md.
 
 ## Owner-confirmed direction
 
@@ -49,3 +49,8 @@ A presentation-only continuation must not create a fake world effect. A real act
 ## Handoff
 
 No gameplay code, image assets, palette tokens or release gates changed by this document. Implementation and actual device testing are pending. The owner rejected copying the generated mockup wholesale. Treat this written requirement and existing approved interface sources as authoritative.
+
+## Implementation increment — 2026-11-30
+- Base #132 `43ce915eb5db09a2d649c045ae094c1415ff0ec0`, isolated `work/godseed-ui003-reading-anchor`; reservation #108 comment 7297238561.
+- Replaced unconditional scroll-to-end with an append-only stable-key anchor to the first new committed passage, viewport-height footer space, bounded virtualized-cell retry and manual/overlay/menu cancellation. Existing controls, palette and latest single-phone placement retained. No new world actions or time semantics.
+- Six portable presentation-policy tests pass in V8 test adapter; native React layout, Expo bundle, and physical A54 scroll/reflow/overlay verification not run. Exact source readback required. Nondecision authored continuation remains BLOCKED on reviewed narrative continuation contract; no fake choice or clock effect. Independent 04 review required. Do not mark COMPLETE.

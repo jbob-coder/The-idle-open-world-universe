@@ -12,6 +12,7 @@ import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_mot
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {transitionPhone} from './phone_navigation.mjs';
+import {firstAppendedPassage,recoveryOffset,MAX_ANCHOR_ATTEMPTS} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
@@ -74,6 +75,34 @@ function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
+ const [readingHeight,setReadingHeight]=useState(0);
+ const headerHeight=useRef(0),anchor=useRef(null),queuedAnchor=useRef(null),readingGeneration=useRef(0);
+ const retryAnchor=useRef(()=>{});
+ const onVisible=useRef(()=>retryAnchor.current()).current;
+ function cancelAnchor(){readingGeneration.current++;anchor.current=null;queuedAnchor.current=null;}
+ function attemptAnchor(){
+  const target=anchor.current;
+  if(!target||!list.current||target.attempts>=MAX_ANCHOR_ATTEMPTS){anchor.current=null;return;}
+  target.attempts++;target.failed=false;
+  list.current.scrollToIndex({index:target.index,viewPosition:0,animated:false});
+  if(!target.failed&&anchor.current===target)anchor.current=null;
+ }
+ function onAnchorFailure(info){
+  const target=anchor.current;
+  if(!target||info.index!==target.index)return;
+  target.failed=true;
+  const offset=recoveryOffset(info.index,info.averageItemLength,headerHeight.current);
+  if(offset===null||target.attempts>=MAX_ANCHOR_ATTEMPTS){anchor.current=null;return;}
+  list.current?.scrollToOffset({offset,animated:false});
+ }
+ retryAnchor.current=()=>{if(anchor.current?.failed)attemptAnchor();};
+ useEffect(()=>{
+  const target=queuedAnchor.current;
+  if(!target)return;
+  queuedAnchor.current=null;
+  if(screen!=='game'||phoneScreen!=='story'||model?.passages?.[target.index]?.key!==target.key)return;
+  anchor.current={...target,attempts:0,failed:false};attemptAnchor();
+ },[model,screen,phoneScreen]);
  const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null);
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
@@ -84,7 +113,15 @@ function App(){
  async function act(method){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
-  try{setModel(await sessionRef.current[method]());}
+  const generation=readingGeneration.current;
+  const before=model?.passages??[];
+  try{const next=await sessionRef.current[method]();
+   if(generation===readingGeneration.current){
+    queuedAnchor.current=firstAppendedPassage(before,next.passages);
+    if(queuedAnchor.current)anchor.current=null;
+   }
+   setModel(next);
+  }
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -103,9 +140,9 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
- const dispatchPhone=(action,appId)=>setPhoneScreen(old=>transitionPhone(old,action,appId));
+ const dispatchPhone=(action,appId)=>{cancelAnchor();setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
- const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
+ const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  const isGame=screen==='game';
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
@@ -140,11 +177,14 @@ function App(){
       <Text style={styles.note}>TEST FIXTURE · LOCAL SAVE</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    <View style={{flex:1}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+    <View style={{flex:1}} onLayout={e=>setReadingHeight(e.nativeEvent.layout.height)}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text>}
-      onContentSizeChange={()=>{if(phoneScreen==='story'&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
-      ListFooterComponent={<View>
+      ListHeaderComponent={<View onLayout={e=>{headerHeight.current=e.nativeEvent.layout.height;}}><Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text></View>}
+      onScrollToIndexFailed={onAnchorFailure}
+      onViewableItemsChanged={onVisible}
+      onContentSizeChange={()=>retryAnchor.current()}
+      onScrollBeginDrag={cancelAnchor}
+      ListFooterComponent={<View style={{minHeight:model?.passages?.length?readingHeight:0}}>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
