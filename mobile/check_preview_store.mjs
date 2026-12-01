@@ -9,6 +9,7 @@ import {openPreviewStore,encodeUtf8} from './preview_store.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
+import {novelPassage,novelPresentation} from './b2_novel.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -61,4 +62,38 @@ test('old v1 preview remains readable without profile migration or reset',isolat
 test('profile corruption or invalid creation input cannot silently become a character',isolated(path=>{
  assert.throws(()=>open(path,'create',{...chosen,age:19}),/invalid creation/);
  const s=open(path,'create',chosen);s.compareAndSwap(null,root());s.close();const db=new DatabaseSync(path);db.exec("UPDATE preview_profile SET bytes='null'");db.close();assert.throws(()=>open(path,'open'),/profile checksum/);
+}));
+
+for(const databaseVersion of [1,2])test(`B2 authored passages and identity survive SQLite v${databaseVersion} close/reopen without migration`,isolated(async path=>{
+ let store=open(path,'create');
+ try{
+  let n=0;
+  const make=()=>createM1aPlayerSession({gateway:gateway(store),newCommandId:()=> 'CATALOG-'+(++n),renderPassage:novelPassage});
+  const session=make();let state=await session.refresh();
+  for(const row of ['TRAVEL','WAIT','RESUME']){
+   session.select(state.view.choices.find(c=>c.id.startsWith(row+'-')).id);
+   state=await session.continue();
+  }
+  const saved=store.read();
+  const presentations=()=>JSON.parse(store.read()).receipts.map(({receipt})=>novelPresentation({
+   receipt_bytes:JSON.stringify(receipt),text:'Unexpected fallback'
+  }));
+  const before=presentations();
+  assert.ok(before.every(p=>p.supported&&p.catalog_version==='b2-novel-v1'));
+  assert.deepEqual(before.map(p=>p.variant_id),['progress.farther','wait.time-pass','arrival.upper-floor-landing']);
+  assert.deepEqual(before.map(p=>p.text),state.passages.map(p=>p.text));
+  assert.equal(state.view.location,'Upper-floor landing');
+  store.close();
+  if(databaseVersion===1){
+   const legacy=new DatabaseSync(path);
+   try{legacy.exec('DROP TABLE preview_profile; PRAGMA user_version=1');}finally{legacy.close();}
+  }
+  store=open(path,'open');
+  const reopened=await make().refresh();
+  assert.deepEqual(reopened.passages,state.passages);
+  assert.deepEqual(presentations(),before);
+  assert.equal(store.read(),saved);
+  const check=new DatabaseSync(path);
+  try{assert.equal(check.prepare('PRAGMA user_version').get().user_version,databaseVersion);}finally{check.close();}
+ }finally{store.close();}
 }));

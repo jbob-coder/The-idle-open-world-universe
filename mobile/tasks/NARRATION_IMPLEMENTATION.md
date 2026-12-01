@@ -1,7 +1,7 @@
 # GS-NARR-001 — Implement the Godseed narrative presentation system
 
-**Status: PENDING — delegated to another implementation agent.**
-**Current session scope: documentation only. Do not implement this task in the documentation session.**
+**Status: PARTIAL — catalog/replay core COMPLETE, 2026-12-01.**
+**Receiving branch:** `work/godseed-documented-tasks-20261201`, based on phone preview `43ce915eb5db09a2d649c045ae094c1415ff0ec0`. The original documentation-only session has ended; implementation proceeds under the owner's standing authorization.
 **Suggested owner:** Agent 04 (narrative/player experience), with Agent 01 and affected domain peers reviewing shared contracts.
 **Reference branch:** integration/godseed-native-preview-20261130 / PR #131.
 **Reference source:** 9792faa88ce67decdb01a1d56566be98bd316b20. Verify current HEAD and outstanding coordination reservations before starting; do not reset or overwrite peer work.
@@ -37,15 +37,38 @@ After implementation and verification, change status to COMPLETE only for the sc
 
 ## Completion record — receiving agent only
 
-- Status: PENDING
-- Agent / branch / PR:
-- Base / implementation commit:
-- Implemented scope and changed files:
-- Contract/content versions:
-- Tests actually run and results:
-- Independent review:
-- Device verification:
-- Remaining limitations / follow-up:
-- Completion date:
+- Status: PARTIAL overall; existing B2 authored catalog/replay core COMPLETE.
+- Agent / branch / PR: separate implementation and independent review agents;
+  `work/godseed-documented-tasks-20261201`, stacked on phone preview #132.
+- Base: `43ce915eb5db09a2d649c045ae094c1415ff0ec0`; implementation is the commit
+  containing this record (see branch history).
+- Implemented scope: immutable bundled `mobile/narrative_content/b2_novel_v1.mjs`,
+  typed eligibility and stable variant IDs; `mobile/b2_novel.mjs` selects from
+  receipt version and exposes immutable provenance while preserving its existing
+  string API. Tests in `mobile/check_b2_novel.mjs` and `mobile/check_preview_store.mjs`.
+  [Compatibility policy](../NARRATIVE_CONTENT_COMPATIBILITY.md) retains historical
+  catalog behavior; lockfile and generated-output exclusions support repeatable builds.
+- Contract/content versions: permanent `m1a-demo-v1` → `b2-novel-v1` mapping;
+  ten variants, unchanged receipt/save/session APIs and SQLite schema versions 1/2.
+- Tests: Node v24.22.3, native workflow suite plus phone navigation, gateway and
+  narrative-player-flow checks **85/85 passed**. Independent renderer/SQLite run
+  **16/16 passed**, including actual normal close/reopen for both database versions.
+  **106 legacy outputs** matched both the pre-extraction fingerprint and a separate
+  comparison against the baseline renderer. Rendering leaves committed bytes unchanged.
+  `npm ci`, Expo dependency compatibility and Android export passed (**635 modules**).
+  `git diff --check` passed. One existing Metro noble-hashes subpath warning remains;
+  export succeeds with file-based resolution.
+- Independent review: `task_triage_review` accepted the design and implementation;
+  its nonstring-version coercion finding was fixed and regression-tested. Review
+  confirms unchanged text/eligibility, scoped provenance, immutable binding and safe
+  unsupported fallback. Final commit acceptance is recorded with the review handoff.
+- Device verification: NOT RUN; no Android SDK/device available in this workspace.
+  Android JavaScript export is not an APK or device acceptance result.
+- Remaining dependencies: authored coverage for home/work/school/purchase/training/
+  relationships/dialogue/news/combat requires reviewed active gameplay outcomes.
+  Unknown outcomes retain canonical diagnostic-style fallback; production fallback
+  and separately committed presentation records/migration remain unfinished.
+  Reading-flow changes are reserved separately. This does not complete GS-NARR-001.
+- Completion date for catalog/replay core: 2026-12-01.
 
-**No implementation or new tests are claimed by creating this task.** The existing B2 prototype and its prior test results are baseline evidence, not evidence that GS-NARR-001 is complete.
+The existing B2 prototype and its prior test results are baseline evidence, not evidence that GS-NARR-001 is complete. The receiving implementation retains this task record and records only verified completed scope.

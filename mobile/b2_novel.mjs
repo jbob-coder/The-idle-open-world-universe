@@ -1,34 +1,63 @@
-// Bundled B2 prose v1. Presentation only, after scoped receipt validation.
-// Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
-export const PROSE_VERSION='b2-novel-v1';
-export const OPENING='You are in Apartment B2. The apartment has a bedroom, a bathroom, a kitchen and a living area. Beyond the apartment is the shared upper-floor landing.';
-const arrivals=Object.freeze({
- 'Apartment B2':'You reach Apartment B2.',
- 'Upper-floor landing':'You reach the upper-floor landing, a shared corridor with access to the stairs.',
- 'Building lobby':'You reach the building lobby, the shared entrance hall on the ground floor.'
-});
-const progress=[
- 'You make your way a little farther along the route. You have not reached your destination yet.',
- 'You move farther along the way, but there is still some distance left to cover.',
- 'You continue along the route. Your destination is still ahead.'
-];
-const waits=[
- 'You remain where you are for a moment.',
- 'You let a little time pass without moving from your present location.',
- 'You wait a little longer, staying where you are.'
-];
-// Segment bytes are validated by narrative_player_flow before reaching this adapter.
-// Unsupported schemas/effects keep the original validated passage rather than hide consequences.
-export function novelPassage(segment){
- const fallback=segment.text;
- let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return fallback;}
- if(!r||r.content_version!=='m1a-demo-v1'||r.world_id!=='M1A-FIX'||r.actor_id!=='FIX-P'||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0||!Array.isArray(r.own_effects))return fallback;
- const rev=r.resulting_public_head?.actor_visible_revision;
- if(!Number.isSafeInteger(rev)||rev<1)return fallback;
- if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return waits[(rev-1)%waits.length];
- if(!['TRAVEL','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return fallback;
- const e=r.own_effects[0];
- if(e.kind==='arrival'&&r.outcome==='completed'&&typeof e.location_label==='string')return Object.hasOwn(arrivals,e.location_label)?arrivals[e.location_label]:'You arrive at '+e.location_label+'.';
- if(e.kind==='travel_progress'&&r.outcome==='interrupted'&&Number.isSafeInteger(e.traversed_mm)&&e.traversed_mm>0&&Number.isSafeInteger(e.remaining_mm)&&e.remaining_mm>0)return progress[(rev-1)%progress.length];
- return fallback;
+// Presentation only, after scoped receipt validation. No simulation authority.
+import {B2_NOVEL_V1} from './narrative_content/b2_novel_v1.mjs';
+
+export const PROSE_VERSION=B2_NOVEL_V1.version;
+export const OPENING=B2_NOVEL_V1.opening;
+// This binding is permanent. Never redirect existing receipt versions to new
+// prose; retaining the catalog makes provenance reconstructible without changing
+// receipt/store bytes or trusting mutable segment cache metadata.
+export const RECEIPT_CATALOGS=Object.freeze({'m1a-demo-v1':B2_NOVEL_V1});
+
+function sourceReceipt(r){
+ if(!r||typeof r!=='object'||Array.isArray(r))return null;
+ const string=key=>typeof r[key]==='string'?r[key]:null;
+ const revision=r.resulting_public_head?.actor_visible_revision;
+ return Object.freeze({
+  content_version:string('content_version'),world_id:string('world_id'),
+  epoch_id:string('epoch_id'),actor_id:string('actor_id'),receipt_id:string('receipt_id'),
+  actor_visible_revision:Number.isSafeInteger(revision)&&revision>=1?revision:null
+ });
 }
+
+function eligible(entry,r){
+ const e=entry.eligibility;
+ if(!e.source_rows.includes(r.source_row_id)||r.outcome!==e.outcome||r.own_effects.length!==e.effect_count)return false;
+ if(e.kind==='wait')return true;
+ const effect=r.own_effects[0];
+ if(!effect||effect.kind!==e.kind)return false;
+ if(e.kind==='arrival')return typeof effect.location_label==='string';
+ return e.kind==='travel_progress'&&Number.isSafeInteger(effect.traversed_mm)&&effect.traversed_mm>0&&
+  Number.isSafeInteger(effect.remaining_mm)&&effect.remaining_mm>0;
+}
+
+// Segment bytes have already passed narrative_player_flow's scope/schema checks.
+// Unknown versions/effects retain the canonical validated text, with explicit
+// unsupported metadata rather than a fabricated v1 catalog/variant identity.
+export function novelPresentation(segment){
+ let r;try{r=JSON.parse(segment.receipt_bytes);}catch{/* Preserve canonical fallback. */}
+ const source_receipt=sourceReceipt(r);
+ const fallback=()=>Object.freeze({text:segment.text,supported:false,catalog_version:null,variant_id:null,source_receipt});
+ if(!r||typeof r.content_version!=='string'||!Object.hasOwn(RECEIPT_CATALOGS,r.content_version))return fallback();
+ const catalog=RECEIPT_CATALOGS[r.content_version],scope=catalog.scope;
+ if(r.world_id!==scope.world_id||r.actor_id!==scope.actor_id||
+  r.visible_counterparty_response!==scope.visible_counterparty_response||
+  !Array.isArray(r.observed_facts)||r.observed_facts.length!==scope.observed_fact_count||
+  !Array.isArray(r.own_effects)||source_receipt?.actor_visible_revision===null)return fallback();
+ const entry=catalog.entries.find(candidate=>eligible(candidate,r));
+ if(!entry)return fallback();
+ let variant,text;
+ if(entry.eligibility.kind==='arrival'){
+  const label=r.own_effects[0].location_label;
+  variant=entry.variants.find(candidate=>candidate.location_label===label)??entry.variants.find(candidate=>candidate.template);
+  // Only the declared actor-visible string is substituted, once. A callback
+  // preserves literal '$&' and template-looking characters in a location label.
+  text=variant.text??variant.template.replace('{'+variant.substitutions[0]+'}',()=>label);
+ }else{
+  variant=entry.variants[(source_receipt.actor_visible_revision-1)%entry.variants.length];
+  text=variant.text;
+ }
+ return Object.freeze({text,supported:true,catalog_version:catalog.version,variant_id:variant.id,source_receipt});
+}
+
+// Existing native and terminal consumers keep their string-renderer interface.
+export function novelPassage(segment){return novelPresentation(segment).text;}

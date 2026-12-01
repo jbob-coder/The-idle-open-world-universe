@@ -88,3 +88,24 @@ Status: PENDING IMPLEMENTATION. Documentation session only; no gameplay work aut
 - `mobile/phone_navigation.mjs` and `mobile/check_phone_navigation.mjs`: deterministic route transitions and minimal public date/location projection; 16/16 tests passed in JS isolate and Node v22.16.0. Executed `node --test check_phone_navigation.mjs` in a local directory containing exact fetched/reproduced files, checked against Git blobs `f79aaa8855d82db7199d5f8aa7c56d0fbfbf4bd6` and `2aaf30380f9dc84e6edcb7ba7870770c8e3df674`. Four implementation file readbacks matched written bytes. No native Expo bundle, APK, React component/device test or integration test executed in this increment.
 - Preview visual decisions: existing violet/amber palette, three-column app grid, provisional text glyphs, full overlay. Device availability/ownership/age and combat context are not supplied by B2 view; direct-status fallback route is implemented and unit-tested but not yet wired to a real combat/unavailable-device condition. Status unknowns remain unknown. No calling, free-text messaging, new mechanics or paid dependencies added.
 - Next: independent review of current changes (04 UI, 01 world/map, 02 NPC), Android bundle and device test; wire reviewed read-only Maps projection and geometry integration, then real scoped contact/message views with prepared Send once, followed by rides, calendar, news and journal. Do not activate unsupported actions or merge before review. Map registration remains candidate geometry. No new APK or actual save modified by this work.
+
+## Independent review and bundle verification — 2026-12-01
+
+- Independent reviewer `phone_review` accepted the read-only preview diff
+  `24cffcc46f709c108b3e4ec9b093a7cf2c75789f..43ce915eb5db09a2d649c045ae094c1415ff0ec0`.
+  Inspected story mount/selection preservation, background touch/accessibility
+  suppression, Back navigation, public date/location projection and existing
+  Status reuse. No blocking defect found within this bounded scope.
+- Executed on Node v24.22.3: phone/preferences/character-draft tests **22/22**,
+  including **16 phone navigation tests**. The receiving branch
+  `work/godseed-documented-tasks-20261201` also passed the native baseline suite
+  **43/43** and `npm run bundle:android` (634 modules). Expo dependency check
+  passed. Dependencies are reproducibly recorded in `package-lock.json`.
+- Review and bundle gates for this preview increment are satisfied; the task
+  remains **PARTIAL**. Direct Status fallback has no combat/device-context
+  caller. Native scroll preservation, screen-reader focus and physical-device
+  checks remain unverified. The read-only review does not approve future map,
+  communication, quest or world-action contracts.
+- No APK assembled or device test performed in this checkpoint. Next: connect
+  reviewed scoped domain projections/actions and verify the real fallback when
+  combat/device availability exists. Preserve the separate reading-flow work.
