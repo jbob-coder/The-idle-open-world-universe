@@ -16,6 +16,7 @@ import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec,initialPhase,motionEn
 import {CharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
+import {stageContactAction} from './contact_actions.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
 import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
@@ -170,6 +171,12 @@ function App(){
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
+ function chooseContact(id){
+  if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
+  const next=stageContactAction(sessionRef.current,id);
+  if(next){setModel(next);dispatchPhone('close');}
+  else setModel(sessionRef.current.state());
+ }
  function chooseObjective(kind,id){
   if(lock.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
   const next=stageChronicleAction(sessionRef.current,kind,id);
@@ -237,7 +244,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
   </View>}
  </SafeAreaView>;
 }
