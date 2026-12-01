@@ -43,3 +43,9 @@ test('unsupported effects and malformed observations retain fallback',()=>{
   const v=resolve(r);assert.equal(v.text,'canonical fallback');assert.equal(v.variant_id,null);assert.ok(v.reason);
  }
 });
+
+test('return movement uses the same pinned prose catalog without falling back',()=>{
+ const p={...base,source_row_id:'RETURN',outcome:'interrupted',own_effects:[{kind:'travel_progress',traversed_mm:3000,remaining_mm:3000}]};
+ assert.equal(resolve(p).variant_id,'progress.0');
+ assert.equal(resolve({...p,outcome:'completed',own_effects:[{kind:'arrival',location_label:'Apartment B2'}]}).variant_id,'arrival.b2');
+});
