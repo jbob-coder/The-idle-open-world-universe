@@ -1,6 +1,6 @@
 # GS-QUEST-001 — Chapter journal, side quests and deadlines
 
-**Status: PENDING IMPLEMENTATION.** Owner discussion 2026-11-30. Suggested leads: narrative/player experience and NPC/world peers. Extends [GS-STORY-001](STORY_PROGRESSION.md) and [GS-PHONE-001](SMARTPHONE_AND_COMMUNICATION.md). No code in this documentation session.
+**Status: PARTIAL — Chronicle exploration journal.** Owner discussion 2026-11-30. Suggested leads: narrative/player experience and NPC/world peers. Extends [GS-STORY-001](STORY_PROGRESSION.md) and [GS-PHONE-001](SMARTPHONE_AND_COMMUNICATION.md). No code in this documentation session.
 
 ## Confirmed owner requirements
 - Phone journal records completed story tasks and chapter progress: short task description, actual player decision, actual outcome, and known consequences (for example a changed relationship). Do not expose secret effects until discovered.
@@ -47,4 +47,10 @@ flowchart TD
 Open decisions: canonical chapter count/names, quest catalog size, precise UI placement, notification grouping/lead times, accepted-versus-completion deadlines, recurrence tuning, reward policies, and exact dependency contracts. Agent may propose and verify compatible technical/balance details; owner has not supplied numeric values.
 
 ## Handoff and completion record
-Status: PENDING IMPLEMENTATION. Documentation session only; no gameplay work authorized in this session. Receiving agent verifies HEAD, claims a scoped branch/task, coordinates with affected domain peers, and updates this record to IN PROGRESS, BLOCKED/PARTIAL or COMPLETE only with evidence. Record agent, base/implementation commits, PR, changed paths, contract versions, actual tests and results, independent review, device checks, limitations and next task. Retain the record. No self-approval. No runtime AI, no invented implementation/test results. Reference e5afb89eabec80b6b479aec12b194b96b23bf75d, PR #131. Read ../../docs/OWNER_DECISIONS.md, ../../docs/AGENT_COORDINATION.md, ../../docs/GAMEPLAY.md and ../NARRATION_HANDOFF.md.
+Status: PARTIAL. Receiving implementation increment recorded below. Receiving agent verifies HEAD, claims a scoped branch/task, coordinates with affected domain peers, and updates this record to IN PROGRESS, BLOCKED/PARTIAL or COMPLETE only with evidence. Record agent, base/implementation commits, PR, changed paths, contract versions, actual tests and results, independent review, device checks, limitations and next task. Retain the record. No self-approval. No runtime AI, no invented implementation/test results. Reference e5afb89eabec80b6b479aec12b194b96b23bf75d, PR #131. Read ../../docs/OWNER_DECISIONS.md, ../../docs/AGENT_COORDINATION.md, ../../docs/GAMEPLAY.md and ../NARRATION_HANDOFF.md.
+
+## Chronicle exploration increment — 2026-11-30 (Puerto Rico)
+
+- Base #137 `58a4a1b4b4115d6bd8d31b78531922ecf2bed326`, isolated branch `work/godseed-quest001-chronicle`, reservation #108 comment 7297409747. Chronicle now reads the existing scoped B2 receipt history and available movement; marks the optional lobby exploration complete only from actual committed arrival. Reopening derives the same record from existing history. No new state authority, reward, chapter, fake quest or deadline; no invented NPC interactions.
+- Files: mobile/b2_journal.mjs, mobile/check_b2_journal.mjs, mobile/PhonePanel.js, mobile/phone_navigation.mjs, mobile/index.js, tools/m1a_player_session.mjs, this task. Optional host projection leaves existing consumers unchanged.
+- Verification evidence to be appended after committed tests. Independent 01/04 review required. No device test or complete quest lifecycle. Timed opportunity, expiry, recurrence, contact eligibility and persistent chapter objectives require reviewed world/NPC authority. Do not mark COMPLETE.
