@@ -171,3 +171,32 @@ test('actual deterministic NPC timeline can choose acknowledgement when not work
  }
  assert.ok(accepted);
 });
+
+test('NPC recalls a greeting across departure and reopen using committed evidence only',async()=>{
+ const {store,gateway}=setup();
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET','RETURN','RESUME','RESUME','TRAVEL','RESUME','RESUME'].entries())await act(gateway,row,'MEM-'+i);
+ let v=await gateway.readView();assert.ok(!v.choices.some(c=>c.row_id.startsWith('GREET')));
+ await act(gateway,'LOOK','LOOK-AGAIN');const before=store.read();
+ const reopened=setup(store).gateway;v=await reopened.readView();
+ assert.ok(v.choices.some(c=>c.row_id==='GREET_AGAIN'));assert.equal(store.read(),before);
+ assert.ok(!/recipient_id|LOBBY-VISITOR|heard_action|FIX-W/.test(JSON.stringify(v)));
+ const session=createM1aPlayerSession({gateway:reopened,newCommandId:()=> 'REPEAT',renderPassage:novelPassage});
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('GREET_AGAIN')).id);
+ s=await session.continue();assert.match(s.passages.at(-1).text,/Hello again\. Not right now/);assert.equal(s.journal.entries.length,2);
+ const frame=await reopened.readFrame(),r=frame.receipts.at(-1),bytes=store.read();
+ assert.equal(r.source_row_id,'GREET_AGAIN');assert.equal(r.outcome,'refused');
+ assert.deepEqual((await setup(store).gateway.submit({choice_id:'GREET_AGAIN-14',command_id:'REPEAT'})).receipt,r);
+ assert.equal(store.read(),bytes);
+ const fake=JSON.parse(bytes);fake.receipts.at(-1).receipt.visible_counterparty_response.text='Not right now, please.';
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(fake),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+});
+test('failed greeting commit cannot create prior encounter memory',async()=>{
+ const live=createAtomicMemoryStore();let fail=false;
+ const store={read:()=>live.read(),compareAndSwap:(old,next)=>fail?false:live.compareAndSwap(old,next)};
+ const {gateway}=setup(store);
+ for(const [i,row] of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'].entries())await act(gateway,row,'NO-MEM-'+i);
+ const before=store.read();fail=true;
+ assert.deepEqual(await gateway.submit({choice_id:'GREET-6',command_id:'FAILED'}),{status:'pending'});assert.equal(store.read(),before);
+ assert.ok((await setup(store).gateway.readView()).choices.some(c=>c.row_id==='GREET'));
+ assert.ok(!(await gateway.readView()).choices.some(c=>c.row_id==='GREET_AGAIN'));
+});
