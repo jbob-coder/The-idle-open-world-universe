@@ -14,6 +14,7 @@ import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.
 import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
+const MAX_CHECKPOINT_CHARS=3000000;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(x,message)=>{if(!x)throw Error(message)};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&
@@ -55,10 +56,21 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const nextLeg=(location,row)=>row==='RETURN'?
    (location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
    row==='TRAVEL'?(location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
+ // Clock-mode review fixture only: the living worker remains at its opening
+ // anchor throughout deterministic clock replay. A shared lobby is the only
+ // admitted visibility area. Do not infer general perception from co-location.
+ const canObserve=(player,npc)=>npcClock&&player.transit===null&&player.location_id==='LOC-0003'&&
+   npc?.location_id===player.location_id&&npc.condition?.life_status==='living';
+ const observation=(player,npc,end,revision)=>{
+   ok(canObserve(player,npc),'fixture observation not authorized');
+   return [{fact_id:'FIX-LOOK-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,
+      text:'Someone else is present in the shared lobby.',certainty:'observed'}];
+ };
+ const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision){
-   const start=r.start_ms,end=r.end_ms,move=r.source_row_id!=='WAIT';
+   const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
    ok(end-start===(move?3000:5000),'fixture receipt interval mismatch');
    let next=player,effects=[],outcome='completed';
    if(move){
@@ -81,7 +93,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
-      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,[])&&
+      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):[])&&
       r.visible_counterparty_response===null,'fixture receipt causal mismatch');
    return next;
  }
@@ -90,7 +102,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    'concurrent fixture initialization');
  function read(){
    const raw=store.read();
-   ok(typeof raw==='string'&&raw.length<3000000,'missing or oversized fixture checkpoint');
+   ok(typeof raw==='string'&&raw.length<MAX_CHECKPOINT_CHARS,'missing or oversized fixture checkpoint');
    const root=JSON.parse(raw);
    ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
       root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
@@ -108,7 +120,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT'].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT','LOOK'].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -147,6 +159,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
          choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,3000));
      }
    }
+   if(npcClock&&p.transit===null&&p.location_id==='LOC-0003')choices.push(makeChoice(world,'LOOK','Look around the lobby',5000));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    return choices;
  }
@@ -174,7 +187,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
  function stage(world,choice){
-   const isMove=choice.row_id!=='WAIT',s=copy(world),start=s.now_ms;
+   const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
    const until=start+(isMove?3000:5000);
    ok(until<=MAX_TICK,'fictional time overflow');
@@ -260,7 +273,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
      start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
      outcome:result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
-     observed_facts:[],own_effects:result.receipt.own_effects,
+     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):[],own_effects:result.receipt.own_effects,
      visible_counterparty_response:null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
      content_version:'m1a-demo-v1'};
@@ -273,7 +286,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const next={...root,revision:result.state.revision,world:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};
-   if(!store.compareAndSwap(raw,canonicalWorldJson(next)))return {status:'pending'};
+   const nextBytes=canonicalWorldJson(next);
+   // Reject a commit the same gateway could not reopen. This is a fixture
+   // capacity boundary, not a production history-retention policy.
+   if(nextBytes.length>=MAX_CHECKPOINT_CHARS)return {status:'rejected'};
+   if(!store.compareAndSwap(raw,nextBytes))return {status:'pending'};
    // Match the stable byte ordering used when reading persisted receipts.
    return {status:'committed',receipt:JSON.parse(canonicalWorldJson(receipt))};
  }
