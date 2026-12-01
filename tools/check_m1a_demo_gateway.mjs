@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
 import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
 import {toTick} from './world_calendar.mjs';
@@ -192,4 +192,71 @@ test('fixture credentials and world IDs are verified on initialization',async()=
  assert.equal(store.read(),null);
  assert.throws(()=>createM1aDemoGateway({store,fixture:{...fixture,status:'active'},routeCatalog}),/fixture/);
  assert.equal(store.read(),null);
+});
+
+function corruptReceiptStore(store, mutate){
+ const root=privateState(store);mutate(root);
+ const bytes=canonicalWorldJson(root);
+ return {read:()=>bytes,compareAndSwap:()=>{throw Error('must not write')}};
+}
+test('well-shaped fabricated arrival cannot replace actual partial movement',async()=>{
+ const {store,gateway}=make();await submit(gateway);
+ const fake=corruptReceiptStore(store,root=>{
+   const r=root.receipts[0].receipt;r.outcome='completed';
+   r.own_effects=[{kind:'arrival',location_label:'Building lobby'}];r.activity_view=null;
+ });
+ assert.throws(()=>make({store:fake}),/fixture receipt causal mismatch/);
+});
+test('a WAIT receipt cannot claim movement or unauthorized facts',async()=>{
+ const {store,gateway}=make();await submit(gateway,'WAIT');
+ for(const mutate of [
+   r=>{r.own_effects=[{kind:'arrival',location_label:'Building lobby'}]},
+   r=>{r.observed_facts=[{fact_id:'FAKE',source_id:'FAKE',as_of_ms:r.end_ms,text:'Not observed'}]},
+   r=>{r.visible_event_ids=['FAKE-EVENT']},
+   r=>{r.visible_counterparty_response={source_id:'FAKE',text:'Not heard'}}
+ ]){
+   const fake=corruptReceiptStore(store,root=>mutate(root.receipts[0].receipt));
+   assert.throws(()=>make({store:fake}),/fixture receipt causal mismatch/);
+ }
+});
+test('receipt and clock cannot agree on a fabricated action duration',async()=>{
+ const {store,gateway}=make();await submit(gateway,'WAIT');
+ const fake=corruptReceiptStore(store,root=>{root.receipts[0].receipt.end_ms+=1;root.world.now_ms+=1;});
+ assert.throws(()=>make({store:fake}),/fixture receipt interval mismatch/);
+});
+test('receipt chain must reconstruct exact player head including paused transit',async()=>{
+ const {store,gateway}=make();await submit(gateway);
+ const fake=corruptReceiptStore(store,root=>{root.world.player.transit.progress_mm+=1;});
+ assert.throws(()=>make({store:fake}),/fixture receipt player head mismatch/);
+});
+test('historical checks never call current access or NPC policies',async()=>{
+ const {store,gateway}=make();await submit(gateway);await submit(gateway,'WAIT','CMD-2');
+ await submit(gateway,'RESUME','CMD-3');
+ const before=store.read(), reopened=make({store,npcPolicy:()=>{throw Error('historical NPC policy')},canTraverse:()=>false}).gateway;
+ const frame=await reopened.readFrame();
+ assert.equal(frame.view.location.anchor_id,'LOC-0002');assert.equal(frame.receipts.length,3);
+ assert.equal((await reopened.reconcile({command_id:'CMD-1'})).status,'committed');
+ assert.equal(store.read(),before);
+});
+
+test('combined recovery retains 260+ committed receipts and exact first-command replay',async()=>{
+ const {store,gateway}=make({npcPolicy:()=> 'idle'});
+ const first=await gateway.readView();let earliest;
+ for(let i=0;i<260;i++){
+   const result=await gateway.submit({choice_id:'WAIT-'+i,command_id:'LONG-'+i});
+   assert.equal(result.status,'committed');
+   if(i===0)earliest=result;
+ }
+ const bytes=store.read(),reopened=make({store,npcPolicy:()=> 'idle'}).gateway;
+ const wrapped={...reopened,submit:async c=>{await reopened.submit(c);throw Error('lost acknowledgement');}};
+ const p=createNarrativePlayerFlow({gateway:wrapped,newCommandId:()=> 'LONG-260'});
+ let s=await p.refresh();assert.equal(s.segments.length,260);
+ assert.equal(s.view.now_ms,first.now_ms+260*5000);
+ assert.deepEqual(await reopened.submit({choice_id:'WAIT-0',command_id:'LONG-0'}),earliest);
+ assert.equal(store.read(),bytes);
+ p.select('WAIT-260');assert.equal((await p.continueSelection()).status,'uncertain');
+ s=await p.refresh();assert.equal(s.pending,null);assert.equal(s.segments.length,261);
+ const after=store.read(),restored=createNarrativePlayerFlow({gateway:reopened,newCommandId:()=> 'NEXT',saved:p.snapshot()});
+ assert.deepEqual((await restored.refresh()).segments,s.segments);
+ assert.equal(store.read(),after);
 });
