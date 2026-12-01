@@ -121,7 +121,7 @@ function App(){
     if(mode==='create'&&pendingStore.read()!==null)throw Error('existing pending journal preserved');
     store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null,targetMode);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog,...previewGatewayOptions(targetMode)});
-    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore});
+    const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore,clockObjectives:targetMode==='clock'});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
     const nextProfile=store.readProfile();
