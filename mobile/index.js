@@ -76,8 +76,15 @@ function App(){
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
  const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
- const [readingHeight,setReadingHeight]=useState(0);
- useEffect(()=>{if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);},[model,screen,phoneScreen]);
+ const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
+ useEffect(()=>{
+  const proposal=pendingAnchor.current;
+  if(proposal&&model?.passages===proposal.after){
+   pendingAnchor.current=null;
+   if(screen==='game'&&phoneScreen==='story')anchor.current.queue(proposal.token,proposal.before,proposal.after);
+  }
+  if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);
+ },[model,screen,phoneScreen]);
  const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null);
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
@@ -88,8 +95,9 @@ function App(){
  async function act(method){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
+  anchor.current.cancel();pendingAnchor.current=null;
   const token=anchor.current.token(),before=model?.passages??[];
-  try{const next=await sessionRef.current[method]();anchor.current.queue(token,before,next.passages);setModel(next);}
+  try{const next=await sessionRef.current[method]();pendingAnchor.current={token,before,after:next.passages};setModel(next);}
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
