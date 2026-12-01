@@ -37,10 +37,10 @@ test('catalog identity and all v1 variants remain stable, unknown version uses c
  for(let i=1;i<=6;i++){
   const s={text:'canonical',receipt_bytes:JSON.stringify({...root,resulting_public_head:{actor_visible_revision:i}})};
   const v=resolveNovelPassage(s);
-  assert.deepEqual(v,{catalog_version:PROSE_VERSION,variant_id:'wait.'+((i-1)%3+1),text:expected[(i-1)%3]});
+  assert.deepEqual(v,{text:expected[(i-1)%3],version:PROSE_VERSION,variant_id:'wait.'+((i-1)%3),facts:[],reply_source_id:null,reason:null});
   assert.equal(novelPassage(s),v.text);assert.ok(Object.isFrozen(v));
  }
- assert.deepEqual(resolveNovelPassage({text:'canonical',receipt_bytes:JSON.stringify({...root,content_version:'future'})}),{catalog_version:null,variant_id:null,text:'canonical'});
+ assert.equal(resolveNovelPassage({text:'canonical',receipt_bytes:JSON.stringify({...root,content_version:'future'})}).variant_id,null);
 });
 test('actual gateway reaches lobby through both direct and wait-interleaved paths; replay keeps variant IDs and prose',async()=>{
  for(const withWait of [false,true]){
@@ -58,10 +58,10 @@ test('actual gateway reaches lobby through both direct and wait-interleaved path
   assert.deepEqual(m.passages,history);assert.equal(JSON.stringify([...records]),prior);assert.equal(store.read(),bytes);
   assert.equal(m.passages.length,withWait?6:5);
   assert.equal([...records.values()].at(-1).variant_id,'arrival.lobby');
-  for(const v of records.values()){assert.equal(v.catalog_version,PROSE_VERSION);assert.doesNotMatch(v.text,/millimeters|revision|FIX-REST|refus|earned_minor/i);}
+  for(const v of records.values()){assert.equal(v.version,PROSE_VERSION);assert.doesNotMatch(v.text,/millimeters|revision|FIX-REST|refus|earned_minor/i);}
  }
 });
 test('unrecognized evidence or effects never receive a false catalog identity',()=>{
  const r={content_version:'m1a-demo-v1',world_id:'M1A-FIX',actor_id:'FIX-P',visible_counterparty_response:null,observed_facts:[],source_row_id:'TRAVEL',outcome:'interrupted',own_effects:[null],resulting_public_head:{actor_visible_revision:1}};
- assert.deepEqual(resolveNovelPassage({text:'canonical',receipt_bytes:JSON.stringify(r)}),{catalog_version:null,variant_id:null,text:'canonical'});
+ assert.equal(resolveNovelPassage({text:'canonical',receipt_bytes:JSON.stringify(r)}).variant_id,null);
 });

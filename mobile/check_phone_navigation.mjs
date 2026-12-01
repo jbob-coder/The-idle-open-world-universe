@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {PHONE_APPS,transitionPhone,phoneFacts} from './phone_navigation.mjs';
+import {PHONE_APPS,transitionPhone,phoneFacts,phoneAvailabilityLabel} from './phone_navigation.mjs';
 const assert=(b,m)=>{if(!b)throw Error(m)};
 test("unique app IDs",()=>assert(new Set(PHONE_APPS.map(a=>a.id)).size===8,"duplicate"));
 test("approved names",()=>assert(PHONE_APPS.slice(2).map(a=>a.name).join(",")==="Whisper,Threadline,StreetHop,Dayframe,Pulsewire,Chronicle","names"));
@@ -17,3 +17,7 @@ test("actual date location only",()=>{const v={date:"Day 1",location:"B2",privat
 test("missing data unknown",()=>assert(JSON.stringify(phoneFacts(null))==='{"date":null,"location":null}',"null"));
 test("invalid data unknown",()=>assert(phoneFacts({date:123,location:" "}).date===null&&phoneFacts({date:123,location:" "}).location===null,"invalid"));
 test("no mutation",()=>{const v=Object.freeze({date:"D",location:"L",selected:"C",now:1000});phoneFacts(v);for(const a of PHONE_APPS){transitionPhone("home","app",a.id)}assert(v.selected==="C"&&v.now===1000,"mutation")});
+test("availability labels distinguish real functionality from placeholders",()=>{for(const a of PHONE_APPS){const expected=a.id==='status'?'Available':a.id==='maps'?'Location only':'Not connected';assert(phoneAvailabilityLabel(a.availability,a.id)===expected,a.id)}});
+test("unknown availability fails closed",()=>assert([null,undefined,"unknown",true].every(v=>phoneAvailabilityLabel(v)==="Not connected"),"unknown readiness"));
+
+test('Chronicle availability follows actual projection',()=>assert(phoneAvailabilityLabel('partial','chronicle',true)==='Exploration journal'&&phoneAvailabilityLabel('partial','chronicle',false)==='Not connected','journal'));
