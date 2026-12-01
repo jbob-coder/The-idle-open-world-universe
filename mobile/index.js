@@ -82,7 +82,7 @@ function MenuOption({label,onPress,disabled=false,kind='secondary'}){
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
- const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy');
+ const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
  const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false),list=useRef(null);
  const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
  const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
@@ -129,17 +129,29 @@ function App(){
     const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore,clockObjectives:targetMode==='clock'});
     const first=await session.refresh();
     if(!first.view)throw Error('initial view unavailable');
-    const nextProfile=store.readProfile();
+    const nextProfile=store.readProfile(),canComplete=store.canAttachProfile();
     // Do not discard the old host until the new world is validated.
     cancelAnchor();storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
-    setProfile(nextProfile);setWorldMode(targetMode);setPhoneScreen('story');
+    setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     if(targetMode==='clock')setHasClockSave(true);else{setHasSave(true);setLegacyProfile(nextProfile);}
     setModel(first);setScreen('game');
   }catch{store?.close();try{const exists=previewExists(targetMode);if(targetMode==='clock')setHasClockSave(exists);else setHasSave(exists);}catch{if(targetMode==='clock')setHasClockSave(null);else setHasSave(null);}setError('Unable to open the selected preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
+ function startProfileCompletion(){
+  if(locked||lock.current||!canCompleteProfile||profile)return;
+  cancelAnchor();setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
+ }
+ function finishProfileCompletion(){
+  if(lock.current||sessionRef.current?.state().pending||!storeRef.current)return;
+  lock.current=true;setBusy(true);setError(null);
+  try{const chosen=storeRef.current.attachProfile(profileFromDraft(draft));setProfile(chosen);setCanCompleteProfile(false);if(activeMode.current==='legacy')setLegacyProfile(chosen);setCreationOperation('create');setScreen('game');setPhoneScreen('status');}
+  catch{setError('Unable to complete this profile safely. Existing character and world data were preserved.');}
+  finally{lock.current=false;setBusy(false);}
+ }
+ function cancelCreation(){if(creationOperation==='attach'){setCreationOperation('create');setError(null);setScreen('game');setPhoneScreen('status');}else showMenu();}
  const dispatchPhone=(action,appId)=>{cancelAnchor();setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
@@ -152,7 +164,7 @@ function App(){
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
-     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>{setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
+     <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
      <MenuOption label="CONTINUE" kind="continue" disabled={busy||hasSave!==true} onPress={()=>openPreview('open')}/>
      <View style={styles.menuRule}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy||hasSave===null} onPress={()=>setScreen('saves')}/>
@@ -163,10 +175,10 @@ function App(){
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>{setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?(legacyProfile?legacyProfile.name+' · saved B2 preview':'Apartment B2 · saved test world'):'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
-  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={useDraft=>openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
     <View style={styles.header}>
@@ -200,7 +212,7 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onSend={id=>act('send',id)} onRecover={()=>act('refresh')}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
   </View>}
  </SafeAreaView>;
 }
