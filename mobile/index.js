@@ -7,6 +7,7 @@ import Storage from 'expo-sqlite/kv-store';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {openNativePreview,previewExists} from './native_preview_store';
 import {previewGatewayOptions,previewOpenDecision} from './preview_modes.mjs';
+import {PREVIEW_MODES,pendingSummary,readySummary,inspectSavedPreview,saveExists,continueTarget,savedPreviewLabel} from './saved_previews.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
@@ -95,7 +96,12 @@ function App(){
   if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);
  },[model,screen,phoneScreen]);
  function cancelAnchor(){anchor.current.cancel();pendingAnchor.current=null;}
- const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null),[legacyProfile,setLegacyProfile]=useState(null),[hasClockSave,setHasClockSave]=useState(null),[worldMode,setWorldMode]=useState(null);
+ const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
+ const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
+ const resumeTarget=continueTarget(saves,activeMode.current,!!model?.pending);
+ const inspectMode=mode=>inspectSavedPreview(mode,{exists:previewExists,open:m=>openNativePreview('open',null,m)});
+ function refreshSaves(){if(!lock.current)setSaves(Object.fromEntries(PREVIEW_MODES.map(mode=>[mode,inspectMode(mode)])));}
+ function updateSaveSummary(mode,summary){setSaves(old=>({...old,[mode]:summary}));}
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
  function updatePrefs(patch){try{const next=changePrefs(prefs,patch);Storage.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to save preferences. Previous settings retained.');}}
@@ -104,7 +110,7 @@ function App(){
  function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
- useEffect(()=>{let saved=null;try{const exists=previewExists();setHasSave(exists);if(exists){saved=openNativePreview('open');setLegacyProfile(saved.readProfile());}}catch{setHasSave(null);setError('Unable to inspect legacy preview storage safely. Existing data preserved.');}finally{saved?.close();}try{setHasClockSave(previewExists('clock'));}catch{setHasClockSave(null);}return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
+ useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  async function act(method,arg){
   if(lock.current||!sessionRef.current)return;
@@ -134,9 +140,9 @@ function App(){
     cancelAnchor();storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
-    if(targetMode==='clock')setHasClockSave(true);else{setHasSave(true);setLegacyProfile(nextProfile);}
+    updateSaveSummary(targetMode,readySummary(nextProfile));
     setModel(first);setScreen('game');
-  }catch{store?.close();try{const exists=previewExists(targetMode);if(targetMode==='clock')setHasClockSave(exists);else setHasSave(exists);}catch{if(targetMode==='clock')setHasClockSave(null);else setHasSave(null);}setError('Unable to open the selected preview safely. Existing data was not reset.');}
+  }catch{store?.close();updateSaveSummary(targetMode,inspectMode(targetMode));setError('Unable to open the selected preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
@@ -147,7 +153,7 @@ function App(){
  function finishProfileCompletion(){
   if(lock.current||sessionRef.current?.state().pending||!storeRef.current)return;
   lock.current=true;setBusy(true);setError(null);
-  try{const chosen=storeRef.current.attachProfile(profileFromDraft(draft));setProfile(chosen);setCanCompleteProfile(false);if(activeMode.current==='legacy')setLegacyProfile(chosen);setCreationOperation('create');setScreen('game');setPhoneScreen('status');}
+  try{const chosen=storeRef.current.attachProfile(profileFromDraft(draft));setProfile(chosen);setCanCompleteProfile(false);updateSaveSummary(activeMode.current,readySummary(chosen));setCreationOperation('create');setScreen('game');setPhoneScreen('status');}
   catch{setError('Unable to complete this profile safely. Existing character and world data were preserved.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -165,9 +171,9 @@ function App(){
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
      <MenuOption label="NEW GAME" kind="new" disabled={busy||hasSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
-     <MenuOption label="CONTINUE" kind="continue" disabled={busy||hasSave!==true} onPress={()=>openPreview('open')}/>
+     <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>
      <View style={styles.menuRule}/>
-     <MenuOption label="SAVED CHARACTERS" disabled={busy||hasSave===null} onPress={()=>setScreen('saves')}/>
+     <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>
      <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>
      <MenuOption label="NPC CLOCK TEST" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
     </View>
@@ -177,7 +183,10 @@ function App(){
   </View>}
   {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>NPC clock test</Text><Text style={styles.paragraph}>Separate experimental world. One synthetic NPC progresses with fictional time. Existing legacy saves remain separate.</Text><Control label="Create clock test" primary disabled={busy||hasClockSave!==false} onPress={()=>{setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume clock test" disabled={busy||hasClockSave!==true} onPress={()=>openPreview('open',false,'clock')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
-  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?(legacyProfile?legacyProfile.name+' · saved B2 preview':'Apartment B2 · saved test world'):'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text>
+   {PREVIEW_MODES.map(mode=><View key={mode}><Text style={styles.heading}>{mode==='legacy'?'B2 preview':'NPC clock test'}</Text><Text style={styles.paragraph}>{savedPreviewLabel(saves[mode])}</Text>{saves[mode].profile&&<Text style={styles.small}>Starting age: {saves[mode].profile.age}</Text>}{saves[mode].state==='ready'&&<Control label={activeMode.current===mode&&model?.pending?'Recover this world':'Open saved character'} primary disabled={busy||!!model?.pending&&activeMode.current!==mode} onPress={()=>openPreview('open',false,mode)}/>}</View>)}
+   {!!model?.pending&&<Text style={styles.note}>Recover the pending action in the active world before switching.</Text>}
+   <Text style={styles.note}>Two isolated developer worlds. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>

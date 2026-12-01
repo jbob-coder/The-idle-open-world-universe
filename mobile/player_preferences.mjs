@@ -23,7 +23,9 @@ export function formatMinor(n){
 }
 export function statusFields(v,profile=null){
  const s=v?.ownStatus??{},h=s.health,c=s.credits;
- return {name:s.display_name??profile?.name??v?.actor??null,health:h? h.current+'/'+h.max:null,
+ const validHealth=h&&Number.isSafeInteger(h.current)&&Number.isSafeInteger(h.max)&&h.current>=0&&h.max>=h.current;
+ const path=value=>['Hero','Villain','Undefined'].includes(value)?value:null;
+ return {name:s.display_name??profile?.name??v?.actor??null,health:validHealth?h.current+'/'+h.max:null,
  clean:formatMinor(c?.clean_minor),dirty:formatMinor(c?.dirty_minor),
- alignment:s.alignment??profile?.alignment??null,background:s.background??profile?.background??null};
+ alignment:path(s.alignment),declaredPath:path(profile?.alignment),background:s.background??profile?.background??null};
 }

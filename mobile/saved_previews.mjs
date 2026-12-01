@@ -1,0 +1,35 @@
+// Read-only menu projection for the two existing developer worlds.
+export const PREVIEW_MODES=Object.freeze(['legacy','clock']);
+export const pendingSummary=()=>({state:'checking',profile:null});
+export const readySummary=profile=>({state:'ready',profile});
+export function inspectSavedPreview(mode,{exists,open}){
+ if(!PREVIEW_MODES.includes(mode))throw Error('invalid preview mode');
+ let result;
+ try{
+  const present=exists(mode);
+  if(present===false)return {state:'absent',profile:null};
+  if(present!==true)throw Error('unknown storage state');
+  const store=open(mode);
+  try{result=readySummary(store.readProfile());}finally{store.close();}
+ }catch{return {state:'unavailable',profile:null};}
+ return result;
+}
+export function saveExists(summary){
+ return summary?.state==='ready'?true:summary?.state==='absent'?false:null;
+}
+export function continueTarget(saves,activeMode=null,pending=false){
+ if(pending)return PREVIEW_MODES.includes(activeMode)?activeMode:null;
+ if(PREVIEW_MODES.some(mode=>saves[mode]?.state==='checking'))return null;
+ const ready=PREVIEW_MODES.filter(mode=>saves[mode]?.state==='ready');
+ if(ready.length===0)return null;
+ if(ready.length===1&&PREVIEW_MODES.every(mode=>mode===ready[0]||saves[mode]?.state==='absent'))return ready[0];
+ return 'choose';
+}
+export function savedPreviewLabel(summary){
+ switch(summary?.state){
+ case 'ready':return summary.profile?.name??'Unnamed test character';
+ case 'absent':return 'No saved preview';
+ case 'unavailable':return 'Storage could not be verified; existing data preserved.';
+ default:return 'Checking local storage…';
+ }
+}
