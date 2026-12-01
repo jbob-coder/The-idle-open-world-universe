@@ -8,7 +8,7 @@ function Action({label,onPress,disabled=false,selected=false}){return <Pressable
 function Label({children}){return <Text style={s.label}>{children}</Text>}
 function Copy({children}){return <Text style={s.copy}>{children}</Text>}
 function Row({label,value}){return <View style={s.row}><Text style={s.key}>{label}</Text><Text style={s.value}>{value??'—'}</Text></View>}
-export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,busy,error,completing=false}){
+export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,busy,error,completing=false,allowProfileSkip=false}){
  const [expanded,setExpanded]=useState(null);
  const stage=stages[step];
  const set=(k,v)=>setDraft(d=>({...d,[k]:v}));
@@ -29,7 +29,7 @@ export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,bus
   {!!error&&<Text accessibilityRole="alert" style={s.note}>{error}</Text>}
   {stage!=='review'&&<Action label="CONTINUE →" disabled={busy||!validStage(draft,stage)} onPress={advance}/>}
   <Action label="Back" disabled={busy} onPress={back}/>
-  {stage==='name'&&!completing&&<Action label="Skip to B2 test (developer)" disabled={busy} onPress={()=>onTest(false)}/>}
+  {stage==='name'&&!completing&&allowProfileSkip&&<Action label="Skip to B2 test (developer)" disabled={busy} onPress={()=>onTest(false)}/>}
  </ScrollView>;
 }
 const activityDuration=ms=>Number.isSafeInteger(ms)&&ms>=0?String(ms/1000)+' s':null;
