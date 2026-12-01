@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { decideM1aNpcIntent } from './m1a_npc_intents.mjs';
 import { readFileSync } from 'node:fs';
 import { openM1aNpc, stageM1aWork, stageM1aRefusal, stageM1aPayment } from './npc_life_m1a.mjs';
 
@@ -194,5 +195,15 @@ test('causal identity cannot cross command kinds or epochs, and late exact retri
   assert.deepEqual(latePayment.state, paid);
   assert.equal(paid.agreement.paid_minor, 20);
   assert.equal(paid.agreement.payable_minor, 10);
+});
+test('new work cannot precede an already committed work interval', () => {
+  const original = initial();
+  const later = work(original, 'WORK-LATER', t + 2000, t + 4000);
+  const state = stageM1aWork(original, later).state;
+  rejectedWithoutChange(state, () => stageM1aWork(state, work(state, 'WORK-BACKDATED', t, t + 2000)), /chronological/);
+  assert.equal(stageM1aWork(state, later).replayed, true);
+  const next = stageM1aWork(state, work(state, 'WORK-NEXT', t + 4000, t + 6000)).state;
+  assert.equal(next.agreement.earned_minor, 2);
+  assert.equal(decideM1aNpcIntent(next, {start_ms:t + 6000,end_ms:t + 11000}), 'work');
 });
 console.log(`${count}/${count} PASS`);
