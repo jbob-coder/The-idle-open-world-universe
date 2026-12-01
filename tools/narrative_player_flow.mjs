@@ -354,5 +354,23 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     catch { return {status: samePending(binding) ? 'uncertain' : 'stale', ...state()}; }
     return apply(result, binding);
   }
-  return Object.freeze({refresh, select, clearSelection, continueSelection, reconcile, state, snapshot});
+  // Explicit host recovery only. A missing acknowledgement is not a rejection.
+  // Require the same complete, current actor frame and exact original binding.
+  async function retryPending() {
+    if (!pending) fail('no pending command');
+    const binding = {...pending};
+    if (typeof gateway.readFrame !== 'function') return {status:'pending', ...state()};
+    await refresh();
+    if (!samePending(binding)) return {status:'resolved', ...state()};
+    if (!view || view.world_id !== binding.world_id || view.epoch_id !== binding.epoch_id ||
+        view.actor_id !== binding.actor_id || view.actor_visible_revision !== binding.actor_visible_revision ||
+        !view.choices.some(c => c.choice_id === binding.choice_id && c.row_id === binding.row_id &&
+          c.prepared_ms === binding.prepared_ms && c.expires_ms >= view.now_ms))
+      return {status:'pending', ...state()};
+    let result;
+    try { result = await gateway.submit({choice_id:binding.choice_id,command_id:binding.command_id}); }
+    catch { return {status:samePending(binding)?'uncertain':'stale', ...state()}; }
+    return apply(result,binding);
+  }
+  return Object.freeze({refresh, select, clearSelection, continueSelection, reconcile, retryPending, state, snapshot});
 }
