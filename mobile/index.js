@@ -21,7 +21,7 @@ import {transitionPhone} from './phone_navigation.mjs';
 import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
-import {newDraft,profileFromDraft} from './character_draft.mjs';
+import {newDraft,profileFromDraft,canSkipCreationProfile,profileForNewPreview} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import routeCatalog from '../data/world/local_route_design.json';
 
@@ -139,7 +139,7 @@ function App(){
     if(decision==='deny'){setError('Preview unavailable or another world has an unresolved action. Return to that world to recover it.');return;}
     const pendingStore=createPendingActionJournal(Storage,{worldMode:targetMode,identity:previewIdentity(targetMode)});
     if(mode==='create'&&pendingStore.read()!==null)throw Error('existing pending journal preserved');
-    store=openNativePreview(mode,mode==='create'&&useDraft?profileFromDraft(draft):null,targetMode);
+    store=openNativePreview(mode,mode==='create'?profileForNewPreview(targetMode,useDraft,draft):null,targetMode);
     const gateway=createM1aDemoGateway({store,fixture,routeCatalog,...previewGatewayOptions(targetMode)});
     const session=createM1aPlayerSession({gateway,newCommandId:()=> 'M-'+randomUUID().replace(/-/g,''),renderPassage:novelPassage,pendingStore,clockObjectives:targetMode==='clock'});
     const first=await session.refresh();
@@ -208,7 +208,7 @@ function App(){
    {PREVIEW_MODES.map(mode=><View key={mode}><Text style={styles.heading}>{mode==='legacy'?'B2 preview':'NPC clock test'}</Text><Text style={styles.paragraph}>{savedPreviewLabel(saves[mode])}</Text>{saves[mode].profile&&<Text style={styles.small}>Starting age: {saves[mode].profile.age}</Text>}{saves[mode].state==='ready'&&saves[mode].recovery&&<Text style={styles.note}>Pending action recorded. Open this world to inspect and recover it.</Text>}{saves[mode].state==='ready'&&<Control label={(activeMode.current===mode&&model?.pending)||saves[mode].recovery?'Recover this world':'Open saved character'} primary disabled={busy||!!model?.pending&&activeMode.current!==mode} onPress={()=>openPreview('open',false,mode)}/>}</View>)}
    {!!model?.pending&&<Text style={styles.note}>Recover the pending action in the active world before switching.</Text>}
    <Text style={styles.note}>Two isolated developer worlds. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></View>}
-  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
+  {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} allowProfileSkip={canSkipCreationProfile(creationMode,creationOperation==='attach')} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
     <View style={styles.header}>
