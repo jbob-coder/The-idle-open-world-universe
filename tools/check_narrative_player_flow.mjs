@@ -464,3 +464,54 @@ test('receipt-backed refresh resolves exact committed acknowledgement across reo
   assert.equal(reopened.state().pending,null);
   assert.equal(writes,1);
 });
+
+
+test('B2 direct acknowledgement enforces the same revision, clock and version as recovery', async () => {
+  const c = {...view().choices[0], choice_id:'TRAVEL-0', row_id:'TRAVEL',actor_visible_revision:0};
+  const initial = view({actor_visible_revision:0,choices:[c]});
+  const good = receipt({source_choice_id:'TRAVEL-0',source_row_id:'TRAVEL',
+    content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:1}});
+  const cases = [
+    ['unchanged revision',{...good,resulting_public_head:{actor_visible_revision:0}},undefined,/invalid scoped receipt binding/],
+    ['skipped revision',{...good,resulting_public_head:{actor_visible_revision:2}},undefined,/invalid scoped receipt binding/],
+    ['late start',{...good,start_ms:1100},undefined,/invalid scoped receipt binding/],
+    ['zero duration',{...good,end_ms:1000},undefined,/invalid scoped receipt binding/],
+    ['version downgrade',{...good,content_version:'v1'},undefined,/invalid framed receipt version/],
+    ['clock gap',good,view({actor_visible_revision:1,now_ms:2600,choices:[]}),/invalid result public head/],
+  ];
+  for (const [name,bad,resultView,pattern] of cases) {
+    let writes=0;
+    const gateway={readView:async()=>clone(initial),readFrame:async()=>({view:clone(initial),receipts:[]}),
+      submit:async()=>{writes++;return {status:'committed',receipt:clone(bad),...(resultView?{view:clone(resultView)}:{})}},
+      reconcile:async()=>({status:'committed',receipt:clone(good)})};
+    const p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1'});
+    await p.refresh();p.select('TRAVEL-0');
+    await assert.rejects(()=>p.continueSelection(),pattern,name);
+    assert.equal(p.state().segments.length,0,name);
+    assert.equal(p.state().pending.command_id,'CMD1',name);
+    assert.deepEqual(p.state().view,initial,name);
+    assert.equal(p.snapshot().pending.command_id,'CMD1',name);
+    assert.equal((await p.reconcile()).status,'committed',name);
+    assert.equal(p.state().segments.length,1,name);
+    assert.equal(p.state().pending,null,name);
+    assert.equal(writes,1,name);
+  }
+});
+
+test('B2 valid direct acknowledgement with exact result view is replayable', async () => {
+  const c={...view().choices[0],choice_id:'TRAVEL-0',row_id:'TRAVEL',actor_visible_revision:0};
+  const initial=view({actor_visible_revision:0,choices:[c]});
+  const good=receipt({source_choice_id:'TRAVEL-0',source_row_id:'TRAVEL',
+    content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:1}});
+  const after=view({actor_visible_revision:1,now_ms:2500,choices:[]});
+  let frame={view:initial,receipts:[]},writes=0;
+  const gateway={readView:async()=>clone(frame.view),readFrame:async()=>clone(frame),
+    submit:async()=>{writes++;frame={view:after,receipts:[good]};return {status:'committed',receipt:clone(good),view:clone(after)}},
+    reconcile:async()=>({status:'committed',receipt:clone(good)})};
+  const p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1'});
+  await p.refresh();p.select('TRAVEL-0');await p.continueSelection();
+  const committed=p.state();
+  await p.refresh();
+  assert.deepEqual(p.state(),committed);
+  assert.equal(writes,1);
+});

@@ -163,6 +163,13 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
+  // The B2 fixture has one receipt per actor revision and positive, contiguous
+  // fictional time. Enforce the same binding on live acknowledgement and replay.
+  if (receipt.content_version === 'm1a-demo-v1' &&
+      (receipt.source_choice_id !== pending.row_id + '-' + pending.actor_visible_revision ||
+       receipt.resulting_public_head.actor_visible_revision !== pending.actor_visible_revision + 1 ||
+       receipt.start_ms !== pending.prepared_ms || receipt.end_ms <= receipt.start_ms))
+    fail('invalid scoped receipt binding');
   return copy(receipt);
 }
 
@@ -311,6 +318,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
+    if (typeof gateway.readFrame === 'function' && receipt.content_version !== 'm1a-demo-v1')
+      fail('invalid framed receipt version');
     const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
     const bytes = JSON.stringify(receipt);
     const previous = segments.get(key);
@@ -322,7 +331,8 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       nextView = checkView(result.view);
       if (nextView.world_id !== receipt.world_id || nextView.epoch_id !== receipt.epoch_id || nextView.actor_id !== receipt.actor_id) fail('foreign result view');
       if (nextView.actor_visible_revision !== receipt.resulting_public_head.actor_visible_revision ||
-          nextView.now_ms < receipt.end_ms) fail('invalid result public head');
+          (receipt.content_version === 'm1a-demo-v1' ? nextView.now_ms !== receipt.end_ms :
+            nextView.now_ms < receipt.end_ms)) fail('invalid result public head');
     }
     // Publish presentation changes only after the whole acknowledgement validates.
     // Invalid acknowledgements retain the command for exact reconciliation.
