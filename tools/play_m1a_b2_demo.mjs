@@ -9,23 +9,18 @@ import {openSegmentedWorldStore} from './world_journal_segments.mjs';
 import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aDemoGateway} from './m1a_demo_gateway.mjs';
 import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+import {parseTerminalPreview,terminalPassage,runClockEncounterSmoke} from './m1a_terminal_preview.mjs';
 
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
-const args=process.argv.slice(2);
-const smoke=args.includes('--smoke');
-const options=args.filter(x=>x!=='--smoke');
-if(options.length!==0&&!(options.length===2&&['--save-create','--save-open','--segmented-create','--segmented-open'].includes(options[0])&&options[1]&&!options[1].startsWith('--')))
- throw Error('usage: [--smoke] [--save-create PATH | --save-open PATH | --segmented-create PATH | --segmented-open PATH]');
-if(smoke&&options[0]?.endsWith('-open'))throw Error('smoke requires a fresh world');
-const identity={world_id:'M1A-FIX',seed:'M1A-FIXTURE-v1'};
+const {npcClock,smoke,options,identity}=parseTerminalPreview(process.argv.slice(2));
 const openStore=options[0]?.startsWith('--segmented-')?openSegmentedWorldStore:openDurableWorldStore;
 const store=options.length===0?createAtomicMemoryStore():
  openStore(options[1],{mode:options[0].endsWith('-create')?'create':'open',identity,recordFormat:'m1a-demo-gateway-v1'});
 let gateway;
 try{
  if(options[0]?.endsWith('-open')&&store.read()===null)throw Error('uninitialized save; refusing implicit reset');
- gateway=createM1aDemoGateway({store,fixture,routeCatalog,seed:identity.seed});
+ gateway=createM1aDemoGateway({store,fixture,routeCatalog,seed:identity.seed,npcClock});
 }catch(error){store.close?.();throw error;}
 const player=createNarrativePlayerFlow({gateway,newCommandId:()=>randomUUID()});
 const ui=createInterface({input:stdin,output:stdout,terminal:stdin.isTTY===true});
@@ -42,10 +37,14 @@ function describe(view){
  console.log('Q. Exit');
 }
 console.log('GODSEED — Apartment B2 (synthetic integration demo)');
+console.log(npcClock?'NPC clock fixture · separate identity':'Legacy fixture');
 console.log(options.length?'Developer-only durable current-head session.':'Developer-only memory session.');
 let shownHistory=false;
 try{
- if(smoke){
+ if(smoke&&npcClock){
+   for(const line of await runClockEncounterSmoke(player))console.log(line);
+   console.log('CLOCK ENCOUNTER SMOKE PASS: travel, observation, greeting');
+ }else if(smoke){
    const first=await player.refresh();
    if(first.view.location.anchor_id!=='LOC-0001')throw Error('B2 opening missing');
    player.select('TRAVEL-0');
@@ -59,7 +58,7 @@ try{
  }else for(;;){
    const state=await player.refresh(),view=state.view;
    if (!shownHistory) {
-     for (const segment of state.segments) console.log('\n'+segment.text);
+     for (const segment of state.segments) console.log('\n'+terminalPassage(segment,npcClock));
      shownHistory=true;
    }
    describe(view);
@@ -76,11 +75,11 @@ try{
      player.clearSelection();console.log('Choice cancelled. No world time passed.');continue;
    }
    const result=await player.continueSelection();
-   if(result.status==='committed')console.log(`\n${result.segment.text}`);
+   if(result.status==='committed')console.log(`\n${terminalPassage(result.segment,npcClock)}`);
    else if(['uncertain','pending'].includes(result.status)){
      console.log('Acknowledgment uncertain. Reconciling the same command...');
      const retry=await player.reconcile();
-     console.log(retry.status==='committed'?retry.segment.text:'Still pending. No new command issued.');
+     console.log(retry.status==='committed'?terminalPassage(retry.segment,npcClock):'Still pending. No new command issued.');
      if(retry.status!=='committed')break;
    } else console.log('Action rejected or stale. A new view is required.');
  }
