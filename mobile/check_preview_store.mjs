@@ -9,6 +9,7 @@ import {openPreviewStore,encodeUtf8,previewIdentity} from './preview_store.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
+import {novelPassage,resolveNovelPassage} from './b2_novel.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -100,4 +101,48 @@ test('cross-mode and malformed clock checkpoints cannot commit',isolated(path=>{
  clockGateway(s);const prior=s.read(),bad=JSON.parse(prior);bad.revision++;bad.world.revision++;bad.receipts.push({i:0});delete bad.world.npc_clock;
  assert.throws(()=>s.compareAndSwap(prior,canon(bad)),/incompatible clock checkpoint/);assert.equal(s.read(),prior);
  }finally{s.close();}
+}));
+
+for(const databaseVersion of [1,2])test(`authored prose and metadata survive SQLite v${databaseVersion} reopen without changing saved bytes`,isolated(async path=>{
+ let store=open(path,'create');
+ try{
+  let n=0;
+  const records=new Map();
+  const renderPassage=segment=>{
+   const bytes=store.read(),before=JSON.stringify(segment),result=resolveNovelPassage(segment);
+   assert.equal(result.text,novelPassage(segment));
+   assert.equal(JSON.stringify(segment),before);assert.equal(store.read(),bytes);
+   records.set(segment.key,result);return result.text;
+  };
+  const make=()=>createM1aPlayerSession({gateway:gateway(store),newCommandId:()=> 'PROSE-'+(++n),renderPassage});
+  const session=make();let state=await session.refresh();
+  for(const row of ['TRAVEL','WAIT','RESUME','RETURN','RESUME']){
+   const choice=state.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(choice,row);
+   const bytes=store.read();session.select(choice.id);assert.equal(store.read(),bytes);
+   state=await session.continue();
+  }
+  assert.equal(state.view.location,'Apartment B2');
+  const saved=store.read(),prior=[...records];
+  assert.deepEqual(prior.map(([,p])=>p.variant_id),['progress.0','wait.1','arrival.landing','progress.0','arrival.b2']);
+  assert.ok(prior.every(([,p])=>p.version==='b2-novel-v1'&&p.reason===null));
+  assert.deepEqual(prior.map(([,p])=>p.text),state.passages.map(p=>p.text));
+  store.close();
+  // Create the supported legacy schema fixture; this is not an application migration.
+  if(databaseVersion===1){
+   const legacy=new DatabaseSync(path);
+   try{legacy.exec('DROP TABLE preview_profile; PRAGMA user_version=1');}finally{legacy.close();}
+  }
+  const databaseBytes=readFileSync(path);
+  store=open(path,'open');records.clear();
+  const restored=await make().refresh();
+  assert.deepEqual(restored.passages,state.passages);assert.deepEqual([...records],prior);
+  assert.equal(store.read(),saved);
+  store.close();
+  assert.deepEqual(readFileSync(path),databaseBytes);
+  const check=new DatabaseSync(path);
+  try{
+   assert.equal(check.prepare('PRAGMA user_version').get().user_version,databaseVersion);
+   assert.equal(check.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='preview_profile'").get().n,databaseVersion===1?0:1);
+  }finally{check.close();}
+ }finally{store.close();}
 }));

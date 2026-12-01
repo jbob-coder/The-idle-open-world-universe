@@ -72,7 +72,7 @@ function scopedDetails(r){
 export function resolveNovelPassage(segment){
  const fallback=reason=>Object.freeze({text:segment.text,version:null,variant_id:null,reason});
  let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return fallback('invalid_receipt');}
- if(!r||!Object.hasOwn(versions,r.content_version)||r.world_id!=='M1A-FIX'||r.actor_id!=='FIX-P')return fallback('unsupported_scope_or_version');
+ if(!r||typeof r.content_version!=='string'||!Object.hasOwn(versions,r.content_version)||r.world_id!=='M1A-FIX'||r.actor_id!=='FIX-P')return fallback('unsupported_scope_or_version');
  const base=baseVariant(r);if(!base)return fallback('unsupported_effect');
  const details=scopedDetails(r);if(!details)return fallback('unsupported_observation');
  return Object.freeze({text:[base.text,...details.lines].join('\n\n'),version:versions[r.content_version],
