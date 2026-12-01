@@ -1,5 +1,12 @@
 // GS-MAP-002 candidate; pure read-only marker projection. Geometry certification and visibility are trusted upstream inputs.
 export function projectEventPin(map,event,now,visibleIds){
+ return project(map,event,now,visibleIds,false);
+}
+// Review-only extension: existing callers cannot activate bridge placement.
+export function projectEventPinWithBridgeCandidate(map,event,now,visibleIds){
+ return project(map,event,now,visibleIds,true);
+}
+function project(map,event,now,visibleIds,allowBridge){
  const fail=reason=>({ok:false,reason});
  const denseEvery=(a,fn)=>Array.isArray(a)&&Array.from(a).every(fn);
  const point=p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
@@ -57,6 +64,19 @@ export function projectEventPin(map,event,now,visibleIds){
   p=event.position.point.slice();if(!inside(p,f.geometry))return fail('outside_target');
  }
  const land=map.land.some(poly=>inside(p,poly)),water=map.water.some(poly=>inside(p,poly));
+ if(allowBridge&&kind==='road'&&f.bridgeSegments!==undefined){
+  const links=f.bridgeSegments;
+  if(!denseEvery(links,l=>l&&Number.isInteger(l.segment)&&l.segment>=0&&l.segment<f.geometry.length-1&&typeof l.deckId==='string'&&l.deckId.trim())||new Set(links.map(l=>l.segment)).size!==links.length)return fail('invalid_bridge_links');
+  const link=links.find(l=>l.segment===event.position.segment);
+  if(link){
+   const decks=map.features.filter(x=>x?.id===link.deckId);
+   const d=decks[0];
+   if(decks.length!==1||d.kind!=='bridge_deck'||d.status!=='geometry_verified'||d.roadId!==f.id||!Number.isFinite(d.heightAboveWaterM)||d.heightAboveWaterM<=0||!Number.isInteger(d.level)||d.level<=0||!polygon(d.geometry))return fail('invalid_bridge_deck');
+   if(!inside(p,d.geometry))return fail('outside_bridge_deck');
+   if(!land&&!water)return fail('surface_mismatch');
+   return {ok:true,pin:{eventId:event.id,targetId:f.id,icon:event.type,point:p,revision:map.revision,surface:'bridge_deck',structureId:d.id,level:d.level}};
+  }
+ }
  if(kind==='water'?(!water||land):(!land||water))return fail('surface_mismatch');
  return {ok:true,pin:{eventId:event.id,targetId:f.id,icon:event.type,point:p,revision:map.revision}};
 }
