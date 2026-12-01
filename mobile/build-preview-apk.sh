@@ -19,7 +19,7 @@ test -x "$build_tools/aapt"
 test -x "$build_tools/zipalign"
 mkdir -p godseed-preview-output
 # Verify alignment without modifying the signed APK.
-"$build_tools/zipalign" -c -v 4 "$apk" > godseed-preview-output/alignment.txt
+"$build_tools/zipalign" -c -P 16 -v 4 "$apk" > godseed-preview-output/alignment.txt
 "$build_tools/apksigner" verify --verbose --print-certs "$apk" > godseed-preview-output/signature.txt
 "$build_tools/aapt" dump badging "$apk" > godseed-preview-output/apk-info.txt
 grep -F "package: name='com.godseed.preview'" godseed-preview-output/apk-info.txt
