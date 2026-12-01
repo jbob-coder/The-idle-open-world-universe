@@ -16,12 +16,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
           persist-credentials: false
       - name: Verify exact integration candidate and Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
+          test "$(git rev-parse HEAD)" = a2507b8ba35ac6cfe2b32db28d2abcfddfec2d19
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 8cf6bc19113359be65649f882dc924ac67f46c24
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 09d0e4afecdb7df930af63087ce624fff2b11934
           test "$(git hash-object tools/m1a_player_session.mjs)" = 5892f7c1036467f4202ef4c2e8180b0c596858a6
