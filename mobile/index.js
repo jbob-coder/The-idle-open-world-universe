@@ -189,7 +189,7 @@ function App(){
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
-        {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
+        {!locked&&model?.selected&&(model.selectedWarnings??[]).map((warning,i)=><Text key={'warning-'+i} accessibilityLiveRegion="polite" style={styles.note}>{warning}</Text>)}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
