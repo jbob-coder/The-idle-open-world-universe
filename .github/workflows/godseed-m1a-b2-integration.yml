@@ -20,16 +20,16 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object tools/world_calendar.mjs)" = 0ff8c58a413f2d6dd99de7b41a3efc9fd960e826
-          test "$(git hash-object tools/npc_life_m1a.mjs)" = 1b225967bce2df891346216ea2b7a98a76f8a7c7
+          test "$(git hash-object tools/npc_life_m1a.mjs)" = e43a8b3ee18beb79639627a0e54bd164d10f8606
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 9c88116f408888a6cf492717a792160e0bcff9c9
-          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = 41aa1a1222208f4698e69180749ec232b100d692
+          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = a685b5138ced9ba0fcf8b628e8669e1924d166cc
           test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 3eb4a98baa604757b999d2cedef0ff12c3fb1fb4
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           export PATH="$node22/x64/bin:$PATH"
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
-          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_m1a_clock_gateway.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
           node tools/check_npc_cognition.mjs
           node tools/check_world_journal_segments.mjs
           node tools/check_durable_world_store.mjs
