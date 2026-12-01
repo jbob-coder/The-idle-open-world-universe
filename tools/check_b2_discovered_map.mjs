@@ -1,5 +1,6 @@
 import test from 'node:test';
 import {openingGuide} from '../mobile/opening_guide.mjs';
+import {chronicleAction,stageChronicleAction} from '../mobile/chronicle_actions.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -89,11 +90,17 @@ for(const clock of [false,true])test('lobby objective never recommends resuming 
  assert.ok(s.map.movement.some(label=>label.includes('Apartment B2')));
  assert.equal(s.journal.objective.status,'unavailable');assert.equal(s.journal.objective.instruction,null);
  assert.equal(openingGuide(s.view,s.journal).action,null);
+ const blockedBytes=store.read(),backward=s.view.choices.find(c=>c.id.startsWith('RESUME-'));
+ assert.ok(backward);assert.equal(chronicleAction(s,'exploration'),null);
+ assert.equal(stageChronicleAction(session,'exploration',backward.id),null);
+ assert.equal(store.read(),blockedBytes);assert.equal(session.state().selected,s.selected);
  const before=store.read(),reopened=await make().refresh();
  assert.deepEqual(reopened.journal,s.journal);assert.deepEqual(reopened.map,s.map);
  assert.deepEqual(reopened.view.activity,s.view.activity);assert.equal(store.read(),before);
  s=await act(session,'RESUME');assert.equal(s.map.current,'Apartment B2');
  assert.equal(s.journal.objective.status,'available');assert.match(s.journal.objective.instruction,/Upper-floor landing/);
+ const forward=chronicleAction(s,'exploration'),stagedBytes=store.read();assert.ok(forward);
+ assert.equal(stageChronicleAction(session,'exploration',forward.id).selected,forward.id);assert.equal(store.read(),stagedBytes);
  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])s=await act(session,row);
  assert.equal(s.journal.objective.status,'completed');
  assert.equal(openingGuide(s.view,s.journal),null);
