@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {randomUUID} from 'expo-crypto';
 import Storage from 'expo-sqlite/kv-store';
@@ -9,7 +9,9 @@ import {openNativePreview,previewExists} from './native_preview_store';
 import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec} from './fragment_motion.mjs';
-import {CharacterCreation,CharacterStatus} from './CharacterPanels';
+import {CharacterCreation} from './CharacterPanels';
+import {PhonePanel} from './PhonePanel';
+import {transitionPhone} from './phone_navigation.mjs';
 import {novelPassage,OPENING} from './b2_novel.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
@@ -69,7 +71,7 @@ function MenuOption({label,onPress,disabled=false,kind='secondary'}){
 }
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
- const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[statusOpen,setStatusOpen]=useState(false);
+ const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0);
  const sessionRef=useRef(null),storeRef=useRef(null),lock=useRef(false),list=useRef(null);
  const [hasSave,setHasSave]=useState(null),[profile,setProfile]=useState(null);
@@ -101,7 +103,9 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
- const showMenu=()=>{if(!lock.current){setStatusOpen(false);setScreen('menu');}};
+ const dispatchPhone=(action,appId)=>setPhoneScreen(old=>transitionPhone(old,action,appId));
+ useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
+ const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  const isGame=screen==='game';
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
@@ -125,27 +129,29 @@ function App(){
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.paragraph}>{hasSave?(profile?profile.name+' · saved B2 preview':'Apartment B2 · saved test world'):'No local preview has been created.'}</Text>{hasSave&&<Control label="Open saved preview" primary disabled={busy} onPress={()=>openPreview('open')}/>}<Text style={styles.note}>Technical resume only. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onTest={useDraft=>openPreview('create',useDraft)} busy={busy} error={error}/>}
   {isGame&&<View style={styles.game}>
+    <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
     <View style={styles.header}>
       <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
       <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text><Text style={styles.small}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
       <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.small}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
     <View style={styles.toolbar}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Character status" onPress={()=>setStatusOpen(v=>!v)} style={styles.bubble}><Text style={styles.controlText}>•••</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open phone" onPress={()=>dispatchPhone('open')} style={styles.bubble}><View style={{width:16,height:25,borderRadius:3,borderColor:C.ink,borderWidth:1.5,alignItems:'center',justifyContent:'flex-end',paddingBottom:3}}><View style={{width:5,height:1,backgroundColor:C.ink}}/></View></Pressable>
       <Text style={styles.note}>TEST FIXTURE · LOCAL SAVE</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    {statusOpen&&<CharacterStatus view={model?.view} profile={profile} onClose={()=>setStatusOpen(false)}/>}
-    <View style={{flex:1,display:statusOpen?'none':'flex'}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+    <View style={{flex:1}}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text>}
-      onContentSizeChange={()=>{if(!statusOpen&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
+      onContentSizeChange={()=>{if(phoneScreen==='story'&&model?.passages?.length)list.current?.scrollToEnd({animated:false});}}
       ListFooterComponent={<View>
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
         {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
+    </View>
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile}/>}
   </View>}
  </SafeAreaView>;
 }

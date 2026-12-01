@@ -1,0 +1,26 @@
+import React from 'react';
+import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {CharacterStatus} from './CharacterPanels';
+import {PHONE_APPS,phoneFacts,phoneAvailabilityLabel} from './phone_navigation.mjs';
+const C={bg:'#100e15',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
+const symbols={status:'ST',maps:'MAP',whisper:'W',threadline:'T',streethop:'SH',dayframe:'D',pulsewire:'P',chronicle:'C'};
+function Button({label,onPress}){return <Pressable accessibilityRole="button" onPress={onPress} style={s.button}><Text style={s.action}>{label}</Text></Pressable>;}
+export function PhonePanel({route,dispatch,view,profile}){
+ const facts=phoneFacts(view), app=PHONE_APPS.find(a=>a.id===route);
+ if(route==='status'||route==='direct-status')return <View style={s.overlay} accessibilityViewIsModal>
+  {route==='status'&&<Button label="Back to phone" onPress={()=>dispatch('back')}/>}
+  <CharacterStatus view={view} profile={profile} onClose={()=>dispatch('close')}/>
+ </View>;
+ return <View style={s.overlay} accessibilityViewIsModal>
+  <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='home'?'Phone':app?.name??'Phone'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>
+  <ScrollView contentContainerStyle={s.body}>
+   {route==='home'?<><View style={s.grid}>{PHONE_APPS.map(a=><Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.name+', '+a.label+', '+phoneAvailabilityLabel(a.availability)} onPress={()=>dispatch('app',a.id)} style={s.tile}><View style={s.symbol}><Text style={s.symbolText}>{symbols[a.id]}</Text></View><Text style={s.name}>{a.name}</Text><Text style={s.small}>{a.label}</Text>{a.availability!=='ready'&&<Text style={s.pending}>{phoneAvailabilityLabel(a.availability)}</Text>}</Pressable>)}</View><Text style={s.small}>Development preview · no real device services</Text></>:<>
+    <Text style={s.heading}>{app?.label}</Text>
+    {route==='maps'?<><Text style={s.name}>Current location</Text><Text style={s.heading}>{facts.location??'Unknown'}</Text><Text style={s.small}>Map geometry and route navigation are not connected to this preview.</Text></>:<Text style={s.small}>This app is not connected to the world simulation yet. No data or actions are available.</Text>}
+    <Button label="Back to phone" onPress={()=>dispatch('back')}/>
+   </>}
+  </ScrollView>
+  <Button label="Back to story" onPress={()=>dispatch('close')}/>
+ </View>;
+}
+const s=StyleSheet.create({overlay:{...StyleSheet.absoluteFillObject,backgroundColor:C.bg,padding:16,zIndex:10},header:{alignItems:'center',gap:4,borderBottomWidth:1,borderColor:C.line,paddingBottom:12},heading:{fontSize:20,color:C.ink,fontWeight:'700',textAlign:'center'},small:{fontSize:12,color:C.muted,textAlign:'center',lineHeight:18},body:{paddingVertical:18,gap:12},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8},tile:{width:'30%',minHeight:126,alignItems:'center',paddingVertical:6,gap:4},symbol:{width:48,height:48,borderWidth:1,borderColor:C.violet,borderRadius:12,alignItems:'center',justifyContent:'center'},symbolText:{color:C.violet,fontSize:14,fontWeight:'700'},name:{color:C.ink,fontSize:14,fontWeight:'600',textAlign:'center'},pending:{color:C.amber,fontSize:10,textAlign:'center'},button:{minHeight:48,alignItems:'center',justifyContent:'center',borderTopWidth:StyleSheet.hairlineWidth,borderColor:C.line,padding:8},action:{color:C.amber,fontSize:16,fontWeight:'600',textAlign:'center'}});
