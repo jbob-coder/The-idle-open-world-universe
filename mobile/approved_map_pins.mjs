@@ -24,3 +24,9 @@ export function projectMapPins(map){
   return known.length?[{id:building.id,x:building.x/APPROVED_MAP.width,y:building.y/APPROVED_MAP.height,current:known.some(p=>p.current),labels:known.map(p=>p.label),currentLabel:known.find(p=>p.current)?.label??null}]:[];
  });
 }
+
+// Selection is a presentation concern, never a location or navigation command.
+export function projectMapSelection(map,selectedId){
+ const pins=projectMapPins(map);
+ return {pins,currentPin:pins.find(p=>p.current)??null,selectedPin:pins.find(p=>p.id===selectedId)??null};
+}
