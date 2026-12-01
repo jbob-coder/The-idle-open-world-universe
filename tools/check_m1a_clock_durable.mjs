@@ -106,5 +106,7 @@ for(const [name,open] of [['durable',openDurableWorldStore],['segmented',openSeg
   assert.ok((await g.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
   const result=await submit(g,'TRAIN_CONTROL',3,'SQL-CONTROL');assert.equal(result.status,'committed');
   const after=a.read();a.close();a=open(path,opts);g=bind(a);assert.deepEqual(await submit(g,'TRAIN_CONTROL',3,'SQL-CONTROL'),result);assert.equal(a.read(),after);
+  assert.ok(!(await g.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
+  assert.equal((await submit(g,'WAIT_MINUTE',4,'RECOVER')).status,'committed');assert.ok((await g.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
  }finally{a?.close();rmSync(dir,{recursive:true,force:true});}
 });

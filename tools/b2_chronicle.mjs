@@ -1,6 +1,6 @@
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
-import {BALANCE_PRACTICE_MS,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation} from './b2_training.mjs';
+import {BALANCE_PRACTICE_MS,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt} from './b2_wait.mjs';
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
@@ -16,9 +16,9 @@ export function projectB2Exploration(view,segments){
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
- let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0;
+ let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null;
  const visited=new Set(), traversed=new Set();
- const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0};
+ const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
@@ -41,7 +41,7 @@ export function projectB2Exploration(view,segments){
    if(position!==0||target!==null||duration!==BALANCE_PRACTICE_MS||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0)return null;
    if(!isBalancePractice(r.source_row_id)&&activity.balance_foundation_sessions!==FOUNDATION_REQUIRED)return null;
    activity.balance_foundation_sessions=advanceFoundation(activity.balance_foundation_sessions,r.source_row_id);
-   if(!isBalancePractice(r.source_row_id))activity.balance_control_sessions++;
+   if(!isBalancePractice(r.source_row_id)){activity.balance_control_sessions++;lastControlEnd=r.end_ms;}
    activity.balance_practice_ms+=duration;activity.balance_sessions++;continue;
   }
   if(r.source_row_id==='END_CONTACT'||isB2Message(r.source_row_id)){
@@ -117,6 +117,7 @@ export function projectB2Exploration(view,segments){
    locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
    routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),
    movement:view.choices.filter(c=>['TRAVEL','RETURN','RESUME'].includes(c?.row_id)&&c.actor_visible_revision===view.actor_visible_revision&&typeof c.label==='string').map(c=>c.label)};
+ activity.control_spacing_remaining_ms=controlSpacingRemaining(lastControlEnd,view.now_ms);
  return {journal,map,activity:Object.freeze(activity)};
 }
 export function projectB2Chronicle(view,segments){return projectB2Exploration(view,segments)?.journal??null;}
