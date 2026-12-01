@@ -361,3 +361,11 @@ test('failed practice CAS and exact retry never duplicate elapsed time',async()=
  fail=false;s=await session.refresh();assert.equal(s.pending,false);assert.equal(s.view.activity.balance_sessions,1);assert.equal(s.view.activity.elapsed_ms,60000);assert.equal(s.passages.length,1);
  const bytes=store.read(),again=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'TRAIN-REOPEN'}).refresh();assert.deepEqual(again.view.activity,s.view.activity);assert.equal(store.read(),bytes);
 });
+
+test('controlled practice cannot be inserted into historical receipts before foundation',async()=>{
+ const {gateway,store}=setup();await act(gateway,'TRAIN_BALANCE','BASIC');
+ const bytes=store.read(),bad=JSON.parse(bytes),item=bad.receipts[0];
+ item.choice_id='TRAIN_CONTROL-0';item.receipt.source_choice_id=item.choice_id;item.receipt.source_row_id='TRAIN_CONTROL';
+ assert.throws(()=>setup({read:()=>canonicalWorldJson(bad),compareAndSwap:()=>assert.fail('must not write')}),/fixture training not authorized/);
+ assert.equal(store.read(),bytes);
+});
