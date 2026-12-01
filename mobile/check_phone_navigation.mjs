@@ -21,3 +21,5 @@ test("availability labels distinguish real functionality from placeholders",()=>
 test("unknown availability fails closed",()=>assert([null,undefined,"unknown",true].every(v=>phoneAvailabilityLabel(v)==="Not connected"),"unknown readiness"));
 
 test('Chronicle availability follows actual projection',()=>assert(phoneAvailabilityLabel('partial','chronicle',true)==='Exploration journal'&&phoneAvailabilityLabel('partial','chronicle',false)==='Not connected','journal'));
+
+test('map availability reflects actual exploration projection',()=>assert(phoneAvailabilityLabel('partial','maps',false,true)==='Explored locations'&&phoneAvailabilityLabel('partial','maps',false,false)==='Location only','map'));

@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+function setup(options={}){
+ const store=createAtomicMemoryStore(),gateway=createM1aDemoGateway({store,fixture,routeCatalog,...options});let n=0;
+ const make=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'MAP-'+(++n)});
+ return {store,gateway,make,session:make()};
+}
+async function act(session,row){const c=session.state().view.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c);session.select(c.id);return session.continue();}
+test('only actual arrivals reveal map locations and traversed routes; selection never writes',async()=>{
+ const {session,store}=setup();let s=await session.refresh(),bytes=store.read();
+ assert.deepEqual(s.map.locations.map(p=>p.label),['Apartment B2']);assert.deepEqual(s.map.routes,[]);
+ session.select(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);
+ assert.deepEqual(session.state().map,s.map);assert.equal(store.read(),bytes);
+ s=await session.continue();assert.equal(s.map.current,'In transit');assert.equal(s.map.remaining_mm,3000);
+ assert.deepEqual(s.map.locations.map(p=>p.label),['Apartment B2']);assert.equal(s.map.locations[0].current,false);assert.deepEqual(s.map.routes,[]);
+ s=await act(session,'RESUME');assert.deepEqual(s.map.locations.map(p=>p.label),['Apartment B2','Upper-floor landing']);
+ assert.deepEqual(s.map.routes,[{id:'RTE-0001',from:'LOC-0001',to:'LOC-0002'}]);assert.equal(s.map.locations[1].current,true);
+ assert.ok(!JSON.stringify(s.map.locations).includes('Building lobby'));
+});
+for(const clock of [false,true])test('visited routes survive return and reopen: '+clock,async()=>{
+ const {session,store,make}=setup(clock?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{});
+ await session.refresh();for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','RETURN','RESUME','RESUME','RETURN','RESUME'])await act(session,row);
+ const s=session.state(),bytes=store.read();assert.equal(s.map.current,'Apartment B2');assert.equal(s.map.locations.length,3);assert.equal(s.map.routes.length,2);
+ assert.equal(s.map.locations.filter(p=>p.current).length,1);assert.equal(s.journal.objective.status,'completed');
+ const again=await make().refresh();assert.deepEqual(again.map,s.map);assert.equal(store.read(),bytes);
+ assert.ok(!/FIX-W|earned_minor|receipt_bytes|npc_clock|RCPT-/.test(JSON.stringify(s.map)));
+});
+test('blocked movement and inconsistent frame fail closed',async()=>{
+ const {session,gateway}=setup({canTraverse:()=>false});const s=await session.refresh();assert.deepEqual(s.map.movement,[]);
+ const v=await gateway.readView();assert.equal(projectB2Exploration({...v,actor_id:'OTHER'},[]),null);
+ assert.equal(projectB2Exploration({...v,location:{anchor_id:'LOC-0001',label:'Forged'}},[]),null);
+ assert.equal(projectB2Exploration({...v,actor_visible_revision:1},[]),null);
+});
