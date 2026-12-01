@@ -1,6 +1,7 @@
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
 import {BALANCE_PRACTICE_MS,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation} from './b2_training.mjs';
+import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt} from './b2_wait.mjs';
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
@@ -24,12 +25,12 @@ export function projectB2Exploration(view,segments){
   if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT','LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
   if(['TRAVEL','RETURN','RESUME'].includes(r.source_row_id))activity.movement_ms+=duration;
-  else if(r.source_row_id==='WAIT')activity.wait_ms+=duration;
+  else if(r.source_row_id==='WAIT'||isMinuteWait(r.source_row_id))activity.wait_ms+=duration;
   else activity.other_ms+=duration;
   if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT'].includes(r.source_row_id)){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
@@ -46,6 +47,10 @@ export function projectB2Exploration(view,segments){
   if(r.source_row_id==='END_CONTACT'||isB2Message(r.source_row_id)){
    if(target!==null||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null)return null;
    if(isB2Message(r.source_row_id))activity.messages_sent++;
+   continue;
+  }
+  if(isMinuteWait(r.source_row_id)){
+   if(position!==0||target!==null||!validMinuteWaitReceipt(r))return null;
    continue;
   }
   if(r.source_row_id==='WAIT'||r.source_row_id==='LOOK'){
