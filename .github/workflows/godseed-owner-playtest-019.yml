@@ -1,5 +1,6 @@
-name: Godseed owner repair 0.1.9 ARM64
+name: Godseed consolidated 0.1.9 ARM64
 on:
+  workflow_dispatch:
   push:
     branches: [work/godseed-consolidated-019]
     paths:
