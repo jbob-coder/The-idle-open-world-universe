@@ -1,0 +1,34 @@
+name: Godseed bound profile migration native verification
+on:
+  pull_request:
+    branches: [work/godseed-v3-profile-completion]
+    paths:
+      - 'mobile/bound_profile_migration_candidate.mjs'
+      - 'mobile/check_bound_profile_migration_candidate.mjs'
+      - 'mobile/legacy_recovery_migration_gate.mjs'
+      - '.github/workflows/godseed-bound-profile-migration.yml'
+permissions:
+  contents: read
+jobs:
+  migration:
+    if: github.head_ref == 'work/godseed-bound-profile-migration'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3959ec783096d56d32c8ce4d0b8b63913f782a47
+          persist-credentials: false
+      - name: Verify exact sources and native regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3959ec783096d56d32c8ce4d0b8b63913f782a47
+          test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
+          test "$(git hash-object mobile/check_bound_profile_migration_candidate.mjs)" = a89c635ec1d66f3e7c15359a501bf7bf32115443
+          test "$(git hash-object mobile/legacy_recovery_migration_gate.mjs)" = 8c82d85d6b983b9586d16b7ee12f8b3bb285c0d3
+          test "$(git hash-object mobile/check_legacy_recovery_migration_gate.mjs)" = 58085a0f29d3d4cb59f02852bc3816ddc4ece330
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = b905c04cbc34f7397e6c3e55d7dcdeb484ca76e1
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_bound_profile_migration_candidate.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_legacy_recovery_migration_gate.mjs mobile/check_fenced_pending_journal_candidate.mjs mobile/check_fenced_journal_scope.mjs mobile/check_pending_action_journal.mjs mobile/check_preview_store.mjs mobile/check_age_free_profile_candidate.mjs mobile/check_age_free_creation.mjs
