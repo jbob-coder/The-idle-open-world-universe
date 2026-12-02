@@ -99,3 +99,25 @@ for(const adapter of ['durable','segmented'])test(adapter+' persists minute-wait
   rmSync(dir,{recursive:true,force:true});
  }
 });
+
+test('foundation and controlled training advance NPC work like equal passive time without assigning training occupancy',async()=>{
+ const training=setup(), waiting=setup();
+ const rows=['TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_CONTROL'];
+ for(const [i,row] of rows.entries()){
+  const result=await commit(training,row,'OCC-TRAIN-WINDOW-'+i);
+  assert.equal(result.receipt.source_row_id,row);
+  assert.equal(result.receipt.end_ms-result.receipt.start_ms,60000);
+  assert.equal(result.receipt.activity_view,null);
+  for(let step=0;step<12;step++)await commit(waiting,'WAIT','OCC-TRAIN-CONTROL-'+i+'-'+step);
+  const a=JSON.parse(training.store.read()).world,b=JSON.parse(waiting.store.read()).world;
+  assert.equal(a.now_ms,b.now_ms);
+  assert.deepEqual(a.npc,b.npc);
+  assert.deepEqual(a.npc_clock,b.npc_clock);
+ }
+ const before=training.store.read();
+ const frame=await training.gateway.readFrame();
+ assert.deepEqual(frame.receipts.map(r=>r.source_row_id),rows);
+ assert.ok((await reading(waiting)).intervals.length>0);
+ await assert.rejects(reading(training),/unsupported diagnostic receipt row/);
+ assert.equal(training.store.read(),before);
+});
