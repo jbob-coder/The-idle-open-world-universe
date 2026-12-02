@@ -19,6 +19,11 @@ export function canPracticeTraining(player,npcClock,row,foundation){
  return canPracticeBalance(player,npcClock)&&(isBalancePractice(row)||(row===CONTROL_PRACTICE_ROW&&foundation===FOUNDATION_REQUIRED));
 }
 
+// Shared public receipt shape; admission and chronological replay remain separate.
+export function validTrainingReceipt(r){
+ return isTrainingPractice(r?.source_row_id)&&Number.isSafeInteger(r.start_ms)&&r.start_ms>=0&&Number.isSafeInteger(r.end_ms)&&r.end_ms-r.start_ms===BALANCE_PRACTICE_MS&&r.outcome==='completed'&&Array.isArray(r.own_effects)&&r.own_effects.length===0&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&r.activity_view===null;
+}
+
 // Prospective admission rule, not a retroactive constraint on valid old receipts.
 // World time only. Basic drills remain available; this is a course spacing rule,
 // not simulated physiology or proof of adequate rest.
