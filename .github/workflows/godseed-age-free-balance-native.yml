@@ -1,0 +1,34 @@
+name: Godseed age-free Balance native gate
+on:
+  pull_request:
+    branches: [fix/godseed-training-projections-20261202]
+    paths:
+      - 'tools/check_natural_balance*.mjs'
+      - 'tools/check_balance_migration_anchor.mjs'
+      - '.github/workflows/godseed-age-free-balance-native.yml'
+permissions:
+  contents: read
+jobs:
+  balance:
+    if: github.head_ref == 'work/godseed-age-free-balance-native-gate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ae23643b4b27d5000023f36f3971faa06db11217
+          persist-credentials: false
+      - name: Verify exact source and run native regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ae23643b4b27d5000023f36f3971faa06db11217
+          test "$(git hash-object tools/natural_balance_progression.mjs)" = 57dedd114ef90f29077da6a8b343dc6a05965b6a
+          test "$(git hash-object tools/check_natural_balance_progression.mjs)" = f9485b9705dc9e10385ba7c8c8af6aaa413510db
+          test "$(git hash-object tools/check_natural_balance_native.mjs)" = f9f96ecf11b3e231e7e42cef504e13bc085ea06c
+          test "$(git hash-object docs/contracts/natural_balance_progression_candidate.md)" = f77a2c96705286e41b5c2545b58979bf00b36214
+          test "$(git hash-object tools/check_balance_migration_anchor.mjs)" = c33081bb15937d5587e333fd5f70edaa9e09f08d
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test tools/check_natural_balance_progression.mjs tools/check_natural_balance_native.mjs tools/check_balance_migration_anchor.mjs tools/check_b2_practice_history.mjs tools/check_b2_mixed_activity_native.mjs
