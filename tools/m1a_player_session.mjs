@@ -40,7 +40,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     return state();
   }
   function select(id){
-    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
+    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{flow.clearSelection();notice='Choice is no longer available. Select an available action.';}}
     return state();
   }
   function cancel(){
@@ -55,7 +55,9 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(r.status==='pending')r=await flow.retryPending();
       if(r.status!=='committed'&&r.status!=='rejected'&&r.status!=='resolved'){notice='Action unresolved. Recover the same action; do not submit another.';return;}
     }
+    const prior=flow.state();
     await flow.refresh();
+    if(prior.selected&&!prior.pending&&!flow.state().selected)notice='The selected action is no longer available. Select a new action.';
   }
   return Object.freeze({state,select,cancel,refresh:()=>run(recover),
     send:id=>run(async()=>{
@@ -63,7 +65,8 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(s.pending||cleanupBlocked||!s.view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id))){notice='Message unavailable. Recover or refresh before sending.';return;}
       flow.select(id);
       const result=await flow.continueSelection();
-      if(result.status==='committed'||result.status==='rejected'){await flow.refresh();return;}
+      if(result.status==='committed'){await flow.refresh();return;}
+      if(result.status==='rejected'){await flow.refresh();notice='The message is no longer available. Select an available message.';return;}
       notice='Send unresolved. Recover the same action; do not send another.';
     }),
     move:id=>run(async()=>{
@@ -71,7 +74,8 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(s.pending||cleanupBlocked||!choice){notice='Walking option unavailable. Recover or refresh before moving.';return;}
       flow.select(choice.choice_id);
       const r=await flow.continueSelection();
-      if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
+      if(r.status==='committed'){await flow.refresh();return;}
+      if(r.status==='rejected'){await flow.refresh();notice='The walking option is no longer available. Select a new route action.';return;}
       notice='Movement unresolved. Recover the same action; do not submit another.';
     }),
     continue:()=>run(async()=>{
@@ -79,7 +83,8 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(s.pending||cleanupBlocked){notice='Recover the pending action first.';return;}
       if(!s.selected||!s.view||isB2Message(s.selected.row_id))return;
       const r=await flow.continueSelection();
-      if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
+      if(r.status==='committed'){await flow.refresh();return;}
+      if(r.status==='rejected'){await flow.refresh();notice='The selected action is no longer available. Select a new action.';return;}
       notice='Action unresolved. Recover the same action; do not submit another.';
     })});
 }
