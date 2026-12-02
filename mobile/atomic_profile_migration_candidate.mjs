@@ -69,3 +69,29 @@ export async function migratePreviewProfileCandidate(db,opts){
   return Object.freeze({status:'migrated',recovered:recovery.recovered,profile:verified.profile,checkpoint:verified.record.bytes,revision:verified.record.revision});
  });
 }
+
+// Review-only V3 writer for a migrated slot whose creation profile was absent.
+// Caller must supply the admitted checkpoint and real exclusive host authority.
+export function completeMigratedProfileCandidate(db,opts){
+ const {profile,expectedCheckpoint,assertExclusive,digest}=opts;
+ const exclusive=()=>check(typeof assertExclusive==='function'&&assertExclusive()===true,'profile completion exclusivity unavailable');
+ check(validateAgeFreeProfile(profile),'invalid age-free profile');
+ check(typeof expectedCheckpoint==='string'&&expectedCheckpoint.length>0,'profile completion checkpoint required');
+ exclusive();
+ return tx(db,true,()=>{
+  const before=read(db,opts,VERSION);
+  check(before.record.bytes===expectedCheckpoint,'stale profile completion checkpoint');
+  check(before.profile===null,'profile already completed');
+  const readJournal=()=>db.get('SELECT * FROM preview_pending_v3 WHERE singleton=1');
+  const journal=readJournal();
+  check(journal&&Number.isSafeInteger(journal.generation)&&journal.generation>=0&&Number.isSafeInteger(journal.revision)&&journal.revision>=0&&journal.owner===null&&journal.bytes===null,'profile completion journal not idle');
+  const bytes=canon(profile),checksum=digest(encodeUtf8(bytes));
+  check(typeof checksum==='string'&&/^[a-f0-9]{64}$/.test(checksum),'invalid completion digest');
+  const written=db.run('UPDATE preview_profile SET bytes=?,digest=? WHERE singleton=1 AND bytes=? AND digest=?',bytes,checksum,before.p.bytes,before.p.digest);
+  check(written.changes===1,'profile completion CAS failed');
+  const after=read(db,opts,VERSION);
+  check(same(after.record,before.record)&&same(after.manifest,before.manifest)&&same(readJournal(),journal)&&after.p.bytes===bytes&&after.p.digest===checksum,'profile completion readback mismatch');
+  exclusive();
+  return Object.freeze({profile:after.profile,checkpoint:after.record.bytes,revision:after.record.revision});
+ });
+}

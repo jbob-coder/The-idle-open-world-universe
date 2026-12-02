@@ -17,3 +17,9 @@ node --experimental-sqlite --test mobile/check_age_free_creation.mjs mobile/chec
 ```
 
 This is input and storage-boundary evidence, not a rendered Android test.
+
+## Migrated slots with no creation profile
+
+`completeMigratedProfileCandidate` is the narrow review-only V3 profile write for an already migrated slot with a null profile. It uses the checkpoint last inspected by the caller, requires an idle fenced journal and host exclusivity, and updates only the profile row inside a single transaction. It rejects old-style inputs, stale checkpoints, a busy journal, existing profiles and loss of authority. Both preview modes were exercised with disposable SQLite databases, including ordinary close/reopen and byte preservation of the world, manifest and journal.
+
+The old host still does not call this writer. This is not a new-world initializer, world-state writer, automatic migration, player/NPC world-format conversion, or actual old-host fence. Those remain prerequisites to mounting the panel in the live app. The combined profile, journal, recovery and preview-store command passed 65/65 native tests on Node v24.22.3.
