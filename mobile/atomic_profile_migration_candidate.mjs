@@ -1,0 +1,71 @@
+// Review-only actual SQLite migration of PLAYER PROFILE, not NPC state.
+// Must not be imported by the app until independent review and real host fencing.
+import {candidateAgeFreeProfile,validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
+import {validatePreviewProfile} from './character_draft.mjs';
+import {encodeUtf8,previewIdentity} from './preview_store.mjs';
+import {PENDING_JOURNAL_SCHEMA} from './fenced_pending_journal_candidate.mjs';
+import {recoverLegacyPendingForMigration} from './legacy_recovery_migration_gate.mjs';
+import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+const check=(v,m)=>{if(!v)throw Error(m);};
+const VERSION=3;
+function tx(db,write,fn){
+ check(!db.inTransaction(),'nested profile migration transaction');
+ db.exec(write?'BEGIN IMMEDIATE':'BEGIN');
+ try{const r=fn();db.exec('COMMIT');return r;}
+ catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
+}
+function read(db,opts,version){
+ const {worldMode,digest,fixture,routeCatalog}=opts,id=previewIdentity(worldMode);
+ check(db.get('PRAGMA application_id')?.application_id===id.appId&&db.get('PRAGMA user_version')?.user_version===version,'incompatible profile migration version or identity');
+ check(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported migration journal mode');
+ const manifest=db.get('SELECT * FROM preview_manifest WHERE singleton=1');
+ check(manifest?.world_id==='M1A-FIX'&&manifest.seed===id.seed&&manifest.initialized===1,'invalid initialized manifest');
+ const record=db.get('SELECT * FROM preview_record WHERE singleton=1'),p=db.get('SELECT * FROM preview_profile WHERE singleton=1');
+ const hashed=row=>row&&typeof row.bytes==='string'&&row.bytes.length>0&&row.bytes.length<3000000&&/^[a-f0-9]{64}$/.test(row.digest)&&digest(encodeUtf8(row.bytes))===row.digest;
+ check(hashed(record)&&hashed(p),'migration checksum mismatch');
+ const profile=JSON.parse(p.bytes),root=JSON.parse(record.bytes);
+ check(canon(profile)===p.bytes&&(profile===null||(version===2?validatePreviewProfile(profile):validateAgeFreeProfile(profile))),'invalid migration profile');
+ check(canon(root)===record.bytes&&record.revision===root.revision,'invalid migration checkpoint bytes');
+ // Actual gateway constructor validates full legacy root and causal receipt chain.
+ // Read-only port deliberately cannot initialize or commit.
+ createM1aDemoGateway({store:{read:()=>record.bytes,compareAndSwap:()=>{throw Error('migration audit attempted world mutation');}},fixture,routeCatalog,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+ return {manifest,record,p,profile};
+}
+function same(a,b){return canon(a)===canon(b);}
+export function inspectMigratedProfile(db,opts){
+ return tx(db,false,()=>{
+  const s=read(db,opts,VERSION);
+  const journal=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
+  check(journal&&Number.isSafeInteger(journal.generation)&&journal.generation>=0&&Number.isSafeInteger(journal.revision)&&journal.revision>=0,'missing migrated journal');
+  // Inspection does not admit gameplay, claim a journal, or display NPC age data.
+  return Object.freeze({profile:s.profile,checkpoint:s.record.bytes,revision:s.record.revision});
+ });
+}
+export async function migratePreviewProfileCandidate(db,opts){
+ const {store,gateway,journal,assertExclusive,retryUncommitted=false,digest,worldMode}=opts;
+ const exclusive=()=>check(typeof assertExclusive==='function'&&assertExclusive()===true,'legacy host exclusivity unavailable');
+ exclusive();
+ // Only v2 supported: no implicit migration or synthetic profile for v1.
+ const initial=tx(db,false,()=>read(db,opts,2));
+ check(store.read()===initial.record.bytes,'legacy store and migration database disagree');
+ const recovery=await recoverLegacyPendingForMigration({worldMode,store,gateway,journal,assertExclusive,retryUncommitted});
+ if(recovery.status!=='ready')return recovery;
+ exclusive();check(journal.readRaw()===null,'legacy journal not empty');
+ const next=candidateAgeFreeProfile(initial.profile),bytes=canon(next),checksum=digest(encodeUtf8(bytes));
+ check(typeof checksum==='string'&&/^[a-f0-9]{64}$/.test(checksum),'invalid migrated digest');
+ return tx(db,true,()=>{
+  exclusive();check(journal.readRaw()===null,'legacy journal changed before migration');
+  const current=read(db,opts,2);
+  check(current.record.bytes===recovery.checkpoint&&same(initial.p,current.p)&&same(initial.manifest,current.manifest),'stale migration checkpoint or profile');
+  const result=db.run('UPDATE preview_profile SET bytes=?,digest=? WHERE singleton=1 AND bytes=? AND digest=?',bytes,checksum,initial.p.bytes,initial.p.digest);
+  check(result.changes===1,'profile migration CAS failed');
+  db.exec(PENDING_JOURNAL_SCHEMA);
+  db.exec('PRAGMA user_version=3');
+  const verified=read(db,opts,VERSION);
+  const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
+  check(same(verified.record,current.record)&&same(verified.manifest,current.manifest)&&verified.p.bytes===bytes&&verified.p.digest===checksum&&j&&j.generation===0&&j.revision===0&&j.owner===null&&j.bytes===null,'migration readback mismatch');
+  exclusive();check(journal.readRaw()===null,'legacy journal changed during migration');
+  return Object.freeze({status:'migrated',recovered:recovery.recovered,profile:verified.profile,checkpoint:verified.record.bytes,revision:verified.record.revision});
+ });
+}
