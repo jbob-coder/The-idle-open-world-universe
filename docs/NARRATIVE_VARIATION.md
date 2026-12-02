@@ -63,6 +63,22 @@ Illustrative authored scene (not canonical; valid only when the described facts 
 
 Acceptance: manually review substantial authored scenes for narrative coherence, specificity, pacing, continuity, distinct NPC voices, meaningful decision transitions, and absence of invented state or repetitive padding. Check routine actions for brevity and ensure reading does not commit actions or advance the clock. This is a documentation requirement and editorial proposal, not proof that current gameplay prose has been rewritten or tested.
 
+### Combat interaction versus novel-style life — owner clarification (2026-12-01)
+
+**Owner direction:** Godseed combines brief, highly interactive RPG battle mechanics with richer, pre-created novel-style narrative flows throughout life outside combat. The world must feel credible and lived in, with sufficient authored detail and continuity. This is a text-only experience with no runtime AI.
+
+| Context | Presentation and interaction |
+|---|---|
+| Active combat | Short, clear outcome descriptions and frequent meaningful tactical choices. Present relevant observable threats, available techniques and consequences; preserve contextual combat depth (attributes, distance, timing, anatomy, environment, reflexes and experience). Do not force long prose between ordinary tactical decisions. |
+| Daily life, exploration, work, training and social interactions | Prepared narrative sequences with developed second-person passages, grounded detail, natural dialogue and contextual choices. Retain actual RPG progression and feasibility; not just decorative narration or a fixed chapter sequence. |
+| Combat entry and aftermath | Authored transitions establish the situation and describe actual consequences, including persistent injuries, relationships, reputation and other effects when applicable. Return naturally to life or the next eligible scene. |
+
+Proposed implementation approach (subject to review): use reusable authored scene modules containing entry conditions, narrative passages, decision points, valid responses/outcome rules, and exit/continuation conditions. Prepare enough location, character, historical, social and event facts to support credible prose. Bind each passage to observable world state, the NPC's knowledge and schedule, and actual prior outcomes. Multiple authored alternatives and conditional transitions should support different lifestyles and decisions; if no eligible branch exists, use a valid authored fallback or allow other feasible actions. Do not fabricate facts, generate text with AI, or force the player down a story path to fill gaps.
+
+Both presentation styles use the same persistent simulation, character attributes, inventory, relationships, clock, and confirmed-action pipeline. Switching presentation style does not reset state, grant rewards, advance time merely by reading, or change the underlying combat resolution rules. Detailed UI layout, content quantity and specific story premise are not established by this clarification.
+
+Acceptance: review a continuous playable sequence from ordinary life through a conflict, multiple tactical decisions and the aftermath. Verify that combat remains concise and interactive, non-combat passages are substantive and consistent, choices remain meaningful, and committed outcomes persist across both contexts. Review authored content coverage across distinct lifestyles rather than relying on cosmetic variants alone. No gameplay implementation or test pass is claimed here.
+
 ### News preparation
 
 Author date/stage-aware event families, news source profiles, report templates, fictional organizations/locations, relevance filters, claim provenance and audience rules. Actual world events produce current local reports; prepared historical/background news can establish setting before the opening date. Distant regions may have original off-map reports explicitly distinguished from playable areas. News can carry unverified claims or misinformation as attributed content, not objective world state or false NPC memories. Selection uses actual fictional calendar, event occurrence, relevance to local NPCs/characters, hero/villain status and stage; no announcement of future event as fact. Use a world-event ledger and separate report IDs. Avoid duplicate articles except materially new developments. Actual map coverage and opening calendar remain pending.
