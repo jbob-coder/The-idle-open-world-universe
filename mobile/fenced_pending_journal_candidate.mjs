@@ -17,6 +17,23 @@ export const PENDING_JOURNAL_SCHEMA=`CREATE TABLE preview_pending_v3(
  bytes TEXT
  ) STRICT;
  INSERT INTO preview_pending_v3 VALUES(1,0,0,NULL,NULL);`;
+function validatedJournalRow(db,worldMode,identity){
+ check(db.inTransaction(),'journal row reader requires transaction');
+  check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===FORMAT,'incompatible journal database');
+  const m=db.get('SELECT world_id,seed,initialized FROM preview_manifest WHERE singleton=1');
+  check(m?.world_id==='M1A-FIX'&&m.seed===identity.seed&&m.initialized===1,'invalid world identity');
+  const r=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
+  check(r&&counter(r.generation)&&counter(r.revision)&&(r.owner===null||token(r.owner))&&(r.bytes===null||typeof r.bytes==='string'),'invalid journal row');
+  check(r.owner!==null||r.bytes===null,'orphan pending action');
+  createPendingActionJournal({getItemSync:()=>r.bytes,setItemSync:()=>{throw Error('read-only journal');},removeItemSync:()=>{throw Error('read-only journal');}},{worldMode,identity}).read(); // validate scoped bytes without writing
+  return r;
+ }
+// Internal read-only summary port: use the caller's existing transaction so
+// world and journal inspection describe one consistent SQLite snapshot.
+export function readFencedPendingJournalInfo(db,{worldMode}){
+ const r=validatedJournalRow(db,worldMode,previewIdentity(worldMode));
+ return Object.freeze({generation:r.generation,revision:r.revision,occupied:r.owner!==null,hasPending:r.bytes!==null});
+}
 export function openFencedPendingJournal(db,{worldMode}){
  const identity=previewIdentity(worldMode);
  check(db&&['exec','get','run','inTransaction'].every(k=>typeof db[k]==='function'),'invalid journal database');
@@ -33,16 +50,7 @@ export function openFencedPendingJournal(db,{worldMode}){
   },{worldMode,identity});
   return {read:()=>journal.read(),encode(snapshot){journal.write(snapshot);return bytes;}};
  }
- function state(){
-  check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===FORMAT,'incompatible journal database');
-  const m=db.get('SELECT world_id,seed,initialized FROM preview_manifest WHERE singleton=1');
-  check(m?.world_id==='M1A-FIX'&&m.seed===identity.seed&&m.initialized===1,'invalid world identity');
-  const r=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
-  check(r&&counter(r.generation)&&counter(r.revision)&&(r.owner===null||token(r.owner))&&(r.bytes===null||typeof r.bytes==='string'),'invalid journal row');
-  check(r.owner!==null||r.bytes===null,'orphan pending action');
-  codec(r.bytes).read(); // malformed or foreign data fails closed, including release
-  return r;
- }
+ function state(){return validatedJournalRow(db,worldMode,identity);}
  function put(old,next){
   check(counter(next.generation)&&counter(next.revision),'journal counter exhausted');
   const r=db.run('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=? WHERE singleton=1 AND generation=? AND revision=? AND owner IS ? AND bytes IS ?',next.generation,next.revision,next.owner,next.bytes,old.generation,old.revision,old.owner,old.bytes);
