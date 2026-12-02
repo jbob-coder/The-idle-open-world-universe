@@ -91,6 +91,18 @@ Acceptance: review a continuous playable sequence from ordinary life through a c
 
 Acceptance: replay an authored encounter with multiple movements and changed facing, and verify the narration against committed spatial state, knowledge boundaries, action eligibility, and saved/restored positions. A player should be able to identify the relevant positions and routes from text alone. Verify absence of visual battlefield dependencies. This is a documentation update; implementation and gameplay testing remain pending; health-only presentation is decided.
 
+### Context-dependent available choices — owner clarification (2026-12-01)
+
+The owner requests changing the available options themselves, rather than changing the buttons. Interpret this as context-dependent action content: do not present a fixed generic action menu across different narrative or combat situations. Preserve the existing text-only choice and Continue controls.
+
+- Each decision point selects from authored action alternatives using current location, observable threats, relative positions, character capabilities, equipment, NPC availability, prior choices and committed world events as applicable. Reevaluate after each confirmed action or relevant committed state change.
+- Write concrete, situation-specific labels that identify the intended action and target. When circumstances change, introduce newly eligible choices and remove those no longer available. Preserve useful repeatable actions while they remain relevant; do not randomly rotate options or merely rephrase identical actions to simulate variety.
+- Proposed safeguard: keep displayed choices stable while reading or selecting; revalidate against authoritative state at confirmation, explaining any invalidation instead of silently substituting a different action. Selection alone does not advance time or commit effects. Preserve authored content, knowledge boundaries and no runtime AI.
+
+Illustrative noncanonical example: at a distance from an opponent near a doorway, options may include moving behind nearby furniture, calling for help or attempting to leave through an accessible exit. If the opponent approaches and blocks the exit, the eligible actions may instead include stepping back into clear space, attempting to disengage or using an available close-range technique. Each option requires its actual prerequisites; neither menu is universal.
+
+Acceptance: compare authored choices before and after meaningful state changes in both combat and ordinary life; verify actual action differences, eligibility, repeatable necessary actions, stable pending selection and no hidden-state leaks. No UI or runtime code change is claimed by this documentation.
+
 ### News preparation
 
 Author date/stage-aware event families, news source profiles, report templates, fictional organizations/locations, relevance filters, claim provenance and audience rules. Actual world events produce current local reports; prepared historical/background news can establish setting before the opening date. Distant regions may have original off-map reports explicitly distinguished from playable areas. News can carry unverified claims or misinformation as attributed content, not objective world state or false NPC memories. Selection uses actual fictional calendar, event occurrence, relevance to local NPCs/characters, hero/villain status and stage; no announcement of future event as fact. Use a world-event ledger and separate report IDs. Avoid duplicate articles except materially new developments. Actual map coverage and opening calendar remain pending.
