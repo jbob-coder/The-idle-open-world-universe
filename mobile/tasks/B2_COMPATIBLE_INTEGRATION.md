@@ -13,7 +13,7 @@ Status: PARTIAL. PR [#278](https://github.com/jbob-coder/The-idle-open-world-uni
 
 ## Native evidence
 
-[Run 46964883016](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46964883016) on pinned combined source: 48 modules (45 established native inventory + three opening/Chronicle checks), three standalone checks and both terminal smoke modes. Record observed results once job logs are available. No package installs, Expo export or APK in this run.
+[Run 46964883016](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46964883016) on pinned combined source: 48 modules (45 established native inventory + three opening/Chronicle checks), three standalone checks and both terminal smoke modes. **Verified SUCCESS:** job 143762913011, Node v22.23.5. Native 397/397 PASS, zero failures/skips (9.98 s suite), standalone checks 48/48 + 21/21 + 20/20 = 89/89 PASS. Both terminal smoke paths passed (B2 travel/receipt/refresh and clock-mode travel/observation/greeting). Exact source pinned and five critical blob hashes verified in CI. Existing v1 SQLite persistence and opening/Chronicle native regressions passed; no mixed-v2 save migration or physical-device verification. No package installs, Expo export or APK in this run.
 
 ## Release gates
 
