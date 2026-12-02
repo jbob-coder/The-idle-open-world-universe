@@ -5,6 +5,7 @@ on:
     paths:
       - 'tools/m1a_player_session.mjs'
       - 'tools/check_m1a_player_session.mjs'
+      - 'tools/check_m1a_clock_gateway.mjs'
       - '.github/workflows/godseed-context-choice-verification.yml'
 permissions:
   contents: read
@@ -16,18 +17,19 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: e810c49a960533d4c2bc814ffc20640fbb8e0633
+          ref: 5f19f6a59735027e5b96ed329b73415ab5e8a0db
           persist-credentials: false
       - name: Verify pinned source and run native Node regressions
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = e810c49a960533d4c2bc814ffc20640fbb8e0633
-          test "$(git hash-object tools/m1a_player_session.mjs)" = d08ef60bae71d7a8bec463990dada95813bcf5c8
-          test "$(git hash-object tools/check_m1a_player_session.mjs)" = 6625900e16caccf174d89eced37bb6c427d59e77
+          test "$(git rev-parse HEAD)" = 5f19f6a59735027e5b96ed329b73415ab5e8a0db
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object tools/check_m1a_player_session.mjs)" = 2171244604cf5fd4ce101801a7cb4e7da08ab6fd
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 6c24f186ffbd90cebf3c93addc11e2723299d3ae
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 5db7fa65346b8960b2a5141b71f40f7bf7a20dc9
+          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = c1387ab3f9c629975e5c44729a28b3df0a1b38f9
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           "$node22/x64/bin/node" --version
-          "$node22/x64/bin/node" --experimental-sqlite --test tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs mobile/check_b2_novel.mjs
+          "$node22/x64/bin/node" --experimental-sqlite --test tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs mobile/check_b2_novel.mjs tools/check_m1a_clock_gateway.mjs
