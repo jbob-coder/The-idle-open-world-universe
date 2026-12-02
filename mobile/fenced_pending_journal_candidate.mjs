@@ -48,7 +48,7 @@ export function openFencedPendingJournal(db,{worldMode}){
   const r=db.run('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=? WHERE singleton=1 AND generation=? AND revision=? AND owner IS ? AND bytes IS ?',next.generation,next.revision,next.owner,next.bytes,old.generation,old.revision,old.owner,old.bytes);
   check(r.changes===1,'journal compare-and-swap failed');
  }
- function owns(r,lease){return exact(lease,['owner','generation'])&&r.owner!==null&&lease.owner===r.owner&&lease.generation===r.generation;}
+ function owns(r,lease){return exact(lease,['owner','generation','worldMode','appId','seed'])&&lease.worldMode===worldMode&&lease.appId===identity.appId&&lease.seed===identity.seed&&r.owner!==null&&lease.owner===r.owner&&lease.generation===r.generation;}
  function expected(r,e){return exact(e,['revision','bytes'])&&e.revision===r.revision&&e.bytes===r.bytes;}
  function read(lease){return tx(false,()=>{const r=state();check(owns(r,lease),'stale journal owner');return Object.freeze({revision:r.revision,bytes:r.bytes,snapshot:codec(r.bytes).read()});});}
  function change(lease,e,snapshot){
@@ -67,7 +67,7 @@ export function openFencedPendingJournal(db,{worldMode}){
   claim(owner,expectedGeneration){return tx(true,()=>{
    check(token(owner)&&counter(expectedGeneration),'invalid journal claim');
    const r=state();check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');
-   const n={...r,generation:r.generation+1,revision:r.revision+1,owner};put(r,n);return Object.freeze({owner,generation:n.generation});
+   const n={...r,generation:r.generation+1,revision:r.revision+1,owner};put(r,n);return Object.freeze({owner,generation:n.generation,worldMode,appId:identity.appId,seed:identity.seed});
   });},
   read,
   append(lease,e,snapshot){check(snapshot!==null&&snapshot!==undefined,'missing pending snapshot');return change(lease,e,snapshot);},
