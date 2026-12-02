@@ -6,11 +6,15 @@ Owner instruction: use the supplied reference as a reusable quality benchmark, n
 
 | Priority | Area | Evidence and gap | Next reviewed increment / owners |
 |---|---|---|---|
-| P0 | Narrative opening and real personal circumstances | #267 is open, two read-only pages, revision-zero disk reopen repeats introduction. CharacterPanels.js 68407630da3e4f3dbcce060681aceb80698b69a8 explicitly says background, age, mastery and alignment have no mechanical effects in the B2 fixture. | 04/02/01/03: establish age-eligible personal history and actual state at initialization; preserve previous saves; integrate #267 only after review. |
+| P0 | Narrative opening and real personal circumstances | #267 is open, two read-only pages, revision-zero disk reopen repeats introduction. CharacterPanels.js 68407630da3e4f3dbcce060681aceb80698b69a8 explicitly says background, age, mastery and alignment have no mechanical effects in the B2 fixture. | 04/02/01/03: establish age-free personal history and actual state at initialization; preserve previous saves; integrate #267 only after review. |
 | P0 | Meaningful conversation | #255, #260, #263 are open and stacked; #263 review-only mixed receipt gateway is not Android activation. #255 catalog blob 62bfafc1e0b7c787d5e48164b26f028aef7a13ec has 16 brief authored outcome variants, mostly action confirmations; TALK.completed has only two brief paragraphs and no substantive conversation topic. | 04/02/01: review existing stack and propose one substantive ordinary-life topic with real eligible NPC, consent, refusal, knowledge and durable outcome. No competing engine or silent content-version edits. |
 | P1 | Attribute explanations | CharacterPanels lists 28 human, 10 combat and 7 superhuman labels; initial_human_attributes.mjs ca0ac719cb0e5482c4cee817a5fddbde1a195001 derives 28 starting scores, not live progression. Precision is repeated across categories. | 03/04: reviewed namespaced definitions and read-only help linked to actual category and scale. Do not fabricate formulas or expose hidden values. |
-| P1 | Finance, employment, relationships | player_preferences.mjs 975fecbfb83f040f97960b8253d9c15cafb8cd12 can display actual supplied health/credits or null; CharacterPanels does not demonstrate a complete personal economy or relationship projection. | 02/01/04: inspect existing domain contracts and connect real age-eligible circumstances, transactions and directional relationship state; not a claim that other branches lack these systems. |
+| P1 | Finance, employment, relationships | player_preferences.mjs 975fecbfb83f040f97960b8253d9c15cafb8cd12 can display actual supplied health/credits or null; CharacterPanels does not demonstrate a complete personal economy or relationship projection. | 02/01/04: inspect existing domain contracts and connect real qualification- and circumstance-based personal history, transactions and directional relationship state; not a claim that other branches lack these systems. |
 | P0 release gate | Android | #267 states native UI/gateway/full suite/APK not run; #263 review-only. | 04 and rotating integrator: review compatible stack, verify actual build tooling and run integration/device gates. Do not call a candidate a playable APK. |
+
+## Blocking policy conflict — age-free migration
+
+The inspected preview still implements obsolete starting age and age-derived attributes. Open #249 (owner decision 2026-12-01) explicitly prohibits biological age, aging and proxies for players/NPCs. Main still contains older age language, and #262 reference notes also contain it; treat these as superseded, not a reason to retain age-based design. #253/#256/#264 migration candidates and #254 age-free attributes must be reviewed and reconciled before activation. Preserve calendar and actual event histories; no destructive save migration or age-based eligibility. This correction does not establish any new character life-stage system.
 
 ## Next implementation proposal: first meaningful ordinary-life encounter
 
@@ -33,7 +37,7 @@ B2 introduction (read only)
 ```
 
 Acceptance cases:
-1. Age 5, 12 and 18: no assumed independent tenancy, adult job, compulsory relationship or invented biography. Keep custom biography text unvalidated for mechanics.
+1. No character age, aging, date of birth or derived age proxy; history and opportunities rely on actual qualifications and circumstances. No assumed tenancy, job, compulsory relationship or invented biography. Keep custom biography text unvalidated for mechanics.
 2. Reading/selecting/cancelling has no clock, knowledge, trust or resource effects.
 3. Accepted topic conveys only actual recorded facts; refusal/absence never grants them. NPC cannot be identified by name before disclosure.
 4. Repeated Continue, stale presence and reopening do not duplicate actions or knowledge; prior v1 receipts replay byte-identically.
