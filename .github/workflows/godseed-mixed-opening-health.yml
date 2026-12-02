@@ -1,0 +1,42 @@
+name: Godseed mixed opening health integration
+on:
+  pull_request:
+    branches: [work/godseed-mixed-session-integration]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-mixed-opening-health.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-mixed-opening-health'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 653c254e399806167114eba4f15c7d8b5398b70e
+          persist-credentials: false
+      - name: Verify exact source and run combined native suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 653c254e399806167114eba4f15c7d8b5398b70e
+          test "$(git hash-object mobile/check_mixed_opening_chronicle.mjs)" = 1bb1f2d04a4adfda3eafaaa50414a6cdbe826e5e
+          test "$(git hash-object mobile/check_mixed_health_projection.mjs)" = 21d3ef0f557ffa2471d9576648b918745f7a200f
+          test "$(git hash-object mobile/check_player_preferences.mjs)" = 42b75d88703d383f7902f76adb0ac4f96b34e75b
+          test "$(git hash-object mobile/player_preferences.mjs)" = 0eff43466e5a2b24c2961396cef319958130c7d3
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 137cafdc7eda05de8261e09189b089881a95bf77
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 076ad2f13b67f2119149d326b48a4648f0d48ab6
+          test "$(git hash-object mobile/b2_introduction.mjs)" = c11cf61ffd6ae4a8b8ed990a7a9990c20aa50845
+          test "$(git hash-object mobile/check_b2_introduction.mjs)" = 8a11ceeaf1ca719187d00a9189d3465bbbbc10f3
+          test "$(git hash-object mobile/check_chronicle_return.mjs)" = 17662d0b679a5a5020fae05c22d27f7fbd6406db
+          test "$(git hash-object mobile/chronicle_actions.mjs)" = 5c80b33b6de2210462d2be36fae4739dd290a348
+          test "$(git hash-object mobile/index.js)" = 2a7bc256faeb66c71f733b238d407c241769e918
+          test "$(git hash-object tools/check_b2_observation_objective.mjs)" = 98b6eb052ae5e7726504cbe96f384b760f9a6883
+          test "$(git hash-object tools/check_b2_opening_chronicle_native.mjs)" = 4dc9e29b10b5c0401ca6bc1f5e5cf5e375938f22
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_mixed_opening_chronicle.mjs mobile/check_mixed_health_projection.mjs mobile/check_player_preferences.mjs mobile/check_b2_introduction.mjs mobile/check_chronicle_return.mjs tools/check_b2_observation_objective.mjs tools/check_b2_opening_chronicle_native.mjs mobile/check_mixed_session_invalidation.mjs mobile/check_mixed_contact_lifecycle.mjs mobile/check_mixed_narrative_receipts.mjs mobile/check_narrative_version_binding.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_b2_mixed_activity_native.mjs tools/check_b2_practice_history.mjs
