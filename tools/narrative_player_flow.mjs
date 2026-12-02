@@ -165,7 +165,7 @@ function checkReceipt(receipt, pending) {
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   // The B2 fixture has one receipt per actor revision and positive, contiguous
   // fictional time. Enforce the same binding on live acknowledgement and replay.
-  if (receipt.content_version === 'm1a-demo-v1' &&
+  if (['m1a-demo-v1','m1a-demo-v2'].includes(receipt.content_version) &&
       (receipt.source_choice_id !== pending.row_id + '-' + pending.actor_visible_revision ||
        receipt.resulting_public_head.actor_visible_revision !== pending.actor_visible_revision + 1 ||
        receipt.start_ms !== pending.prepared_ms || receipt.end_ms <= receipt.start_ms))
@@ -183,20 +183,22 @@ export function validateM1aScopedReceipt(receipt, binding) {
 
 // A complete frame is optional for legacy gateways. The M1-A gateway supplies
 // one atomic view and its full committed actor receipt chain (paging remains future work).
-function recoverHistory(receipts, view) {
+function recoverHistory(receipts, view, narrativeVersionReview=false) {
   if (!Array.isArray(receipts) ||
       receipts.length !== view.actor_visible_revision) fail('invalid history length');
   const history = new Map(), commandIds = new Set();
-  let end = null;
+  let end = null, seenV2=false;
   for (const [i, raw] of receipts.entries()) {
     if (!raw || !id(raw.source_row_id) || !id(raw.command_id) ||
-        raw.content_version !== 'm1a-demo-v1' ||
+        (raw.content_version !== 'm1a-demo-v1' && !(narrativeVersionReview&&raw.content_version==='m1a-demo-v2')) ||
+        (seenV2&&raw.content_version!=='m1a-demo-v2') ||
         raw.source_choice_id !== raw.source_row_id + '-' + i ||
         raw.resulting_public_head?.actor_visible_revision !== i + 1 ||
         (end !== null && raw.start_ms !== end) ||
         !ms(raw.start_ms) || !ms(raw.end_ms) || raw.end_ms <= raw.start_ms ||
         raw.end_ms > view.now_ms || commandIds.has(raw.command_id))
       fail('invalid committed history chain');
+    if(raw.content_version==='m1a-demo-v2')seenV2=true;
     const receipt = validateM1aScopedReceipt(raw, {command_id: raw.command_id,
       choice_id: raw.source_choice_id, row_id: raw.source_row_id, world_id: view.world_id,
       epoch_id: view.epoch_id, actor_id: view.actor_id, actor_visible_revision: i,
@@ -264,7 +266,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     if (request !== refreshGeneration) return state();
     if (framed && !keys(response, ['view','receipts'])) fail('invalid history frame');
     const next = checkView(framed ? response.view : response);
-    const recovered = framed ? recoverHistory(response.receipts, next) : null;
+    const recovered = framed ? recoverHistory(response.receipts, next, gateway.narrativeVersionReview===true) : null;
     const prior = view ?? restoredView ?? lastScope;
     const changedScope = prior && (next.world_id !== prior.world_id || next.epoch_id !== prior.epoch_id || next.actor_id !== prior.actor_id);
     if (recovered && !changedScope) {
@@ -318,7 +320,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
-    if (typeof gateway.readFrame === 'function' && receipt.content_version !== 'm1a-demo-v1')
+    if (typeof gateway.readFrame === 'function' && receipt.content_version !== (gateway.narrativeVersionReview===true?'m1a-demo-v2':'m1a-demo-v1'))
       fail('invalid framed receipt version');
     const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
     const bytes = JSON.stringify(receipt);
@@ -331,7 +333,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       nextView = checkView(result.view);
       if (nextView.world_id !== receipt.world_id || nextView.epoch_id !== receipt.epoch_id || nextView.actor_id !== receipt.actor_id) fail('foreign result view');
       if (nextView.actor_visible_revision !== receipt.resulting_public_head.actor_visible_revision ||
-          (receipt.content_version === 'm1a-demo-v1' ? nextView.now_ms !== receipt.end_ms :
+          (['m1a-demo-v1','m1a-demo-v2'].includes(receipt.content_version) ? nextView.now_ms !== receipt.end_ms :
             nextView.now_ms < receipt.end_ms)) fail('invalid result public head');
     }
     // Publish presentation changes only after the whole acknowledgement validates.
