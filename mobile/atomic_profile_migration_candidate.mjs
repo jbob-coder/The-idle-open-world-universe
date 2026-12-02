@@ -33,6 +33,8 @@ function read(db,opts,version){
  return {manifest,record,p,profile};
 }
 function same(a,b){return canon(a)===canon(b);}
+// Internal trusted storage port: caller must hold the same connection's transaction.
+export function readMigratedWorldRows(db,opts){check(db.inTransaction(),'migration row reader requires transaction');return read(db,opts,VERSION);}
 export function inspectMigratedProfile(db,opts){
  return tx(db,false,()=>{
   const s=read(db,opts,VERSION);
