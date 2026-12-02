@@ -58,3 +58,44 @@ test('a malformed minute wait or unclassified training receipt still fails close
  await assert.rejects(reading(unknown),/unsupported diagnostic receipt row/);
  assert.equal(unknown.store.read(),bytes);
 });
+
+for(const adapter of ['durable','segmented'])test(adapter+' persists minute-wait occupancy through SQLite reopen and exact retry',async()=>{
+ const {mkdtempSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {openDurableWorldStore}=await import('./durable_world_store.mjs');
+ const {openSegmentedWorldStore}=await import('./world_journal_segments.mjs');
+ const open=adapter==='durable'?openDurableWorldStore:openSegmentedWorldStore;
+ const dir=mkdtempSync(join(tmpdir(),'godseed-occupancy-minute-'));
+ const path=join(dir,'world.sqlite');
+ const opts={identity:{world_id:'M1A-FIX',seed:NPC_CLOCK_FIXTURE_SEED},recordFormat:'m1a-demo-gateway-v1',segmentSize:1};
+ let store;
+ const bind=()=>({store,gateway:createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED})});
+ try{
+  store=open(path,{...opts,mode:'create'});
+  const a=bind(), reference=setup();
+  const command={choice_id:'WAIT_MINUTE-0',command_id:'OCC-SQL-MINUTE'};
+  const committed=await commit(a,'WAIT_MINUTE',command.command_id);
+  assert.equal(committed.receipt.source_choice_id,command.choice_id);
+  for(let i=0;i<12;i++)await commit(reference,'WAIT','OCC-SQL-SHORT-'+i);
+  const before=store.read(), occupancy=await reading(a);
+  assert.deepEqual(occupancy,await reading(reference));
+  assert.ok(occupancy.intervals.length>0);
+  assert.ok(occupancy.intervals.every(x=>x.kind==='work'));
+  store.close();
+  store=open(path,opts);
+  const reopened=bind();
+  assert.equal(store.read(),before);
+  assert.deepEqual(await reading(reopened),occupancy);
+  assert.deepEqual(await reopened.gateway.submit(command),committed);
+  assert.equal(store.read(),before);
+  assert.deepEqual(await reading(reopened),occupancy);
+  await commit(reopened,'WAIT','OCC-SQL-NEXT');
+  await commit(reference,'WAIT','OCC-SQL-NEXT');
+  assert.deepEqual(await reading(reopened),await reading(reference));
+  if(adapter==='segmented')assert.equal(store.describe().segments.filter(s=>s.sealed).length,2);
+ }finally{
+  store?.close();
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
