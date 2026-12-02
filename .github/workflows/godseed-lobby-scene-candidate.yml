@@ -1,0 +1,32 @@
+name: Godseed GS-NARR-001 authored lobby verification
+on:
+  pull_request:
+    branches: [build/godseed-owner-playtest-027]
+    paths:
+      - 'mobile/b2_lobby_scene_candidate.mjs'
+      - 'mobile/check_b2_lobby_scene_candidate.mjs'
+      - '.github/workflows/godseed-lobby-scene-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-narr001-lobby-content'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: cbd6a4f32ca450b4cb603930d1cfc302d60a095a
+          persist-credentials: false
+      - name: Verify pinned source and run focused native Node suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = cbd6a4f32ca450b4cb603930d1cfc302d60a095a
+          test "$(git hash-object mobile/b2_lobby_scene_candidate.mjs)" = 62bfafc1e0b7c787d5e48164b26f028aef7a13ec
+          test "$(git hash-object mobile/check_b2_lobby_scene_candidate.mjs)" = 5014ea14c509f869dad3c81f5570b1c3f1a423ae
+          test "$(git hash-object mobile/b2_novel.mjs)" = 6d273310329f9e7698998fa96fb4c39ac48c0524
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs
