@@ -2,35 +2,43 @@ import React,{useState} from 'react';
 import {Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {statusFields} from './player_preferences.mjs';
 import {initialHumanAttributes} from './initial_human_attributes.mjs';
-import {alignments,backgrounds,disciplines,stages,validStage,changeAllocation,spent,BUDGET,draftSummary} from './character_draft.mjs';
+import {alignments,backgrounds,disciplines,stages as legacyStages,validStage as legacyValidStage,changeAllocation,spent,BUDGET} from './character_draft.mjs';
+import {ageFreeStages,validAgeFreeStage,ageFreeProfileFromDraft} from './age_free_creation.mjs';
 const C={ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 function Action({label,onPress,disabled=false,selected=false}){return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} onPress={onPress} disabled={disabled} style={[s.action,selected&&s.selected,disabled&&s.disabled]}><Text style={[s.actionText,selected&&{color:C.amber}]}>{label}</Text></Pressable>}
 function Label({children}){return <Text style={s.label}>{children}</Text>}
 function Copy({children}){return <Text style={s.copy}>{children}</Text>}
 function Row({label,value}){return <View style={s.row}><Text style={s.key}>{label}</Text><Text style={s.value}>{value??'—'}</Text></View>}
-export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,busy,error,completing=false,allowProfileSkip=false}){
+export function CharacterCreation({draft,setDraft,step,setStep,onBack,onTest,busy,error,completing=false,allowProfileSkip=false,ageFree=false}){
  const [expanded,setExpanded]=useState(null);
+ const stages=ageFree?ageFreeStages:legacyStages;
+ const validStage=ageFree?validAgeFreeStage:legacyValidStage;
  const stage=stages[step];
  const set=(k,v)=>setDraft(d=>({...d,[k]:v}));
  const advance=()=>{if(validStage(draft,stage)&&step<stages.length-1){setExpanded(null);setStep(step+1);}};
  const back=()=>{setExpanded(null);step>0?setStep(step-1):onBack();};
- const identity=step<3;
+ const identityCount=stages.indexOf('background');
+ const identity=step<identityCount;
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.creation}>
   <Text style={s.brand}>GODSEED</Text><View style={s.underline}/>
   <Label>{identity?'IDENTITY':stage.toUpperCase()}</Label>
-  {identity&&<View style={s.segments}>{[0,1,2].map(i=><View key={i} style={[s.segment,{backgroundColor:i===step?C.amber:C.line,flex:i===step?2:1}]}/>)}</View>}
+  {identity&&<View style={s.segments}>{Array.from({length:identityCount},(_,i)=>i).map(i=><View key={i} style={[s.segment,{backgroundColor:i===step?C.amber:C.line,flex:i===step?2:1}]}/>)}</View>}
   {stage==='name'&&<><Copy>Your story begins here.</Copy><Copy>Your name is</Copy><TextInput accessibilityLabel="Name" value={draft.name} onChangeText={v=>set('name',v)} maxLength={60} style={s.input} autoCapitalize="words"/></>}
   {stage==='age'&&<><Copy>{draft.name.trim()}</Copy><Copy>At the beginning of your story, you are</Copy><TextInput accessibilityLabel="Age" value={draft.age} onChangeText={v=>set('age',v)} keyboardType="number-pad" maxLength={2} style={s.input}/><Copy>years old.</Copy><Text style={s.note}>Starting age: 5–18</Text></>}
-  {stage==='alias'&&<><Copy>Beyond your real name, you may also be known as</Copy><TextInput accessibilityLabel="Alias" value={draft.alias} onChangeText={v=>set('alias',v)} maxLength={60} style={s.input}/><Action label="No alias" onPress={()=>{set('alias','');setStep(3)}}/></>}
+  {stage==='alias'&&<><Copy>Beyond your real name, you may also be known as</Copy><TextInput accessibilityLabel="Alias" value={draft.alias} onChangeText={v=>set('alias',v)} maxLength={60} style={s.input}/><Action label="No alias" onPress={()=>{set('alias','');setStep(stages.indexOf('background'))}}/></>}
   {stage==='background'&&<><Copy>{draft.name.trim()}, what shaped your early life?</Copy>{backgrounds.map(([id,title,description])=><View key={id} style={s.section}><Action label={title+(draft.background===id?' •':'')} selected={draft.background===id} onPress={()=>setExpanded(expanded===id?null:id)}/>{expanded===id&&<><Copy>{description}</Copy><Action label="Choose this background" selected={draft.background===id} onPress={()=>set('background',id)}/></>}</View>)}{draft.background==='custom'&&<TextInput accessibilityLabel="Your background" multiline value={draft.custom} onChangeText={v=>set('custom',v)} maxLength={2000} style={[s.input,{minHeight:100,textAlign:'left'}]}/>}<Text style={s.note}>Background bonuses and randomized generation are not yet active.</Text></>}
   {stage==='mastery'&&<><Copy>What you have learned.</Copy><Label>Available allocation points: {BUDGET-spent(draft)}</Label><View style={s.segments}>{Array.from({length:BUDGET},(_,i)=><View key={i} style={[s.segment,{flex:1,backgroundColor:i<BUDGET-spent(draft)?C.amber:C.line}]}/>)}</View>{disciplines.map(([title,attrs],i)=><View key={title} style={s.section}><Action label={title+' · '+attrs.reduce((sum,_,j)=>sum+(draft.allocation[i+':'+j]??0),0)} onPress={()=>setExpanded(expanded===i?null:i)}/>{expanded===i&&<View style={s.expanded}>{attrs.map((attr,j)=>{const k=i+':'+j,n=draft.allocation[k]??0;return <View key={k} style={s.allocation}><Pressable accessibilityLabel={'Remove '+attr} accessibilityRole="button" disabled={!n} onPress={()=>setDraft(d=>changeAllocation(d,k,-1))} style={[s.adjust,!n&&s.disabled]}><Text style={s.actionText}>−</Text></Pressable><Text style={s.points}>{n}</Text><Pressable accessibilityLabel={'Add '+attr} accessibilityRole="button" disabled={spent(draft)>=BUDGET} onPress={()=>setDraft(d=>changeAllocation(d,k,1))} style={[s.adjust,spent(draft)>=BUDGET&&s.disabled]}><Text style={s.actionText}>+</Text></Pressable><Text style={s.attribute}>{attr}</Text></View>})}</View>}</View>)}<Action label="Reset allocation" onPress={()=>set('allocation',{})}/><Text style={s.note}>Six-point prototype budget; not earned experience.</Text></>}
   {stage==='alignment'&&<><Copy>Which path will you begin on?</Copy>{alignments.map(([id,description])=><View key={id} style={s.section}><Action label={id} selected={draft.alignment===id} onPress={()=>set('alignment',id)}/><Copy>{description}</Copy></View>)}</>}
-  {stage==='review'&&<><Copy>Identity established</Copy><Row label="Name" value={draftSummary(draft).name}/><Row label="Age" value={draft.age}/><Row label="Alias" value={draft.alias||'None'}/><Row label="Background" value={backgrounds.find(([id])=>id===draft.background)?.[1]}/><Row label="Alignment" value={draft.alignment}/><Row label="Mastery allocation" value={String(spent(draft))}/>{disciplines.map(([title,attrs],i)=>attrs.map((attr,j)=>draft.allocation[i+':'+j]?<Row key={i+':'+j} label={attr} value={String(draft.allocation[i+':'+j])}/>:null))}<Text style={s.note}>{completing?'Complete the missing creation profile. The world, elapsed time and previous actions will not be changed.':'Your choices will be stored with this test world.'} The B2 simulation is still a fixture; age, background, mastery and alignment have no mechanical effects yet.</Text><Action label={completing?'Save profile':'Start preview'} disabled={busy||!validStage(draft,'review')} onPress={()=>onTest(true)}/></>}
+  {stage==='review'&&<><Copy>Identity established</Copy><Row label="Name" value={draft.name.trim()}/>{!ageFree&&<Row label="Age" value={draft.age}/>}<Row label="Alias" value={draft.alias||'None'}/><Row label="Background" value={backgrounds.find(([id])=>id===draft.background)?.[1]}/><Row label="Alignment" value={draft.alignment}/><Row label="Mastery allocation" value={String(spent(draft))}/>{disciplines.map(([title,attrs],i)=>attrs.map((attr,j)=>draft.allocation[i+':'+j]?<Row key={i+':'+j} label={attr} value={String(draft.allocation[i+':'+j])}/>:null))}<Text style={s.note}>{completing?'Complete the missing creation profile. The world, elapsed time and previous actions will not be changed.':'Your choices will be stored with this test world.'} {ageFree?'The B2 simulation is still a fixture; background, mastery and alignment have no mechanical effects yet.':'The B2 simulation is still a fixture; age, background, mastery and alignment have no mechanical effects yet.'}</Text><Action label={completing?'Save profile':'Start preview'} disabled={busy||!validStage(draft,'review')} onPress={()=>onTest(true)}/></>}
   {!!error&&<Text accessibilityRole="alert" style={s.note}>{error}</Text>}
   {stage!=='review'&&<Action label="CONTINUE →" disabled={busy||!validStage(draft,stage)} onPress={advance}/>}
   <Action label="Back" disabled={busy} onPress={back}/>
   {stage==='name'&&!completing&&allowProfileSkip&&<Action label="Skip to B2 test (developer)" disabled={busy} onPress={()=>onTest(false)}/>}
  </ScrollView>;
+}
+// Candidate only: the app must not hand this profile to the legacy store.
+export function AgeFreeCharacterCreation({onProfile,...props}){
+ return <CharacterCreation {...props} ageFree allowProfileSkip={false} onTest={()=>{if(validAgeFreeStage(props.draft,'review'))onProfile(ageFreeProfileFromDraft(props.draft));}}/>;
 }
 const activityDuration=ms=>Number.isSafeInteger(ms)&&ms>=0?String(ms/1000)+' s':null;
 const categories=[['Physical',['Strength','Agility','Endurance','Movement speed','Durability','Dexterity','Flexibility','Coordination','Balance','Recovery']],['Mental',['Intelligence','Perception','Willpower','Awareness','Composure','Memory','Concentration','Reasoning','Creativity','Adaptability']],['Social',['Charisma','Persuasion','Empathy','Leadership','Deception','Intimidation','Negotiation','Social awareness']],['Combat',['Attack power','Defense','Reaction speed','Accuracy','Evasion','Combat proficiency','Combat awareness','Weapon handling','Precision','Tactical reasoning']],['Superhuman attributes',['Power output','Control','Resistance','Efficiency','Capacity','Precision','Potential']]];
