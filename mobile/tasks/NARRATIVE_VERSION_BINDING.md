@@ -20,4 +20,4 @@ The pure activation planner preserves world, time and all previous receipts. It 
 
 ## Verification
 
-Native focused run [46803639446](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46803639446) pins candidate, original renderer/controller and source/test blobs. Final result must be recorded from actual job logs. No APK or full suite run.
+Native focused run [46803639446](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46803639446) pins candidate, original renderer/controller and source/test blobs. **Verified:** job 143196070033 SUCCESS; Node v22.23.5, 13/13 tests passed, 0 failures/skips, 8.10 s suite. Three new groups verify the nonmutating prospective plan, actual v1 history plus proposed v2 suffix, existing v1 reopen, rejection of old reader for new envelope, malformed/version-chain cases and fallback; ten earlier lobby/v1 groups also passed. This is not a native v2 persistence or migration test. No APK or full suite run.
