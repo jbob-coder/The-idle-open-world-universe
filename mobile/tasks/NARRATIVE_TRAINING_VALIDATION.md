@@ -12,7 +12,7 @@ New regression exercises real mixed receipt history (three v1 foundation receipt
 
 ## Verification
 
-Native run [46962735398](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46962735398), job 143755032451. Final result recorded after retrieving actual logs. Pinned seven exact changed blobs, no dependency install or APK.
+Native run [46962735398](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46962735398), job 143755032451. **Verified SUCCESS:** Node 22.23.5, 51/51 tests passed, zero failures/skips, 8.85 s suite. New real mixed v1/v2 training-reader regression passed, along with all earlier mixed gateway and authored catalog tests and both native durable/segmented SQLite v1 practice/cooldown/reopen suites. The SQLite tests use the existing v1 storage envelope; mixed v2 persistence is still unverified. Pinned seven exact changed blobs, no dependency install or APK.
 
 ## Remaining release dependencies
 
