@@ -212,3 +212,7 @@ The owner answered “All three” to the recovery-method question. Interpret th
 ## Owner clarification — localized injury consequences (2026-12-01)
 
 The owner confirms that injuries must affect physical capabilities and available actions until recovered. Apply consequences according to injury location, severity and actual functional impairment rather than treating injuries as health-point loss alone. Preserve natural, rest-assisted, medical and applicable superhuman recovery, health-only numerical combat display, text-only narration and the existing contextual combat rules. See [CHARACTER_STATUS.md](CHARACTER_STATUS.md). Exact modifiers and thresholds remain delegated design work; no implementation or test results are claimed.
+
+## Owner clarification — recoverability of severe injuries (2026-12-01)
+
+When asked whether severe injuries should cause permanent disabilities or be recoverable with enough treatment or abilities, the owner chose sufficient treatment or ability. Injuries and resulting functional impairments must therefore have a valid potential recovery route; severity alone must not impose irreversible disability. This does not guarantee immediate recovery, access to suitable treatment, or success from ordinary rest alone. Existing death and succession rules are not changed by this decision; no resurrection is implied. See [CHARACTER_STATUS.md](CHARACTER_STATUS.md). Exact treatment availability, costs, durations, and ability-specific eligibility remain delegated design work. Documentation only; implementation and testing remain pending.
