@@ -1,5 +1,7 @@
 # GODSEED — Human attributes and age development
 
+**Current requirement (2026-12-01):** No character age data or aging. The earlier age bands, maturation, age-40 plateau and starting-age rules below are historical and superseded by [the latest owner decision](OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Retain the 0–20 natural attribute reference, individual variation, training and earned progression; use non-age-based character history and capabilities. Exact initialization and growth formulas remain pending. No runtime changes claimed.
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Human attribute scale — approved reference and variation (2026-11-26)
