@@ -1,0 +1,47 @@
+// Disposable mixed review gateway. No active app or migration changes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from '../tools/world_persistence_reference.mjs';
+import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
+import {introductionPages,nextIntroduction,startIntroduction,storyOpening} from './b2_introduction.mjs';
+import {chronicleAction,stageChronicleAction} from './chronicle_actions.mjs';
+import {planNarrativeActivation,resolveBoundNarrative,validateNarrativeCheckpoint} from './narrative_version_binding.mjs';
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+const root=store=>JSON.parse(store.read());
+test('authored reading pages are read-only; deferred Chronicle observation survives actual v1 to v2 review boundary',async()=>{
+ const store=createAtomicMemoryStore(),profile={background:'machinery'};
+ let review=false,n=0,g,session;
+ const bind=()=>{g=createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,narrativeVersionReview:review});
+ session=createM1aPlayerSession({gateway:g,newCommandId:()=> 'OPEN-MIX-'+(++n),renderPassage:s=>resolveBoundNarrative(s).text,clockObjectives:true});};
+ bind();let state=await session.refresh(),page=startIntroduction('clock',profile,state),bytes=store.read();
+ assert.equal(page,0);assert.equal(introductionPages(profile.background)[page].id,'background.machinery.v2');
+ page=nextIntroduction(page,0,profile.background);assert.equal(page,1);
+ assert.equal(introductionPages(profile.background)[page].id,'location.b2.v2');
+ assert.equal(nextIntroduction(page,1,profile.background),null);assert.equal(storyOpening(true),null);assert.equal(store.read(),bytes);
+ const act=async(row,key)=>{
+  const before=store.read(),c=key?chronicleAction(state,key):state.view.choices.find(x=>x.id.startsWith(row+'-'));
+  assert.ok(c?.id.startsWith(row+'-'),row);if(key)assert.equal(stageChronicleAction(session,key,c.id)?.selected,c.id);else session.select(c.id);
+  assert.equal(store.read(),before);const prior=state.view.revision;
+  state=await session.continue();assert.equal(state.view.revision,prior+1);assert.equal(state.pending,false);
+  assert.equal(root(store).receipts.at(-1).receipt.content_version,review?'m1a-demo-v2':'m1a-demo-v1');
+ };
+ await act('TRAVEL','exploration');
+ for(const row of ['RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ assert.equal(state.journal.observationObjective.status,'available');
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])await act(row);
+ assert.equal(state.view.location,'Apartment B2');assert.equal(startIntroduction('clock',profile,state),null);
+ const old=root(store),oldPassages=state.passages,oldObjective=state.journal.observationObjective;
+ assert.equal(store.compareAndSwap(store.read(),canonicalWorldJson(planNarrativeActivation(old,null))),true);
+ review=true;bind();state=await session.refresh();
+ assert.deepEqual(state.passages,oldPassages);assert.deepEqual(state.journal.observationObjective,oldObjective);
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'])await act(row,'observation');
+ const completed=state.journal.observationObjective;assert.equal(completed.status,'completed');assert.ok(completed.evidence_id);
+ const final=root(store);validateNarrativeCheckpoint(final);
+ assert.deepEqual(final.receipts.slice(0,old.revision),old.receipts);assert.deepEqual(state.passages.slice(0,oldPassages.length),oldPassages);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='LOOK').length,1);
+ bytes=store.read();bind();assert.deepEqual(await session.refresh(),state);assert.equal(store.read(),bytes);
+ assert.equal(chronicleAction(state,'observation'),null);assert.equal(startIntroduction('clock',profile,state),null);
+});
