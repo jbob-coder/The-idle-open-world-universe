@@ -1,0 +1,35 @@
+name: Godseed combined narrative and stationary validation
+on:
+  pull_request:
+    branches: [work/godseed-narrative-mixed-receipts]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-narrative-training-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-narrative-training-validation'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 92df91cbfaa17b7d1a6e636914a37ac24887bd3a
+          persist-credentials: false
+      - name: Verify exact source and run focused native suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 92df91cbfaa17b7d1a6e636914a37ac24887bd3a
+          test "$(git hash-object tools/b2_training.mjs)" = 7672c57c9a519a27e34857667fa6f16998fe1b90
+          test "$(git hash-object tools/b2_chronicle.mjs)" = 7609e07d0e2ee7f95c7d925a2a4423440a11a12b
+          test "$(git hash-object tools/b2_practice_history.mjs)" = fbab9953311d578a0b773f8c5654cdc260b3c6dc
+          test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
+          test "$(git hash-object tools/check_b2_mixed_activity_native.mjs)" = 3939ac727e5f407d58a1c413f4455ae5f0891e91
+          test "$(git hash-object tools/check_b2_practice_history.mjs)" = 65f0d823e645afd0fea383f68ba6e676124fc430
+          test "$(git hash-object mobile/check_mixed_narrative_receipts.mjs)" = bd2900370ee5a00a7889ce1935db75ece047b6ad
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_mixed_narrative_receipts.mjs mobile/check_narrative_version_binding.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs tools/check_m1a_clock_gateway.mjs tools/check_b2_mixed_activity_native.mjs tools/check_b2_practice_history.mjs

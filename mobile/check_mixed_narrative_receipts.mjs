@@ -67,3 +67,46 @@ test('actual causal audit rejects tampered version, effects and boundary; defaul
  // Durable trusted boundary/migration admission remains an explicit integration dependency.
  assert.throws(()=>bind(createAtomicMemoryStore(),true),/review checkpoint must already exist/);
 });
+
+test('mixed narrative history preserves reviewed strict stationary validation in all readers',async()=>{
+ const {projectB2Exploration}=await import('../tools/b2_chronicle.mjs');
+ const {projectB2PracticeHistory}=await import('../tools/b2_practice_history.mjs');
+ const {validTrainingReceipt}=await import('../tools/b2_training.mjs');
+ const store=createAtomicMemoryStore(),legacy=bind(store);
+ for(let i=0;i<3;i++)await act(legacy,'TRAIN_BALANCE','FOUND-'+i);
+ activate(store);const gateway=bind(store,true);
+ await act(gateway,'TRAIN_BALANCE','V2-BALANCE');await act(gateway,'TRAIN_CONTROL','V2-CONTROL');
+ const frame=await gateway.readFrame(),view=frame.view;
+ const segment=r=>({text:'Canonical receipt fallback.',content_version:r.content_version,receipt_bytes:JSON.stringify(r)});
+ const receipts=frame.receipts,segments=receipts.map(segment);
+ const exploration=projectB2Exploration(view,segments);
+ assert.equal(exploration.activity.balance_sessions,5);
+ assert.equal(exploration.activity.balance_control_sessions,1);
+ assert.equal(exploration.activity.control_spacing_remaining_ms,60000);
+ const practice=projectB2PracticeHistory(view,segments,exploration);
+ assert.equal(practice.total_ms,300000);
+ assert.equal(practice.foundation_sessions,3);
+ assert.equal(practice.control_sessions,1);
+ for(const index of [0,3,4]){
+  const receipt=receipts[index],s=segments[index],v2=receipt.content_version==='m1a-demo-v2';
+  assert.equal(validTrainingReceipt(receipt),true);
+  const passage=resolveBoundNarrative(s);
+  assert.equal(passage.variant_id,(v2?'legacy.':'')+(receipt.source_row_id==='TRAIN_CONTROL'?'practice.control.v1':'practice.balance.v1'));
+  for(const activity_view of [undefined,{}, {remaining_mm:1000,route_id:'RTE-0001'}]){
+   const corrupt={...receipt,activity_view},bad=segment(corrupt),history=segments.map((v,i)=>i===index?bad:v);
+   assert.equal(validTrainingReceipt(corrupt),false);
+   assert.equal(projectB2Exploration(view,history),null);
+   assert.equal(projectB2PracticeHistory(view,history,exploration),null);
+   if(activity_view?.remaining_mm===1000){
+    const result=resolveBoundNarrative(bad);
+    assert.equal(result.variant_id,null);assert.equal(result.text,bad.text);
+   }else assert.throws(()=>resolveBoundNarrative(bad),/invalid scoped receipt/);
+  }
+ }
+ for(const content_version of ['m1a-demo-v3','future']){
+  const bad=segment({...receipts.at(-1),content_version}),history=[...segments.slice(0,-1),bad];
+  assert.equal(projectB2Exploration(view,history),null);
+  assert.equal(projectB2PracticeHistory(view,history,exploration),null);
+  assert.throws(()=>resolveBoundNarrative(bad),/unsupported/);
+ }
+});
