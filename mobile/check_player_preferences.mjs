@@ -30,3 +30,15 @@ test('malformed health is unknown instead of fabricated or invalid numbers',()=>
  for(const health of [{},{current:101,max:100},{current:-1,max:100},{current:1.5,max:100},{current:'0',max:100}])assert.equal(statusFields({ownStatus:{health}}).health,null);
  assert.equal(statusFields({ownStatus:{health:{current:0,max:100}}}).health,'0/100');
 });
+
+test('health display rejects zero maximum and malformed or private nested fields',()=>{
+ const array=Object.assign([],{current:0,max:10});
+ const inherited=Object.create({current:0,max:10});
+ for(const health of [{current:0,max:0},{current:0,max:-1},{current:0,max:1.5},{current:0,max:Number.MAX_SAFE_INTEGER+1},{current:0,max:'10'},array,inherited,{current:3,max:10,npc_private:'secret'},null]){
+  assert.equal(statusFields({ownStatus:{health}}).health,null);
+ }
+ assert.equal(statusFields({ownStatus:{health:{current:0,max:10}}}).health,'0/10');
+ assert.equal(statusFields({ownStatus:{health:{current:10,max:10}}}).health,'10/10');
+ assert.equal(statusFields({ownStatus:{},health:{current:1,max:10}},{health:{current:1,max:10}}).health,null);
+ assert.equal(statusFields({ownStatus:{health:{current:Number.MAX_SAFE_INTEGER,max:Number.MAX_SAFE_INTEGER}}}).health,Number.MAX_SAFE_INTEGER+'/'+Number.MAX_SAFE_INTEGER);
+});
