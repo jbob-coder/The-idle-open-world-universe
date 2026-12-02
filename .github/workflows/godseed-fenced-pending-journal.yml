@@ -1,0 +1,33 @@
+name: Godseed fenced pending journal native gate
+on:
+  pull_request:
+    branches: [work/godseed-age-free-storage-boundary-qa]
+    paths:
+      - 'mobile/fenced_pending_journal_candidate.mjs'
+      - 'mobile/check_fenced_pending_journal_candidate.mjs'
+      - '.github/workflows/godseed-fenced-pending-journal.yml'
+permissions:
+  contents: read
+jobs:
+  journal:
+    if: github.head_ref == 'work/godseed-fenced-pending-journal'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dccab18810568f11866db000f3de9ad835020884
+          persist-credentials: false
+      - name: Verify pinned source and run focused native tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = dccab18810568f11866db000f3de9ad835020884
+          test "$(git hash-object mobile/fenced_pending_journal_candidate.mjs)" = ef8354e5fb402fca298039d939c9ddfd6f32fea0
+          test "$(git hash-object mobile/check_fenced_pending_journal_candidate.mjs)" = 029dedfc83e4020231c289819668046f7217184d
+          test "$(git hash-object mobile/tasks/FENCED_PENDING_JOURNAL.md)" = 03ceb7a9d913a51727f282ab9e85861bfe39c475
+          test "$(git hash-object mobile/pending_action_journal.mjs)" = bf97a93d32c23c5f74851c387d75a6989490fb45
+          test "$(git hash-object mobile/preview_store.mjs)" = 53baa004f44da5402ed0c42888fa9ec5496ff4ab
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_fenced_pending_journal_candidate.mjs mobile/check_pending_migration_boundary.mjs mobile/check_profile_storage_boundary.mjs mobile/check_age_free_profile_candidate.mjs
