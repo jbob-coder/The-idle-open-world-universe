@@ -40,7 +40,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     return state();
   }
   function select(id){
-    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{notice='Choice is no longer available.';}}
+    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{flow.clearSelection();notice='Choice is no longer available. Select an available action.';}}
     return state();
   }
   function cancel(){
@@ -79,7 +79,8 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
       if(s.pending||cleanupBlocked){notice='Recover the pending action first.';return;}
       if(!s.selected||!s.view||isB2Message(s.selected.row_id))return;
       const r=await flow.continueSelection();
-      if(r.status==='committed'||r.status==='rejected'){await flow.refresh();return;}
+      if(r.status==='committed'){await flow.refresh();return;}
+      if(r.status==='rejected'){await flow.refresh();notice='The selected action is no longer available. Select a new action.';return;}
       notice='Action unresolved. Recover the same action; do not submit another.';
     })});
 }
