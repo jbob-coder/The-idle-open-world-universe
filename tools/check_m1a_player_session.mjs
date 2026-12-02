@@ -173,3 +173,34 @@ test('StreetHop failed CAS retains the same pending command and recovers without
  const restored=await session.refresh();assert.equal(restored.pending,false);assert.equal(restored.view.revision,1);assert.equal(restored.passages.length,1);assert.deepEqual(attempts,[attempts[0],attempts[0]]);
  const bytes=store.read();await session.move(choice.id);assert.equal(store.read(),bytes);
 });
+
+
+test('invalid explicit choice clears the previously staged action without a commit',async()=>{
+ const {session,store}=setup();const initial=await session.refresh(),before=store.read();
+ const wait=initial.view.choices.find(c=>c.id.startsWith('WAIT-'));
+ assert.equal(session.select(wait.id).selected,wait.id);
+ const invalid=session.select('TRAVEL-999');
+ assert.equal(invalid.selected,null);assert.match(invalid.notice,/no longer available/);
+ assert.equal(store.read(),before);
+ await session.continue();assert.equal(store.read(),before);
+ assert.equal(session.state().passages.length,0);
+});
+
+test('rejected stale Continue explains invalidation and preserves only actual committed history',async()=>{
+ const {session,store,gateway}=setup();const initial=await session.refresh();
+ const travel=initial.view.choices.find(c=>c.id.startsWith('TRAVEL-'));
+ const wait=initial.view.choices.find(c=>c.id.startsWith('WAIT-'));
+ session.select(travel.id);
+ const external=await gateway.submit({choice_id:wait.id,command_id:'OTHER-COMMAND'});
+ assert.equal(external.status,'committed');const before=store.read();
+ const result=await session.continue();
+ assert.equal(result.selected,null);assert.match(result.notice,/no longer available/);
+ assert.equal(result.view.revision,1);assert.equal(result.view.location,'Apartment B2');
+ assert.equal(result.passages.length,1);assert.equal(store.read(),before);
+ assert.ok(!result.view.choices.some(c=>c.id===travel.id));
+ const next=result.view.choices.find(c=>c.id.startsWith('TRAVEL-'));
+ assert.equal(session.select(next.id).selected,next.id);assert.equal(store.read(),before);
+ const committed=await session.continue();
+ assert.equal(committed.view.revision,2);assert.equal(committed.view.location,'In transit');
+ assert.equal(committed.passages.length,2);assert.equal(committed.notice,null);
+});
