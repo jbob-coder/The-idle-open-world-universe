@@ -63,7 +63,7 @@ Proposed blueprint records:
 | Record | Contents and responsibility |
 |---|---|
 | Species | Anatomy, vital functions, needs, life stages, potential and relevant constraints |
-| Identity | Stable NPC ID, name, age/birth date, origin, residence, current location, life status |
+| Identity | Stable NPC ID, name, origin, residence, current location, life status |
 | History | Actual or generated prehistory with dates, origins, evidence and linked events |
 | Personality | Traits, values, beliefs, preferences, risk tolerance, adaptive emotional state |
 | Capabilities | Base/effective attributes, field mastery, learned skills, ability and techniques if applicable |

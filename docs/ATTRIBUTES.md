@@ -1,4 +1,6 @@
-# GODSEED — Human attributes and age development
+# GODSEED — Human attributes and progression
+
+**Current requirement (2026-12-01):** No character age data or aging. The earlier age bands, maturation, age-40 plateau and starting-age rules below are historical and superseded by [the latest owner decision](OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Retain the 0–20 natural attribute reference, individual variation, training and earned progression; use non-age-based character history and capabilities. Exact initialization and growth formulas remain pending. No runtime changes claimed.
 
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
@@ -7,15 +9,17 @@ Design baseline 2026-11-26. See [design index](../README.md) for decision preced
 Owner accepted the reduced natural human ceiling and confirmed that individual stats should vary rather than all being initialized to eight.
 
 - Natural human attribute reference: 0 = absent specific capability; 1–3 very limited; 4–6 below average; 7–9 average reference band; 10–13 developed; 14–17 exceptional; 18–19 elite; 20 peak natural human. Effective performance above 20 represents performance beyond the natural reference, not necessarily an increase in the underlying natural attribute.
-- Eight is an ordinary healthy adult reference point, not a universal default or mandatory character-wide average. Generate independent but plausibly related attributes based on individual biology, age, upbringing, lifestyle, education and training. Ordinary individuals may have attributes below or above the 7–9 reference band. Do not use occupation as a fixed stat template or force all averages to eight.
+- Eight is an ordinary healthy adult reference point, not a universal default or mandatory character-wide average. Generate independent but plausibly related attributes based on individual biology, background, lifestyle, education and training. Ordinary individuals may have attributes below or above the 7–9 reference band. Do not use occupation as a fixed stat template or force all averages to eight.
 - Maintain separate natural, temporary/effective and superhuman values; field mastery, training progress and permanent attributes are distinct. Exact modifier formulas and measurable benchmarks remain pending.
-- Current age-development direction from owner: younger starts should have age-appropriate lower capabilities and room to develop; approximately age 40 should mark a natural progression plateau, with further growth requiring a different route. Detailed age bands, per-attribute ranges, plateau rules and exceptions require design review. Do not implement an automatic birthday-based reset, universal decline or finalized age gate from this note.
-- Apply the age/variation principle to player and NPC baseline generation as the proposed consistent model, without changing existing NPC autonomy.
+- Character capability develops through relevant experience, education, training and individual potential, not maturation or elapsed biological age. Exact progression formulas require design review.
+- Apply capability-based variation to players and NPCs without changing NPC autonomy.
 
 Documentation only. No game code, save data or assets modified; no runtime tests performed.
 
 
 ## Age-based attribute development — approved (2026-11-26)
+
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
 
 Owner approved the detailed age-development proposal and requested saving. This supplements the approved 0–20 natural human scale; eight is a reference, not a uniform starting value.
 
@@ -89,4 +93,10 @@ Documentation only; no game code, assets or saves modified; no engine tests perf
 
 ## Latest starting-age decision
 
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
+
 Owner selected playable starting ages 5–18 inclusive. This supersedes the earlier unresolved starting-age bounds. Characters continue to age beyond 18 normally. Age-five generation needs an age-appropriate attribute baseline before activation; do not use the older child reference range without validation. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md). No new numeric attribute constants or runtime tests.
+
+## Combat visibility and scale retention — 2026-12-01
+
+Owner delegates the attribute-scale decision and specifies that only health is accounted for in the active combat display. Retain the existing approved 0–20 natural human reference and 8 ordinary adult reference rather than introducing incompatible values. The approved bands above remain unchanged. Effective capability above 20 is beyond the natural reference; keep natural, temporary/effective and superhuman values distinct. Do not infer a universal maximum for supernatural abilities or a linear relationship between different attributes. Per-attribute measurable anchors, progression and modifier formulas still require review. Health is a separate current/max condition resource, not a 0–20 capability rating. Display only player health numerically during combat; other attributes still participate in resolution, and perceived opponent condition is described in text. No new health cap, damage formula or save migration is authorized by this note. The earlier voice instruction to remove aging requires a separate lifecycle specification reconciliation; this scale decision does not reaffirm the old age-dependent rules or modify runtime behavior.

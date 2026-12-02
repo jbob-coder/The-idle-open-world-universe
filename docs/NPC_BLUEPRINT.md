@@ -46,7 +46,7 @@ Use the same structural actor model for player and NPC where applicable, with di
 | Knowledge and memory | Actor-specific knowledge store | Observations, beliefs, learned information, remembered events |
 | Domain records | Economy, social, institutions, geography | Accounts, holdings, relationships, contracts, routes, access |
 | Execution and history | Scheduler and committed event journal | Activity phases, event IDs, actual effects, revision |
-| Derived views | Read-only projection | Age, effective stats, public assessment, status and narrative |
+| Derived views | Read-only projection | Effective stats, public assessment, status and narrative |
 
 Never write to a derived view as if it were independent authoritative state. Display name is not identity. The same asset, obligation or relationship must not have two competing ownership records.
 
@@ -81,7 +81,7 @@ Nullable values must distinguish unknown, not applicable and confirmed absence (
 
 ## 4. Identity, generation and life history
 
-Identity fields: name and optional aliases; species definition reference; birth date or supported age reference with an as-of time; birthplace/origin; residence and household references; applicable social identity and documented titles. Calculate current age from the fictional calendar when defined; never store an independent ticking age counter. A generated age cannot establish an exact birth date until the calendar and initialization time are known. Record origin and history separately from current location.
+Identity fields: name and optional aliases; species definition reference; birthplace/origin; residence and household references; applicable social identity and documented titles. Do not store or derive biological age or birth date. Record actual event history, origin and current location separately.
 
 Biography event fields: event_id, time or bounded interval, actor roles, location, event type, factual outcome, source/provenance, and links to experience, knowledge or relationship records where applicable. Generated prehistory has a distinct origin tag from simulated events; once established it persists and cannot be regenerated on every encounter. An NPC may not know every fact about their own past. Chronology must support education, qualifications, work, family and prior learning. Do not fabricate mandatory parents, exact family relationships, dates, education or superhuman awakening for the existing roster.
 
@@ -106,7 +106,7 @@ Personality and preferences inform decisions; they do not dictate a fixed outcom
 
 Biology owns life status (candidate: alive, incapacitated, deceased; consciousness and functional ability are separate), current/max HP, anatomy reference, injury collection, recovery/treatment references and relevant need states. A zero HP value alone does not establish death. Fatality uses actual essential-function rules; the specific criteria remain undecided.
 
-Injury fields: injury_id, causal event_id, anatomical region, laterality where relevant, type, acute severity (minor/moderate/severe/critical), independent permanence status, affected functions, onset time, treatment and recovery status. Preserve cumulative injuries, actual impairment and recovery history. No duplicate HP reduction for the same effect. Restored HP does not guarantee healed tissue. Temporary impairment modifies effective performance, not permanent mastery. Need candidates include hunger, thirst, sleep/rest and pain; define their actual scales and rules separately. No new stamina or mana resource.
+Injury fields: injury_id, causal event_id, anatomical region, laterality where relevant, type, acute severity (minor/moderate/severe/critical), recovery status and persistent impairment (all injuries have a potential recovery route), affected functions, onset time, treatment and recovery status. Preserve cumulative injuries, actual impairment and recovery history. No duplicate HP reduction for the same effect. Restored HP does not guarantee healed tissue. Temporary impairment modifies effective performance, not permanent mastery. Need candidates include hunger, thirst, sleep/rest and pain; define their actual scales and rules separately. No new stamina or mana resource.
 
 Death: record time, actual cause under biological rules or applicable explicit system penalty, terminal event, asset/estate references and pending commitments. A deceased actor no longer selects normal living actions. Preserve their identity, historical records and other actors' memories. Divine Judgement enforcement belongs to the save-policy authority, not ordinary NPC biology.
 
@@ -126,7 +126,7 @@ Use an attribute definition registry with stable IDs, units, bounds, applicable 
 | Ability profile | zero or one underlying ability ID, acquisition event, individual potential, overall mastery |
 | Technique profile | ability ID, technique ID, discovered/learned levels, individual mastery and progress |
 
-Natural human attributes on the approved scale are 0–20; eight is an adult reference, not a universal default. Age-appropriate variation and approximately age-40 natural plateau apply without deleting existing stats or preventing continued skill learning. Human general level cap 20, superhuman baseline cap 160, two points per level gained, saved unspent points, irreversible allocation and approved progressive costs are separate rules. Apply current ability-specific limits and individual potential. Keep general level, F–S power assessment, hero rank and villain threat grade distinct. Actual classification is not automatically known to observers. Learned technique levels remain selectable; undiscovered levels are not exposed. Overall ability mastery and each technique mastery use Beginner, Apprentice, Intermediate, Advanced, Expert, Master and Grandmaster, with independent progress records. Do not infer complete numerical formulas, starting values, NPC XP eligibility or undiscovered abilities from this blueprint.
+Natural human attributes on the approved scale are 0–20; eight is an adult reference, not a universal default. Individual variation follows capability, training and actual experience without biological aging or an age plateau. Human general level cap 20, superhuman baseline cap 160, two points per level gained, saved unspent points, irreversible allocation and approved progressive costs are separate rules. Apply current ability-specific limits and individual potential. Keep general level, F–S power assessment, hero rank and villain threat grade distinct. Actual classification is not automatically known to observers. Unlocked technique levels remain selectable; locked predefined techniques are visible in the player's own ability information but cannot be executed before automatic mastery unlock. Overall ability mastery and each technique mastery use Beginner, Apprentice, Intermediate, Advanced, Expert, Master and Grandmaster, with independent progress records. Do not infer complete numerical formulas, starting values, NPC XP eligibility or undiscovered abilities from this blueprint.
 
 ## 8. Location, relationships and economy
 
@@ -184,7 +184,7 @@ Validation must distinguish a structurally valid draft from a fully initialized 
 |---|---|
 | BP-01 | Unique stable actor ID and matching world/definition version |
 | BP-02 | Required fields present or explicitly reported; no unresolved blocking field in active state |
-| BP-03 | Chronology, age and life stage coherent; no future event as past |
+| BP-03 | Chronology coherent; no character age data or future event as past |
 | BP-04 | Attribute scale, natural limits, progression ledger and ability-specific constraints |
 | BP-05 | Zero or one acquired ability; each learned technique belongs to it |
 | BP-06 | Anatomy, HP and vital state coherent; no automatic death solely from HP |
@@ -205,22 +205,22 @@ These are future implementation checks. Invalid candidates produce field-specifi
 
 The existing roster, residence and workplace rows were parsed from the repository and joined by stable ID. Route connectivity was checked on the documented undirected adjacency graph, including 12 residence extensions. This is a graph-connectivity check only: direction, access, transportation availability and actual time are not established.
 
-| NPC | Name | Age reference | Home | Work anchor |
-|---|---|---:|---|---|
-| NPC-0001 | Mara Ellison | 44 | LOC-0015 | LOC-0003 |
-| NPC-0002 | Tessa Marin | 36 | LOC-0016 | LOC-0008 |
-| NPC-0003 | Eli Mercer | 21 | LOC-0017 | LOC-0008 |
-| NPC-0004 | Dr. Leena Farrow | 42 | LOC-0018 | LOC-0009 |
-| NPC-0005 | Adrian Bell | 28 | LOC-0019 | LOC-0009 |
-| NPC-0006 | Jonas Reed | 39 | LOC-0020 | LOC-0010 |
-| NPC-0007 | Nia Solis | 23 | LOC-0021 | LOC-0010 |
-| NPC-0008 | Sera Hale | 33 | LOC-0022 | LOC-0011 |
-| NPC-0009 | Owen Voss | 46 | LOC-0023 | LOC-0011 |
-| NPC-0010 | Cal Rivas | 38 | LOC-0024 | LOC-0013 |
-| NPC-0011 | Iris Dane | 31 | LOC-0025 | LOC-0013 |
-| NPC-0012 | Noel Vega | 19 | LOC-0026 | None (job seeker) |
+| NPC | Name | Home | Work anchor |
+|---|---|---|---|
+| NPC-0001 | Mara Ellison | LOC-0015 | LOC-0003 |
+| NPC-0002 | Tessa Marin | LOC-0016 | LOC-0008 |
+| NPC-0003 | Eli Mercer | LOC-0017 | LOC-0008 |
+| NPC-0004 | Dr. Leena Farrow | LOC-0018 | LOC-0009 |
+| NPC-0005 | Adrian Bell | LOC-0019 | LOC-0009 |
+| NPC-0006 | Jonas Reed | LOC-0020 | LOC-0010 |
+| NPC-0007 | Nia Solis | LOC-0021 | LOC-0010 |
+| NPC-0008 | Sera Hale | LOC-0022 | LOC-0011 |
+| NPC-0009 | Owen Voss | LOC-0023 | LOC-0011 |
+| NPC-0010 | Cal Rivas | LOC-0024 | LOC-0013 |
+| NPC-0011 | Iris Dane | LOC-0025 | LOC-0013 |
+| NPC-0012 | Noel Vega | LOC-0026 | None (job seeker) |
 
-Executed checks (12/12 pass): roster count 12; unique NPC IDs; unique household IDs; one household row per NPC; one work reference per NPC; valid residence references; matching employer/workplace references; connectivity for all 11 workers; adult age references; 11 workers; unique location IDs; valid route endpoints. Observed 26 locations and 25 route edges.
+Historical pre-change checks (12/12 pass; not evidence of current no-age compliance): roster count 12; unique NPC IDs; unique household IDs; one household row per NPC; one work reference per NPC; valid residence references; matching employer/workplace references; connectivity for all 11 workers; adult age references; 11 workers; unique location IDs; valid route endpoints. Observed 26 locations and 25 route edges.
 
 Source blob SHAs: POPULATION_AND_EMPLOYMENT.md a679c453ab66cc7d98ab776bac3bfc3ef125d607; LOCAL_LIFE.md dd53a8762380708d9e8a209249bb1f90a1f3a101; WORLD.md 31df1d9d01f2dba2acf9fa3d344f368c22bf6070. These results verify authored reference data at those revisions only. No game runtime, formal schema validator, route simulation or initialized actor was tested.
 
@@ -234,9 +234,7 @@ This example demonstrates partial assembly, not a live save. It uses only establ
   "actor_id": "NPC-0001",
   "record_status": "draft",
   "identity": {
-    "name": "Mara Ellison",
-    "age_reference": 44,
-    "birth_date": {"state": "unknown"}
+    "name": "Mara Ellison"
   },
   "control": {"kind": "npc_autonomous"},
   "spatial": {
@@ -279,4 +277,4 @@ This increment creates documentation only. No game code, save data, actual world
 
 ## Later owner decisions — questionnaire 2026-11-26
 
-[OWNER_DECISIONS.md](OWNER_DECISIONS.md) supersedes conflicting proposed memory inaccuracy and forgetting rules. NPCs retain accurate acquired information without omniscience; attributed rumors remain distinguishable from authoritative events. Goals change conditionally, personality evolves with experience, relationships, trauma and age, and NPCs may refuse duties and act independently. NPC creation has a disable switch and finite cap; exact cap/birth semantics remain open. Interaction row history and meaningful variation are required; see [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Ability definitions and hidden conditions follow [ABILITY_CATALOG.md](ABILITY_CATALOG.md). Ordinary Load rewinds simulation state while judgement tracking remains external. Existing 12 NPCs remain reference drafts until activation validation passes.
+[OWNER_DECISIONS.md](OWNER_DECISIONS.md) supersedes conflicting proposed memory inaccuracy and forgetting rules. NPCs retain accurate acquired information without omniscience; attributed rumors remain distinguishable from authoritative events. Goals change conditionally, personality evolves with experience, relationships and trauma, and NPCs may refuse duties and act independently. NPC creation has a disable switch and finite cap; exact cap/birth semantics remain open. Interaction row history and meaningful variation are required; see [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Ability definitions and hidden conditions follow [ABILITY_CATALOG.md](ABILITY_CATALOG.md). Ordinary Load rewinds simulation state while judgement tracking remains external. Existing 12 NPCs remain reference drafts until activation validation passes.
