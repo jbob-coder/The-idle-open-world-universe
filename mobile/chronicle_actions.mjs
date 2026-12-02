@@ -1,13 +1,24 @@
 // Presentation-only objective selection. The existing story session owns action admission.
+// B2 preview route labels are authored by the current gateway. Unknown locations or
+// inconsistent labels fail closed; no path is inferred from coordinates or private state.
+const returnInstruction='Return to the lobby when you are ready.';
+const returnSteps=Object.freeze({
+ 'Apartment B2':{row:'TRAVEL',labels:['Walk toward Upper-floor landing']},
+ 'Upper-floor landing':{row:'TRAVEL',labels:['Walk toward Building lobby']},
+ 'In transit':{row:'RESUME',labels:['Resume toward Apartment B2','Resume toward Upper-floor landing','Resume toward Building lobby']}
+});
 export function chronicleAction(state,kind){
  const {view,journal}=state??{};
  if(state?.busy||state?.pending||!Number.isSafeInteger(view?.revision)||view.revision<0||!Array.isArray(view.choices))return null;
  const objective=kind==='exploration'?journal?.objective:kind==='observation'?journal?.observationObjective:null;
  if(objective?.status!=='available'||typeof objective.instruction!=='string'||!objective.instruction.trim())return null;
- const rows=kind==='exploration'?['TRAVEL','RESUME']:['LOOK'];
- if(kind==='observation'&&view.location!=='Building lobby')return null;
+ let rows=kind==='exploration'?['TRAVEL','RESUME']:['LOOK'],labels=[objective.instruction];
+ if(kind==='observation'&&view.location!=='Building lobby'){
+  if(objective.instruction!==returnInstruction||!Object.hasOwn(returnSteps,view.location))return null;
+  const step=returnSteps[view.location];rows=[step.row];labels=step.labels;
+ }
  const ids=new Set(rows.map(r=>r+'-'+view.revision));
- const matches=view.choices.filter(c=>ids.has(c?.id)&&c.label===objective.instruction);
+ const matches=view.choices.filter(c=>ids.has(c?.id)&&labels.includes(c.label));
  if(matches.length!==1||view.choices.filter(c=>c?.id===matches[0].id).length!==1)return null;
  return {id:matches[0].id,label:matches[0].label};
 }

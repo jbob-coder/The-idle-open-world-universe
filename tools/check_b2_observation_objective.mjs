@@ -63,5 +63,22 @@ test('Chronicle rejects stale, unavailable, ambiguous, busy and pending objectiv
   assert.equal(chronicleAction(state,'observation'),null);
  }
  assert.equal(stageChronicleAction(p,'observation','LOOK-999'),null);assert.equal(a.store.read(),bytes);
- await act(p,'RETURN');assert.equal(chronicleAction(p.state(),'observation'),null);assert.equal(stageChronicleAction(p,'observation',choice.id),null);
+ await act(p,'RETURN');assert.match(chronicleAction(p.state(),'observation').id,/^RESUME-/);assert.equal(stageChronicleAction(p,'observation',choice.id),null);
+});
+
+test('Chronicle guides a deferred observation objective from apartment to lobby through real admitted actions',async()=>{
+ const a=setup(),p=a.host();await p.refresh();await lobby(p);
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])await act(p,row);
+ assert.equal(p.state().view.location,'Apartment B2');
+ const expected=['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK'];
+ for(const row of expected){
+  const before=p.state(),bytes=a.store.read(),choice=chronicleAction(before,'observation');
+  assert.ok(choice);assert.ok(choice.id.startsWith(row+'-'));
+  const staged=stageChronicleAction(p,'observation',choice.id);
+  assert.equal(staged.selected,choice.id);assert.equal(staged.view.revision,before.view.revision);assert.equal(a.store.read(),bytes);
+  const after=await p.continue();assert.equal(after.view.revision,before.view.revision+1);
+ }
+ const done=p.state().journal.observationObjective;
+ assert.equal(done.status,'completed');assert.equal(chronicleAction(p.state(),'observation'),null);
+ const bytes=a.store.read();assert.deepEqual((await a.host().refresh()).journal.observationObjective,done);assert.equal(a.store.read(),bytes);
 });
