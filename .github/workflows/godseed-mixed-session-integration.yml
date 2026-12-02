@@ -1,0 +1,39 @@
+name: Godseed mixed session integration
+on:
+  pull_request:
+    branches: [work/godseed-narrative-training-validation]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-mixed-session-integration.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-mixed-session-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f664dfe08994e9de234c7e8bbd381ffcb202eec8
+          persist-credentials: false
+      - name: Verify exact combined source and run focused native suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f664dfe08994e9de234c7e8bbd381ffcb202eec8
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object tools/check_m1a_player_session.mjs)" = 2171244604cf5fd4ce101801a7cb4e7da08ab6fd
+          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = c1387ab3f9c629975e5c44729a28b3df0a1b38f9
+          test "$(git hash-object mobile/check_mixed_contact_lifecycle.mjs)" = 01b164f83cda64c3eede5bfe085f9904123b315e
+          test "$(git hash-object mobile/check_mixed_session_invalidation.mjs)" = 25474226b3f1b0e19ab21673f78c83969014a02e
+          test "$(git hash-object tools/b2_training.mjs)" = 7672c57c9a519a27e34857667fa6f16998fe1b90
+          test "$(git hash-object tools/b2_chronicle.mjs)" = 7609e07d0e2ee7f95c7d925a2a4423440a11a12b
+          test "$(git hash-object tools/b2_practice_history.mjs)" = fbab9953311d578a0b773f8c5654cdc260b3c6dc
+          test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
+          test "$(git hash-object mobile/check_mixed_narrative_receipts.mjs)" = bd2900370ee5a00a7889ce1935db75ece047b6ad
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_mixed_session_invalidation.mjs mobile/check_mixed_contact_lifecycle.mjs mobile/check_mixed_narrative_receipts.mjs mobile/check_narrative_version_binding.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_b2_mixed_activity_native.mjs tools/check_b2_practice_history.mjs
