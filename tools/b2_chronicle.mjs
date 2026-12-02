@@ -22,7 +22,7 @@ export function projectB2Exploration(view,segments){
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
-  if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r)||!['m1a-demo-v1','m1a-demo-v2'].includes(r.content_version)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
      !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows].includes(r.source_row_id)||
