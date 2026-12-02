@@ -204,3 +204,25 @@ test('rejected stale Continue explains invalidation and preserves only actual co
  assert.equal(committed.view.revision,2);assert.equal(committed.view.location,'In transit');
  assert.equal(committed.passages.length,2);assert.equal(committed.notice,null);
 });
+
+
+test('refresh preserves a valid staged action and explains invalidation after another commit',async()=>{
+ const {session,store,gateway}=setup();const initial=await session.refresh(),before=store.read();
+ const travel=initial.view.choices.find(c=>c.id.startsWith('TRAVEL-')),wait=initial.view.choices.find(c=>c.id.startsWith('WAIT-'));
+ session.select(travel.id);let s=await session.refresh();
+ assert.equal(s.selected,travel.id);assert.equal(s.notice,null);assert.equal(store.read(),before);
+ assert.equal((await gateway.submit({choice_id:wait.id,command_id:'EXTERNAL-REFRESH'})).status,'committed');
+ const committed=store.read();s=await session.refresh();assert.equal(s.selected,null);
+ assert.match(s.notice,/no longer available/);assert.equal(s.view.revision,1);assert.equal(s.passages.length,1);assert.equal(store.read(),committed);
+ await session.continue();assert.equal(store.read(),committed);
+});
+test('StreetHop explains a stale walking choice rejected by the real gateway',async()=>{
+ const {session,store,gateway}=setup();const initial=await session.refresh();
+ const travel=initial.view.choices.find(c=>c.id.startsWith('TRAVEL-')),wait=initial.view.choices.find(c=>c.id.startsWith('WAIT-'));
+ assert.equal((await gateway.submit({choice_id:wait.id,command_id:'EXTERNAL-MOVE'})).status,'committed');
+ const committed=store.read();let s=await session.move(travel.id);
+ assert.match(s.notice,/walking option is no longer available/);assert.equal(s.selected,null);assert.equal(s.pending,false);
+ assert.equal(s.view.revision,1);assert.equal(s.view.location,'Apartment B2');assert.equal(s.passages.length,1);assert.equal(store.read(),committed);
+ s=await session.move(s.view.choices.find(c=>c.id.startsWith('TRAVEL-')).id);
+ assert.equal(s.view.revision,2);assert.equal(s.view.location,'In transit');assert.equal(s.notice,null);
+});
