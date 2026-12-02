@@ -320,11 +320,16 @@ test('actual gateway admits a short conversation in a free window and recovers t
  assert.deepEqual(contactSession.contacts,[{id:'LOBBY-PERSON',name:'Mara',status:'permission_granted'}]);assert.equal(contactSession.whisper.choices.length,2);assert.equal(contactSession.whisper.history.length,0);assert.ok(!contactSession.view.choices.some(c=>c.id.startsWith('MSG_')));assert.equal(contactSession.map.current,'Building lobby');
  assert.deepEqual(await again.submit({choice_id:contact.choice_id,command_id:'CONTACT'}),grant);assert.equal(store.read(),grantedBytes);
  const fakeGrant=JSON.parse(grantedBytes);fakeGrant.receipts.at(-1).receipt.visible_counterparty_response.text='Here is my real phone number.';assert.throws(()=>setup({read:()=>canonicalWorldJson(fakeGrant),compareAndSwap:()=>{throw Error('must not write')}}),/fixture receipt causal mismatch/);
+ const staleSending=createM1aPlayerSession({gateway:again,newCommandId:()=> 'WHISPER-STALE',renderPassage:novelPassage});
+ const staleModel=await staleSending.refresh(),staleMessage=staleModel.whisper.choices[0];
  const sending=createM1aPlayerSession({gateway:again,newCommandId:()=> 'WHISPER-1',renderPassage:novelPassage});
  let sendModel=await sending.refresh();const message=sendModel.whisper.choices[0];sending.select(message.id);assert.equal(sending.state().selected,null);assert.equal(store.read(),grantedBytes);
  fail=true;sendModel=await sending.send(message.id);assert.ok(sendModel.pending);assert.equal(store.read(),grantedBytes);assert.equal(sendModel.whisper.history.length,0);assert.equal(sendModel.view.activity.messages_sent,0);
  fail=false;sendModel=await sending.refresh();assert.equal(sendModel.pending,false);assert.equal(sendModel.whisper.history.length,1);assert.equal(sendModel.view.activity.messages_sent,1);assert.equal(sendModel.whisper.history[0].text,message.label);assert.equal(sendModel.whisper.choices.length,1);
- const sentBytes=store.read(),sentFrame=await again.readFrame(),sent=sentFrame.receipts.at(-1);assert.equal(sent.visible_counterparty_response,null);assert.equal(sent.end_ms-sent.start_ms,5000);
+ const sentBytes=store.read(),staleResult=await staleSending.send(staleMessage.id);
+ assert.match(staleResult.notice,/message is no longer available/);assert.equal(staleResult.pending,false);assert.equal(staleResult.selected,null);
+ assert.deepEqual(staleResult.whisper,sendModel.whisper);assert.equal(store.read(),sentBytes);
+ const sentFrame=await again.readFrame(),sent=sentFrame.receipts.at(-1);assert.equal(sent.visible_counterparty_response,null);assert.equal(sent.end_ms-sent.start_ms,5000);
  assert.deepEqual((await again.submit({choice_id:message.id,command_id:'WHISPER-1'})).receipt,sent);assert.equal(store.read(),sentBytes);
  assert.deepEqual(await again.submit({choice_id:sent.source_row_id+'-'+sentFrame.view.actor_visible_revision,command_id:'WHISPER-DUPLICATE'}),{status:'rejected'});assert.equal(store.read(),sentBytes);
  const reopenedWhisper=await createM1aPlayerSession({gateway:setup(store).gateway,newCommandId:()=> 'REOPEN-WHISPER'}).refresh();assert.deepEqual(reopenedWhisper.whisper,sendModel.whisper);assert.deepEqual(reopenedWhisper.view.activity,sendModel.view.activity);
