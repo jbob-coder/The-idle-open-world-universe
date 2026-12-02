@@ -208,3 +208,7 @@ The owner specifies that only health should be accounted for in the combat prese
 ## Owner clarification — health recovery routes (2026-12-01)
 
 The owner answered “All three” to the recovery-method question. Interpret this as approval of natural recovery as fictional time advances, deliberate rest, and appropriate medical treatment or healing items. Preserve the earlier Q9 approval of applicable superhuman healing. These are complementary routes, not guaranteed recovery for every injury. Exact rates, item effects, injury eligibility and interactions remain delegated design work. Health remains the only numerical character statistic displayed during active combat. See [CHARACTER_STATUS.md](CHARACTER_STATUS.md). Documentation only; no implementation or gameplay testing claimed.
+
+## Owner clarification — localized injury consequences (2026-12-01)
+
+The owner confirms that injuries must affect physical capabilities and available actions until recovered. Apply consequences according to injury location, severity and actual functional impairment rather than treating injuries as health-point loss alone. Preserve natural, rest-assisted, medical and applicable superhuman recovery, health-only numerical combat display, text-only narration and the existing contextual combat rules. See [CHARACTER_STATUS.md](CHARACTER_STATUS.md). Exact modifiers and thresholds remain delegated design work; no implementation or test results are claimed.
