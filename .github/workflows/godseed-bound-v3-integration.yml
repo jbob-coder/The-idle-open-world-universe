@@ -1,0 +1,33 @@
+name: Godseed bound V3 gameplay integration
+on:
+  pull_request:
+    branches: [work/godseed-bound-profile-migration]
+    paths:
+      - 'mobile/check_bound_v3_gameplay_integration.mjs'
+      - 'mobile/migrated_gameplay_candidate.mjs'
+      - '.github/workflows/godseed-bound-v3-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.head_ref == 'work/godseed-bound-v3-gameplay-integration'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8ba4c41bfe420d3e860a4584cbc10a39857128ac
+          persist-credentials: false
+      - name: Verify exact integration source and run native suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 8ba4c41bfe420d3e860a4584cbc10a39857128ac
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = f1da6fff8d774f3db614d3a5b6e69e76f77183ce
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object mobile/check_migrated_gameplay_candidate.mjs)" = 6c13e2753eec2551a32a2e4f35c7ea618b05ce44
+          test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
+          test "$(git hash-object mobile/check_bound_v3_gameplay_integration.mjs)" = e340d88cd3f63f79651372973b365f07f717c0d1
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_bound_v3_gameplay_integration.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_bound_profile_migration_candidate.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_legacy_recovery_migration_gate.mjs mobile/check_fenced_pending_journal_candidate.mjs mobile/check_fenced_journal_scope.mjs mobile/check_pending_action_journal.mjs mobile/check_preview_store.mjs mobile/check_age_free_profile_candidate.mjs mobile/check_age_free_creation.mjs
