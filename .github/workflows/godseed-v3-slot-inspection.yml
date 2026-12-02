@@ -1,0 +1,30 @@
+name: Godseed migrated slot inspection
+on:
+  pull_request:
+    branches: [work/godseed-v3-fenced-gameplay]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/godseed-v3-slot-inspection.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-v3-slot-inspection'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6998c23d72d872c644dfa712b63b8a42a2fcb684
+          persist-credentials: false
+      - name: Verify exact source and native tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6998c23d72d872c644dfa712b63b8a42a2fcb684
+          test "$(git hash-object mobile/fenced_pending_journal_candidate.mjs)" = 6ecadd2234d298afb1e4813e41b351081d3e6155
+          test "$(git hash-object mobile/migrated_slot_inspection.mjs)" = 023fbd474b15aed4997f2e9f66b4b942a5bc4bb2
+          test "$(git hash-object mobile/check_migrated_slot_inspection.mjs)" = fc9f54a6d83134a456dbd10a00569ca617b4f8fa
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_migrated_slot_inspection.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_atomic_profile_migration_candidate.mjs
