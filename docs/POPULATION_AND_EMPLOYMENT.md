@@ -19,22 +19,22 @@ The housing management office is not a new physical room; its caretaker uses the
 
 ## 2. Named starting population
 
-| NPC ID | Name | Age | Employer | Current occupation | Gross reference pay (CR/h) | Personal goal | Independent decision considerations |
-|---|---|---:|---|---|---:|---|---|
-| NPC-0001 | Mara Ellison | 44 | ORG-0001 | Caretaker | 18 | Maintain the building and manage family commitments | Values privacy; can decline nonurgent work |
-| NPC-0002 | Tessa Marin | 36 | ORG-0002 | Store manager | 25 | Keep the shop solvent and stocked | Balances costs and customer needs |
-| NPC-0003 | Eli Mercer | 21 | ORG-0002 | Store clerk | 12 | Save for further education | May seek a better job or reduce hours |
-| NPC-0004 | Dr. Leena Farrow | 42 | ORG-0003 | Clinician | 45 | Provide reliable care within available resources | Protects confidentiality and takes time off |
-| NPC-0005 | Adrian Bell | 28 | ORG-0003 | Clinic assistant | 20 | Build healthcare experience | May pursue training or change employers |
-| NPC-0006 | Jonas Reed | 39 | ORG-0004 | Workshop lead | 25 | Complete quality repairs and retain customers | Rejects unsafe or unprofitable work |
-| NPC-0007 | Nia Solis | 23 | ORG-0004 | Repair technician | 18 | Develop diagnostics expertise | Wants increasingly challenging work |
-| NPC-0008 | Sera Hale | 33 | ORG-0005 | Teacher | 24 | Support students and plan lessons | Has independent obligations outside school |
-| NPC-0009 | Owen Voss | 46 | ORG-0005 | School administrator | 25 | Keep school operations reliable | Must allocate limited resources |
-| NPC-0010 | Cal Rivas | 38 | ORG-0006 | Fishing crew member | 20 | Earn stable income despite weather uncertainty | May refuse work in unsafe conditions |
-| NPC-0011 | Iris Dane | 31 | ORG-0006 | Dock operations worker | 18 | Maintain safe dock operations and develop logistics skills | Coordinates work but does not control other actors |
-| NPC-0012 | Noel Vega | 19 | — | Seeking work | — | Find suitable paid work and continue learning | Can compete for jobs or reject unsuitable offers |
+| NPC ID | Name | Employer | Current occupation | Gross reference pay (CR/h) | Personal goal | Independent decision considerations |
+|---|---|---|---|---:|---|---|
+| NPC-0001 | Mara Ellison | ORG-0001 | Caretaker | 18 | Maintain the building and manage family commitments | Values privacy; can decline nonurgent work |
+| NPC-0002 | Tessa Marin | ORG-0002 | Store manager | 25 | Keep the shop solvent and stocked | Balances costs and customer needs |
+| NPC-0003 | Eli Mercer | ORG-0002 | Store clerk | 12 | Save for further education | May seek a better job or reduce hours |
+| NPC-0004 | Dr. Leena Farrow | ORG-0003 | Clinician | 45 | Provide reliable care within available resources | Protects confidentiality and takes time off |
+| NPC-0005 | Adrian Bell | ORG-0003 | Clinic assistant | 20 | Build healthcare experience | May pursue training or change employers |
+| NPC-0006 | Jonas Reed | ORG-0004 | Workshop lead | 25 | Complete quality repairs and retain customers | Rejects unsafe or unprofitable work |
+| NPC-0007 | Nia Solis | ORG-0004 | Repair technician | 18 | Develop diagnostics expertise | Wants increasingly challenging work |
+| NPC-0008 | Sera Hale | ORG-0005 | Teacher | 24 | Support students and plan lessons | Has independent obligations outside school |
+| NPC-0009 | Owen Voss | ORG-0005 | School administrator | 25 | Keep school operations reliable | Must allocate limited resources |
+| NPC-0010 | Cal Rivas | ORG-0006 | Fishing crew member | 20 | Earn stable income despite weather uncertainty | May refuse work in unsafe conditions |
+| NPC-0011 | Iris Dane | ORG-0006 | Dock operations worker | 18 | Maintain safe dock operations and develop logistics skills | Coordinates work but does not control other actors |
+| NPC-0012 | Noel Vega | — | Seeking work | — | Find suitable paid work and continue learning | Can compete for jobs or reject unsuitable offers |
 
-Eleven named incumbent workers and one job seeker are seeded. These are intended resident/worker roles in the area, not an assertion that all actors are present at work at game start or live in Apartment B2. Home addresses, family composition, detailed attribute values, qualifications, financial balances, personal histories, relationships and current locations must be initialized coherently before runtime. Do not assign a new actor to the player's household without a compatible character start. No NPC is automatically a hero, villain, quest giver, friend or enemy. No superhuman status is assumed. The roster is adult-only for this first work-focused slice; children, dependents, other residents and additional shifts remain to be designed. Age eligibility for player employment is not yet finalized.
+Eleven named incumbent workers and one job seeker are seeded. These are intended resident/worker roles in the area, not an assertion that all actors are present at work at game start or live in Apartment B2. Home addresses, family composition, detailed attribute values, qualifications, financial balances, personal histories, relationships and current locations must be initialized coherently before runtime. Do not assign a new actor to the player's household without a compatible character start. No NPC is automatically a hero, villain, quest giver, friend or enemy. No superhuman status is assumed. The roster is work-focused; dependents, other residents and additional shifts remain to be designed. Employment eligibility uses authored qualifications and capability, not recorded age.
 
 ## 3. Candidate employment opportunities
 
@@ -42,10 +42,10 @@ Eleven named incumbent workers and one job seeker are seeded. These are intended
 |---|---|---|---:|---|
 | JOB-0001 | ORG-0002 | Stock assistant | 12 | Basic numeracy, stock handling and safe lifting; training available |
 | JOB-0002 | ORG-0004 | Workshop trainee | 12 | Safe tool use under supervision; diagnostics learning |
-| JOB-0003 | ORG-0006 | Dock support assistant | 12 | Site safety and age/role eligibility; training and supervision |
+| JOB-0003 | ORG-0006 | Dock support assistant | 12 | Site safety and role eligibility; training and supervision |
 | JOB-0004 | ORG-0001 | Maintenance assistant | 12 | Basic maintenance; supervision and access authorization |
 
-These are job templates, not live vacancies. A position becomes available only if an employer has a real need, authority, funds, suitable work and capacity to supervise where relevant. Other NPCs can compete for it, accept or decline it, leave it, or fill it before the player applies. Do not treat a role ID as a promised offer. No mandatory profession or alignment-based employment restriction is implied; access depends on age/eligibility, qualifications, evidence, actual social conditions and NPC decisions. Formal regulated occupations require their eventual qualification rules.
+These are job templates, not live vacancies. A position becomes available only if an employer has a real need, authority, funds, suitable work and capacity to supervise where relevant. Other NPCs can compete for it, accept or decline it, leave it, or fill it before the player applies. Do not treat a role ID as a promised offer. No mandatory profession or alignment-based employment restriction is implied; access depends on role eligibility, qualifications, evidence, actual social conditions and NPC decisions. Formal regulated occupations require their eventual qualification rules.
 
 ## 4. Employment lifecycle
 
@@ -55,7 +55,7 @@ These are job templates, not live vacancies. A position becomes available only i
 4. A mutually accepted agreement records employer, worker, role, location, pay basis, agreed hours, duties, start time, pay interval and status. The initial wage references are not guaranteed contract terms.
 5. Work is a time-bounded activity, dependent on route/access, materials, health, skills, actual attendance and available tasks. Long activities can be interrupted; partial completion must be retained without inventing finished work.
 6. Record actual compensable work and any entitlement under the agreed terms, then settle from the employer's available funds or record an outstanding payable. Debit and credit must reconcile; do not create currency simply because a shift ended. Separate clean/dirty provenance according to actual sources, not character alignment.
-7. Relevant learning and professional progress accrue from actual tasks and experience; permanent attributes use the approved age and natural-limit rules. Field mastery remains independent. A worker can change or leave an occupation; learned skills are retained.
+7. Relevant learning and professional progress accrue from actual tasks and experience; permanent attributes use the approved capability-based progression and natural-limit rules. Field mastery remains independent. A worker can change or leave an occupation; learned skills are retained.
 
 Candidate record states: proposed, open, filled, withdrawn. Agreement states: offered, active, suspended, ended. These are design candidates, not implemented state machines. No numerical hiring score, tax rule, shift lengths or progression formula is finalized.
 
@@ -77,7 +77,7 @@ Pending implementation checks:
 - [ ] Vacancies and pay obligations respect employer funding and actual staffing needs; no double hiring or duplicate pay.
 - [ ] Work and travel consume one consistent actor time budget; interruptions preserve partial results.
 - [ ] Wages reconcile against employer funds/obligations and worker balances; no hidden provenance leak.
-- [ ] Age, qualification, access and relevant skill checks are applied without arbitrary permanent class locks.
+- [ ] Role eligibility, qualification, access and relevant skill checks are applied without arbitrary permanent class locks.
 - [ ] Save/reload preserves employment, goals, work history, outstanding payments, memory and location.
 - [ ] Professional tracks activate only after the player chooses work; field mastery continues independently.
 - [ ] Player and NPC initialization reconciles households, location, attributes, resources and history before the first turn.

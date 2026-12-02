@@ -1,5 +1,7 @@
 # GODSEED — Character status and capabilities
 
+Current requirements (2026-12-01): no biological age or aging data; show locked predefined techniques in the player's own text ability information with mastery requirements. Automatic mastery-based unlocks; combat actions show only unlocked feasible options and health is the only numerical character statistic in active combat. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Character status panel — owner-approved direction (2026-11-26)

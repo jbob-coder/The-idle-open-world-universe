@@ -27,7 +27,7 @@ A row is a reusable action/scene definition, not a fixed speech line. It contain
 | Home and routine | Wake, prepare breakfast, return home, sleep | Routine exception for opening/closing day; condition, weather, obligations alter prose. |
 | Neighbor | Greet, ask for advice, help with a task, decline | Prior contact, needs, alignment, trust, available time and knowledge. |
 | Shop | Buy, compare, inquire about work, offer help | Stock, prices, funds, seller condition, prior purchases. |
-| School | Attend lesson, ask a question, practice, socialize | Age, institution, attendance, teacher, skill, curriculum. |
+| School | Attend lesson, ask a question, practice, socialize | Enrollment, institution, attendance, teacher, skill, curriculum. |
 | Employment | Ask about vacancy, work shift, negotiate, resign | Actual opening, qualifications, employer funds, obligations, rare transitions. |
 | Health | Seek help, rest, accept/refuse treatment | Symptoms, knowledge, actual provider, treatment efficacy and costs. |
 | Travel | Choose route, board transport, approach destination | Actual access, distance, conditions, schedule and perceived hazards. |
