@@ -1,0 +1,34 @@
+name: Godseed narrative version binding verification
+on:
+  pull_request:
+    branches: [work/godseed-narr001-lobby-content]
+    paths:
+      - 'mobile/narrative_version_binding.mjs'
+      - 'mobile/check_narrative_version_binding.mjs'
+      - '.github/workflows/godseed-narrative-version-binding.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-narrative-version-binding'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e5bd5b98cef2af27c8d5e9472e10708f53af01e8
+          persist-credentials: false
+      - name: Verify pinned source and focused native Node suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = e5bd5b98cef2af27c8d5e9472e10708f53af01e8
+          test "$(git hash-object mobile/narrative_version_binding.mjs)" = c064e3083830b30bb378f4ec2d141288e02991e2
+          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = bbb0f04362fafff17986de1d0e208dd7af8eaeca
+          test "$(git hash-object mobile/b2_lobby_scene_candidate.mjs)" = 62bfafc1e0b7c787d5e48164b26f028aef7a13ec
+          test "$(git hash-object mobile/b2_novel.mjs)" = 6d273310329f9e7698998fa96fb4c39ac48c0524
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 6c24f186ffbd90cebf3c93addc11e2723299d3ae
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_narrative_version_binding.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs
