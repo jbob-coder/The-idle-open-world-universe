@@ -515,3 +515,29 @@ test('B2 valid direct acknowledgement with exact result view is replayable', asy
   assert.deepEqual(p.state(),committed);
   assert.equal(writes,1);
 });
+
+test('own health requires positive maximum, rejects invalid values and preserves legitimate zero', async () => {
+  for (const health of [{current:0,max:0},{current:0,max:-1},{current:0,max:1.5},{current:0,max:Number.MAX_SAFE_INTEGER+1},{current:11,max:10},{current:-1,max:10},{current:0,max:'10'},null]) {
+    const f=fixture(),p=f.make();
+    f.setView(view({own_status:{health}}));
+    await assert.rejects(()=>p.refresh(),/invalid actor view/);
+    assert.equal(p.state().view,null);
+    assert.equal(f.writes,0);
+  }
+  for (const own_status of [{},{health:{current:0,max:10}},{health:{current:10,max:10}},{health:{current:Number.MAX_SAFE_INTEGER,max:Number.MAX_SAFE_INTEGER}}]) {
+    const f=fixture(),p=f.make(),valid=view({own_status});
+    f.setView(valid);
+    assert.deepEqual((await p.refresh()).view.own_status,own_status);
+    assert.equal(f.writes,0);
+  }
+});
+test('invalid health refresh cannot replace the previously validated view or commit an action', async () => {
+  const f=fixture(),p=f.make();
+  const good=view({own_status:{health:{current:5,max:10}}});
+  f.setView(good);await p.refresh();p.select('C1');
+  f.setView(view({own_status:{health:{current:0,max:0}}}));
+  await assert.rejects(()=>p.refresh(),/invalid actor view/);
+  assert.deepEqual(p.state().view,good);
+  assert.equal(f.writes,0);
+  assert.deepEqual(p.state().segments,[]);
+});

@@ -1,0 +1,33 @@
+name: Godseed mixed health projection verification
+on:
+  pull_request:
+    branches: [work/godseed-narrative-training-validation]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-mixed-health-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-mixed-health-validation'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 0c4112849dc5673ed2093bfa65b9859cdb07b721
+          persist-credentials: false
+      - name: Verify exact source and focused native suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 0c4112849dc5673ed2093bfa65b9859cdb07b721
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 076ad2f13b67f2119149d326b48a4648f0d48ab6
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 137cafdc7eda05de8261e09189b089881a95bf77
+          test "$(git hash-object mobile/player_preferences.mjs)" = 0eff43466e5a2b24c2961396cef319958130c7d3
+          test "$(git hash-object mobile/check_player_preferences.mjs)" = 42b75d88703d383f7902f76adb0ac4f96b34e75b
+          test "$(git hash-object mobile/check_mixed_health_projection.mjs)" = 21d3ef0f557ffa2471d9576648b918745f7a200f
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test tools/check_narrative_player_flow.mjs mobile/check_player_preferences.mjs mobile/check_mixed_health_projection.mjs mobile/check_mixed_narrative_receipts.mjs
