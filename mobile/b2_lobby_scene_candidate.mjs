@@ -8,8 +8,8 @@ import {resolveNovelPassage} from './b2_novel.mjs';
 export const LOBBY_CANDIDATE_VERSION='b2-lobby-authored-v2-candidate';
 const entry=(reply,text)=>Object.freeze({reply,text});
 const scenes=Object.freeze({
- 'LOOK.completed':entry(null,'You pause in the shared entrance hall on the ground floor. The lobby connects to the stairs leading back upstairs. Someone else is here. You have taken a moment to look around, but you have not spoken to the other person.'),
- 'GREET.completed':entry('Hello.','You greet the person in the lobby. “Hello,” comes the reply. The greeting is returned, but you have not yet asked for a conversation.'),
+ 'LOOK.completed':entry(null,'You pause in the shared entrance hall on the ground floor. The lobby connects to the stairs leading back upstairs. Someone else is here. For now, you simply take in the shared space.'),
+ 'GREET.completed':entry('Hello.','You greet the person in the lobby. “Hello.” The person returns your greeting.'),
  'GREET.refused':entry('Not right now, please.','You greet the person in the lobby. “Not right now, please.” The answer is brief and leaves the exchange there.'),
  'GREET.failed_actual':entry(null,'You greet the person in the lobby, but receive no reply. There is no answer for you to respond to.'),
  'GREET_AGAIN.completed':entry('Hello again.','You greet the person once more. “Hello again.” The reply acknowledges the earlier greeting.'),
@@ -18,8 +18,8 @@ const scenes=Object.freeze({
  'TALK.completed':entry('I have a moment. Good to see you.','You ask whether the person has a moment to talk. “I have a moment. Good to see you.” You share a brief conversation in the lobby.\n\nThe exchange ends without a promise of another meeting or an exchange of contact details.'),
  'TALK.refused':entry('I cannot talk right now.','You ask whether the person has a moment to talk. “I cannot talk right now.” The request is declined. You have not had the conversation you asked for.'),
  'TALK.failed_actual':entry(null,'You ask whether the person has a moment to talk. No answer follows. No conversation takes place.'),
- 'ASK_NAME.completed':entry('My name is Mara.','You ask the person’s name. “My name is Mara.” You now have the name Mara has chosen to tell you. It is an introduction, not permission to contact her outside this encounter.'),
- 'ASK_NAME.refused':entry('I would rather not share my name right now.','You ask the person’s name. “I would rather not share my name right now.” The question remains unanswered.'),
+ 'ASK_NAME.completed':entry('My name is Mara.','You ask the person’s name. “My name is Mara.” You now have the name Mara has chosen to tell you. A name alone is not permission to contact her.'),
+ 'ASK_NAME.refused':entry('I would rather not share my name right now.','You ask the person’s name. “I would rather not share my name right now.” The person declines to give a name.'),
  'ASK_NAME.failed_actual':entry(null,'You ask the person’s name, but receive no answer. No name has been shared.'),
  'ASK_CONTACT.completed':entry('You can contact me through Whisper.','You ask whether you can exchange contact information. “You can contact me through Whisper.” Permission is given to use that channel. A later message still has no guaranteed delivery or reply.'),
  'ASK_CONTACT.refused':entry('I would rather not exchange contacts right now.','You ask whether you can exchange contact information. “I would rather not exchange contacts right now.” No contact permission is given.'),
