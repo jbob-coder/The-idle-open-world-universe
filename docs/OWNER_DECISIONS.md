@@ -216,3 +216,7 @@ The owner confirms that injuries must affect physical capabilities and available
 ## Owner clarification — recoverability of severe injuries (2026-12-01)
 
 When asked whether severe injuries should cause permanent disabilities or be recoverable with enough treatment or abilities, the owner chose sufficient treatment or ability. Injuries and resulting functional impairments must therefore have a valid potential recovery route; severity alone must not impose irreversible disability. This does not guarantee immediate recovery, access to suitable treatment, or success from ordinary rest alone. Existing death and succession rules are not changed by this decision; no resurrection is implied. See [CHARACTER_STATUS.md](CHARACTER_STATUS.md). Exact treatment availability, costs, durations, and ability-specific eligibility remain delegated design work. Documentation only; implementation and testing remain pending.
+
+## Owner clarification — alternative combat resolutions (2026-12-01)
+
+The owner confirms combat may end through surrender, negotiation or escape instead of requiring victory or death. Both player and NPCs may attempt these when feasible; acceptance, escape and other outcomes depend on actual circumstances and independent NPC decisions. No guaranteed acceptance or automatic safe exit is implied. Preserve contextual combat, persistent consequences and text-only authored choices. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact resolution rules and implementation remain pending.
