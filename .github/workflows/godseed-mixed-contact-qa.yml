@@ -1,0 +1,29 @@
+name: Godseed mixed contact lifecycle QA
+on:
+  pull_request:
+    branches: [work/godseed-narrative-mixed-receipts]
+    paths:
+      - 'mobile/check_mixed_contact_lifecycle.mjs'
+      - '.github/workflows/godseed-mixed-contact-qa.yml'
+permissions:
+  contents: read
+jobs:
+  contact:
+    if: github.head_ref == 'work/godseed-mixed-contact-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dcb687a789e9210a3821b108f982605726ee1222
+          persist-credentials: false
+      - name: Verify pinned source and run mixed contact lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = dcb687a789e9210a3821b108f982605726ee1222
+          test "$(git hash-object mobile/check_mixed_contact_lifecycle.mjs)" = 01b164f83cda64c3eede5bfe085f9904123b315e
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_mixed_contact_lifecycle.mjs mobile/check_mixed_narrative_receipts.mjs
