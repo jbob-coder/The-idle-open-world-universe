@@ -234,8 +234,7 @@ This example demonstrates partial assembly, not a live save. It uses only establ
   "actor_id": "NPC-0001",
   "record_status": "draft",
   "identity": {
-    "name": "Mara Ellison",
-    "age_reference": 44,
+    "name": "Mara Ellison"
   },
   "control": {"kind": "npc_autonomous"},
   "spatial": {

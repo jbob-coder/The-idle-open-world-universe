@@ -49,15 +49,14 @@ This ordering, review step and back navigation are proposed defaults for discuss
 - Remove all multilingual background fragments from character creation. Keep a simple dark background (#100e15), the GODSEED title in light grey (#e6e4ea), a thin angular violet underline (#b38be7), and restrained amber accents (#d4a05b).
 - Center the narrative prompts in an open reading column with generous spacing. Show one identity detail at a time, with a plain underlined text entry, no heavy input boxes or report-like tables.
 - First screen: small IDENTITY label, "Your story begins here." followed by "Your name is" and a plain name entry.
-- Second screen: display the entered name, followed by "At the beginning of your story, you are", numeric age entry, and "years old."
-- Third screen: "Beyond your real name, you may also be known as", plain alias entry, and a No alias option. Alias is optional.
-- Show the resulting identity summary: name, age, alias if supplied; "Identity established" and "Next — Class".
-- CONTINUE (amber text and right arrow) advances the current stage; Back restores the previous stage and preserves existing entries. A subtle three-segment progress indicator tracks identity steps; active segment amber and wider than others. No narrative background symbols, no heavy card borders.
-- Proposed validation retained from prototype: nonblank name, positive whole-number age, optional alias. Exact age bounds, name constraints and world rules still need definition. Do not commit a save or initialize the world merely by navigating between panels.
+- Second screen: display the entered name and prompt "Beyond your real name, you may also be known as", with optional alias entry and a No alias option.
+- Show the resulting identity summary: name and alias if supplied; "Identity established" and "Next — Class".
+- CONTINUE (amber text and right arrow) advances the current stage; Back restores the previous stage and preserves existing entries. A subtle two-segment progress indicator tracks identity steps; active segment amber and wider than others. No narrative background symbols, no heavy card borders.
+- Proposed validation retained from prototype: nonblank name and optional alias. Name constraints and world rules still need definition; do not record age. Do not commit a save or initialize the world merely by navigating between panels.
 
 ### Verification criteria (pending implementation)
 - [ ] New Game opens the approved identity flow; no report-like form or background character overlay.
-- [ ] Name, age and optional alias can be entered and reviewed; Back preserves input.
+- [ ] Name and optional alias can be entered and reviewed; Back preserves input.
 - [ ] Continue cannot advance invalid required fields; No alias works.
 - [ ] The resulting identity data is available to class selection and later background/mastery initialization.
 - [ ] Responsive presentation remains consistent with the approved mock-up.
@@ -67,13 +66,13 @@ No engine code or game assets changed. No runtime tests performed. At the owner'
 
 ## Character background — life circumstances (2026-11-26)
 
-Owner preferred the rewritten background titles and presentation: describe the character's past circumstances rather than a class, occupation or predetermined future path. This stage follows the three identity prompts (name, age, alias), ahead of independent field mastery selection. Class semantics and whether all characters start with Class: None require clarification; do not lock a class system based on this background panel.
+Owner preferred the rewritten background titles and presentation: describe the character's past circumstances rather than a class, occupation or predetermined future path. This stage follows the two identity prompts (name and optional alias), ahead of independent field mastery selection. Class semantics and whether all characters start with Class: None require clarification; do not lock a class system based on this background panel.
 
 ### Presentation
 Retain the approved identity panel's clean dark background (#100e15), centered GODSEED title, violet underline and restrained amber accents. No multilingual background overlay, report-style form, or heavy cards. Use expandable rows with each title, narrative description and proposed starting general attribute bonuses. Inspection and selection are distinct; one background can be selected, changed before Continue, and carried into the next stage. Include "Write your own story" with an editable custom narrative; evaluate it under the same balance rules before final character creation.
 
 ### Background reference options
-- Raised around machinery: From an early age, you were surrounded by tools, equipment and machinery. Understanding how things worked became part of your everyday life. Example bonuses: Intelligence +2, Dexterity +2, Reasoning +2, Concentration +2.
+- Raised around machinery: Throughout your past, you were surrounded by tools, equipment and machinery. Understanding how things worked became part of your everyday life. Example bonuses: Intelligence +2, Dexterity +2, Reasoning +2, Concentration +2.
 - Growing up in hardship: Your early life was marked by uncertainty and limited resources. You learned to recognize danger, remain composed and adapt to changing circumstances. Example: Awareness +2, Adaptability +1, Willpower +1, Composure +2.
 - A stable family life: You grew up in an established community, surrounded by familiar people and everyday responsibilities. Example: Social awareness +2, Negotiation +2, Adaptability +2, Memory +2.
 - Surrounded by healthcare: Medical facilities and conversations about human health were familiar parts of your upbringing. Example: Awareness +1, Reasoning +2, Dexterity +2, Empathy +2, Concentration +2.
@@ -81,7 +80,7 @@ Retain the approved identity panel's clean dark background (#100e15), centered G
 - Write your own story: free-text custom background.
 
 ### Balance and separation
-Use equal weighted general-attribute allocation budgets across backgrounds rather than simply equal raw stat totals. Prototype reference: 10 points per background, with Intelligence, Awareness, Adaptability, Willpower and Agility costing 2 per increase and the other listed attributes costing 1. All five reference allocations sum to exactly 10 weighted points. These numerical costs, bonuses, and classifications are provisional; validate against actual mechanical impact and age/background plausibility before implementation. Do not assign superhuman power, class, profession, alignment, or field mastery automatically from a background. Field mastery gets its own later selection stage and proposed separate allocation. Job specialization remains conditional on choosing work. Custom background evaluation and age-specific eligibility remain to be designed.
+Use equal weighted general-attribute allocation budgets across backgrounds rather than simply equal raw stat totals. Prototype reference: 10 points per background, with Intelligence, Awareness, Adaptability, Willpower and Agility costing 2 per increase and the other listed attributes costing 1. All five reference allocations sum to exactly 10 weighted points. These numerical costs, bonuses, and classifications are provisional; validate against actual mechanical impact and background and capability plausibility before implementation. Do not assign superhuman power, class, profession, alignment, or field mastery automatically from a background. Field mastery gets its own later selection stage and proposed separate allocation. Job specialization remains conditional on choosing work. Custom background evaluation and age-specific eligibility remain to be designed.
 
 Next design stage: field mastery selection. No game code or assets modified; no gameplay tests performed.
 
@@ -95,7 +94,7 @@ Owner approved the independent field mastery panel and unrestricted multi-discip
 - A shared starting allocation can be distributed across multiple disciplines and their individual specialized attributes. Spending points in one discipline never prevents investment in another. Specializing in a single field is also permitted.
 - The starting budget determines initial expertise only. Every field and specialized attribute can be developed later through relevant education, training, work and practical experience. No permanent mastery-tree locks. Developing broad expertise should require more time and effort than concentrating on a single discipline.
 - Professional development remains separate and applies only after the player selects a type of work.
-- Proposed prototype budget: six starting points, one point per specialized attribute increase, all allocated before Continue. These quantities and starting limits are provisional; do not confuse creation allocation points with earned gameplay experience. No final mastery cap, XP curve, age eligibility, or advancement formula is established.
+- Proposed prototype budget: six starting points, one point per specialized attribute increase, all allocated before Continue. These quantities and starting limits are provisional; do not confuse creation allocation points with earned gameplay experience. No final mastery cap, XP curve or advancement formula is established.
 
 ### Approved panel reference
 Clean dark character creation style (#100e15), centered GODSEED title and violet underline, no background text overlay. Heading FIELD MASTERY, narrative prompt "What you have learned.", introductory prose and remaining points display with six-segment bar. Expandable discipline rows display their description, allocated subtotal and specialized attributes. Plus/minus controls allow reversible allocation across all disciplines; minus stops at zero and plus stops at total budget. Reset allocation clears the draft. Continue opens an allocation summary; Back retains the draft and permits edits. The prototype uses amber #d4a05b for points, violet #b38be7 for accents, expanded background #1a1522 and dividers #493751/#34283f.
@@ -119,7 +118,7 @@ The eight disciplines and their attributes are prototype examples, not an exhaus
 - [ ] Background/class/profession/alignment do not impose field eligibility restrictions.
 - [ ] Starting allocation does not prevent later learning of any discipline; progression is driven by relevant experience.
 - [ ] Show resulting field mastery and specialized attributes in character status; use authoritative data.
-- [ ] Validate age/background plausibility and actual progression rules once defined without converting them into permanent tree locks.
+- [ ] Validate background and capability plausibility and actual progression rules once defined without converting them into permanent tree locks.
 
 Documentation only. No game code or assets modified; no engine tests performed. Next character creation design decision: alignment and its implications; class mechanics remain unresolved.
 
@@ -171,6 +170,8 @@ Proposed synthesis for GODSEED: offer meaningful player power customization whil
 
 ## Cosmic shockwave and meteorite acquisition — owner-approved direction (2026-11-26)
 
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
+
 GODSEED has its own cosmic event. A shockwave reaches the game's alternate Earth and causes early superhuman changes in some people. The event also sends rocks through the universe; meteorites associated with the event cross Earth's sky like shooting stars and fall to the surface. Fallen meteorites are glowing rocks.
 
 Two distinct ability acquisition paths are established:
@@ -183,7 +184,7 @@ This owner direction supersedes the earlier unresolved proposal about the source
 
 ## One-ability limit — owner-approved (2026-11-26)
 
-Each character is limited to one superhuman ability, regardless of whether it is acquired through natural awakening or a meteorite. A character with an existing ability cannot acquire an additional ability from another meteorite. Apply the same limit to player characters and NPCs. This supersedes the earlier open question about stacking abilities across acquisition paths. Distinguish an ability from its mastery, applications, and related techniques; the detailed definition of those boundaries remains open. Ability replacement, loss, and repeat interaction behavior are not yet decided. No game code was implemented.
+Each character is limited to one superhuman ability, acquired through an unused meteorite. A character with an existing ability cannot acquire an additional ability from another meteorite. Apply the same limit to player characters and NPCs. This supersedes the earlier open question about stacking abilities across acquisition paths. Distinguish an ability from its mastery, applications, and related techniques; the detailed definition of those boundaries remains open. Ability replacement, loss, and repeat interaction behavior are not yet decided. No game code was implemented.
 
 ## Technique development, combination and evolution — owner-approved (2026-11-26)
 
@@ -197,7 +198,7 @@ Documentation only; no game code or runtime tests performed.
 
 The cosmic shockwave can also create rifts in space. These rifts provide access to places where superheroes can enter and earn experience (XP). This is a progression opportunity, distinct from fallen meteorites, which offer ability acquisition according to meteorite type. Preserve the one-superhuman-ability limit and the approved ability-specific capabilities, technique development, combinations and evolution.
 
-The preceding discussion proposed ability-specific XP and mastery as separate from general character progression. The owner explicitly established XP opportunities through rifts; the exact XP destination (general, ability-specific, or both), award conditions, thresholds, and automatic versus learned technique unlocks remain open. The contents of rifts, access eligibility (including villains, civilians and unpowered characters), entry and exit mechanics, hazards, frequency, duration, rewards and consequences also remain undecided. Do not assume monsters, mandatory combat, a dungeon structure, or guaranteed XP merely for entering. No game code or runtime tests performed.
+The preceding discussion proposed ability-specific XP and mastery as separate from general character progression. The owner explicitly established XP opportunities through rifts; the exact XP destination (general, ability-specific, or both), award conditions, thresholds, and other numerical progression details remain open; mastery-gated technique unlocks are automatic. The contents of rifts, access eligibility (including villains, civilians and unpowered characters), entry and exit mechanics, hazards, frequency, duration, rewards and consequences also remain undecided. Do not assume monsters, mandatory combat, a dungeon structure, or guaranteed XP merely for entering. No game code or runtime tests performed.
 
 ## Rift destinations — owner-approved (2026-11-26)
 
@@ -346,7 +347,7 @@ The owner delegated the choice between flat and increasing costs. Adopt progress
 
 For example, 10 to 11 costs two points; 15 to 16 costs three points. Starting at the illustrative reference value of 8, reaching 20 costs 2 + 10 + 15 = 27 points, equivalent to 14 level-ups at two points each with one point left over, assuming no other growth and no initial saved points. A flat one-point cost would require 12 points or six level-ups. The progressive cost makes specialization slower near peak human performance while preserving affordable early improvements. This supersedes the flat-cost assumption used solely for the earlier award sensitivity calculation, not the approved fixed award of two points per level.
 
-Calculate cost using the persistent allocation-eligible attribute value, excluding temporary buffs or debuffs. Validate each sequential increase in a multi-unit purchase, and show the total cost and remaining balance before irreversible confirmation. Do not purchase beyond 20 under this natural-reference schedule. This is a cost schedule, not authorization to bypass age, eligibility or natural-versus-enhanced progression rules; superhuman attributes and other scales require their own calibration. No implementation or runtime tests performed. Validate pacing against XP thresholds, attribute effects, and NPC progression before production balancing.
+Calculate cost using the persistent allocation-eligible attribute value, excluding temporary buffs or debuffs. Validate each sequential increase in a multi-unit purchase, and show the total cost and remaining balance before irreversible confirmation. Do not purchase beyond 20 under this natural-reference schedule. This is a cost schedule, not authorization to bypass eligibility or natural-versus-enhanced progression rules; superhuman attributes and other scales require their own calibration. No implementation or runtime tests performed. Validate pacing against XP thresholds, attribute effects, and NPC progression before production balancing.
 
 ### Human character level cap — owner-approved (2026-11-26)
 
@@ -436,7 +437,7 @@ The owner approved named technique mastery tiers and requested two additional ti
 6. Master — exceptional command of the technique.
 7. Grandmaster — highest recognized mastery tier for the technique.
 
-An undiscovered or unlearned technique is not a mastery tier. These descriptions are qualitative design references, not guaranteed performance under every condition. Tier advancement is based on meaningful practice and experience, not automatic character level or F–S power grade. Earned mastery remains permanent through inactivity; actual execution remains subject to attributes, condition, ability limits and individual potential. Proposed implementation: retain underlying mastery progress and display the corresponding named tier; no numerical thresholds, XP awards or automatic unlocks are established yet. The relationship to overall ability mastery, individual tier eligibility and progression rates remain open. No game code or runtime tests performed.
+An undiscovered or unlearned technique is not a mastery tier. These descriptions are qualitative design references, not guaranteed performance under every condition. Tier advancement is based on meaningful practice and experience, not automatic character level or F–S power grade. Earned mastery remains permanent through inactivity; actual execution remains subject to attributes, condition, ability limits and individual potential. Proposed implementation: retain underlying mastery progress and display the corresponding named tier; numerical thresholds and XP awards are not established yet; mastery-gated unlocks are automatic. The relationship to overall ability mastery, individual tier eligibility and progression rates remain open. No game code or runtime tests performed.
 
 ### Overall ability mastery scale — owner-approved (2026-11-26)
 
@@ -446,6 +447,8 @@ Overall ability mastery represents understanding and control of the underlying a
 
 ### Independent technique discovery — owner-approved (2026-11-26)
 
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
+
 The owner chose independent discovery of predefined techniques rather than automatic technique unlocks at higher overall ability mastery tiers. Characters discover techniques through relevant experimentation, practice or instruction under the approved knowledge-transfer rules. Increasing overall mastery or general character level alone does not reveal or grant a technique. A discovered technique may still require learning, relevant attributes, practice and control before reliable execution. Preserve the predefined catalog, individual potential, one-ability constraint and separate technique mastery records.
 
 Proposed distinction: overall ability mastery may support the understanding or execution required by an individual technique definition, but does not replace its discovery process. Apply the same principles to autonomous NPCs and maintain character-specific knowledge. Exact discovery conditions and any mastery prerequisites remain open. Documentation only; no game code or runtime tests performed.
@@ -454,25 +457,31 @@ Proposed distinction: overall ability mastery may support the understanding or e
 
 The owner established that the underlying superhuman ability retains its identity rather than evolving into a different power. A fire ability remains a fire ability; development occurs through better control, mastery, and discovery, refinement or evolution of its predefined techniques. This resolves earlier open references to core ability evolution. Technique evolution may improve or extend an application only within the documented capability boundaries and individual potential of the original ability. Do not transform the core ability into plasma control, radiation control or another distinct ability solely through progression. Situational cooperative interactions remain permitted and do not change the participants' underlying abilities.
 
-Proposed safeguard: keep the acquired ability identifier stable during normal progression and associate evolved techniques with the same ability definition. Preserve the one-ability limit, independent discovery, attribute prerequisites and early-world limitations. Exact technique evolution prerequisites and effects remain to be defined. Documentation only; no game code or runtime tests performed.
+Proposed safeguard: keep the acquired ability identifier stable during normal progression and associate evolved techniques with the same ability definition. Preserve the one-ability limit, automatic mastery-gated unlocks, attribute prerequisites and early-world limitations. Exact technique evolution prerequisites and effects remain to be defined. Documentation only; no game code or runtime tests performed.
 
 ### Selectable technique levels — owner-approved (2026-11-26)
 
-The owner requested selectable technique levels (for example, Level 1 and Level 2) grouped by technique name in a dropdown. Treat evolution as a predefined higher-level version of the same technique, not a new unrelated skill or underlying ability. Working interpretation: retain earlier learned levels and let the character select any learned level under the same named technique. The numbered technique levels are distinct from the seven mastery tiers and the general character level; no automatic equivalence is established. Each selectable level must respect its actual prerequisites, individual potential and current condition. Unknown levels are not revealed solely by opening the selector. Selecting a level does not execute it or advance time. See [narrative combat interface](GAMEPLAY.md) for the proposed combat presentation. Exact maximum technique levels, evolution prerequisites, mastery interaction and effect differences remain open. Documentation only; no runtime tests performed.
+The owner requested selectable technique levels (for example, Level 1 and Level 2) grouped by technique name in a dropdown. Treat evolution as a predefined higher-level version of the same technique, not a new unrelated skill or underlying ability. Working interpretation: retain earlier learned levels and let the character select any learned level under the same named technique. The numbered technique levels are distinct from the seven mastery tiers and the general character level; no automatic equivalence is established. Each selectable level must respect its actual prerequisites, individual potential and current condition. Locked predefined techniques are visible in the ability/status information; the combat selector offers only unlocked feasible levels. Selecting a level does not execute it or advance time. See [narrative combat interface](GAMEPLAY.md) for the proposed combat presentation. Exact maximum technique levels, evolution prerequisites, mastery interaction and effect differences remain open. Documentation only; no runtime tests performed.
 
 ## Later owner decisions — questionnaire 2026-11-26
+
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
 
 See [OWNER_DECISIONS.md](OWNER_DECISIONS.md), Q12–14, Q20, Q24 and Q26. Shared core abilities are rare and can manifest differently by individual. Age 18 is a notable awakening milestone, not a guaranteed universal power; age-appropriate school/high-school paths and possible ordinary/hero university attendance apply. The owner requires 10,000 distinct core abilities with respective skill trees and hidden conditions; see [ABILITY_CATALOG.md](ABILITY_CATALOG.md). Rare permanent passive unlock through training is approved in direction; classification is unresolved to protect the one-core-ability rule. No catalog generation or runtime changes yet.
 
 ## Final questionnaire partial decisions — starting age, world timing, and ability selection
 
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
+
 See [OWNER_DECISIONS.md](OWNER_DECISIONS.md) final questionnaire answers 1–4. Starting ages are 5–18 inclusive. The first playthrough begins before the cosmic phenomenon, which occurs when the initial character reaches age 17 (owner's stated age-5 start example); exact age-18 starting behavior and date alignment remain open. The event is world history and does not repeat for successors. Before gameplay the player chooses an intended core ability, initially locked; after the phenomenon it may awaken by chance at age 18 or be acquired through a glowing meteorite found, acquired or stolen in the fictional world. A chosen ability is not guaranteed to awaken automatically. Reconcile selected ability versus meteorite type before implementing acquisition. Separate optional biological settings for player and NPCs are approved. Character background and remaining questionnaire answers are pending. No gameplay code or tests changed.
 
 ## Final questionnaire — background selection
 
-Q5 option D: allow random background generation, explicit player selection, and selected background with randomized details. Every method must respect the approved starting age range of 5–18 and coherent world history. Actual family, financial state, school placement, residence and starting skills follow the chosen/generated background and verified world availability. No arbitrary stat or resource grant. The exact age-18 first-start chronology and meteorite relationship to the preselected power remain unresolved; see OWNER_DECISIONS.md.
+Q5 option D: allow random background generation, explicit player selection, and selected background with randomized details. Every method must respect coherent world history without age data. Actual family, financial state, enrollment, residence and starting skills follow the chosen/generated background and verified world availability. No arbitrary stat or resource grant. See OWNER_DECISIONS.md.
 
 ## Final owner clarifications — chronology and acquisition (2026-11-27)
+
+**HISTORICAL — SUPERSEDED (2026-12-01). Do not implement the conflicting age, awakening or technique rules in this section. The current contract and dated December decisions take precedence.**
 
 See [OWNER_DECISIONS.md](OWNER_DECISIONS.md), final clarifications. The delegated first-universe timeline uses the initial character's 17th birthday as the cosmic phenomenon date; a first age-18 start has approximately one year of post-phenomenon history. The age-18 chance is resolved once at the appropriate milestone in play or established prehistory. Younger starts retain their ordinary childhood before the event. Successors inherit the actual existing world timeline, not a new personalized phenomenon date. Intended preselected power is locked until actual acquisition. An unawakened actor may instead acquire a different type-specific power from a glowing meteorite; no guaranteed natural awakening or second independent core power is allowed. Exact calendar, probabilities, meteorite-use prerequisites and generation implementation remain pending.
 

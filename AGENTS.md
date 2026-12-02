@@ -24,6 +24,10 @@ Player choices and actual world state determine story direction and pace; this d
 
 Owner decision, 2026-12-01: do not track, store, derive or display character biological age or run aging mechanics for players or NPCs. The fictional calendar and actual event histories remain. Earlier age gates, starting ages, birthday-triggered events, age-based progression and old-age death are superseded. See [owner decision](docs/OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Do not activate age-dependent designs or silently delete existing save data; audit dependencies and prepare reviewed migration and replacement rules.
 
+## Current ability, combat and progression rules
+
+Read the [current ability and progression contract](docs/OWNER_DECISIONS.md#current-ability-and-progression-contract-2026-12-01). Only unused meteorite activation grants one core ability, with guaranteed success for eligible actors and fixed fragment potential. Techniques are predefined, visible while locked, and automatically unlocked at required mastery; meaningful everyday use counts as practice. Text-only combat uses spatial narration and health as its only numerical character statistic. Historical contrary decisions must never be implemented. Review active design documents and examples for conflicts before coding; update obsolete active instructions rather than relying on a warning alone.
+
 ## Required startup and coordination
 
 Read the latest [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), even when working on an older branch. Follow [agent coordination](docs/AGENT_COORDINATION.md), [readiness issue #103](https://github.com/jbob-coder/The-idle-open-world-universe/issues/103) and [coordination PR #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Permanent YES authorizes project-wide ordinary development without repeated owner permission; technical review, branch ownership and safety constraints remain. Do not modify unrelated projects.
