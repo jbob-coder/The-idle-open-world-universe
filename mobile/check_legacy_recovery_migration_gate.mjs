@@ -99,3 +99,31 @@ for(const mode of ['legacy','clock']){
   assert.equal(f.port.readRaw(),raw+' ');assert.equal(f.store.read(),before);
  }));
 }
+
+for(const mode of ['legacy','clock']){
+ test(mode+' foreign committed proof cannot clear unrelated durable history',()=>use(mode,async a=>use(mode,async b=>{
+  const raw=await a.stage('before');
+  assert.equal((await a.gateway.submit({choice_id:'WAIT-0',command_id:'OTHER-COMMIT'})).status,'committed');
+  assert.equal((await b.gateway.submit({choice_id:'WAIT-0',command_id:'RECOVERY-ONE'})).status,'committed');
+  const before=a.store.read(),foreign=b.store.read();
+  await assert.rejects(a.run({gateway:b.gateway}),/recovery frame does not match durable checkpoint/);
+  assert.equal(a.port.readRaw(),raw);assert.equal(a.store.read(),before);assert.equal(b.store.read(),foreign);
+ })));
+ test(mode+' foreign superseded proof cannot clear actually committed action',()=>use(mode,async a=>use(mode,async b=>{
+  const raw=await a.stage('after');
+  assert.equal((await b.gateway.submit({choice_id:'WAIT-0',command_id:'OTHER-COMMIT'})).status,'committed');
+  const before=a.store.read(),foreign=b.store.read();
+  await assert.rejects(a.run({gateway:b.gateway}),/recovery frame does not match durable checkpoint/);
+  assert.equal(a.port.readRaw(),raw);assert.equal(a.store.read(),before);assert.equal(b.store.read(),foreign);
+  assert.equal((await a.run()).recovered,'committed');assert.equal(a.port.readRaw(),null);assert.equal(a.store.read(),before);
+ })));
+ test(mode+' modified terminal receipt evidence is not durable proof',()=>use(mode,async a=>{
+  const raw=await a.stage('after'),before=a.store.read();
+  await assert.rejects(a.run({gateway:{...a.gateway,reconcilePrepared:async binding=>{
+   const result=await a.gateway.reconcilePrepared(binding);assert.equal(result.status,'committed');
+   return {...result,receipt:{...result.receipt,visible_event_ids:['ALTERED-EVIDENCE']}};
+  }}}),/terminal proof does not match durable receipt/);
+  assert.equal(a.port.readRaw(),raw);assert.equal(a.store.read(),before);
+  assert.equal((await a.run()).recovered,'committed');assert.equal(a.port.readRaw(),null);assert.equal(a.store.read(),before);
+ }));
+}

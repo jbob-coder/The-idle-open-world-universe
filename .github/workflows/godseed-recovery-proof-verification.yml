@@ -1,0 +1,30 @@
+name: Godseed durable recovery proof verification
+on:
+  pull_request:
+    branches: [work/godseed-legacy-recovery-migration-gate]
+    paths:
+      - 'mobile/legacy_recovery_migration_gate.mjs'
+      - 'mobile/check_legacy_recovery_migration_gate.mjs'
+      - '.github/workflows/godseed-recovery-proof-verification.yml'
+permissions:
+  contents: read
+jobs:
+  recovery-proof:
+    if: github.head_ref == 'work/godseed-recovery-proof-binding'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 88a4f0d0440d45dc4b83a8ce37620bf3d160d262
+          persist-credentials: false
+      - name: Verify exact source and run native tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 88a4f0d0440d45dc4b83a8ce37620bf3d160d262
+          test "$(git hash-object mobile/legacy_recovery_migration_gate.mjs)" = 8c82d85d6b983b9586d16b7ee12f8b3bb285c0d3
+          test "$(git hash-object mobile/check_legacy_recovery_migration_gate.mjs)" = 58085a0f29d3d4cb59f02852bc3816ddc4ece330
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_legacy_recovery_migration_gate.mjs mobile/check_fenced_pending_journal_candidate.mjs mobile/check_pending_action_journal.mjs mobile/check_preview_store.mjs
