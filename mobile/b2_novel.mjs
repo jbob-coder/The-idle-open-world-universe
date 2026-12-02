@@ -1,6 +1,6 @@
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
-import {BALANCE_PRACTICE_MS,isBalancePractice,isTrainingPractice} from '../tools/b2_training.mjs';
+import {validTrainingReceipt,isBalancePractice} from '../tools/b2_training.mjs';
 import {validMinuteWaitReceipt} from '../tools/b2_wait.mjs';
 import {isB2Message,b2MessageText} from '../tools/b2_whisper.mjs';
 export const PROSE_VERSION='b2-novel-v1';
@@ -32,7 +32,7 @@ function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
- if(isTrainingPractice(r.source_row_id)&&r.outcome==='completed'&&r.own_effects.length===0&&time(r.start_ms)&&time(r.end_ms)&&r.end_ms-r.start_ms===BALANCE_PRACTICE_MS&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0)return isBalancePractice(r.source_row_id)?{id:'practice.balance.v1',text:'You spend a minute practising balance in the apartment, shifting your weight slowly and concentrating on steady movement. Your practice is recorded.'}:{id:'practice.control.v1',text:'You work through a sequence of controlled weight shifts, moving deliberately and pausing between positions. Your controlled practice is recorded.'};
+ if(validTrainingReceipt(r)&&time(r.start_ms)&&time(r.end_ms))return isBalancePractice(r.source_row_id)?{id:'practice.balance.v1',text:'You spend a minute practising balance in the apartment, shifting your weight slowly and concentrating on steady movement. Your practice is recorded.'}:{id:'practice.control.v1',text:'You work through a sequence of controlled weight shifts, moving deliberately and pausing between positions. Your controlled practice is recorded.'};
  if(isB2Message(r.source_row_id)&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'message.'+r.source_row_id,text:'You send Mara a message: '+b2MessageText(r.source_row_id)+' No delivery or reply has been recorded.'};
  if(r.source_row_id==='ASK_CONTACT'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'contact.'+r.outcome,text:'You ask whether you can exchange contact information.'};
  if(r.source_row_id==='END_CONTACT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'contact.withdraw',text:'You withdraw your contact permission. You can no longer use the contact.'};
