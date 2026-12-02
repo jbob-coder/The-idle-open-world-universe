@@ -1,5 +1,6 @@
 // Review-only admission before migration. No automatic retries, schema updates,
 // legacy-host retirement mechanism, or app import. See task contract.
+import {canonicalWorldJson} from '../tools/world_persistence_reference.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createNarrativePlayerFlow,validateM1aScopedReceipt} from '../tools/narrative_player_flow.mjs';
@@ -24,13 +25,15 @@ export async function recoverLegacyPendingForMigration({worldMode,store,gateway,
   require(typeof raw==='string'&&raw.length>0,'missing legacy checkpoint');
   const r=JSON.parse(raw);
   require(r.format==='m1a-demo-gateway-v1'&&r.world_id==='M1A-FIX'&&r.seed===identity.seed&&r.world?.epoch_id==='E1'&&r.world?.player?.actor_id==='FIX-P'&&Number.isSafeInteger(r.revision)&&r.revision>=0,'foreign recovery checkpoint');
-  return {raw,revision:r.revision};
+  require(Array.isArray(r.receipts)&&r.receipts.length===r.revision,'invalid durable recovery history');
+  return {raw,revision:r.revision,receipts:r.receipts.map(x=>x.receipt),now:r.world.now_ms};
  }
  let lastFrame=null,lastRaw=null;
  const wrapped={...gateway,readFrame:async()=>{
   unchanged();const prior=checkpoint(),frame=await gateway.readFrame();unchanged();
   require(checkpoint().raw===prior.raw,'world changed during recovery read');
   require(frame?.view&&frame.view.actor_visible_revision===prior.revision&&sameScope(frame.view,{world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P'}),'foreign recovery frame');
+  require(Array.isArray(frame.receipts)&&canonicalWorldJson(frame.receipts)===canonicalWorldJson(prior.receipts)&&frame.view.now_ms===prior.now,'recovery frame does not match durable checkpoint');
   if(binding)require(sameScope(frame.view,binding)&&frame.view.actor_visible_revision>=binding.actor_visible_revision,'invalid recovery scope or head');
   lastFrame=frame;lastRaw=prior.raw;return frame;
  },submit:async command=>{
@@ -51,9 +54,10 @@ export async function recoverLegacyPendingForMigration({worldMode,store,gateway,
   require(result&&['committed','rejected','pending'].includes(result.status),'invalid recovery proof');
   if(result.status==='committed'){
    const receipt=validateM1aScopedReceipt(result.receipt,binding);
+   require(before.receipts.some(r=>r.command_id===binding.command_id&&canonicalWorldJson(r)===canonicalWorldJson(receipt)),'terminal proof does not match durable receipt');
    require(receipt.start_ms===binding.prepared_ms&&receipt.resulting_public_head.actor_visible_revision===binding.actor_visible_revision+1,'invalid terminal receipt binding');
   }else require(result.receipt===undefined,'receipt without terminal commit');
-  if(result.status==='rejected')require(before.revision>binding.actor_visible_revision,'unproven terminal rejection');
+  if(result.status==='rejected')require(before.revision>binding.actor_visible_revision&&!before.receipts.some(r=>r.command_id===binding.command_id)&&before.receipts[binding.actor_visible_revision]?.start_ms===binding.prepared_ms,'unproven terminal rejection');
   return result;
  };
  let result=await proof();
