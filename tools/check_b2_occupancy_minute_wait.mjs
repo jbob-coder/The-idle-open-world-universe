@@ -121,3 +121,53 @@ test('foundation and controlled training advance NPC work like equal passive tim
  await assert.rejects(reading(training),/unsupported diagnostic receipt row/);
  assert.equal(training.store.read(),before);
 });
+
+for(const adapter of ['durable','segmented'])test(adapter+' preserves NPC scheduling across a controlled-training close and exact retry',async()=>{
+ const {mkdtempSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {openDurableWorldStore}=await import('./durable_world_store.mjs');
+ const {openSegmentedWorldStore}=await import('./world_journal_segments.mjs');
+ const open=adapter==='durable'?openDurableWorldStore:openSegmentedWorldStore;
+ const dir=mkdtempSync(join(tmpdir(),'godseed-occupancy-training-'));
+ const path=join(dir,'world.sqlite');
+ const opts={identity:{world_id:'M1A-FIX',seed:NPC_CLOCK_FIXTURE_SEED},recordFormat:'m1a-demo-gateway-v1',segmentSize:2};
+ let store;
+ const bind=()=>({store,gateway:createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED})});
+ const npcEpoch=({store})=>{const {now_ms,npc,npc_clock}=JSON.parse(store.read()).world;return {now_ms,npc,npc_clock};};
+ try{
+  store=open(path,{...opts,mode:'create'});
+  const training=bind(),waiting=setup();
+  for(let i=0;i<3;i++){
+   await commit(training,'TRAIN_BALANCE','OCC-SQL-TRAIN-'+i);
+   await commit(waiting,'WAIT_MINUTE','OCC-SQL-MATCH-'+i);
+  }
+  const command={choice_id:'TRAIN_CONTROL-3',command_id:'OCC-SQL-CONTROL'};
+  const committed=await commit(training,'TRAIN_CONTROL',command.command_id);
+  assert.equal(committed.receipt.source_choice_id,command.choice_id);
+  await commit(waiting,'WAIT_MINUTE','OCC-SQL-MATCH-3');
+  const before=store.read(), epoch=npcEpoch(training);
+  assert.deepEqual(epoch,npcEpoch(waiting));
+  assert.ok(epoch.npc.allocations.length>0);
+  assert.ok(!(await training.gateway.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
+  store.close();
+  store=open(path,opts);
+  const reopened=bind();
+  assert.equal(store.read(),before);
+  assert.deepEqual(npcEpoch(reopened),epoch);
+  assert.deepEqual(await reopened.gateway.submit(command),committed);
+  assert.equal(store.read(),before);
+  assert.ok(!(await reopened.gateway.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
+  await commit(reopened,'WAIT_MINUTE','OCC-SQL-SPACING');
+  await commit(waiting,'WAIT_MINUTE','OCC-SQL-SPACING');
+  assert.deepEqual(npcEpoch(reopened),npcEpoch(waiting));
+  assert.ok((await reopened.gateway.readView()).choices.some(c=>c.row_id==='TRAIN_CONTROL'));
+  const retained=store.read();
+  await assert.rejects(reading(reopened),/unsupported diagnostic receipt row/);
+  assert.equal(store.read(),retained);
+  if(adapter==='segmented')assert.deepEqual(store.describe().segments.map(s=>s.sealed),[true,true,false]);
+ }finally{
+  store?.close();
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
