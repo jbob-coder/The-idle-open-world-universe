@@ -1,0 +1,43 @@
+name: Godseed compatible B2 integration verification
+on:
+  pull_request:
+    branches: [work/godseed-b2-opening-chronicle-integration]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-b2-compatible-integration.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-b2-compatible-integration'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8c82144dcb74d22dad09e9bf33bafccf76a2ac2d
+          persist-credentials: false
+      - name: Verify source and select Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 8c82144dcb74d22dad09e9bf33bafccf76a2ac2d
+          test "$(git hash-object mobile/index.js)" = 2a7bc256faeb66c71f733b238d407c241769e918
+          test "$(git hash-object tools/b2_training.mjs)" = 7672c57c9a519a27e34857667fa6f16998fe1b90
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 460348559ac35e19941a7ef47043206f1d1df95b
+          test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Complete existing native inventory plus opening regressions
+        run: |
+          node --version
+          node --experimental-sqlite --test tools/check_b2_minute_wait.mjs tools/check_b2_practice_history.mjs tools/check_b2_mixed_activity_native.mjs mobile/check_whisper_history.mjs tools/check_m1a_player_session.mjs mobile/check_initial_human_attributes.mjs mobile/check_approved_map_pins.mjs mobile/check_map_viewport.mjs mobile/check_saved_previews.mjs mobile/check_streethop.mjs mobile/check_approved_map_reference.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_b2_contacts.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs mobile/check_b2_introduction.mjs mobile/check_chronicle_return.mjs tools/check_b2_opening_chronicle_native.mjs
+      - name: Standalone core and both terminal smokes
+        run: |
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke
+          node tools/play_m1a_b2_demo.mjs --npc-clock --smoke
