@@ -228,3 +228,7 @@ The owner confirms NPCs must remember how the player treated them during combat 
 ## Owner clarification — reconciliation with enemies (2026-12-01)
 
 The owner confirms that a player may develop a relationship with a former or current enemy over time, potentially becoming friends, allies or companions. This is a possible relationship direction, not an entitlement to recruit or reconcile with every NPC. Preserve NPC autonomy, accurate memories, contextual authored choices and multidimensional relationship history. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact mechanics and runtime verification remain pending.
+
+## Owner clarification — independent companion lives (2026-12-01)
+
+The owner confirms that companions retain independent lives, occupations and objectives after joining the player. Companionship does not transfer control of an NPC to the player or replace its ongoing simulation. Preserve existing schedules, relationships, memories, goals and freedom to accept or decline cooperation. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Detailed companion mechanics and runtime verification remain pending.
