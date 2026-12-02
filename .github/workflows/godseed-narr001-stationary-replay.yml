@@ -1,0 +1,30 @@
+name: Godseed GS-NARR-001 stationary replay verification
+on:
+  pull_request:
+    branches: [build/godseed-owner-playtest-027]
+    paths:
+      - 'mobile/check_b2_novel.mjs'
+      - '.github/workflows/godseed-narr001-stationary-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'work/godseed-narr001-stationary-replay'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e1f4f2490470a2b9b8f5fa6cc90ff52625019368
+          persist-credentials: false
+      - name: Verify pinned source and run focused native Node suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = e1f4f2490470a2b9b8f5fa6cc90ff52625019368
+          test "$(git hash-object mobile/check_b2_novel.mjs)" = 679ec47668edd88789c6368b694097614b925ab1
+          test "$(git hash-object mobile/b2_novel.mjs)" = 6d273310329f9e7698998fa96fb4c39ac48c0524
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_b2_novel.mjs
