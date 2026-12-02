@@ -15,6 +15,10 @@ Date: 2026-12-02. Source: owner-uploaded Hero or Villain: Genesis screenshots IM
 | 6975 | Six ordinary skill bars; maximum health described as endurance multiplied by four, example maximum 16, current health 100%, monthly salary $4,110 and money $4,310. Six paired personality scales (arrogant/humble, aggressive/peaceful, charismatic/awkward, vigilante/paladin, kind/harsh, cautious/impulsive). |
 | 6976 | Personality scales continue, followed by two individual relationship percentages, Powers section heading, and options to open weapons/inventory or attribute explanations. The actual power list and inventory contents are not shown. |
 
+## Policy correction (2026-12-02)
+
+The newer explicit owner rule in #249 (2026-12-01) prohibits character biological age and aging, including age-derived proxies. Any age-specific language below describes obsolete preview behavior or historical proposals, not an active Godseed requirement. Replace age-based opportunities with actual qualifications and circumstances, preserve world calendar and event history, and use reviewed migration rather than deleting saves. The reference-game observations remain valid.
+
 ## Confirmed Godseed constraints
 
 Common starting residence Apartment B2, background-specific histories, relationships, finances and responsibilities; substantial ordinary-life introduction before the meteorite encounter; original AI-authored content bundled during development, no runtime AI model; text-first presentation; staged selection then Continue; reading alone consumes no fictional time. Human and superhuman attributes remain separate; fields/masteries remain distinct from background and powers; clean and dirty Credits; preserve existing Godseed palette, status/phone and reading controls. No forced relationship history, career, or allegiance. Age-specific experiences and opportunities must be feasible for the selected age (existing creation validation permits 5–18). Do not import an adult employment, independent rental or school-graduation history for all starts. No adult/mature content. The common B2 starting address is not a license to assign independent tenancy to children.
