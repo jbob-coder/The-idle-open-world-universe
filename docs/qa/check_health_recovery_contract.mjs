@@ -20,10 +20,12 @@ function stage(s,q,worldTick,allowCommit=true){
   gain=Math.min(s.max-s.hp,uncovered);
   next.hp+=gain;next.through=Math.max(s.through,q.end);
  }else if(q.kind==='treat'){
+  check(s.through===worldTick);
   const injury=next.injuries.find(i=>i.id===q.target&&!i.resolved);
   check(injury&&injury.site==='leg'&&injury.kind==='fixture'&&q.treatment==='fixture-care'&&q.completed===true&&s.stock>=1);
   injury.resolved=true;next.stock--;spent=1;
  }else if(q.kind==='damage'){
+  check(s.through===worldTick);
   check(Number.isSafeInteger(q.amount)&&q.amount>=0&&q.amount<=s.hp);next.hp-=q.amount;
  }else check(false);
  check(allowCommit); // simulated CAS refusal, not a database test
@@ -76,4 +78,33 @@ test('foreign identity, stale revisions and divergent retry reject without mutat
   assert.throws(()=>stage(a.state,bad,1),/rejected/);assert.equal(JSON.stringify(a.state),before);
  }
  assert.equal(stage(a.state,q,1).state,a.state);
+});
+
+test('damage at a later tick requires preceding coverage; no retroactive healing',()=>{
+ const s=initial();s.hp=10;
+ const before=JSON.stringify(s);
+ const d=request(s,'d',{kind:'damage',amount:4});
+ assert.throws(()=>stage(s,d,10),/rejected/);
+ assert.equal(JSON.stringify(s),before);
+ const a=stage(s,request(s,'n',{kind:'natural',start:0,end:10}),10);
+ const q=request(a.state,'d',{kind:'damage',amount:4});
+ const b=stage(a.state,q,10);
+ assert.equal(b.state.hp,6);
+ const c=stage(b.state,request(b.state,'old',{kind:'rest',start:0,end:10}),10);
+ assert.equal(c.receipt.gain,0);assert.equal(c.state.hp,6);
+ const e=stage(c.state,request(c.state,'new',{kind:'natural',start:10,end:11}),11);
+ assert.equal(e.state.hp,7);
+ const retry=stage(e.state,q,11);
+ assert.equal(retry.state,e.state);assert.deepEqual(retry.receipt,b.receipt);
+});
+test('treatment at a later tick requires coverage before inventory or limitations change',()=>{
+ const s=initial(),before=JSON.stringify(s);
+ const fields={kind:'treat',target:'A',treatment:'fixture-care',completed:true};
+ assert.throws(()=>stage(s,request(s,'care',fields),10),/rejected/);
+ assert.equal(JSON.stringify(s),before);
+ const a=stage(s,request(s,'n',{kind:'natural',start:0,end:10}),10);
+ const q=request(a.state,'care',fields),b=stage(a.state,q,10);
+ assert.equal(b.state.stock,1);assert.deepEqual(limits(b.state),['sprint']);
+ assert.equal(b.state.injuries[0].resolved,true);assert.equal(b.state.injuries[1].resolved,false);
+ assert.equal(stage(b.state,q,10).state,b.state);
 });
