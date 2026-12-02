@@ -1,5 +1,7 @@
 # GODSEED — Local population and employment
 
+> **Current design / supersession:** Roster ages and age-dependent hiring, growth and acceptance checks below are historical. Keep established IDs, names, occupations and goals. Future eligibility uses non-age qualifications, access, circumstances and safety; population generation details remain subject to review. See [Current design rules](CURRENT_DESIGN_RULES.md#age-free-identity-and-attributes).
+
 2026-11-26 | Delegated first design increment around Apartment B2. The owner authorized proceeding with population and employment. Names, ages, organizational identities, pay and goals below are new design choices, reviewable and subject to correction; no runtime population has been generated. This is a small named seed roster, not a census, complete staffing plan, or fixed schedule.
 
 ## 1. Establishments

@@ -1,5 +1,7 @@
 # GODSEED — Narrative gameplay
 
+> **Current design / supersession:** The older no-intentional-rollback wording applies to technical recovery only; Q35 supersedes it for confirmed Load. Age-dependent succession or awakening text is historical. Continue, accurate NPC knowledge, authored narrative and the shared fictional clock still apply. See [Current design rules](CURRENT_DESIGN_RULES.md).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Purpose

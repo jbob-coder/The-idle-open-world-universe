@@ -1,5 +1,7 @@
 # GODSEED — Character creation
 
+> **Current design / supersession:** Name, optional alias, background, independent mastery and alignment remain relevant. Older starting-age, preselected-power, chance/shockwave, forced discovery and age-derived eligibility rules are superseded. See [current awakening and visible locked techniques](CURRENT_DESIGN_RULES.md#awakening-and-techniques). See [Current design rules](CURRENT_DESIGN_RULES.md#age-free-identity-and-attributes).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## New Game and character creation — owner direction (2026-11-26)
@@ -152,7 +154,7 @@ The owner directed use of both references for the ability system. This authorize
 
 Proposed synthesis for GODSEED: offer meaningful player power customization while allowing unequal awakening timing among characters and the possibility of remaining unpowered. Separate selection of potential from actual possession and mastery. An unawakened character cannot use an unmanifested ability. Whether initial power selection defines an already active ability, a latent potential, or a choice at awakening remains an owner decision. The timing/origin of GODSEED's awakening phenomenon, allocation budget, ability count, and exact NPC distribution are open. No canon from another world is imported and no code is implemented.
 
-## Cosmic shockwave and meteorite acquisition — owner-approved direction (2026-11-26)
+## Cosmic shockwave and meteorite acquisition — historical direction (superseded where conflicting) (2026-11-26)
 
 GODSEED has its own cosmic event. A shockwave reaches the game's alternate Earth and causes early superhuman changes in some people. The event also sends rocks through the universe; meteorites associated with the event cross Earth's sky like shooting stars and fall to the surface. Fallen meteorites are glowing rocks.
 
@@ -427,7 +429,7 @@ The owner accepted retaining the existing mastery scale for overall ability mast
 
 Overall ability mastery represents understanding and control of the underlying ability; technique mastery represents proficiency in a particular application. Identical tier labels do not imply identical progress, automatic transfer of proficiency, equivalent power output, or a direct mapping to F–S power grades or general character levels. A character may have Advanced overall ability mastery and Beginner mastery of a newly learned technique. Preserve the approved single-ability constraint, individual potential, practice-based learning and permanent technique mastery. Proposed design: maintain independently tracked progression, with relevant practice able to contribute to broader understanding where justified; avoid a simple unweighted average that could reduce overall mastery when a new technique is learned. Overall mastery calculation, thresholds and permanence rules beyond the established technique rule remain to be finalized. Documentation only; no game code or runtime tests performed.
 
-### Independent technique discovery — owner-approved (2026-11-26)
+### Independent technique discovery — historical direction (superseded where conflicting) (2026-11-26)
 
 The owner chose independent discovery of predefined techniques rather than automatic technique unlocks at higher overall ability mastery tiers. Characters discover techniques through relevant experimentation, practice or instruction under the approved knowledge-transfer rules. Increasing overall mastery or general character level alone does not reveal or grant a technique. A discovered technique may still require learning, relevant attributes, practice and control before reliable execution. Preserve the predefined catalog, individual potential, one-ability constraint and separate technique mastery records.
 

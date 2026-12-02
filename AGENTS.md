@@ -1,5 +1,7 @@
 # GODSEED — mandatory instructions for development agents
 
+> **Current design / supersession:** Start with this concordance when older documentation disagrees. Confirm design authority, then distinguish proposed, tested and shipped implementation. No runtime AI still applies. See [Current design rules](docs/CURRENT_DESIGN_RULES.md).
+
 ## STOP: no runtime AI in the game
 
 **Owner requirement, confirmed 2026-11-29.** Godseed must not use any AI model, LLM, model inference, generative AI, AI API or AI service during gameplay. This applies to every gameplay system, including optional, local, free, or external implementations.

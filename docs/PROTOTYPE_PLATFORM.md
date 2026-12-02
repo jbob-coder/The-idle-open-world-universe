@@ -1,5 +1,7 @@
 # GODSEED — Playable prototype and platform options
 
+> **Current design / supersession:** Native React Native/Expo Android with SQLite is the chosen preview path, not a final release claim. Age-dependent school, work and awakening suggestions are historical. Keep text-first presentation and the scoped B2 opening as currently approved. See [Current design rules](CURRENT_DESIGN_RULES.md).
+
 Status: Q38 owner direction; Q39 platform choice delegated in follow-up. Development direction selected below; release versions and native integration not yet verified. Existing game direction is original text-only novel-style contemporary alternate Earth. No HTML/WebView game medium. Existing JavaScript reference code and Node SQLite are development-only, not a shipped Android app.
 
 ## Prototype acceptance scope (proposed)

@@ -1,5 +1,7 @@
 # GODSEED — Human attributes and age development
 
+> **Current design / supersession:** Retain the approved natural human 0–20 scale and separate natural/effective/superhuman values. Age-based inputs, ranges, growth and age-40 plateau below are historical; the replacement initialization and growth formulas are not approved here. See [Current design rules](CURRENT_DESIGN_RULES.md#age-free-identity-and-attributes).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Human attribute scale — approved reference and variation (2026-11-26)
@@ -15,7 +17,7 @@ Owner accepted the reduced natural human ceiling and confirmed that individual s
 Documentation only. No game code, save data or assets modified; no runtime tests performed.
 
 
-## Age-based attribute development — approved (2026-11-26)
+## Age-based attribute development — historical approval (superseded 2026-12-01)
 
 Owner approved the detailed age-development proposal and requested saving. This supplements the approved 0–20 natural human scale; eight is a reference, not a uniform starting value.
 
@@ -87,6 +89,6 @@ Documentation only; no game code, assets or saves modified; no engine tests perf
 
 
 
-## Latest starting-age decision
+## Historical starting-age decision (superseded 2026-12-01)
 
 Owner selected playable starting ages 5–18 inclusive. This supersedes the earlier unresolved starting-age bounds. Characters continue to age beyond 18 normally. Age-five generation needs an age-appropriate attribute baseline before activation; do not use the older child reference range without validation. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md). No new numeric attribute constants or runtime tests.

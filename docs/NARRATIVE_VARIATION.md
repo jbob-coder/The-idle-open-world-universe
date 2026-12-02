@@ -1,5 +1,7 @@
 # GODSEED — Interaction row map and narrative preparation
 
+> **Current design / supersession:** Runtime content is bundled and authored, selected by deterministic rules over authorized world state. Dynamic NPC decisions remain ordinary simulation. Earlier illustrative rows, plots or preview values are not canon. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 Status: owner-approved direction (Q20, Q31–34); proposed technical design awaiting review. No live content engine is implemented. Preserve the approved vertical text-only interface, prepared choices, one shared clock, observation boundaries, and atomic Continue.
 
 ## Workflow

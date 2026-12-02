@@ -1,5 +1,7 @@
 # GODSEED — Loading screen and main menu
 
+> **Current design / supersession:** Technical reopen is distinct from the approved two-confirmation whole-world Load. Keep three slots and separate non-rewindable judgement tracking as design requirements, not shipped UI. Preserve continuous reading; do not treat a legacy scroll-anchor proposal as current device acceptance. See [Current design rules](CURRENT_DESIGN_RULES.md#saves-reading-and-platform).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Loading screen — approved concept 06 (2026-11-26)
