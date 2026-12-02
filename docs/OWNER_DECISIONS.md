@@ -220,3 +220,7 @@ When asked whether severe injuries should cause permanent disabilities or be rec
 ## Owner clarification — alternative combat resolutions (2026-12-01)
 
 The owner confirms combat may end through surrender, negotiation or escape instead of requiring victory or death. Both player and NPCs may attempt these when feasible; acceptance, escape and other outcomes depend on actual circumstances and independent NPC decisions. No guaranteed acceptance or automatic safe exit is implied. Preserve contextual combat, persistent consequences and text-only authored choices. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact resolution rules and implementation remain pending.
+
+## Owner clarification — persistent combat memories and social consequences (2026-12-01)
+
+The owner confirms NPCs must remember how the player treated them during combat and use that experience to influence future relationships, reputation and interactions. Preserve existing accurate-memory and knowledge-boundary rules (Q6), multidimensional relationships (Q20), and evidence-dependent reputation scopes (Q22). No universal reputation change or fixed emotional response is implied. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact consequence rules and runtime verification remain pending.
