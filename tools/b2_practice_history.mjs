@@ -2,7 +2,7 @@
 // Intervals are half-open [start,end), including when a practice crosses midnight.
 // No progression rewards, personal dates of birth, save fields or wall clock.
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
-import {BALANCE_PRACTICE_MS,isTrainingPractice,isBalancePractice,advanceFoundation,FOUNDATION_REQUIRED} from './b2_training.mjs';
+import {validTrainingReceipt,isTrainingPractice,isBalancePractice,advanceFoundation,FOUNDATION_REQUIRED} from './b2_training.mjs';
 const DAY=86400000;
 const scope=r=>r?.world_id==='M1A-FIX'&&r.epoch_id==='E1'&&r.actor_id==='FIX-P';
 const tick=v=>Number.isSafeInteger(v)&&v>=0&&v<=MAX_TICK;
@@ -18,8 +18,7 @@ export function projectB2PracticeHistory(view,segments,exploration){
    r.end_ms>view.now_ms||(priorEnd!==null&&priorEnd!==r.start_ms)||r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);priorEnd=r.end_ms;
   if(!isTrainingPractice(r.source_row_id))continue;
-  if(r.outcome!=='completed'||r.end_ms-r.start_ms!==BALANCE_PRACTICE_MS||!Array.isArray(r.own_effects)||r.own_effects.length!==0||
-    r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0)return null;
+  if(!validTrainingReceipt(r))return null;
   if(!isBalancePractice(r.source_row_id)&&foundation!==FOUNDATION_REQUIRED)return null;
   foundation=advanceFoundation(foundation,r.source_row_id);
   if(!isBalancePractice(r.source_row_id))control++;
