@@ -20,6 +20,10 @@ Player choices and actual world state determine story direction and pace; this d
 
 **Mandatory context gate:** Before any Godseed design discussion, implementation, review, or continuation, read this file and the current owner decisions on main. Treat no runtime AI and pre-created choice scripts as settled requirements. Do not ask the owner to reconfirm them, present them as optional, or infer permission from outdated documentation. If repository access is unavailable, retain the restriction and state that source verification is blocked. For narrative changes, verify that authored content, eligibility, and outcome rules are present and that no runtime model dependency or call path is introduced. Report verification evidence separately from policy compliance claims.
 
+## NON-NEGOTIABLE: no character age or aging
+
+Owner decision, 2026-12-01: do not track, store, derive or display character biological age or run aging mechanics for players or NPCs. The fictional calendar and actual event histories remain. Earlier age gates, starting ages, birthday-triggered events, age-based progression and old-age death are superseded. See [owner decision](docs/OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Do not activate age-dependent designs or silently delete existing save data; audit dependencies and prepare reviewed migration and replacement rules.
+
 ## Required startup and coordination
 
 Read the latest [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), even when working on an older branch. Follow [agent coordination](docs/AGENT_COORDINATION.md), [readiness issue #103](https://github.com/jbob-coder/The-idle-open-world-universe/issues/103) and [coordination PR #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Permanent YES authorizes project-wide ordinary development without repeated owner permission; technical review, branch ownership and safety constraints remain. Do not modify unrelated projects.
