@@ -20,4 +20,4 @@ The underlying gateway still decides availability and resolves NPC behavior. V1 
 
 ## Verification
 
-Focused native run [46796174479](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46796174479) uses Node 22, exact test/source blobs and unchanged v1 regression suite. Record final observed results in the checkpoint before claiming tests passed. No APK or full native suite triggered by this candidate. Independent review remains pending.
+Focused native run [46796174479](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46796174479) uses Node 22, exact test/source blobs and unchanged v1 regression suite. **Verified result:** Node v22.23.5, job 143170701348 completed SUCCESS: 10/10 tests passed, zero failures or skips, including all three new groups and seven unchanged v1 tests (9.46 s suite). Actual gateway covered observation, refusal, consent, name and contact, unchanged live v1 story replay. All 16 authored variants and 24 malformed/null inputs checked by fixtures. No claim all branches occur in this fixture. No APK or full native suite triggered by this candidate. Independent review remains pending.
