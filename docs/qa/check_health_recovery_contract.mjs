@@ -6,7 +6,8 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const limits=s=>[...new Set(s.injuries.filter(i=>!i.resolved).flatMap(i=>i.limits))].sort();
 const request=(s,id,fields)=>({world:s.world,epoch:s.epoch,actor:s.actor,policy:s.policy,revision:s.revision,id,...fields});
 const check=(ok)=>{if(!ok)throw Error('rejected');};
-function stage(s,q,worldTick,allowCommit=true){
+// Test-only coordinator input for the uncovered suffix, not a request field.
+function stage(s,q,worldTick,allowCommit=true,fixtureEligible=true){
  check(q.world===s.world&&q.epoch===s.epoch&&q.actor===s.actor&&q.policy===s.policy);
  const previous=s.receipts.find(r=>r.id===q.id);
  if(previous){check(previous.payload===JSON.stringify(q));return {state:s,receipt:previous};}
@@ -17,7 +18,8 @@ function stage(s,q,worldTick,allowCommit=true){
   check([q.start,q.end].every(Number.isSafeInteger)&&q.start>=0&&q.end>=q.start&&q.end<=worldTick&&q.start<=s.through);
   const uncovered=Math.max(0,q.end-s.through);
   // Test-only fixture: one point per unit; no distinct rest bonus.
-  gain=Math.min(s.max-s.hp,uncovered);
+  check(typeof fixtureEligible==='boolean');
+  gain=fixtureEligible?Math.min(s.max-s.hp,uncovered):0;
   next.hp+=gain;next.through=Math.max(s.through,q.end);
  }else if(q.kind==='treat'){
   check(s.through===worldTick);
@@ -107,4 +109,18 @@ test('treatment at a later tick requires coverage before inventory or limitation
  assert.equal(b.state.stock,1);assert.deepEqual(limits(b.state),['sprint']);
  assert.equal(b.state.injuries[0].resolved,true);assert.equal(b.state.injuries[1].resolved,false);
  assert.equal(stage(b.state,q,10).state,b.state);
+});
+
+test('ineligible fixture time advances coverage without granting or banking HP',()=>{
+ const s=initial();s.hp=4;
+ const q=request(s,'ineligible',{kind:'natural',start:0,end:3});
+ const a=stage(s,q,3,true,false);
+ assert.equal(a.state.through,3);
+ assert.equal(a.receipt.gain,0);
+ assert.equal(a.state.hp,4);
+ const b=stage(a.state,request(a.state,'after',{kind:'rest',start:2,end:5}),5);
+ assert.equal(b.state.through,5);
+ assert.equal(b.receipt.gain,2);
+ assert.equal(b.state.hp,6);
+ assert.equal(stage(b.state,q,5).receipt.gain,0);
 });
