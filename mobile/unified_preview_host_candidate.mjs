@@ -1,0 +1,73 @@
+// Review-only native SQLite host composition. Both connections are borrowed.
+// The lock file is a fixed application-wide path, not a per-session database.
+// Legacy binaries do not participate: verified old-host retirement is mandatory.
+import {migrateBoundPreviewProfileCandidate} from './bound_profile_migration_candidate.mjs';
+import {inspectMigratedProfile,bindMigratedProfileCompletionCandidate} from './atomic_profile_migration_candidate.mjs';
+import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';
+import {previewIdentity} from './preview_store.mjs';
+const check=(v,m)=>{if(!v)throw Error(m);};
+export const HOST_LOCK_FILENAME='godseed-host-lock.db';
+const APP=0x47534c4b;
+function file(db){const r=db.get('PRAGMA database_list');check(r?.name==='main'&&typeof r.file==='string'&&r.file.length>0,'host requires file-backed database');return r.file;}
+function lockFile(db){check(file(db).split(/[\\/]/).at(-1)===HOST_LOCK_FILENAME,'wrong host lock file');}
+function identity(db){
+ check(db.get('PRAGMA application_id')?.application_id===APP&&db.get('PRAGMA user_version')?.user_version===1&&db.get('PRAGMA journal_mode')?.journal_mode==='delete','invalid host lock identity');
+ const row=db.get('SELECT singleton,scope FROM host_lock WHERE singleton=1');
+ check(row?.singleton===1&&row.scope==='godseed-preview-host-v1','invalid host lock marker');
+}
+// Explicit bootstrap of a new/empty dedicated lock file; never reset an existing one.
+export function prepareHostLockCandidate(db){
+ lockFile(db);check(!db.inTransaction(),'lock connection already in transaction');
+ db.exec('PRAGMA busy_timeout=0');
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const app=db.get('PRAGMA application_id')?.application_id,version=db.get('PRAGMA user_version')?.user_version;
+  if(app===0&&version===0&&db.get('SELECT count(*) AS n FROM sqlite_master')?.n===0){
+   check(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported host lock journal mode');
+   db.exec('PRAGMA application_id='+APP+'; PRAGMA user_version=1; CREATE TABLE host_lock(singleton INTEGER PRIMARY KEY CHECK(singleton=1),scope TEXT NOT NULL) STRICT; INSERT INTO host_lock VALUES(1,\'godseed-preview-host-v1\');');
+  }
+  identity(db);db.exec('COMMIT');
+ }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
+}
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false}){
+ const modeIdentity=previewIdentity(worldMode);
+ lockFile(lockDb);check(db!==lockDb&&file(db)!==file(lockDb),'host requires distinct world and lock files');
+ check(!lockDb.inTransaction()&&!db.inTransaction(),'borrowed connection already in transaction');
+ check(typeof assertLegacyRetired==='function'&&assertLegacyRetired()===true,'legacy host retirement not established');
+ check(journal&&typeof journal.readRaw==='function'&&typeof journal.compareAndClear==='function','legacy journal port required');
+ lockDb.exec('PRAGMA busy_timeout=0');
+ // Real SQLite RESERVED lock across the entire admitted host lifetime.
+ // Competing cooperating connections fail immediately; no timeout takeover.
+ lockDb.exec('BEGIN IMMEDIATE');
+ let held=true,completion=null,gameplay=null,closed=false;
+ const exclusive=()=>held&&!closed&&lockDb.inTransaction()&&assertLegacyRetired()===true;
+ const active=()=>check(exclusive(),'exclusive unified host unavailable');
+ const release=()=>{if(held){check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');held=false;}closed=true;};
+ const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:exclusive};
+ try{
+  identity(lockDb);active();
+  check(db.get('PRAGMA application_id')?.application_id===modeIdentity.appId,'foreign host world identity');
+  const version=db.get('PRAGMA user_version')?.user_version;
+  let recovery='none';
+  if(version===2){
+   const result=await migrateBoundPreviewProfileCandidate(db,{...opts,journal,retryUncommitted});
+   if(result.status!=='migrated'){release();return result;}
+   recovery=result.recovered;
+  }else check(version===3,'unsupported host world schema');
+  active();check(journal.readRaw()===null,'legacy pending record still present');
+  let inspected=inspectMigratedProfile(db,opts);
+  // A crashed/abandoned lease stays blocked: this host cannot reclaim it.
+  const row=db.get('SELECT owner,bytes FROM preview_pending_v3 WHERE singleton=1');
+  check(row&&row.owner===null&&row.bytes===null,'previous gameplay host requires recovery');
+  if(inspected.profile===null)completion=bindMigratedProfileCompletionCandidate(db,opts);
+  const state=()=>{active();return Object.freeze({status:gameplay?'playing':inspected.profile===null?'needs-profile':'ready',profile:structuredClone(inspected.profile),recovered:recovery});};
+  return Object.freeze({
+   state,
+   completeProfile(profile){active();check(!gameplay&&completion,'profile completion unavailable');const saved=completion.submit(profile);completion=null;inspected=inspectMigratedProfile(db,opts);return saved;},
+   startGameplay(){active();check(inspected.profile!==null&&!completion,'complete profile before gameplay');check(!gameplay,'gameplay already started');gameplay=openMigratedGameplayCandidate(db,{...opts,owner,newCommandId,renderPassage});return Object.freeze({
+     state:()=>{active();return gameplay.state();},refresh:()=>{active();return gameplay.refresh();},select:id=>{active();return gameplay.select(id);},cancel:()=>{active();return gameplay.cancel();},continue:()=>{active();return gameplay.continue();},move:id=>{active();return gameplay.move(id);},send:id=>{active();return gameplay.send(id);}
+   });},
+   close(){active();if(gameplay)gameplay.close();completion?.close();release();}
+  });
+ }catch(e){release();throw e;}
+}
