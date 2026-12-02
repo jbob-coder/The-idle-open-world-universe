@@ -2,6 +2,10 @@
 
 Date: 2026-12-02. Source: seven owner-supplied Hero or Villain: Genesis screenshots IMG_6977–IMG_6983, visually inspected. Continuation of the owner-directed reference documentation. Source mechanics are observations, not Godseed balance decisions. No third-party screenshots, game prose or assets are reproduced.
 
+## Policy correction (2026-12-02)
+
+#249 records the owner prohibition on character age and aging. Age-derived initialization and age-context recommendations below are superseded; retain the natural 0–20 scale, use approved non-age-based origins and progression, and review #254 and migration dependencies. No biological-age proxy may be introduced.
+
 ## Observations
 
 | Images | Observed |
