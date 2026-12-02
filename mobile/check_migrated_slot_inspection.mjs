@@ -60,7 +60,7 @@ for(const mode of ['legacy','clock']){
    f.db.exec(sql);const corrupt=f.rows();assert.deepEqual(inspect(),unavailable);assert.deepEqual(f.rows(),corrupt);
    const j=pristine.journal;f.db.prepare('UPDATE preview_pending_v3 SET owner=?,bytes=?,revision=?').run(j.owner,j.bytes,j.revision);
   }
-  f.db.exec("UPDATE preview_profile SET digest='bad'");
+  f.db.prepare('UPDATE preview_profile SET digest=?').run('0'.repeat(64));
   const corrupt=f.rows();assert.deepEqual(inspect(),unavailable);assert.deepEqual(f.rows(),corrupt);
  }));
  test(mode+' missing profile differs from corrupt slot and inspector cannot join a foreign transaction',()=>use(mode,async f=>{
