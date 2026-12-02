@@ -1,5 +1,7 @@
 # GODSEED — World geography and Apartment B2
 
+> **Current design / supersession:** The protagonist’s approved opening is Apartment B2 with background-dependent circumstances; it is not a universal NPC or successor origin. Older age qualifiers and fixed map coordinates are historical planning inputs. Preserve IDs; approved imagery is a reference, and route distances/pins require validation before replacement. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## World geography — approved location records (2026-11-26)

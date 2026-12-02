@@ -1,5 +1,7 @@
 # GODSEED — World persistence and technical recovery V1
 
+> **Current design / supersession:** This reference covers technical recovery only. Q35 already resolves documented user-facing Load as confirmed whole-world rewind within one seed, with separate non-rewindable judgement. The reference does not implement those slots or policies. See [Current design rules](CURRENT_DESIGN_RULES.md#saves-reading-and-platform).
+
 Date: 2026-11-26. Status: development reference with simulated atomic storage and tested scheduler/executor reconstruction. Not a disk save implementation, user-facing load policy, production world persistence or actual game save. Extends [WORLD_SCHEDULER.md](WORLD_SCHEDULER.md), [NPC_EXECUTION.md](NPC_EXECUTION.md), [NPC_PLANNING.md](NPC_PLANNING.md), [NPC_MEMORY.md](NPC_MEMORY.md), [GAMEPLAY.md](GAMEPLAY.md) and [INTERFACE.md](INTERFACE.md). Latest owner decisions take precedence.
 
 ## 1. Persistence workflow

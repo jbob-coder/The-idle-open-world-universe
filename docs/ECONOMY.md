@@ -1,5 +1,7 @@
 # GODSEED — Currency and financial knowledge
 
+> **Current design / supersession:** Later reference budgets and code-protected bank-storage concept exist, but earlier assumptions and illustrative amounts are not canonical live balances. Exact banking operations and playable settlement are open. Preserve clean/dirty provenance and scoped knowledge. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 Owner-approved direction, 2026-11-26.
 
 ## Credits and provenance

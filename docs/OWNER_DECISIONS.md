@@ -1,5 +1,7 @@
 # GODSEED — Owner questionnaire decisions, 2026-11-26
 
+> **Current design / supersession:** This file preserves dated decisions. December 1–2 updates linked in the concordance supersede the earlier age, awakening, and technique-discovery clauses. Do not read an older “latest” heading as current. See [Current design rules](CURRENT_DESIGN_RULES.md).
+
 Authority: owner answers to questions 1–39 in the project conversation. This record supersedes conflicting earlier proposals in the relevant subject documents. It does not activate systems, select a final platform, change existing save data, or approve unspecified balance values. References to "chapter" below mean novel presentation rather than mandatory story progression. The separate design documents linked below contain engineering proposals, not additional owner approvals.
 
 ## Decision register

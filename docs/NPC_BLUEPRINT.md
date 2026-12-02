@@ -1,5 +1,7 @@
 # GODSEED — NPC blueprint and data contract V1
 
+> **Current design / supersession:** Birth dates for age tracking, numerical age, life-stage/age proxies and the age-40 plateau in the schema tables/examples below are historical and invalid for new actor data. Preserve names, origin, actual event history and ordinary world-time chronology. The recorded fixture checks are not v2 actor admission. See [Current design rules](CURRENT_DESIGN_RULES.md#age-free-identity-and-attributes).
+
 Date: 2026-11-26 | Status: delegated design work; proposed technical specification. This completes the blueprint-design increment, not NPC implementation. Engine and language remain undecided. The existing NPC roster is not replaced.
 
 ## 1. Purpose and authority

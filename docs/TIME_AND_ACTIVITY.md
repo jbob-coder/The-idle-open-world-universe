@@ -1,5 +1,7 @@
 # GODSEED — World time, activity resolution and consequences
 
+> **Current design / supersession:** The B2 implementation uses Gregorian milliseconds. Earlier timing examples/adapters are not competing runtime clocks. Pause while reading/selecting, resolve actual elapsed time after committed actions, and preserve playable night; full appointment and interruption coverage remains open. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 2026-11-26. Documentation only. The clock pause rule was previously approved and reconfirmed by the owner; meaningful activity interruptions were previously approved in GAMEPLAY.md. The owner additionally approved foreseeable consequence warnings, including leaving a work shift without authorization. The technical model below is a proposed design contract, not implemented code.
 
 ## Approved rules

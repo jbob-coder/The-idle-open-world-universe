@@ -1,5 +1,7 @@
 # GODSEED — NPC observation, knowledge and memory V1
 
+> **Current design / supersession:** Owner Q6 supersedes older proposed inaccurate recall or arbitrary forgetting of acquired facts. Preserve accurate scoped memory, provenance and uncertainty about reports; no omniscience. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 Date: 2026-11-26. Status: proposed technical contract and executable design checks. This is not a perception engine, game runtime or finalized cognitive model. Preserves the approved single world, fictional clock, independent NPCs, private financial information and character knowledge boundaries. See [NPC_BLUEPRINT.md](NPC_BLUEPRINT.md), [NPC_ARCHITECTURE.md](NPC_ARCHITECTURE.md), [ECONOMY.md](ECONOMY.md), [GAMEPLAY.md](GAMEPLAY.md) and [TIME_AND_ACTIVITY.md](TIME_AND_ACTIVITY.md).
 
 ## 1. Authority boundary

@@ -1,5 +1,7 @@
 # GODSEED — Character status and capabilities
 
+> **Current design / supersession:** No numerical biological age or age-derived stats. Active combat shows only own current/max HP as a numerical character statistic. Persistent injuries and recovery rules remain; draft health contracts are not proof live HP works. See [Current design rules](CURRENT_DESIGN_RULES.md#health-and-combat).
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## Character status panel — owner-approved direction (2026-11-26)

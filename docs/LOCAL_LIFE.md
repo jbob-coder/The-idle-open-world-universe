@@ -1,5 +1,7 @@
 # GODSEED — Local life and economic baseline
 
+> **Current design / supersession:** The named roster, budget, households and work windows are reference scenarios, not live values or schedules. Numeric ages are historical. The B2 fixture uses Gregorian milliseconds; broader scheduling and interruptions remain open. See [Current design rules](CURRENT_DESIGN_RULES.md#story-world-and-time).
+
 2026-11-26 | Delegated design increment. Reference initialization data for the twelve named adults, not a complete census or a runtime save. Names, location anchors, household arrangements, work windows, reserves and funding assumptions are reviewable design choices. No player balance, rent contract or family is assigned.
 
 ## Households

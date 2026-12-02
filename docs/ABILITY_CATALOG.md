@@ -1,5 +1,7 @@
 # GODSEED — 10,000-ability catalog and skill-tree requirements
 
+> **Current design / supersession:** Keep the distinct authored core ability catalog and staged verification. Older two-path acquisition, age/chance, preselection and fragment reroll statements are historical. Visible locked techniques unlock through reviewed mastery thresholds; hidden passive predicates remain distinct. See [Current design rules](CURRENT_DESIGN_RULES.md#awakening-and-techniques).
+
 Status: owner-requested deliverable (Q12, Q13, Q20, Q26), specification only. 10,000 actual ability records, trees and hidden conditions are NOT yet generated or verified. Existing original-IP, one-core-ability, technique levels, mastery and acquisition rules remain authoritative. No final rarity or balance constants are chosen here.
 
 ## Catalog definition
