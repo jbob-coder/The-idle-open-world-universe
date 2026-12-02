@@ -11,7 +11,7 @@ PR [#291](https://github.com/jbob-coder/The-idle-open-world-universe/pull/291). 
 
 ## Verification
 
-[Native run 46973121523](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46973121523), job 143793084097. Exact source plus nine blob pins and lock restoration. Existing full B2 inventory and V3 suite, standalone checks and terminal smokes. Record final results from logs.
+[Native run 46973121523](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/46973121523), job 143793084097. Exact source plus nine blob pins and lock restoration. Existing full B2 inventory and V3 suite, standalone checks and terminal smokes. **Verified from official logs:** Node22.23.5, 489/489 native tests, zero failures/skips, 10.33s suite; standalone 48+21+20 = 89/89, both terminal smokes passed. Both named end-to-end cases (legacy and clock) passed, and the code18 lock restoration succeeded. These use actual disposable SQLite databases, not Expo or physical-device tests.
 
 ## Release boundaries
 
