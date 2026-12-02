@@ -95,3 +95,22 @@ export function completeMigratedProfileCandidate(db,opts){
   return Object.freeze({profile:after.profile,checkpoint:after.record.bytes,revision:after.record.revision});
  });
 }
+
+// A review-only host callback: the panel supplies profile data, not a DB/checkpoint.
+export function bindMigratedProfileCompletionCandidate(db,opts){
+ const {worldMode,digest,fixture,routeCatalog,assertExclusive}=opts;
+ const scope={worldMode,digest,fixture,routeCatalog,assertExclusive};
+ check(typeof assertExclusive==='function'&&assertExclusive()===true,'profile completion exclusivity unavailable');
+ const admitted=inspectMigratedProfile(db,scope);
+ check(admitted.profile===null,'profile already completed');
+ let closed=false;
+ return Object.freeze({
+  submit(profile){
+   check(!closed,'profile completion port closed');
+   const saved=completeMigratedProfileCandidate(db,{...scope,profile,expectedCheckpoint:admitted.checkpoint});
+   closed=true;
+   return saved;
+  },
+  close(){closed=true;}
+ });
+}

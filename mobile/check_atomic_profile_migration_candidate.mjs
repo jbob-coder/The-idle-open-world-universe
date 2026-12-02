@@ -107,3 +107,35 @@ for(const mode of ['legacy','clock'])test(mode+' V3 one-time profile completion 
  assert.deepEqual(f.rows().record,original.record);
  assert.deepEqual(f.rows().manifest,original.manifest);
 },null));
+
+for(const mode of ['legacy','clock'])test(mode+' creation callback completes only its migrated host without changing committed history',()=>use(mode,async f=>{
+ const {bindMigratedProfileCompletionCandidate:bind}=await import('./atomic_profile_migration_candidate.mjs');
+ const {newAgeFreeDraft,ageFreeProfileFromDraft}=await import('./age_free_creation.mjs');
+ assert.equal(typeof bind,'function','the creation panel needs a scoped profile callback');
+ const db=wrap(f.db);
+ assert.throws(()=>bind(db,f.opts),/version or identity/);
+ await f.stage(true);
+ await f.run();
+ const before=f.rows(),journal=f.db.prepare('SELECT * FROM preview_pending_v3').get();
+ const d={...newAgeFreeDraft(),name:'  Bandera  ',background:'moving',allocation:{'0:0':6},alignment:'Undefined'};
+ const input=ageFreeProfileFromDraft(d);
+ const cancelled=bind(db,f.opts);
+ cancelled.close();
+ assert.throws(()=>cancelled.submit(input),/profile completion port closed/);
+ assert.deepEqual(f.rows(),before);
+ let exclusive=true;
+ const port=bind(db,{...f.opts,assertExclusive:()=>exclusive});
+ exclusive=false;
+ assert.throws(()=>port.submit(input),/profile completion exclusivity unavailable/);
+ assert.deepEqual(f.rows(),before);
+ exclusive=true;
+ assert.throws(()=>port.submit({...input,age:18}),/invalid age-free profile/);
+ const saved=port.submit(input);
+ assert.equal(saved.profile.name,'Bandera');
+ assert.equal(Object.hasOwn(saved.profile,'age'),false);
+ assert.equal(saved.revision,1);
+ assert.deepEqual(f.rows().record,before.record);
+ assert.deepEqual(f.db.prepare('SELECT * FROM preview_pending_v3').get(),journal);
+ assert.throws(()=>port.submit(input),/profile completion port closed/);
+ assert.throws(()=>bind(db,f.opts),/profile already completed/);
+},null));
