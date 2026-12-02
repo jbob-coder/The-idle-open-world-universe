@@ -40,7 +40,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id),narrativeVersionReview=false}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
  ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
@@ -130,19 +130,28 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       equal(r.visible_counterparty_response,response),'fixture receipt causal mismatch');
    return next;
  }
+ // Review-only explicit admission of a separately migrated synthetic checkpoint.
+ // This gateway does not perform migration or expose a migration command.
+ ok(typeof narrativeVersionReview==='boolean'&&(!narrativeVersionReview||npcClock),'invalid narrative review mode');
+ const reviewFormat='m1a-demo-gateway-v2-narrative';
+ let reviewBoundary=null;
  const initialRoot={format:'m1a-demo-gateway-v1',world_id:initial.world_id,seed,revision:0,world:initial,receipts:[]};
- if(store.read()===null)ok(store.compareAndSwap(null,canonicalWorldJson(initialRoot)),
-   'concurrent fixture initialization');
+ if(store.read()===null){ok(!narrativeVersionReview,'review checkpoint must already exist');ok(store.compareAndSwap(null,canonicalWorldJson(initialRoot)),
+   'concurrent fixture initialization');}
  function read(){
    const raw=store.read();
    ok(typeof raw==='string'&&raw.length<MAX_CHECKPOINT_CHARS,'missing or oversized fixture checkpoint');
    const root=JSON.parse(raw);
-   ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts'])&&
-      root.format==='m1a-demo-gateway-v1'&&root.world_id===admission.world_id&&root.seed===seed&&
+   ok(canonicalWorldJson(root)===raw&&exact(root,['format','world_id','seed','revision','world','receipts',...(narrativeVersionReview?['narrative_activation_revision']:[])])&&
+      root.format===(narrativeVersionReview?reviewFormat:'m1a-demo-gateway-v1')&&root.world_id===admission.world_id&&root.seed===seed&&
       int(root.revision)&&root.revision===root.world?.revision&&Array.isArray(root.receipts)&&root.receipts.length===root.revision&&
       root.world?.version===worldVersion&&
       root.world?.world_id===admission.world_id&&root.world?.epoch_id===admission.epoch_id&&
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
+   if(narrativeVersionReview){
+     ok(int(root.narrative_activation_revision)&&root.narrative_activation_revision<=root.revision&&
+       (reviewBoundary===null||reviewBoundary===root.narrative_activation_revision),'invalid narrative review boundary');
+   }
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
    let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
@@ -157,7 +166,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
-       r.content_version==='m1a-demo-v1','invalid fixture receipt chain');
+       r.content_version===(narrativeVersionReview&&i>=root.narrative_activation_revision?'m1a-demo-v2':'m1a-demo-v1'),'invalid fixture receipt chain');
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
@@ -179,6 +188,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
+   if(narrativeVersionReview)reviewBoundary=root.narrative_activation_revision;
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
@@ -346,7 +356,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):[],own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
-     content_version:'m1a-demo-v1'};
+     content_version:narrativeVersionReview?'m1a-demo-v2':'m1a-demo-v1'};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
@@ -394,7 +404,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {status:'pending'};
  }
  read(); // Reject incompatible stored data before exposing a gateway.
- return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)},
+ return Object.freeze({...(narrativeVersionReview?{narrativeVersionReview:true}:{}),readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)},
    readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command),
