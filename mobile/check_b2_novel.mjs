@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createM1aDemoGateway} from '../tools/m1a_demo_gateway.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {createAtomicMemoryStore} from '../tools/world_persistence_reference.mjs';
 import {novelPassage,resolveNovelPassage,PROSE_VERSION,OPENING} from './b2_novel.mjs';
@@ -119,4 +119,62 @@ test('published movement prose and identities survive revision cycles and RETURN
     check({...receipt,source_row_id,own_effects:[{kind:'arrival',location_label}]},variant_id,text);
   }
  }
+});
+
+test('stationary practice and minute wait preserve authored v1 identity and reject unsupported effects',()=>{
+ const expected=[
+  ['TRAIN_BALANCE','practice.balance.v1','You spend a minute practising balance in the apartment, shifting your weight slowly and concentrating on steady movement. Your practice is recorded.'],
+  ['TRAIN_CONTROL','practice.control.v1','You work through a sequence of controlled weight shifts, moving deliberately and pausing between positions. Your controlled practice is recorded.'],
+  ['WAIT_MINUTE','wait.minute.v1','You remain in the apartment for a full minute. The time passes while you stay where you are.']
+ ];
+ for(const [source_row_id,variant_id,text] of expected){
+  const r={...replayReceipt,source_row_id,start_ms:1000,end_ms:61000,activity_view:null};
+  const s={text:'canonical fallback',receipt_bytes:JSON.stringify(r)};
+  const before=JSON.stringify(s),v=resolveNovelPassage(s);
+  assert.deepEqual(v,{text,version:'b2-novel-v1',variant_id,facts:[],reply_source_id:null,reason:null});
+  assert.deepEqual(resolveNovelPassage(JSON.parse(before)),v);
+  assert.equal(JSON.stringify(s),before);
+  for(const bad of [{...r,end_ms:60999},{...r,outcome:'refused'},
+   {...r,own_effects:[{kind:'reward'}]},{...r,observed_facts:[{fact_id:'F1',source_id:'S1',as_of_ms:1000,text:'A fact.',certainty:'observed'}]},
+   {...r,visible_counterparty_response:{source_id:'NPC1',text:'Hello.'}}]){
+   const rejected=resolveNovelPassage({text:'canonical fallback',receipt_bytes:JSON.stringify(bad)});
+   assert.equal(rejected.variant_id,null);assert.equal(rejected.text,'canonical fallback');
+  }
+ }
+});
+
+test('actual clock gateway: stationary narrative replays after cooldown and exact retry without invented rewards',async()=>{
+ const store=createAtomicMemoryStore();
+ const bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ let gateway=bind(),n=0;const rendered=new Map();
+ const make=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'NOVEL-TRAIN-'+(++n),renderPassage:s=>{
+  const v=resolveNovelPassage(s);rendered.set(s.key,v);return v.text;
+ }});
+ const session=make();let m=await session.refresh();
+ const rows=['TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_CONTROL','WAIT_MINUTE','TRAIN_CONTROL'];
+ const ids=['practice.balance.v1','practice.balance.v1','practice.balance.v1','practice.control.v1','wait.minute.v1','practice.control.v1'];
+ const opening=(await gateway.readView()).now_ms;
+ for(let i=0;i<rows.length;i++){
+  const row=rows[i],choice=m.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(choice,row);
+  const before=store.read();session.select(choice.id);assert.equal(store.read(),before);
+  m=await session.continue();assert.equal(m.passages.length,i+1);
+  assert.equal(m.view.location,'Apartment B2');
+  assert.equal(rendered.get(m.passages.at(-1).key).variant_id,ids[i]);
+  assert.doesNotMatch(m.passages.at(-1).text,/XP|attribute gain|improved balance|credits|millisecond|revision/i);
+  const f=await gateway.readFrame(),r=f.receipts.at(-1);
+  assert.equal(r.source_row_id,row);assert.equal(r.end_ms-r.start_ms,60000);assert.deepEqual(r.own_effects,[]);
+  assert.equal(f.view.now_ms,opening+(i+1)*60000);
+  const bytes=store.read();
+  assert.equal((await gateway.submit({choice_id:r.source_choice_id,command_id:r.command_id})).status,'committed');
+  assert.equal(store.read(),bytes);
+  if(i===3){
+   assert.ok(!m.view.choices.some(c=>c.id.startsWith('TRAIN_CONTROL-')));
+   assert.deepEqual(await gateway.submit({choice_id:'TRAIN_CONTROL-'+f.view.actor_visible_revision,command_id:'NOVEL-TRAIN-TOO-SOON'}),{status:'rejected'});
+   assert.equal(store.read(),bytes);
+  }
+ }
+ const bytes=store.read(),passages=m.passages,identities=[...rendered.entries()];
+ assert.equal(identities.length,rows.length);assert.equal(m.view.activity.balance_sessions,5);
+ gateway=bind();rendered.clear();m=await make().refresh();
+ assert.deepEqual(m.passages,passages);assert.deepEqual([...rendered.entries()],identities);assert.equal(store.read(),bytes);
 });
