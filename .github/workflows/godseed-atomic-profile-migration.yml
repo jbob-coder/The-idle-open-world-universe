@@ -1,0 +1,36 @@
+name: Godseed atomic profile migration native gate
+on:
+  pull_request:
+    branches: [work/godseed-legacy-recovery-migration-gate]
+    paths:
+      - 'mobile/atomic_profile_migration_candidate.mjs'
+      - 'mobile/check_atomic_profile_migration_candidate.mjs'
+      - '.github/workflows/godseed-atomic-profile-migration.yml'
+permissions:
+  contents: read
+jobs:
+  migration:
+    if: github.head_ref == 'work/godseed-atomic-profile-migration'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ab48c75723944aae9c2bce68b32e34145826852b
+          persist-credentials: false
+      - name: Verify pinned source and run native migration regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ab48c75723944aae9c2bce68b32e34145826852b
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = 8ef2c6a047e875a3891b1dc703d70e4751d26c1d
+          test "$(git hash-object mobile/check_atomic_profile_migration_candidate.mjs)" = e9a84a917963fc9d1ded91a837ae3c8673a7ae2e
+          test "$(git hash-object mobile/tasks/ATOMIC_PROFILE_MIGRATION.md)" = 7647ac934881a5b69fcbeeec2d751e68f9ad8367
+          test "$(git hash-object mobile/fenced_pending_journal_candidate.mjs)" = 32442ce7bb4bb23356bc7c1a22d3f72e348204a7
+          test "$(git hash-object mobile/check_fenced_journal_scope.mjs)" = 14d45b0b29f64ae6dad788dab7cf400c2a6643bc
+          test "$(git hash-object mobile/legacy_recovery_migration_gate.mjs)" = 98116c75c11ec74a8fac9f0bc8355b56572536ed
+          test "$(git hash-object mobile/preview_store.mjs)" = 53baa004f44da5402ed0c42888fa9ec5496ff4ab
+          test "$(git hash-object mobile/age_free_profile_candidate.mjs)" = 2ac32b153bbef9c0f3e956b7c9d131646b9fce6f
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_atomic_profile_migration_candidate.mjs mobile/check_fenced_journal_scope.mjs mobile/check_fenced_pending_journal_candidate.mjs mobile/check_legacy_recovery_migration_gate.mjs mobile/check_preview_store.mjs mobile/check_pending_action_journal.mjs mobile/check_age_free_profile_candidate.mjs
