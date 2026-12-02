@@ -243,6 +243,12 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    eligible_elapsed_ms:end-s.now_ms,authorization_evidence_id:'FIX-H-AGREE',
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
+ // A confirmed final denial is not an uncertain commit; authority errors still propagate.
+ const finalRouteAllowed=query=>{
+   const allowed=canTraverse(query);
+   ok(allowed===true||allowed===false,'invalid route authority result');
+   return allowed;
+ };
  function stage(world,choice,memory=null,relationship=null,knownName=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
@@ -255,8 +261,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        const next=nextLeg(s.player.location_id,choice.row_id);
        ok(next,'invalid first route');
        route=graph.route(next[0]);
-       ok(route&&canTraverse({actor_id:playerId,route_id:route.id,from:s.player.location_id,
-         to:next[1],at_ms:start})===true,'route not authorized');
+       ok(route,'fixture route missing');
+       if(!finalRouteAllowed({actor_id:playerId,route_id:route.id,from:s.player.location_id,
+         to:next[1],at_ms:start}))return null;
        s.player={actor_id:playerId,location_id:null,
          transit:{calendar_version:CALENDAR_VERSION,route_id:route.id,from:s.player.location_id,
            to:next[1],mode:'walk',started_ms:start,last_ms:start,
@@ -264,9 +271,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      }else {
        ok(choice.row_id==='RESUME'&&s.player.transit.paused,'route not paused');
        route=graph.route(s.player.transit.route_id);
-       ok(route&&canTraverse({actor_id:playerId,route_id:route.id,
-          from:s.player.transit.from,to:s.player.transit.to,at_ms:start})===true,
-          'route not authorized');
+       ok(route,'fixture route missing');
+       if(!finalRouteAllowed({actor_id:playerId,route_id:route.id,
+          from:s.player.transit.from,to:s.player.transit.to,at_ms:start}))return null;
      }
      before=s.player.transit.progress_mm;
      travel={calendar_version:CALENDAR_VERSION,start_ms:start,end_ms:until,
@@ -336,6 +343,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
    const result=stage(root.world,choice,memory,relationship,knownName);
+   if(result===null)return {status:'rejected'};
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
      resolveM1aGreeting(result.state.npc,result.receipt.start_ms,result.receipt.end_ms,choice.row_id==='GREET_AGAIN'?memory:null):null;
    const receipt={receipt_id:`RCPT-${command.command_id}`,
