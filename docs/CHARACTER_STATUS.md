@@ -53,3 +53,7 @@ Display the character's clean and dirty Credit balances separately. NPCs cannot 
 ## Employment integration — 2026-11-26
 
 See [POPULATION_AND_EMPLOYMENT.md](POPULATION_AND_EMPLOYMENT.md) for the proposed agreement and professional development lifecycle. Track only actual employment and experience; preserve independent field mastery and the player's choice of work.
+
+## Health recovery — owner clarification (2026-12-01)
+
+Support natural recovery as fictional time advances, deliberate rest, and appropriate medical treatment or healing items; preserve the previously approved superhuman healing route where the actor has an applicable ability. Proposed implementation: injury type, severity, condition, elapsed time and treatment suitability determine eligibility and amount. Rest advances fictional time and may support natural recovery; merely reading does not. Do not count the same natural recovery twice during rest or award recovery beyond actual health limits. Serious or persistent injuries may require specific care; health restoration must not automatically erase localized injury records. Items require actual availability and committed consumption where appropriate. Apply the same causal rules to NPCs as appropriate. Preserve health-only numerical combat display and no runtime AI. Rates, medical effects and injury thresholds require review and tests; no new healing constants or runtime changes are established here.
