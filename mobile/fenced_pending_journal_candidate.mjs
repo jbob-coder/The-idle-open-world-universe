@@ -57,6 +57,7 @@ export function openFencedPendingJournal(db,{worldMode}){
    // Exact expected record is mandatory even for clear; no blind write(null).
    const bytes=codec(r.bytes).encode(snapshot);
    if(bytes===r.bytes)return Object.freeze({revision:r.revision,bytes});
+   check(r.bytes===null,'pending snapshot bytes cannot change');
    const n={...r,revision:r.revision+1,bytes};put(r,n);
    return Object.freeze({revision:n.revision,bytes});
   });

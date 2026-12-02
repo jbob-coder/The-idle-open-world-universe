@@ -25,7 +25,7 @@ function fixture(mode,fn){
   const a=openFencedPendingJournal(wrap(d1),{worldMode:mode}),b=openFencedPendingJournal(wrap(d2),{worldMode:mode});
   const row=()=>d1.prepare('SELECT * FROM preview_pending_v3').get();
   const world=()=>d1.prepare('SELECT * FROM preview_record').get();
-  fn({a,b,d1,d2,old,row,world,raw,id});
+  fn({a,b,d1,d2,old,row,world,raw,id,path});
  }finally{d2?.close();d1?.close();old?.close();rmSync(dir,{recursive:true,force:true});}
 }
 for(const mode of ['legacy','clock']){
@@ -45,6 +45,8 @@ for(const mode of ['legacy','clock']){
   assert.throws(()=>b.append(l,e,snap('SECOND')),/stale journal revision/);
   assert.throws(()=>b.append(l,expected(saved),snap('SECOND')),/different pending/);
   assert.deepEqual(a.append(l,expected(saved),snap('FIRST')),saved);
+  const changed=snap('FIRST');changed.view.extra='changed';
+  assert.throws(()=>a.append(l,expected(saved),changed),/snapshot bytes cannot change/);
   assert.deepEqual(world(),before);
  }));
  test(mode+' exact clear prevents stale deletion and ABA',()=>fixture(mode,({a,b,row})=>{
@@ -71,12 +73,15 @@ for(const mode of ['legacy','clock']){
   const damaged=row();assert.throws(()=>a.read(l));assert.throws(()=>a.release(l));assert.deepEqual(row(),damaged);
   d1.exec('PRAGMA user_version=2');assert.throws(()=>a.inspect(),/incompatible journal database/);assert.deepEqual(row(),damaged);
  }));
- test(mode+' pending state survives independent connection close/reopen and blocks takeover',()=>fixture(mode,({a,b,d1,d2})=>{
+ test(mode+' pending state survives independent connection close/reopen and blocks takeover',()=>fixture(mode,({a,b,path})=>{
   const l=a.claim('A',0),saved=a.append(l,expected(a.read(l)),snap('RECOVER'));
-  const recovered=openFencedPendingJournal(wrap(d2),{worldMode:mode}); // separate handle
-  assert.deepEqual(recovered.read(l).snapshot,snap('RECOVER'));
-  assert.throws(()=>recovered.claim('RECOVERY',l.generation),/owned|stale/);
-  assert.deepEqual(expected(recovered.read(l)),saved);
+  const first=new DatabaseSync(path);try{assert.equal(openFencedPendingJournal(wrap(first),{worldMode:mode}).inspect().hasPending,true)}finally{first.close()}
+  const reopened=new DatabaseSync(path);try{
+   const recovered=openFencedPendingJournal(wrap(reopened),{worldMode:mode});
+   assert.deepEqual(recovered.read(l).snapshot,snap('RECOVER'));
+   assert.throws(()=>recovered.claim('RECOVERY',l.generation),/owned|stale/);
+   assert.deepEqual(expected(recovered.read(l)),saved);
+  }finally{reopened.close()}
   // No unsafe automatic takeover after process failure; external ownership recovery is pending.
   assert.equal(b.inspect().hasPending,true);
  }));
