@@ -1,0 +1,36 @@
+name: Godseed mixed narrative receipt verification
+on:
+  pull_request:
+    branches: [work/godseed-narrative-version-binding]
+    paths:
+      - 'tools/m1a_demo_gateway.mjs'
+      - 'tools/narrative_player_flow.mjs'
+      - 'tools/b2_chronicle.mjs'
+      - 'tools/b2_practice_history.mjs'
+      - 'mobile/check_mixed_narrative_receipts.mjs'
+      - '.github/workflows/godseed-mixed-narrative-receipts.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-narrative-mixed-receipts'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 981a5adb66c1632aaaecf1288f425816973fd799
+          persist-credentials: false
+      - name: Verify exact candidate and run native Node tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 981a5adb66c1632aaaecf1288f425816973fd799
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 44c2c3c3d51ec0630fb429264f06a318bee9fb11
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 01acd48045422cb988a2c148ed351fd93d3c8bae
+          test "$(git hash-object tools/b2_chronicle.mjs)" = 743bcf278284b9a2e3684f9422b61a65701d2a23
+          test "$(git hash-object tools/b2_practice_history.mjs)" = eeefc18f2e3d13709aed9f1c5c3a5e69bd30f532
+          test "$(git hash-object mobile/check_mixed_narrative_receipts.mjs)" = d68ff3de8d46f6f523568202fa1b5c87328ec8b0
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_mixed_narrative_receipts.mjs mobile/check_narrative_version_binding.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_b2_novel.mjs tools/check_m1a_clock_gateway.mjs
