@@ -224,3 +224,7 @@ The owner confirms combat may end through surrender, negotiation or escape inste
 ## Owner clarification — persistent combat memories and social consequences (2026-12-01)
 
 The owner confirms NPCs must remember how the player treated them during combat and use that experience to influence future relationships, reputation and interactions. Preserve existing accurate-memory and knowledge-boundary rules (Q6), multidimensional relationships (Q20), and evidence-dependent reputation scopes (Q22). No universal reputation change or fixed emotional response is implied. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact consequence rules and runtime verification remain pending.
+
+## Owner clarification — reconciliation with enemies (2026-12-01)
+
+The owner confirms that a player may develop a relationship with a former or current enemy over time, potentially becoming friends, allies or companions. This is a possible relationship direction, not an entitlement to recruit or reconcile with every NPC. Preserve NPC autonomy, accurate memories, contextual authored choices and multidimensional relationship history. See [NARRATIVE_VARIATION.md](NARRATIVE_VARIATION.md). Exact mechanics and runtime verification remain pending.
