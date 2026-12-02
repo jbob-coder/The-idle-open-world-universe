@@ -1,5 +1,8 @@
 # GODSEED — Character creation
 
+**Current requirement (2026-12-01):** Character creation must not collect, store or derive age. Earlier starting-age selection and birthday-triggered cosmic/awakening rules are superseded by [the latest owner decision](OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Preserve applicable non-age-based creation and ability rules. Replace age-linked world chronology and eligibility with reviewed independent event and capability conditions; precise replacements remain pending. Historical text below is not authority for age mechanics.
+
+
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
 ## New Game and character creation — owner direction (2026-11-26)
