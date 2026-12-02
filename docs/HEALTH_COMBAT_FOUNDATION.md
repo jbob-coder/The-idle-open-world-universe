@@ -10,7 +10,7 @@ Current playtest #247 head 8a85d21b35a32fbf9fafa2b255b96cc13e626794:
 - Readiness issue #103 D2/D3/D4/D6/D7 and domain PR #78 remain relevant. Existing code is a development fixture; do not equate fixture health with production initialization.
 
 ## First implementation increment H1 (blocking dependency)
-Introduce a versioned authoritative health/injury domain before activating encounters. Scope: one synthetic player and NPC, ordinary life, one localized injury fixture, time-based recovery eligibility and sufficient-treatment restoration. No forced injury in the actual opening, no canonical values. Keep UI explicitly unavailable for legacy states with no trusted health. Do not infer age, birthday, starting HP or treatment inventory; the owner requested removing aging, and its reconciliation with prior chronology is separate. H1 need not depend on age-related growth.
+Introduce a versioned authoritative health/injury domain before activating encounters. Scope: one synthetic player and NPC, ordinary life, one localized injury fixture, time-based recovery eligibility and sufficient-treatment restoration. No forced injury in the actual opening, no canonical values. Keep UI explicitly unavailable for legacy states with no trusted health. Do not infer age, birthday, starting HP or treatment inventory; the latest owner decision in PR #249 at 57e387f14a8201821a5cb5aeea13643b09b9cba4 prohibits recording or deriving age, birthdays for age tracking, or age proxies for any player or NPC. H1 must not depend on age, age-related growth or age-based chronology. Separate non-destructive legacy migration and non-age event/ability eligibility require review. Do not activate #244/#246/#248 age40/birth-dependent candidate progression under the new policy.
 
 Proposed domain contract (names are proposals, not existing APIs):
 | Record | Required fields / invariant |
@@ -48,12 +48,12 @@ Synthetic IDs, geometry and HP examples below are test values, not content or ba
 | H2-02 | Player steps left; NPC independently moves to block exit, actual left move committed | Passage: "You move left. Your opponent moves into the doorway, blocking that exit." Remove leave-through-blocked-exit; allow disengage attempt, conditional negotiation, eligible technique. Do not offer impossible reach or invent other routes. |
 | H2-03 | Player attempts surrender, NPC refuses under fixture rule | Time and NPC response commit once; encounter remains active. Text: "You lower your hands. Your opponent refuses to stop." No promised safety. Accepted surrender uses distinct authored outcome and exits only when actual settlement permits. |
 | H2-04 | Negotiation succeeds or escape route becomes traversable | Distinct authored aftermath; no double reward, reset, teleport or injury erasure. Save/reopen retains actual location, health and encounter state. |
-| H3-01 | Former opponent experiences mercy, one witness observes, unrelated NPC uninformed | Participant memory, witnessed fact, report provenance scoped independently; no automatic universal reputation. Later authored reconciliation eligible only from real relationship and autonomous response. Refusal and cooperation without friendship valid. |
+| H3-01 | Former opponent experiences mercy, one witness observes, unrelated NPC uninformed | Participant memory, witnessed fact, report provenance scoped independently; no automatic universal reputation. Later authored reconciliation eligible only from real relationship and autonomous response. Refusal and cooperation without friendship valid. A companion retains independent occupation, schedule, goals and voluntary decisions; joining does not transfer control. |
 
 ## Dependencies and review requests
 | Gate | Responsible domain | Evidence required |
 |---|---|---|
-| H1-A | 02 + 03 | Trusted initialization inputs, injury taxonomy, health units, capacity composition and recovery policy; no aging dependency or permanent disability by severity alone. |
+| H1-A | 02 + 03 | Trusted initialization inputs, injury taxonomy, health units, capacity composition and recovery policy; no age data, age proxies, age dependency or permanent disability by severity alone. |
 | H1-B | 01 | Versioned atomic effects, recovery interval, inventory consumption, subject revision, CAS/replay and old-save policy; test both SQLite adapters. |
 | H1-C | 04 | Own-only health projection; authored content and stable choices; no status/HUD leak; explicit missing-health behavior. |
 | H2 | 03 + 01 + 04 | Reviewed spatial rules, feasible actions, NPC responses, encounter lifecycle, scoped receipts and authored cases H2-01–04. |
