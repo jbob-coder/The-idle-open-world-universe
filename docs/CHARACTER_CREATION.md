@@ -1,5 +1,8 @@
 # GODSEED — Character creation
 
+**Current awakening requirement (2026-12-01):** The owner selected meteor impact, explicitly withdrawing serum as an alternative, to replace the former age-based awakening trigger. Awakening must be tied to the meteor impact phenomenon, independent of character age. Do not introduce serum-triggered awakening or spontaneous age-triggered awakening. Preserve the previously approved type-specific meteorite acquisition path and one-core-ability limit unless the owner explicitly changes them. The impact is a world event, not a birthday or character-specific calendar reset. Whether awakening occurs through impact-related exposure at a distance, proximity to an impact site, or direct interaction with meteorite material remains to be specified; do not assume a physical collision with a character or universal automatic awakening. No new timing, probability, geographic reach, or changes to independent rift rules are established by this decision. See [owner decision](OWNER_DECISIONS.md#owner-decision--meteor-impact-awakening-trigger-2026-12-01). Older age-triggered awakening descriptions are superseded.
+
+
 **Current requirement (2026-12-01):** Character creation must not collect, store or derive age. Earlier starting-age selection and birthday-triggered cosmic/awakening rules are superseded by [the latest owner decision](OWNER_DECISIONS.md#owner-decision--no-character-age-data-or-aging-2026-12-01). Preserve applicable non-age-based creation and ability rules. Replace age-linked world chronology and eligibility with reviewed independent event and capability conditions; precise replacements remain pending. Historical text below is not authority for age mechanics.
 
 
