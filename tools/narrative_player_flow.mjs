@@ -309,8 +309,19 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   function apply(result, binding) {
     // An old result must never be interpreted as an acknowledgement of a newer command.
     if (!samePending(binding)) return {status: 'stale', ...state()};
-    if (!pending || !result || !['committed', 'rejected', 'pending'].includes(result.status)) fail('invalid gateway result');
+    // Snapshot the established acknowledgement envelope without invoking accessors.
+    // Malformed responses are uncertain, never authority to discard an original intent.
+    if (!pending || !result || typeof result !== 'object' || Array.isArray(result) ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(result))) fail('invalid gateway result');
+    const descriptors = Object.getOwnPropertyDescriptors(result);
+    const fields = Reflect.ownKeys(descriptors);
+    if (fields.some(k => typeof k !== 'string' || !descriptors[k].enumerable ||
+        !Object.hasOwn(descriptors[k], 'value'))) fail('invalid gateway result envelope');
+    result = Object.fromEntries(fields.map(k => [k, descriptors[k].value]));
+    if (!['committed', 'rejected', 'pending'].includes(result.status)) fail('invalid gateway result');
     if (result.status !== 'committed' && result.receipt !== undefined) fail('receipt without commit');
+    if (!(result.status === 'committed' ? keys(result, ['status', 'receipt'], ['view']) :
+        keys(result, ['status']))) fail('invalid gateway result envelope');
     if (result.status === 'pending') return {status: 'pending', ...state()};
     if (result.status === 'rejected') {
       ++refreshGeneration;

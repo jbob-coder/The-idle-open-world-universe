@@ -541,3 +541,63 @@ test('invalid health refresh cannot replace the previously validated view or com
   assert.equal(f.writes,0);
   assert.deepEqual(p.state().segments,[]);
 });
+
+
+// Regression for the existing v1 acknowledgement contract. Test-only malformed
+// transport responses; this does not prove that the live gateway emits them.
+for (const phase of ['submit','reconcile']) {
+  test(`malformed acknowledgement during ${phase} retains exact pending intent`, async () => {
+    const cases = [
+      ['unknown rejection field',()=>({status:'rejected',reason:'unverified'})],
+      ['pending with view',()=>({status:'pending',view:view()})],
+      ['rejected with view',()=>({status:'rejected',view:view()})],
+      ['undefined receipt on rejection',()=>({status:'rejected',receipt:undefined})],
+      ['undefined receipt on pending',()=>({status:'pending',receipt:undefined})],
+      ['inherited status',()=>Object.create({status:'rejected'})],
+      ['hidden status',()=>Object.defineProperty({},'status',{value:'rejected'})],
+      ['hidden extra',()=>Object.defineProperty({status:'rejected'},'extra',{value:true})],
+      ['symbol extra',()=>({status:'rejected',[Symbol('extra')]:true})],
+      ['array envelope',()=>Object.assign([],{status:'rejected'})],
+      ['committed extra',()=>({status:'committed',receipt:receipt(),extra:true})],
+      ['accessor status',read=>Object.defineProperty({},'status',{enumerable:true,get(){read();return 'rejected';}})],
+      ['accessor receipt',read=>Object.defineProperty({status:'committed'},'receipt',{enumerable:true,get(){read();return receipt();}})],
+      ['accessor extra',read=>Object.defineProperty({status:'rejected'},'extra',{enumerable:true,get(){read();return true;}})],
+    ];
+    for (const [name,make] of cases) {
+      let reads=0,reconciles=0;
+      const malformed=()=>make(()=>{reads++;});
+      const f=fixture({
+        submit:async()=>phase==='submit'?malformed():{status:'pending'},
+        reconcile:async()=>phase==='reconcile'&&++reconciles===1?malformed():{status:'committed',receipt:receipt()},
+      });
+      const p=f.make();await p.refresh();p.select('C1');const before=p.state();
+      const pending={...before.selected,command_id:'CMD1'};
+      if(phase==='submit')await assert.rejects(()=>p.continueSelection(),/invalid gateway result/,name);
+      else{
+        assert.equal((await p.continueSelection()).status,'pending',name);
+        await assert.rejects(()=>p.reconcile(),/invalid gateway result/,name);
+      }
+      assert.equal(reads,0,name);
+      assert.deepEqual(p.state(),{...before,pending},name);
+      const saved=p.snapshot();assert.equal(saved.pending.command_id,'CMD1',name);
+      const reopened=f.make(saved);await reopened.refresh();
+      assert.deepEqual(reopened.snapshot(),saved,name);
+      assert.equal((await reopened.reconcile()).status,'committed',name);
+      assert.equal(reopened.state().pending,null,name);
+      assert.equal(reopened.state().segments.length,1,name);
+      assert.equal(f.writes,1,name);
+      assert.deepEqual(f.submitted,{choice_id:'C1',command_id:'CMD1'},name);
+    }
+  });
+}
+test('valid own-data acknowledgement records keep existing terminal semantics',async()=>{
+  for(const result of [Object.freeze({status:'rejected'}),Object.assign(Object.create(null),{status:'rejected'})]){
+    const p=fixture({submit:async()=>result}).make();await p.refresh();p.select('C1');
+    assert.equal((await p.continueSelection()).status,'rejected');
+    assert.equal(p.state().pending,null);assert.deepEqual(p.state().segments,[]);
+  }
+  const f=fixture({submit:async()=>Object.freeze({status:'pending'})}),p=f.make();
+  await p.refresh();p.select('C1');assert.equal((await p.continueSelection()).status,'pending');
+  assert.equal(p.state().pending.command_id,'CMD1');assert.equal((await p.reconcile()).status,'committed');
+  assert.equal(p.state().segments.length,1);assert.equal(f.writes,1);
+});
