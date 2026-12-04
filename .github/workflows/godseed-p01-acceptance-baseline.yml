@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   baseline:
-    if: github.head_ref == 'work/godseed-p01-rejection-regression'
+    if: github.head_ref == 'work/godseed-p01-rejection-regression' && github.event.pull_request.head.sha == '7624805dbce37d0b631fa21f1818aaf6813643b3'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

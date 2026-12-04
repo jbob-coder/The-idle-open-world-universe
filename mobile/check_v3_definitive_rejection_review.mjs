@@ -43,10 +43,10 @@ try{({openMigratedGameplayCandidate}=await import(hostURL));}finally{hook.deregi
 async function withFixture(worldMode,fn){
  const dir=mkdtempSync(join(tmpdir(),'gs-v3-reject-review-')),path=join(dir,'world.db');
  let old,db,other,host;
- let sequence=0,owner=0;
+ let sequence=0,owner=0,forcedId=null;
  const probe={gateway:[],session:[]};globalThis[probeKey]=probe;
  const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:()=>true,journal:{readRaw:()=>null,compareAndClear:()=>false}};
- const open=()=>openMigratedGameplayCandidate(wrap(db),{...opts,owner:'P01-HOST-'+(++owner),newCommandId:()=> 'P01-CMD-'+(++sequence)});
+ const open=()=>openMigratedGameplayCandidate(wrap(db),{...opts,owner:'P01-HOST-'+(++owner),newCommandId:()=>{if(forcedId!==null){const id=forcedId;forcedId=null;return id;}return 'P01-CMD-'+(++sequence);}});
  const row=()=>db.prepare('SELECT * FROM preview_record').get();
  const journal=()=>db.prepare('SELECT * FROM preview_pending_v3').get();
  const invariant=()=>({record:row(),profile:db.prepare('SELECT * FROM preview_profile').get(),manifest:db.prepare('SELECT * FROM preview_manifest').get()});
@@ -61,7 +61,7 @@ async function withFixture(worldMode,fn){
   const result=await migrateBoundPreviewProfileCandidate(wrap(db),opts);
   assert.equal(result.status,'migrated');
   other=new DatabaseSync(path);host=open();
-  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,sequence:()=>sequence,abandonStaleFixture:()=>{host=null;},
+  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,sequence:()=>sequence,reuseId:id=>{assert.equal(forcedId,null);forcedId=id;},abandonStaleFixture:()=>{host=null;},
    reopen:async()=>{host.close();host=null;db.close();db=new DatabaseSync(path);host=open();return host.refresh();}});
   if(host){host.close();host=null;}
  }finally{
@@ -73,16 +73,20 @@ async function withFixture(worldMode,fn){
 const choice=(state,row)=>{const found=state.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(found,'missing '+row);return found.id;};
 async function prepare(f,row){
  let s=await f.host.refresh();
- if(row==='RESUME'){
+ if(row==='RESUME'||row==='RETURN'){
   f.host.select(choice(s,'TRAVEL'));s=await f.host.continue();
   assert.equal(s.pending,false);assert.equal(s.view.revision,2);
  }
+ if(row==='RETURN'){
+  f.host.select(choice(s,'RESUME'));s=await f.host.continue();
+  assert.equal(s.pending,false);assert.equal(s.view.revision,3);
+ }
  f.host.select(choice(s,row));return s;
 }
-for(const mode of ['legacy','clock'])for(const row of ['TRAVEL','RESUME']){
+for(const mode of ['legacy','clock'])for(const row of ['TRAVEL','RESUME','RETURN']){
  for(const kind of ['availability denial','final denial'])test(mode+' '+row+' '+kind+' clears exact journal without a world commit',()=>withFixture(mode,async f=>{
   await prepare(f,row);const before=f.invariant();let calls=0;
-  globalThis[policyKey]=q=>allowed(q)&&kind==='final denial'&&++calls===1;
+  globalThis[policyKey]=q=>q.route_id!=='RTE-0001'?allowed(q):kind==='final denial'&&++calls===1;
   const rejected=await f.host.continue();
   assert.equal(f.probe.gateway.at(-1).status,'rejected','observe actual gateway result');
   assert.equal(f.probe.session.at(-1).status,'rejected','terminal response must reach session');
@@ -103,7 +107,7 @@ for(const mode of ['legacy','clock'])for(const row of ['TRAVEL','RESUME']){
  }));
  test(mode+' '+row+' provider error retains exact command then recovers once',()=>withFixture(mode,async f=>{
   await prepare(f,row);const before=f.invariant();let calls=0;
-  globalThis[policyKey]=q=>{if(++calls===2)throw Error('test-only route provider failure');return allowed(q);};
+  globalThis[policyKey]=q=>{if(q.route_id==='RTE-0001'&&++calls===2)throw Error('test-only route provider failure');return allowed(q);};
   const uncertain=await f.host.continue();
   assert.equal(f.probe.gateway.at(-1).status,'threw','observe actual provider exception');
   assert.ok(['threw','pending'].includes(f.probe.session.at(-1).status),'must not publish a terminal rejection');
@@ -176,6 +180,51 @@ for(const mode of ['legacy','clock']){
   // Teardown of intentionally invalidated disposable connection only.
   // The fixture wrapper must not attempt a normal release of this stale host.
   f.abandonStaleFixture();
+ }));
+}
+// A terminal acknowledgement is permanent for this command within its epoch,
+// not a transient route denial. Reopen normally before injecting ID reuse.
+for(const mode of ['legacy','clock'])for(const reuse of ['exact','divergent']){
+ test(mode+' terminal rejection '+reuse+' ID reuse after reopen cannot execute',()=>withFixture(mode,async f=>{
+  const initial=await prepare(f,'TRAVEL'),originalChoice=choice(initial,'TRAVEL');
+  const before=f.invariant();
+  globalThis[policyKey]=q=>q.route_id==='RTE-0001'?false:allowed(q);
+  const rejected=await f.host.continue(),outcome=f.probe.session.at(-1);
+  assert.equal(outcome.status,'rejected');
+  assert.equal(outcome.command.choice_id,originalChoice);
+  assert.equal(rejected.pending,false);
+  assert.equal(f.journal().bytes,null);
+  assert.deepEqual(f.invariant(),before);
+  const original=outcome.command.command_id;
+  globalThis[policyKey]=allowed;
+  const ready=await f.reopen();
+  assert.equal(ready.pending,false);
+  const calls=f.probe.gateway.length,sessionCalls=f.probe.session.length;
+  const proposed=reuse==='exact'?choice(ready,'TRAVEL'):choice(ready,'WAIT');
+  assert.equal(proposed===originalChoice,reuse==='exact');
+  f.reuseId(original);
+  f.host.select(proposed);
+  let state,refused;
+  try{state=await f.host.continue();}catch(e){refused=e;}
+  // A duplicate may be stopped at allocation or resolved from retained proof.
+  // It must never reach the raw route gateway after a terminal acknowledgement.
+  assert.equal(f.probe.gateway.length,calls,'terminal command ID must not reach raw gateway after reopen');
+  assert.deepEqual(f.invariant(),before,'terminal ID reuse must not change world/profile/manifest');
+  assert.equal(JSON.parse(f.row().bytes).receipts.filter(x=>x.command_id===original).length,0);
+  assert.equal(f.journal().bytes,null,'terminal ID reuse must not leave a new durable pending command');
+  if(refused)assert.match(String(refused.message??refused),/command|identity|duplicate|diverg|reuse|terminal/i);
+  else assert.ok(state.notice||state.pending||(f.probe.session.length>sessionCalls&&f.probe.session.at(-1)?.status==='rejected'),'duplicate must be rejected or explicitly refused');
+  // Exact retries must not strand the current player. A divergent allocator
+  // may be quarantined in memory, with no new durable entry or world mutation.
+  if(reuse==='exact'){assert.equal(refused,undefined);assert.equal(state.pending,false);}
+  else if(state?.pending||refused){f.abandonStaleFixture();return;}
+  const next=await f.host.refresh();assert.equal(next.pending,false);
+  f.host.select(choice(next,'TRAVEL'));
+  const committed=await f.host.continue();assert.equal(committed.pending,false);
+  assert.equal(f.row().revision,before.record.revision+1);
+  const entries=JSON.parse(f.row().bytes).receipts;
+  assert.equal(entries.filter(x=>x.command_id===original).length,0);
+  assert.equal(entries.filter(x=>x.command_id==='P01-CMD-'+f.sequence()).length,1);
  }));
 }
 test.after(()=>{delete globalThis[policyKey];delete globalThis[probeKey];});
