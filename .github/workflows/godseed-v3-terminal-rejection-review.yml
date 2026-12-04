@@ -1,0 +1,35 @@
+name: Godseed V3 terminal rejection characterization
+on:
+  pull_request:
+    branches: [fix/godseed-b2-final-route-denial]
+    paths:
+      - 'mobile/check_v3_terminal_rejection_review.mjs'
+      - '.github/workflows/godseed-v3-terminal-rejection-review.yml'
+permissions:
+  contents: read
+jobs:
+  characterize:
+    if: github.head_ref == 'review/godseed-v3-terminal-rejection-regression'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: aabff0fb32dbf2aca947bfabae2e1aeccd8b7771
+          persist-credentials: false
+      - name: Verify exact diagnostic and unchanged runtime source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = aabff0fb32dbf2aca947bfabae2e1aeccd8b7771
+          test "$(git hash-object mobile/check_v3_terminal_rejection_review.mjs)" = f7aa9be59f3f5648ca63fa6b49e86959c1bc552c
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = b469703a1585e4fcdd33180951c7116c35a9be05
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 460348559ac35e19941a7ef47043206f1d1df95b
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Characterize actual SQLite host denial and exception paths (NOT release acceptance)
+        run: |
+          node --version
+          node --experimental-sqlite --test mobile/check_v3_terminal_rejection_review.mjs mobile/check_migrated_gameplay_candidate.mjs tools/check_m1a_demo_gateway.mjs
