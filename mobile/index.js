@@ -18,7 +18,6 @@ import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
 import {stageContactAction} from './contact_actions.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
-import {createReadingAnchor} from './reading_anchor.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import {introductionPages,startIntroduction,nextIntroduction,storyOpening} from './b2_introduction.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
@@ -87,18 +86,7 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
- const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false),list=useRef(null);
- const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
- const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
- useEffect(()=>{
-  const proposal=pendingAnchor.current;
-  if(proposal&&model?.passages===proposal.after){
-   pendingAnchor.current=null;
-   if(screen==='game'&&phoneScreen==='story')anchor.current.queue(proposal.token,proposal.before,proposal.after);
-  }
-  if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);
- },[model,screen,phoneScreen]);
- function cancelAnchor(){anchor.current.cancel();pendingAnchor.current=null;}
+ const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
  const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
@@ -113,7 +101,7 @@ function App(){
  const [introIndex,setIntroIndex]=useState(null),[introPresented,setIntroPresented]=useState(false);
  const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
  useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
- function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
+ function skipGuide(){setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
  useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
@@ -121,9 +109,7 @@ function App(){
  async function act(method,arg){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
-  anchor.current.cancel();pendingAnchor.current=null;
-  const token=anchor.current.token(),before=model?.passages??[];
-  try{const next=await sessionRef.current[method](arg);pendingAnchor.current={token,before,after:next.passages};setModel(next);if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
+  try{const next=await sessionRef.current[method](arg);setModel(next);if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -148,7 +134,7 @@ function App(){
     if(!first.view)throw Error('initial view unavailable');
     const nextProfile=store.readProfile(),canComplete=store.canAttachProfile();
     // Do not discard the old host until the new world is validated.
-    cancelAnchor();storeRef.current?.close();
+    storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     updateSaveSummary(targetMode,readySummary(nextProfile,!!first.pending));
@@ -160,7 +146,7 @@ function App(){
  const locked=busy||model?.busy||model?.pending;
  function startProfileCompletion(){
   if(locked||lock.current||!canCompleteProfile||profile)return;
-  cancelAnchor();setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
+  setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
  }
  function finishProfileCompletion(){
   if(lock.current||sessionRef.current?.state().pending||!storeRef.current)return;
@@ -170,9 +156,9 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  function cancelCreation(){if(creationOperation==='attach'){setCreationOperation('create');setError(null);setScreen('game');setPhoneScreen('status');}else showMenu();}
- const dispatchPhone=(action,appId)=>{cancelAnchor();setPhoneScreen(old=>transitionPhone(old,action,appId));};
+ const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
- const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
+ const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  function chooseContact(id){
   if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
@@ -241,13 +227,10 @@ function App(){
       <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    <View style={{flex:1}} onLayout={e=>setReadingHeight(e.nativeEvent.layout.height)}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
-      renderItem={({item})=><Text onLayout={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current,item.key);}} style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<View onLayout={e=>anchor.current.setHeaderHeight(e.nativeEvent.layout.height)}>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}</View>}
-      onContentSizeChange={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current);}}
-      onScrollToIndexFailed={info=>anchor.current.failed(info,list.current)}
-      onScrollBeginDrag={()=>anchor.current.cancel()}
-      ListFooterComponent={<View style={{minHeight:model?.passages?.length?readingHeight:0}}>
+    <View style={{flex:1}}><FlatList style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+      renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
+      ListHeaderComponent={<View>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}</View>}
+      ListFooterComponent={<View>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
