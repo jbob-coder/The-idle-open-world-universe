@@ -1,0 +1,57 @@
+name: Godseed strict route authority verification
+on:
+  pull_request:
+    branches: [fix/godseed-b2-final-route-denial]
+    paths:
+      - 'tools/m1a_demo_gateway.mjs'
+      - 'tools/check_m1a_demo_gateway.mjs'
+      - '.github/workflows/godseed-route-authority-boundary.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'fix/godseed-route-authority-type-boundary'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6a86c9cc06eedb2b6531451a05b29b43bcef5c7f
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin source and Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6a86c9cc06eedb2b6531451a05b29b43bcef5c7f
+          test "$(git rev-parse HEAD^)" = 929a291783f258906914fada626557f522b63967
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = 7b79535070277a880fdc75c7b01b8c2a03500e00
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Reproduce six failing cases against previous gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          p=tools/m1a_demo_gateway.mjs
+          backup="$(mktemp)"
+          cp "$p" "$backup"
+          trap 'cp "$backup" "$p"; rm -f "$backup"' EXIT
+          git show 929a291783f258906914fada626557f522b63967:"$p" > "$p"
+          test "$(git hash-object "$p")" = b469703a1585e4fcdd33180951c7116c35a9be05
+          set +e
+          node --test --test-name-pattern="malformed route authority" tools/check_m1a_demo_gateway.mjs > baseline.log 2>&1
+          result=$?
+          set -e
+          cat baseline.log
+          test "$result" = 1
+          test "$(grep -c '^not ok .*malformed route authority' baseline.log)" = 6
+          test "$(grep -c 'Missing expected rejection' baseline.log)" -ge 6
+          grep -qx '# fail 6' baseline.log
+      - name: Verify corrected gateway and existing native host regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          node --experimental-sqlite --test tools/check_m1a_demo_gateway.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs
