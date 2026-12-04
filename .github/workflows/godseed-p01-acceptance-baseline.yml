@@ -1,0 +1,42 @@
+name: Godseed P01-R01 positive acceptance baseline (expected red)
+on:
+  pull_request:
+    branches: [work/godseed-v3-b2-consolidated-host]
+    paths:
+      - 'mobile/check_v3_definitive_rejection_review.mjs'
+      - '.github/workflows/godseed-p01-acceptance-baseline.yml'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.head_ref == 'work/godseed-p01-rejection-regression'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6a86c9cc06eedb2b6531451a05b29b43bcef5c7f
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a7f25ea2517eed11eb53a4cd0365ebb70b69213a
+          path: acceptance-source
+          persist-credentials: false
+      - name: Verify runtime and exact test source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6a86c9cc06eedb2b6531451a05b29b43bcef5c7f
+          test "$(git -C acceptance-source rev-parse HEAD)" = a7f25ea2517eed11eb53a4cd0365ebb70b69213a
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object acceptance-source/mobile/check_v3_definitive_rejection_review.mjs)" = 2258391f3f6f9b17a265d97b85ea85cc76eacf2d
+          cp acceptance-source/mobile/check_v3_definitive_rejection_review.mjs mobile/check_v3_definitive_rejection_review.mjs
+          test "$(git hash-object mobile/check_v3_definitive_rejection_review.mjs)" = 2258391f3f6f9b17a265d97b85ea85cc76eacf2d
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Run all 16 positive acceptance cases without masking failure
+        run: |
+          node --version
+          node --experimental-sqlite --test mobile/check_v3_definitive_rejection_review.mjs
