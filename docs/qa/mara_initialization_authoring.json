@@ -1,0 +1,352 @@
+{
+  "schema_version": "npc-initialization-authoring-v0.1-review",
+  "status": "review_only",
+  "activation_allowed": false,
+  "actor_id": "NPC-0001",
+  "source": {
+    "roster_commit": "d7fad564e4701fb0a1bc15a1bb349208bf145144",
+    "roster_path": "docs/qa/age_free_roster_reference.json",
+    "roster_blob": "ccbb42bb0434a2d9d8ad81ca01fb627abe06d5e2",
+    "owner_policy_commit": "456ac47212ba3ec22746af67977e8f682fc3dbd7"
+  },
+  "reference": {
+    "name": "Mara Ellison",
+    "household_id": "HH-0001",
+    "home_id": "LOC-0015",
+    "employer": {
+      "state": "known",
+      "value": "ORG-0001",
+      "source": "population"
+    },
+    "occupation": "Caretaker",
+    "workplace": {
+      "state": "known",
+      "value": "LOC-0003",
+      "source": "local_life"
+    },
+    "gross_rate_cr_per_hour": {
+      "state": "known",
+      "value": 18,
+      "source": "population"
+    },
+    "weekly_hours": 40,
+    "weekly_gross_cr": 720,
+    "reference_window": "08:00–17:00, 5 weekdays",
+    "unpaid_break_hours": 1,
+    "monthly_rent_cr": 650,
+    "opening_clean_cash_cr": 2600,
+    "opening_dirty_cash_cr": 0,
+    "reference_goal": "Maintain the building and manage family commitments",
+    "reference_consideration": "Values privacy; can decline nonurgent work"
+  },
+  "rules": {
+    "reference_is_not_runtime_state": true,
+    "proposal_is_not_committed_fact": true,
+    "unknown_is_not_absent": true,
+    "one_atomic_admission": true,
+    "no_synthetic_identity_alias": true
+  },
+  "opening_proposal": {
+    "location_id": "LOC-0015",
+    "location_basis": "Conditional residence access and coherent opening schedule",
+    "fallback": "Remain inactive if admission conditions fail",
+    "opening_activity": null,
+    "worksite_id": "LOC-0003",
+    "employer_id": "ORG-0001",
+    "reference_rate_cr_per_hour": 18,
+    "reference_window": "08:00–17:00, 5 weekdays",
+    "employment_basis": "Actual mutual acceptance only after qualification, funds, access and role are established",
+    "goals": [
+      "Maintain building",
+      "Protect private commitments",
+      "Rest or defer nonurgent tasks when feasible"
+    ],
+    "choice_policy": "Choose independently among feasible intents; no forced shift or player cooperation",
+    "ability_basis": "No core assigned by reference; confirm actual acquisition history or verified pre-phenomenon opening"
+  },
+  "gates": [
+    {
+      "field": "identity.origin",
+      "authority": "02",
+      "depends_on": [],
+      "evidence": "Reviewed individual origin and stable identity record with authored-initialization provenance.",
+      "proposal": "Preserve Mara Ellison and NPC-0001; residence is not proof of origin.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "identity.world_id",
+      "authority": "01",
+      "depends_on": [
+        "identity.origin"
+      ],
+      "evidence": "World identity, immutable seed/version, actor ID and region capacity reservation, opening tick and admission scope.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "definitions",
+      "authority": "01/02/03",
+      "depends_on": [
+        "identity.world_id"
+      ],
+      "evidence": "Compatible versioned species, anatomy, actions, calendar, condition and attribute definitions.",
+      "proposal": "Propose human species; do not assume a loaded definition.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "biography.education",
+      "authority": "02/03",
+      "depends_on": [
+        "identity.origin",
+        "definitions"
+      ],
+      "evidence": "Reviewed qualifications and training evidence; no credential inferred from role.",
+      "proposal": "Basic building maintenance competence required; validate actual training or assessment.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "personality.traits",
+      "authority": "02",
+      "depends_on": [
+        "identity.origin",
+        "definitions"
+      ],
+      "evidence": "Reviewed individual traits and values with provenance.",
+      "proposal": "Privacy-preserving behavior and ability to decline nonurgent work; no numeric traits assigned.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "biology.condition",
+      "authority": "02/03",
+      "depends_on": [
+        "definitions"
+      ],
+      "evidence": "Approved life status, HP current/max, injuries, illness and functional eligibility; no healthy default.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "biology.needs",
+      "authority": "02",
+      "depends_on": [
+        "definitions",
+        "biology.condition"
+      ],
+      "evidence": "Approved NPC need settings and initial values; separate optional needs from injury/health.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "capabilities.attributes",
+      "authority": "03/02",
+      "depends_on": [
+        "definitions",
+        "biology.condition",
+        "biography.education"
+      ],
+      "evidence": "Reviewed individual natural 0–20 values and source-bound baseline; no occupation template or universal eight.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "capabilities.skills",
+      "authority": "02/03",
+      "depends_on": [
+        "biography.education",
+        "capabilities.attributes"
+      ],
+      "evidence": "Skill definitions, individual proficiency, evidence and eligible functions.",
+      "proposal": "Maintenance competence is a requirement, not a skill grant.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "capabilities.ability",
+      "authority": "03/01",
+      "depends_on": [
+        "identity.world_id",
+        "definitions"
+      ],
+      "evidence": "Phenomenon chronology and authoritative acquisition history; distinguish unknown from confirmed absence.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "economic.accounts",
+      "authority": "02/01",
+      "depends_on": [
+        "identity.world_id"
+      ],
+      "evidence": "Unique account ownership, actual authorized funding lots and once-only endowment identity.",
+      "proposal": "2600 CR household reference is not a personal wallet; preserve clean/dirty provenance.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "economic.assets",
+      "authority": "02/01",
+      "depends_on": [
+        "economic.accounts"
+      ],
+      "evidence": "Approved rental/household, property, access, assets and liabilities.",
+      "proposal": "HH-0001 / LOC-0015 / 650 CR monthly reference only.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "economic.agreement",
+      "authority": "02/01",
+      "depends_on": [
+        "economic.accounts",
+        "biography.education",
+        "capabilities.skills",
+        "biology.condition"
+      ],
+      "evidence": "Employer authority, task capacity, accepted terms, funding and unique agreement ID.",
+      "proposal": "18 CR/h and 40 weekly hours reference only; pay follows committed eligible work.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "spatial.access",
+      "authority": "01/02",
+      "depends_on": [
+        "economic.assets",
+        "economic.agreement"
+      ],
+      "evidence": "Authority-issued residence/worksite access and route permissions; reference graph grants no access.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "spatial.current",
+      "authority": "01",
+      "depends_on": [
+        "spatial.access",
+        "biology.condition",
+        "identity.world_id"
+      ],
+      "evidence": "Exact initial occupancy or transit coherent with opening time and permissions.",
+      "proposal": "Proposed LOC-0015 if valid; no B2 placement or forced attendance.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "social.family",
+      "authority": "02",
+      "depends_on": [
+        "identity.origin"
+      ],
+      "evidence": "Reviewed family identities/relationships or explicit confirmed absence; no invented relatives.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "social.relationships",
+      "authority": "02",
+      "depends_on": [
+        "identity.origin",
+        "social.family",
+        "economic.agreement"
+      ],
+      "evidence": "Directed relationship edges and provenance or confirmed absence; no automatic friendship.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "biography.events",
+      "authority": "02/01",
+      "depends_on": [
+        "identity.origin",
+        "biography.education",
+        "economic.assets",
+        "economic.agreement",
+        "capabilities.ability",
+        "social.family"
+      ],
+      "evidence": "Non-age events with stable IDs, valid actual times, participants, types, outcomes and provenance.",
+      "proposal": "Residence and employment acceptance may be staged as opening events if established at opening, not asserted retroactively.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "knowledge.packet",
+      "authority": "02/04",
+      "depends_on": [
+        "biography.events",
+        "spatial.access",
+        "economic.agreement",
+        "social.relationships"
+      ],
+      "evidence": "Recipient-specific authorized evidence; no private world ledger or omniscience.",
+      "proposal": "Own access and agreement facts only after evidence exists.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "goals.active",
+      "authority": "02",
+      "depends_on": [
+        "personality.traits",
+        "biology.needs",
+        "knowledge.packet",
+        "economic.agreement"
+      ],
+      "evidence": "Reviewed individual goals, competing priorities and reconsideration triggers.",
+      "proposal": "Maintain building, protect privacy, rest or defer; family specifics remain unknown.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "execution.schedule_rng",
+      "authority": "01/02",
+      "depends_on": [
+        "identity.world_id",
+        "spatial.current",
+        "goals.active",
+        "economic.agreement",
+        "biology.condition"
+      ],
+      "evidence": "Shared calendar, seed-bound RNG, scheduler, actor revision and exclusive activity state.",
+      "proposal": "No opening activity proposed; choose feasible intent after admission.",
+      "status": "unresolved",
+      "blocking": true
+    },
+    {
+      "field": "history.receipts",
+      "authority": "01/02/03/04",
+      "depends_on": [
+        "execution.schedule_rng",
+        "biography.events",
+        "knowledge.packet",
+        "capabilities.attributes",
+        "capabilities.ability",
+        "economic.assets"
+      ],
+      "evidence": "Stage complete initialization, causal IDs, funds/access/contracts and scoped evidence in one authority-owned CAS; verify replay/reopen.",
+      "proposal": null,
+      "status": "unresolved",
+      "blocking": true
+    }
+  ],
+  "acceptance": [
+    "Reference or unreviewed proposal cannot admit actor.",
+    "Validate all 22 gates before publication; stage effects in one transaction.",
+    "Synthetic FIX-W cannot alias NPC-0001.",
+    "Missing evidence fails closed; no default health, funds, family, knowledge or power.",
+    "Same approved origin/seed/version reproduces initial state, not new rolls on reopen.",
+    "Failed CAS changes no funds, actor, capacity, clock, RNG, receipts or visible prose."
+  ]
+}
