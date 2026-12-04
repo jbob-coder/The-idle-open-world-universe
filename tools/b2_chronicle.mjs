@@ -1,6 +1,6 @@
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
-import {BALANCE_PRACTICE_MS,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
+import {validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt} from './b2_wait.mjs';
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
@@ -38,7 +38,7 @@ export function projectB2Exploration(view,segments){
    continue;
   }
   if(isTrainingPractice(r.source_row_id)){
-   if(position!==0||target!==null||duration!==BALANCE_PRACTICE_MS||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts)||r.observed_facts.length!==0)return null;
+   if(position!==0||target!==null||!validTrainingReceipt(r))return null;
    if(!isBalancePractice(r.source_row_id)&&activity.balance_foundation_sessions!==FOUNDATION_REQUIRED)return null;
    activity.balance_foundation_sessions=advanceFoundation(activity.balance_foundation_sessions,r.source_row_id);
    if(!isBalancePractice(r.source_row_id)){activity.balance_control_sessions++;lastControlEnd=r.end_ms;}

@@ -1,0 +1,75 @@
+name: Godseed consolidated V3 B2 host verification
+on:
+  pull_request:
+    branches: [work/godseed-age-free-status-projection]
+    paths:
+      - 'tools/**'
+      - 'mobile/**'
+      - '.github/workflows/godseed-consolidated-v3-host.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-v3-b2-consolidated-host'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2d8f1f30014ca11a57d8f51b05231be30b9a016a
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact combined source and choose Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2d8f1f30014ca11a57d8f51b05231be30b9a016a
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = f1da6fff8d774f3db614d3a5b6e69e76f77183ce
+          test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object mobile/check_consolidated_v3_host.mjs)" = 8014529bbdba4c2aa882963f67dfa75c69fad5f2
+          test "$(git hash-object mobile/CharacterPanels.js)" = 3274245d2a15be3d9715b344043630c831baf751
+          test "$(git hash-object mobile/index.js)" = 05d1e1243fe08fbc714e04b5d0b501f24bdf8105
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
+          test "$(git hash-object mobile/build-locks/package-lock.code18.json)" = ecf89dae51c8addcedfb3b81826e526105f0022f
+          test "$(git hash-object mobile/check_reading_viewport_policy.mjs)" = 759408459b3fa33b0bcf936de326f7f786f99d3e
+          test "$(git hash-object tools/world_calendar.mjs)" = 0ff8c58a413f2d6dd99de7b41a3efc9fd960e826
+          test "$(git hash-object tools/check_world_calendar.mjs)" = 7010fc0789cb37fde8c2059a0a045d56e2c3e1ca
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 16161b046090762708e6dddb270c690a1aa59241
+          test "$(git hash-object mobile/check_bound_v3_gameplay_integration.mjs)" = e340d88cd3f63f79651372973b365f07f717c0d1
+          bash mobile/prepare-preview-lock.sh
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Reproduce previous nested acknowledgement snapshot regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=tools/narrative_player_flow.mjs
+          backup="$(mktemp)"
+          cp "$p" "$backup"
+          trap 'cp "$backup" "$p"; rm -f "$backup"' EXIT
+          git show a686057d1b7f0e37fa7c2b429606d509922c811b:"$p" > "$p"
+          test "$(git hash-object "$p")" = f5e80d51b7eb178e09ac1278a766ee917cdcf98f
+          set +e
+          node --test --test-name-pattern="nested acknowledgement snapshot" tools/check_narrative_player_flow.mjs > baseline.log 2>&1
+          result=$?
+          set -e
+          cat baseline.log
+          test "$result" = 1
+          test "$(grep -c '^not ok .*nested acknowledgement snapshot' baseline.log)" = 2
+          test "$(grep -c 'Missing expected rejection' baseline.log)" -ge 2
+          grep -qx '# fail 2' baseline.log
+      - name: Full established native inventory and V3 regressions
+        run: |
+          node --version
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
+          node --experimental-sqlite --test tools/check_b2_minute_wait.mjs tools/check_b2_practice_history.mjs tools/check_b2_mixed_activity_native.mjs mobile/check_whisper_history.mjs tools/check_m1a_player_session.mjs mobile/check_initial_human_attributes.mjs mobile/check_approved_map_pins.mjs mobile/check_map_viewport.mjs mobile/check_saved_previews.mjs mobile/check_streethop.mjs mobile/check_approved_map_reference.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_b2_contacts.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs mobile/check_b2_introduction.mjs mobile/check_chronicle_return.mjs tools/check_b2_opening_chronicle_native.mjs mobile/check_age_free_creation.mjs mobile/check_age_free_profile_candidate.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_creation_status_projection.mjs mobile/check_legacy_recovery_migration_gate.mjs mobile/check_bound_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_fenced_journal_scope.mjs mobile/check_fenced_pending_journal_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_reading_viewport_policy.mjs tools/check_world_calendar.mjs mobile/check_bound_v3_gameplay_integration.mjs
+      - name: Standalone core and both terminal smokes
+        run: |
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke
+          node tools/play_m1a_b2_demo.mjs --npc-clock --smoke
