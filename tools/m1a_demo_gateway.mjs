@@ -188,17 +188,23 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
    label,preview:{kind:'conditional',...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
+ // Only a boolean policy decision is authoritative, at availability and final admission.
+ const routeAllowed=query=>{
+   const allowed=canTraverse(query);
+   ok(allowed===true||allowed===false,'invalid route authority result');
+   return allowed;
+ };
  function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
    const p=world.player, choices=[];
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
-     if(t.paused&&r&&canTraverse({actor_id:playerId,route_id:t.route_id,
+     if(t.paused&&r&&routeAllowed({actor_id:playerId,route_id:t.route_id,
           from:t.from,to:t.to,at_ms:world.now_ms})===true)
        choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));
    }else {
      for(const row of ['TRAVEL','RETURN']){
        const next=nextLeg(p.location_id,row);
-       if(next&&canTraverse({actor_id:playerId,route_id:next[0],
+       if(next&&routeAllowed({actor_id:playerId,route_id:next[0],
             from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
          choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,3000));
      }
@@ -243,12 +249,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    eligible_elapsed_ms:end-s.now_ms,authorization_evidence_id:'FIX-H-AGREE',
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
- // A confirmed final denial is not an uncertain commit; authority errors still propagate.
- const finalRouteAllowed=query=>{
-   const allowed=canTraverse(query);
-   ok(allowed===true||allowed===false,'invalid route authority result');
-   return allowed;
- };
+
  function stage(world,choice,memory=null,relationship=null,knownName=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
@@ -262,7 +263,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        ok(next,'invalid first route');
        route=graph.route(next[0]);
        ok(route,'fixture route missing');
-       if(!finalRouteAllowed({actor_id:playerId,route_id:route.id,from:s.player.location_id,
+       if(!routeAllowed({actor_id:playerId,route_id:route.id,from:s.player.location_id,
          to:next[1],at_ms:start}))return null;
        s.player={actor_id:playerId,location_id:null,
          transit:{calendar_version:CALENDAR_VERSION,route_id:route.id,from:s.player.location_id,
@@ -272,7 +273,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        ok(choice.row_id==='RESUME'&&s.player.transit.paused,'route not paused');
        route=graph.route(s.player.transit.route_id);
        ok(route,'fixture route missing');
-       if(!finalRouteAllowed({actor_id:playerId,route_id:route.id,
+       if(!routeAllowed({actor_id:playerId,route_id:route.id,
           from:s.player.transit.from,to:s.player.transit.to,at_ms:start}))return null;
      }
      before=s.player.transit.progress_mm;

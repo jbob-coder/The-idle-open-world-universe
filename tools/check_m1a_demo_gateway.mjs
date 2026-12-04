@@ -319,3 +319,47 @@ test('unexpected route authority failure is not misreported as definitive denial
  await assert.rejects(gateway.submit({choice_id:choice.choice_id,command_id:'ROUTE-ERROR'}),/route authority unavailable/);
  assert.equal(store.read(),before);
 });
+
+ // A malformed policy is not a denial. Neither availability nor final
+ // admission may manufacture a terminal rejection from an invalid value.
+ for(const npcClock of [false,true])for(const row of ['TRAVEL','RESUME','RETURN'])
+ test((npcClock?'clock':'legacy')+' '+row+' malformed route authority stays uncertain',async()=>{
+  let phase='allow',value,queries=0;
+  const {gateway,store}=make({npcClock,...(npcClock?{seed:'M1A-FIXTURE-clock-v1'}:{}),canTraverse:q=>{
+   // RETURN at the landing also queries the unrelated outbound route.
+   if(q.route_id!=='RTE-0001')return true;
+   queries++;
+   return phase==='early'||(phase==='late'&&queries===2)?value:true;
+  }});
+  if(row!=='TRAVEL')assert.equal((await submit(gateway,'TRAVEL','SETUP-1')).status,'committed');
+  if(row==='RETURN')assert.equal((await submit(gateway,'RESUME','SETUP-2')).status,'committed');
+  const choice=await firstChoice(gateway,row);assert.ok(choice);
+  const command={choice_id:choice.choice_id,command_id:'MALFORMED-ORIGINAL'},before=store.read();
+  for(const malformed of [undefined,null,0,1,'false','true',{},[],new Boolean(false),Promise.resolve(false)]){
+   value=malformed;phase='early';queries=0;
+   await assert.rejects(()=>gateway.readView(),/invalid route authority result/);
+   assert.equal(store.read(),before);
+   await assert.rejects(()=>gateway.readFrame(),/invalid route authority result/);
+   assert.equal(store.read(),before);
+   queries=0;
+   await assert.rejects(()=>gateway.submit(command),/invalid route authority result/);
+   assert.equal(queries,1);assert.equal(store.read(),before);
+   assert.deepEqual(await gateway.reconcile({command_id:command.command_id}),{status:'pending'});
+   phase='late';queries=0;
+   await assert.rejects(()=>gateway.submit(command),/invalid route authority result/);
+   assert.equal(queries,2);assert.equal(store.read(),before);
+   assert.deepEqual(await gateway.reconcile({command_id:command.command_id}),{status:'pending'});
+  }
+  value=false;phase='early';queries=0;
+  assert.deepEqual(await gateway.submit(command),{status:'rejected'});
+  assert.equal(store.read(),before);
+  phase='allow';queries=0;
+  const committed=await gateway.submit(command);
+  assert.equal(committed.status,'committed');const after=store.read();
+  assert.equal(privateState(store).revision,JSON.parse(before).revision+1);
+  assert.deepEqual(await gateway.submit(command),committed);assert.equal(store.read(),after);
+  // A historical exact replay never requires the current policy.
+  phase='early';value=null;queries=0;
+  assert.deepEqual(await gateway.submit(command),committed);assert.equal(queries,0);
+  assert.equal(store.read(),after);
+ });
