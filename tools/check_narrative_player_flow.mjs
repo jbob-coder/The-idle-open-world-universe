@@ -1,7 +1,7 @@
 // Run: node --test tools/check_narrative_player_flow.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+import {createNarrativePlayerFlow, validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 
 const clone = value => structuredClone(value);
 const view = (overrides = {}) => ({
@@ -600,4 +600,97 @@ test('valid own-data acknowledgement records keep existing terminal semantics',a
   await p.refresh();p.select('C1');assert.equal((await p.continueSelection()).status,'pending');
   assert.equal(p.state().pending.command_id,'CMD1');assert.equal((await p.reconcile()).status,'committed');
   assert.equal(p.state().segments.length,1);assert.equal(f.writes,1);
+});
+
+
+// Peer review #291 comment 7400167474: never validate one object then serialize
+// another. These malformed values are test doubles, not observed production traffic.
+function hiddenJSON(object, replacement, read) {
+  Object.defineProperty(object,'toJSON',{value(){read();return replacement;}});
+  return object;
+}
+for (const phase of ['submit','reconcile']) {
+  test(`nested acknowledgement snapshot during ${phase} retains original command`, async () => {
+    const cases=[
+      ['hidden receipt serializer',read=>hiddenJSON(receipt(),receipt({actor_id:'OTHER'}),read)],
+      ['nested actor accessor',read=>Object.defineProperty(receipt(),'actor_id',{enumerable:true,get(){read();return 'P';}})],
+      ['nested effect serializer',read=>receipt({own_effects:[hiddenJSON({kind:'travel_progress',traversed_mm:1000,remaining_mm:8000},{kind:'travel_progress',traversed_mm:999999,remaining_mm:1},read)]})],
+      ['symbol on effect',()=>receipt({own_effects:[{kind:'travel_progress',traversed_mm:1000,remaining_mm:8000,[Symbol('extra')]:true}]})],
+      ['sparse events',()=>receipt({visible_event_ids:Array(1)})],
+      ['hidden array element',()=>receipt({visible_event_ids:Object.defineProperty(['EV1'],'0',{enumerable:false})})],
+      ['extended array',()=>receipt({visible_event_ids:Object.assign(['EV1'],{extra:true})})],
+      ['custom array prototype',()=>receipt({visible_event_ids:Object.setPrototypeOf(['EV1'],Object.create(Array.prototype))})],
+      ['nonplain effect',()=>receipt({own_effects:[Object.assign(Object.create({extra:true}),{kind:'travel_progress',traversed_mm:1000,remaining_mm:8000})]})],
+      ['undefined array item',()=>receipt({visible_event_ids:[undefined]})],
+      ['nonfinite number',()=>receipt({own_effects:[{kind:'travel_progress',traversed_mm:Infinity,remaining_mm:0}]})],
+      ['cycle',()=>{const r=receipt();r.observed_facts.push(r);return r;}],
+      ['excessive nesting',()=>{let v=null;for(let i=0;i<66;i++)v=[v];return receipt({observed_facts:v});}],
+      ['oversize string',()=>receipt({visible_counterparty_response:{source_id:'EV1',text:'x'.repeat(4000001)}})],
+    ];
+    for(const [name,make] of cases){
+      let reads=0,reconciles=0;
+      const malformed=()=>({status:'committed',receipt:make(()=>{reads++;})});
+      const f=fixture({submit:async()=>phase==='submit'?malformed():{status:'pending'},
+        reconcile:async()=>phase==='reconcile'&&++reconciles===1?malformed():{status:'committed',receipt:receipt()}});
+      const p=f.make();await p.refresh();p.select('C1');const before=p.state();
+      if(phase==='submit')await assert.rejects(()=>p.continueSelection(),/invalid gateway result/,name);
+      else{await p.continueSelection();await assert.rejects(()=>p.reconcile(),/invalid gateway result/,name);}
+      assert.equal(reads,0,name);
+      assert.deepEqual(p.state(),{...before,pending:{...before.selected,command_id:'CMD1'}},name);
+      const saved=p.snapshot(),reopened=f.make(saved);await reopened.refresh();
+      assert.deepEqual(reopened.snapshot(),saved,name);
+      assert.equal((await reopened.reconcile()).status,'committed',name);
+      assert.equal(reopened.state().segments.length,1,name);
+      assert.equal(reopened.state().pending,null,name);assert.equal(f.writes,1,name);
+    }
+  });
+}
+test('nested acknowledgement result view cannot alter validated public data',async()=>{
+  let reads=0;
+  const v=view({actor_visible_revision:2,now_ms:2500,choices:[]});
+  const f=fixture({submit:async()=>({status:'committed',receipt:receipt(),view:hiddenJSON(v,{...v,own_status:{private_canary:1}},()=>{reads++;})})});
+  const p=f.make();await p.refresh();p.select('C1');const before=p.state();
+  await assert.rejects(()=>p.continueSelection(),/invalid gateway result/);
+  assert.equal(reads,0);assert.deepEqual(p.state(),{...before,pending:{...before.selected,command_id:'CMD1'}});
+  assert.equal((await p.reconcile()).status,'committed');assert.equal(f.writes,1);
+});
+test('readView and saved state use the same detached data boundary',async()=>{
+  let raw=view(),reads=0;
+  const f=fixture();
+  const gateway={...f.gateway,readView:async()=>raw};
+  const p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1'});
+  await p.refresh();p.select('C1');const before=p.state(),saved=p.snapshot();
+  raw=hiddenJSON(view(),view({own_status:{private_canary:1}}),()=>{reads++;});
+  await assert.rejects(()=>p.refresh(),/invalid actor view/);
+  assert.equal(reads,0);assert.deepEqual(p.state(),before);
+  Object.defineProperty(saved.selected,'actor_id',{enumerable:true,get(){reads++;return 'P';}});
+  assert.throws(()=>createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1',saved}),/invalid saved presentation state/);
+  assert.equal(reads,0);
+});
+test('history frame must validate the same receipt bytes used to recover pending',async()=>{
+  const c={...view().choices[0],choice_id:'TRAVEL-0',row_id:'TRAVEL',actor_visible_revision:0};
+  const initial=view({actor_visible_revision:0,choices:[c]});
+  const good=receipt({source_choice_id:'TRAVEL-0',source_row_id:'TRAVEL',content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:1}});
+  const after=view({actor_visible_revision:1,now_ms:2500,choices:[]});
+  let frame={view:initial,receipts:[]},reads=0,writes=0;
+  const gateway={readView:async()=>frame.view,readFrame:async()=>frame,submit:async()=>{writes++;throw Error('ack lost');},reconcile:async()=>({status:'pending'})};
+  const p=createNarrativePlayerFlow({gateway,newCommandId:()=> 'CMD1'});
+  await p.refresh();p.select('TRAVEL-0');await p.continueSelection();const before=p.state();
+  frame={view:after,receipts:[hiddenJSON({...good},{...good,actor_id:'OTHER'},()=>{reads++;})]};
+  await assert.rejects(()=>p.refresh(),/invalid history frame/);
+  assert.equal(reads,0);assert.deepEqual(p.state(),before);
+  frame={view:after,receipts:[good]};await p.refresh();
+  assert.equal(p.state().pending,null);assert.equal(p.state().segments.length,1);assert.equal(writes,1);
+  const binding={...c,command_id:'CMD1'};
+  const poisoned=Object.defineProperty({...good},'actor_id',{enumerable:true,get(){reads++;return 'P';}});
+  assert.throws(()=>validateM1aScopedReceipt(poisoned,binding),/invalid scoped receipt/);assert.equal(reads,0);
+  assert.deepEqual(validateM1aScopedReceipt(Object.freeze({...good}),binding),good);
+});
+test('detached frozen and null-prototype records preserve valid nested values',async()=>{
+  const effect=Object.freeze(Object.assign(Object.create(null),{kind:'travel_progress',traversed_mm:1000,remaining_mm:8000}));
+  const r=Object.freeze({...receipt(),own_effects:Object.freeze([effect])});
+  const f=fixture({submit:async()=>Object.freeze({status:'committed',receipt:r})});
+  const p=f.make();await p.refresh();p.select('C1');const result=await p.continueSelection();
+  assert.equal(result.status,'committed');assert.match(result.segment.text,/1000 millimeters/);
+  assert.equal(f.writes,1);
 });

@@ -4,6 +4,70 @@ const fail = message => { throw Error(message); };
 const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const ms = value => Number.isSafeInteger(value) && value >= 0;
 const copy = value => JSON.parse(JSON.stringify(value));
+
+// Detach trusted transport data before schema checks. Validation, rendering and
+// persistence must observe the same plain JSON values, not getters/toJSON hooks.
+// Bound the snapshot above the existing 3M-character world checkpoint limit;
+// the frame may also contain a view. This is not a sandbox for hostile Proxies.
+function snapshotData(value, message) {
+  let remaining = 4000000;
+  const path = new Set();
+  function charge(n) {
+    remaining -= n;
+    if (remaining < 0) fail(message);
+  }
+  function string(s) {
+    if (s.length > remaining) fail(message);
+    charge(JSON.stringify(s).length);
+    return s;
+  }
+  function visit(v, depth) {
+    if (depth > 64) fail(message);
+    if (v === null) { charge(4); return null; }
+    if (typeof v === 'string') return string(v);
+    if (typeof v === 'boolean') { charge(v ? 4 : 5); return v; }
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      charge(JSON.stringify(v).length); return v === 0 ? 0 : v;
+    }
+    if (!v || typeof v !== 'object' || path.has(v)) fail(message);
+    const array = Array.isArray(v), proto = Object.getPrototypeOf(v);
+    if (array ? proto !== Array.prototype : proto !== Object.prototype && proto !== null)
+      fail(message);
+    const descriptors = Object.getOwnPropertyDescriptors(v);
+    const fields = Reflect.ownKeys(descriptors);
+    charge(2);
+    if (fields.length > remaining + 1) fail(message);
+    path.add(v);
+    let result;
+    if (array) {
+      const n = descriptors.length?.value;
+      if (!Number.isSafeInteger(n) || n < 0 || fields.length !== n + 1 || n > remaining)
+        fail(message);
+      result = [];
+      for (let i = 0; i < n; i++) {
+        const d = Object.hasOwn(descriptors, String(i)) ? descriptors[String(i)] : null;
+        if (!d?.enumerable || !Object.hasOwn(d, 'value')) fail(message);
+        if (i) charge(1);
+        result.push(visit(d.value, depth + 1));
+      }
+    } else {
+      const entries = [];
+      for (const k of fields) {
+        const d = descriptors[k];
+        if (typeof k !== 'string' || !d.enumerable || !Object.hasOwn(d, 'value'))
+          fail(message);
+        if (entries.length) charge(1);
+        string(k); charge(1);
+        entries.push([k, visit(d.value, depth + 1)]);
+      }
+      result = Object.fromEntries(entries);
+    }
+    path.delete(v);
+    return result;
+  }
+  return visit(value, 0);
+}
+
 const keys = (value, required, optional = []) => value && typeof value === 'object' && !Array.isArray(value) &&
   required.every(key => Object.hasOwn(value, key)) &&
   Object.keys(value).every(key => required.includes(key) || optional.includes(key));
@@ -176,7 +240,7 @@ function checkReceipt(receipt, pending) {
 // Shared schema and semantic validation for saved actor receipts at the gateway
 // and presentation boundary. This proves shape, not historical world causality.
 export function validateM1aScopedReceipt(receipt, binding) {
-  const checked = checkReceipt(receipt, binding);
+  const checked = checkReceipt(snapshotData(receipt, 'invalid scoped receipt'), snapshotData(binding, 'invalid scoped receipt binding'));
   renderReceipt(checked);
   return checked;
 }
@@ -226,6 +290,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
     ['command_id','choice_id','row_id','world_id','epoch_id','actor_id','actor_visible_revision','prepared_ms']
       .every(field => pending[field] === binding[field]);
   if (saved !== null) {
+    saved = snapshotData(saved, 'invalid saved presentation state');
     if (!keys(saved, ['view','selected','pending'])) fail('invalid saved presentation state');
     restoredView = saved.view === null ? null : checkView(saved.view);
     lastScope = restoredView && {world_id: restoredView.world_id, epoch_id: restoredView.epoch_id,
@@ -259,9 +324,10 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   async function refresh() {
     const request = ++refreshGeneration;
     const framed = typeof gateway.readFrame === 'function';
-    const response = await (framed ? gateway.readFrame() : gateway.readView());
+    const raw = await (framed ? gateway.readFrame() : gateway.readView());
     // A delayed read cannot restore a choice set invalidated by a newer read or commit.
     if (request !== refreshGeneration) return state();
+    const response = snapshotData(raw, framed ? 'invalid history frame' : 'invalid actor view');
     if (framed && !keys(response, ['view','receipts'])) fail('invalid history frame');
     const next = checkView(framed ? response.view : response);
     const recovered = framed ? recoverHistory(response.receipts, next) : null;
@@ -309,15 +375,11 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
   function apply(result, binding) {
     // An old result must never be interpreted as an acknowledgement of a newer command.
     if (!samePending(binding)) return {status: 'stale', ...state()};
-    // Snapshot the established acknowledgement envelope without invoking accessors.
-    // Malformed responses are uncertain, never authority to discard an original intent.
-    if (!pending || !result || typeof result !== 'object' || Array.isArray(result) ||
-        ![Object.prototype, null].includes(Object.getPrototypeOf(result))) fail('invalid gateway result');
-    const descriptors = Object.getOwnPropertyDescriptors(result);
-    const fields = Reflect.ownKeys(descriptors);
-    if (fields.some(k => typeof k !== 'string' || !descriptors[k].enumerable ||
-        !Object.hasOwn(descriptors[k], 'value'))) fail('invalid gateway result envelope');
-    result = Object.fromEntries(fields.map(k => [k, descriptors[k].value]));
+    // Reject nested serialization hooks as well as malformed outer envelopes.
+    // Only detached own-data values reach the receipt/view validators.
+    if (!pending) fail('invalid gateway result');
+    result = snapshotData(result, 'invalid gateway result envelope');
+    if (!result || typeof result !== 'object' || Array.isArray(result)) fail('invalid gateway result');
     if (!['committed', 'rejected', 'pending'].includes(result.status)) fail('invalid gateway result');
     if (result.status !== 'committed' && result.receipt !== undefined) fail('receipt without commit');
     if (!(result.status === 'committed' ? keys(result, ['status', 'receipt'], ['view']) :
