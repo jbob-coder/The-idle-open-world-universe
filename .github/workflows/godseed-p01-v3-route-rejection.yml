@@ -1,0 +1,29 @@
+name: Godseed P01 V3 route rejection regression
+on:
+  push:
+    branches: [review/godseed-p01-v3-route-rejection-regression]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact production source and select Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 929a291783f258906914fada626557f522b63967
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = b469703a1585e4fcdd33180951c7116c35a9be05
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Native SQLite regression (red expected on baseline)
+        run: |
+          node --version
+          node --experimental-sqlite --experimental-test-module-mocks --test mobile/check_p01_v3_route_rejection.mjs
