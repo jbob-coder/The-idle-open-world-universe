@@ -281,3 +281,41 @@ test('return route authorization is directional and no unauthorized action is co
  assert.deepEqual(await gateway.submit({choice_id:'RETURN-2',command_id:'BLOCKED'}),{status:'rejected'});
  assert.equal(store.read(),before);
 });
+
+test('explicit route denial at final admission is a clean rejection in both gateway modes',async()=>{
+ for(const npcClock of [false,true])for(const row of ['TRAVEL','RESUME']){
+  let queries=0,revoke=false;
+  const canTraverse=()=>{
+   if(!revoke)return true;
+   return ++queries===1; // Availability passes, the final authority read denies this leg.
+  };
+  const {gateway,store}=make({npcClock,...(npcClock?{seed:'M1A-FIXTURE-clock-v1'}:{}),canTraverse});
+  if(row==='RESUME')assert.equal((await submit(gateway,'TRAVEL','OPEN-LEG')).status,'committed');
+  const choice=await firstChoice(gateway,row),before=store.read();
+  assert.ok(choice);
+  revoke=true;
+  const command={choice_id:choice.choice_id,command_id:'LATE-DENIAL'};
+  assert.deepEqual(await gateway.submit(command),{status:'rejected'});
+  assert.equal(queries,2);
+  assert.equal(store.read(),before);
+  revoke=false;
+  const after=await gateway.submit(command);
+  assert.equal(after.status,'committed');
+  assert.equal(after.receipt.end_ms-after.receipt.start_ms,3000);
+  const committed=store.read();
+  assert.deepEqual(await gateway.submit(command),after);
+  assert.equal(store.read(),committed);
+ }
+});
+
+test('unexpected route authority failure is not misreported as definitive denial',async()=>{
+ let fail=false,queries=0;
+ const {gateway,store}=make({canTraverse:()=>{
+  if(fail&&++queries===2)throw Error('route authority unavailable');
+  return true;
+ }});
+ const choice=await firstChoice(gateway),before=store.read();
+ fail=true;
+ await assert.rejects(gateway.submit({choice_id:choice.choice_id,command_id:'ROUTE-ERROR'}),/route authority unavailable/);
+ assert.equal(store.read(),before);
+});
