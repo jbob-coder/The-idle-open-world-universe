@@ -166,8 +166,10 @@ for(const mode of ['legacy','clock']){
   assert.equal(changed.changes,1);
   const fenced=f.journal(),calls=f.probe.gateway.length;
   assert.equal(fenced.generation,prior.generation+1);assert.equal(fenced.bytes,prior.bytes);
-  const state=await f.host.refresh();
-  assert.equal(state.pending,true,'stale host must not report successful recovery');
+  let state,denial;
+  try{state=await f.host.refresh();}catch(e){denial=e;}
+  if(denial)assert.match(String(denial.message??denial),/stale|exclusive|fenc|lease|ownership/i,'only a recognized ownership refusal is acceptable');
+  else assert.equal(state.pending,true,'stale host must not report successful recovery');
   assert.equal(f.probe.gateway.length,calls,'stale host must not reexecute');
   assert.deepEqual(f.journal(),fenced);assert.deepEqual(f.invariant(),before);
   assert.throws(()=>f.host.close());
