@@ -16,15 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6c9294a2adaf5389f87d5e7495d961667b7c7333
-          fetch-depth: 5
+          ref: e477e9b8bd2ed8dbbe991e3106b1d6d299f219f7
+          fetch-depth: 8
           persist-credentials: false
       - name: Verify exact combined source and choose Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 6c9294a2adaf5389f87d5e7495d961667b7c7333
-          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bf637ddefdf4e3604c9a542d7e5a076d0187bd46
+          test "$(git rev-parse HEAD)" = e477e9b8bd2ed8dbbe991e3106b1d6d299f219f7
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bcc5e80c8a19ec1fa99244a5cf37f7a18130499e
           test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
           test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
           test "$(git hash-object mobile/check_consolidated_v3_host.mjs)" = 8014529bbdba4c2aa882963f67dfa75c69fad5f2
