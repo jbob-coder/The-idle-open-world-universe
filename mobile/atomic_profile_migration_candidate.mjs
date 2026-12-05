@@ -4,6 +4,7 @@ import {candidateAgeFreeProfile,validateAgeFreeProfile} from './age_free_profile
 import {validatePreviewProfile} from './character_draft.mjs';
 import {encodeUtf8,previewIdentity} from './preview_store.mjs';
 import {PENDING_JOURNAL_SCHEMA} from './fenced_pending_journal_candidate.mjs';
+import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
 import {recoverLegacyPendingForMigration} from './legacy_recovery_migration_gate.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
@@ -34,10 +35,13 @@ function read(db,opts,version){
 }
 function same(a,b){return canon(a)===canon(b);}
 // Internal trusted storage port: caller must hold the same connection's transaction.
-export function readMigratedWorldRows(db,opts){check(db.inTransaction(),'migration row reader requires transaction');return read(db,opts,VERSION);}
+export function readMigratedWorldRows(db,opts,version=VERSION){check(db.inTransaction()&&[VERSION,TERMINAL_VERSION].includes(version),'migration row reader requires transaction and compatible version');return read(db,opts,version);}
 export function inspectMigratedProfile(db,opts){
  return tx(db,false,()=>{
-  const s=read(db,opts,VERSION);
+  const version=db.get('PRAGMA user_version')?.user_version;
+  check([VERSION,TERMINAL_VERSION].includes(version),'incompatible migrated profile inspection');
+  const s=read(db,opts,version);
+  if(version===TERMINAL_VERSION)readTerminalIndex(db,opts,s);
   const journal=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
   check(journal&&Number.isSafeInteger(journal.generation)&&journal.generation>=0&&Number.isSafeInteger(journal.revision)&&journal.revision>=0,'missing migrated journal');
   // Inspection does not admit gameplay, claim a journal, or display NPC age data.
