@@ -46,7 +46,15 @@ async function withFixture(worldMode,fn){
  let sequence=0,owner=0,forcedId=null;
  const probe={gateway:[],session:[]};globalThis[probeKey]=probe;
  const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:()=>true,journal:{readRaw:()=>null,compareAndClear:()=>false}};
- const open=()=>openMigratedGameplayCandidate(wrap(db),{...opts,owner:'P01-HOST-'+(++owner),newCommandId:()=>{if(forcedId!==null){const id=forcedId;forcedId=null;return id;}return 'P01-CMD-'+(++sequence);}});
+ const loss={armed:false,hits:0,observed:null};
+ // Real COMMIT first, then lose its response at the borrowed DB port. Observe
+ // the cleared journal independently; never synthesize a durable transaction.
+ const port=()=>({...wrap(db),exec:s=>{
+  const inject=loss.armed&&s.trim().toUpperCase()==='COMMIT'&&probe.gateway.at(-1)?.status==='rejected'&&journal().bytes===null;
+  db.exec(s);
+  if(inject){loss.armed=false;loss.hits++;loss.observed=other.prepare('SELECT * FROM preview_pending_v3 WHERE singleton=1').get();throw Error('P01 test response lost AFTER committed journal clear');}
+ }});
+ const open=()=>openMigratedGameplayCandidate(port(),{...opts,owner:'P01-HOST-'+(++owner),newCommandId:()=>{if(forcedId!==null){const id=forcedId;forcedId=null;return id;}return 'P01-CMD-'+(++sequence);}});
  const row=()=>db.prepare('SELECT * FROM preview_record').get();
  const journal=()=>db.prepare('SELECT * FROM preview_pending_v3').get();
  const invariant=()=>({record:row(),profile:db.prepare('SELECT * FROM preview_profile').get(),manifest:db.prepare('SELECT * FROM preview_manifest').get()});
@@ -61,7 +69,7 @@ async function withFixture(worldMode,fn){
   const result=await migrateBoundPreviewProfileCandidate(wrap(db),opts);
   assert.equal(result.status,'migrated');
   other=new DatabaseSync(path);host=open();
-  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,sequence:()=>sequence,reuseId:id=>{assert.equal(forcedId,null);forcedId=id;},abandonStaleFixture:()=>{host=null;},
+  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,loss,sequence:()=>sequence,reuseId:id=>{assert.equal(forcedId,null);forcedId=id;},abandonStaleFixture:()=>{host=null;},
    reopen:async()=>{host.close();host=null;db.close();db=new DatabaseSync(path);host=open();return host.refresh();}});
   if(host){host.close();host=null;}
  }finally{
@@ -222,6 +230,61 @@ for(const mode of ['legacy','clock'])for(const reuse of ['exact','divergent']){
   f.host.select(choice(next,'TRAVEL'));
   const committed=await f.host.continue();assert.equal(committed.pending,false);
   assert.equal(f.row().revision,before.record.revision+1);
+  const entries=JSON.parse(f.row().bytes).receipts;
+  assert.equal(entries.filter(x=>x.command_id===original).length,0);
+  assert.equal(entries.filter(x=>x.command_id==='P01-CMD-'+f.sequence()).length,1);
+ }));
+}
+// An exception after a successful COMMIT differs from rollback. The retained
+// rejection proof must resolve the original command, even when access returns.
+// No process termination or stale-owner takeover is simulated.
+for(const mode of ['legacy','clock']){
+ test(mode+' lost terminal commit acknowledgement recovers without replay, survives later head',()=>withFixture(mode,async f=>{
+  await prepare(f,'TRAVEL');const before=f.invariant();
+  const prior=f.journal(),calls=f.probe.gateway.length;
+  globalThis[policyKey]=q=>q.route_id==='RTE-0001'?false:allowed(q);
+  f.loss.armed=true;
+  const response=await f.host.continue();
+  assert.equal(f.loss.hits,1,'fault must follow a real successful terminal cleanup COMMIT');
+  assert.equal(f.loss.observed.bytes,null,'second connection observes durable empty journal');
+  assert.equal(f.loss.observed.generation,prior.generation);
+  assert.equal(f.loss.observed.owner,prior.owner);
+  assert.ok(f.loss.observed.revision>prior.revision);
+  assert.deepEqual(f.invariant(),before,'terminal outcome cannot advance world or alter profile');
+  assert.equal(f.probe.gateway.length,calls+1);
+  const raw=f.probe.gateway.at(-1);
+  assert.equal(raw.status,'rejected');
+  const original=raw.command.command_id;
+  // A host may recover the committed outcome immediately or on explicit refresh.
+  assert.ok(response&&typeof response.pending==='boolean');
+  globalThis[policyKey]=allowed;
+  const recovered=await f.host.refresh();
+  assert.equal(recovered.pending,false);
+  assert.equal(f.probe.gateway.length,calls+1,'lost terminal ack must never cause raw retry');
+  assert.deepEqual(f.invariant(),before);
+  assert.equal(f.journal().bytes,null);
+  assert.equal(JSON.parse(f.row().bytes).receipts.some(x=>x.command_id===original),false);
+  // Advance with a genuinely new command and close normally, then test the
+  // historical proof at a later head. Its old checkpoint is not the new head.
+  f.host.select(choice(recovered,'WAIT'));
+  const advanced=await f.host.continue();
+  assert.equal(advanced.pending,false);
+  assert.equal(f.row().revision,before.record.revision+1);
+  const later=f.invariant(),reopened=await f.reopen(),laterCalls=f.probe.gateway.length;
+  assert.equal(reopened.pending,false);
+  f.reuseId(original);
+  f.host.select(choice(reopened,'TRAVEL'));
+  const refused=await f.host.continue();
+  assert.equal(refused.pending,false,'allocator collision must not strand session');
+  assert.ok(refused.notice,'reused terminal ID must give a refusal notice');
+  assert.equal(f.probe.gateway.length,laterCalls);
+  assert.deepEqual(f.invariant(),later);
+  assert.equal(f.journal().bytes,null);
+  const ready=await f.host.refresh();
+  f.host.select(choice(ready,'TRAVEL'));
+  const committed=await f.host.continue();
+  assert.equal(committed.pending,false);
+  assert.equal(f.row().revision,later.record.revision+1);
   const entries=JSON.parse(f.row().bytes).receipts;
   assert.equal(entries.filter(x=>x.command_id===original).length,0);
   assert.equal(entries.filter(x=>x.command_id==='P01-CMD-'+f.sequence()).length,1);
