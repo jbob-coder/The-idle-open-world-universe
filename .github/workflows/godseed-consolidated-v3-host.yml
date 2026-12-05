@@ -16,17 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 2d8f1f30014ca11a57d8f51b05231be30b9a016a
+          ref: 6c9294a2adaf5389f87d5e7495d961667b7c7333
           fetch-depth: 2
           persist-credentials: false
       - name: Verify exact combined source and choose Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 2d8f1f30014ca11a57d8f51b05231be30b9a016a
-          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = f1da6fff8d774f3db614d3a5b6e69e76f77183ce
+          test "$(git rev-parse HEAD)" = 6c9294a2adaf5389f87d5e7495d961667b7c7333
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bf637ddefdf4e3604c9a542d7e5a076d0187bd46
           test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
-          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = 654913dd8ac2bca0e2ea8e465caae91e0cab1030
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
           test "$(git hash-object mobile/check_consolidated_v3_host.mjs)" = 8014529bbdba4c2aa882963f67dfa75c69fad5f2
           test "$(git hash-object mobile/CharacterPanels.js)" = 3274245d2a15be3d9715b344043630c831baf751
           test "$(git hash-object mobile/index.js)" = 05d1e1243fe08fbc714e04b5d0b501f24bdf8105
@@ -38,6 +38,11 @@ jobs:
           test "$(git hash-object tools/check_world_calendar.mjs)" = 7010fc0789cb37fde8c2059a0a045d56e2c3e1ca
           test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 16161b046090762708e6dddb270c690a1aa59241
           test "$(git hash-object mobile/check_bound_v3_gameplay_integration.mjs)" = e340d88cd3f63f79651372973b365f07f717c0d1
+          test "$(git hash-object mobile/terminal_rejection_candidate.mjs)" = 7c9979bf908df53d3d98af7e17fc7c3862fcb7ac
+          test "$(git hash-object mobile/fenced_pending_journal_candidate.mjs)" = c0215c9fb8196ad3a29b858a3e0808fd338d4847
+          test "$(git hash-object mobile/check_v3_definitive_rejection_review.mjs)" = f607bddafefaa9bbc6fcb9b887ce1429c8fcb99d
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = 7b79535070277a880fdc75c7b01b8c2a03500e00
           bash mobile/prepare-preview-lock.sh
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
@@ -61,6 +66,8 @@ jobs:
           test "$(grep -c '^not ok .*nested acknowledgement snapshot' baseline.log)" = 2
           test "$(grep -c 'Missing expected rejection' baseline.log)" -ge 2
           grep -qx '# fail 2' baseline.log
+      - name: P01 acceptance matrix on exact combined source
+        run: node --experimental-sqlite --test mobile/check_v3_definitive_rejection_review.mjs
       - name: Full established native inventory and V3 regressions
         run: |
           node --version
