@@ -39,7 +39,7 @@ export function readMigratedWorldRows(db,opts,version=VERSION){check(db.inTransa
 export function inspectMigratedProfile(db,opts){
  return tx(db,false,()=>{
   const version=db.get('PRAGMA user_version')?.user_version;
-  check([VERSION,TERMINAL_VERSION].includes(version),'incompatible migrated profile inspection');
+  check([VERSION,TERMINAL_VERSION].includes(version),'incompatible profile migration version or identity');
   const s=read(db,opts,version);
   if(version===TERMINAL_VERSION)readTerminalIndex(db,opts,s);
   const journal=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
