@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Pressable,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {randomUUID} from 'expo-crypto';
 import Storage from 'expo-sqlite/kv-store';
@@ -18,8 +18,8 @@ import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
 import {stageContactAction} from './contact_actions.mjs';
 import {transitionPhone} from './phone_navigation.mjs';
-import {createReadingAnchor} from './reading_anchor.mjs';
-import {novelPassage,OPENING} from './b2_novel.mjs';
+import {novelPassage} from './b2_novel.mjs';
+import {introductionPages,startIntroduction,nextIntroduction,storyOpening} from './b2_introduction.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
 import {newDraft,profileFromDraft,canSkipCreationProfile,profileForNewPreview} from './character_draft.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
@@ -86,18 +86,7 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
- const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false),list=useRef(null);
- const anchor=useRef(null);if(!anchor.current)anchor.current=createReadingAnchor();
- const [readingHeight,setReadingHeight]=useState(0),pendingAnchor=useRef(null);
- useEffect(()=>{
-  const proposal=pendingAnchor.current;
-  if(proposal&&model?.passages===proposal.after){
-   pendingAnchor.current=null;
-   if(screen==='game'&&phoneScreen==='story')anchor.current.queue(proposal.token,proposal.before,proposal.after);
-  }
-  if(screen==='game'&&phoneScreen==='story')anchor.current.attempt(list.current);
- },[model,screen,phoneScreen]);
- function cancelAnchor(){anchor.current.cancel();pendingAnchor.current=null;}
+ const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
  const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
@@ -109,9 +98,10 @@ function App(){
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
  function updatePrefs(patch){try{const next=changePrefs(prefs,patch);Storage.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to save preferences. Previous settings retained.');}}
+ const [introIndex,setIntroIndex]=useState(null),[introPresented,setIntroPresented]=useState(false);
  const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
  useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
- function skipGuide(){cancelAnchor();setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
+ function skipGuide(){setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
  useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
@@ -119,9 +109,7 @@ function App(){
  async function act(method,arg){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
-  anchor.current.cancel();pendingAnchor.current=null;
-  const token=anchor.current.token(),before=model?.passages??[];
-  try{const next=await sessionRef.current[method](arg);pendingAnchor.current={token,before,after:next.passages};setModel(next);if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
+  try{const next=await sessionRef.current[method](arg);setModel(next);if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
   catch{setError('Unable to recover the session. Retry without submitting a new action.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -135,7 +123,7 @@ function App(){
       if(!admission.allowed){setError('New world creation blocked: local storage changed or an action needs recovery. Your draft and existing saves are preserved.');return;}
     }
     const decision=previewOpenDecision({activeMode:activeMode.current,pending:!!sessionRef.current?.state().pending,targetMode,operation:mode,exists:previewExists(targetMode)});
-    if(decision==='resume'){setScreen('game');return;}
+    if(decision==='resume'){setScreen(introIndex===null?'game':'intro');return;}
     if(decision==='deny'){setError('Preview unavailable or another world has an unresolved action. Return to that world to recover it.');return;}
     const pendingStore=createPendingActionJournal(Storage,{worldMode:targetMode,identity:previewIdentity(targetMode)});
     if(mode==='create'&&pendingStore.read()!==null)throw Error('existing pending journal preserved');
@@ -146,18 +134,19 @@ function App(){
     if(!first.view)throw Error('initial view unavailable');
     const nextProfile=store.readProfile(),canComplete=store.canAttachProfile();
     // Do not discard the old host until the new world is validated.
-    cancelAnchor();storeRef.current?.close();
+    storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     updateSaveSummary(targetMode,readySummary(nextProfile,!!first.pending));
-    setModel(first);setScreen('game');
+    const intro=startIntroduction(targetMode,nextProfile,first);setIntroIndex(intro);setIntroPresented(intro!==null);
+    setModel(first);setScreen(intro===null?'game':'intro');
   }catch{store?.close();updateSaveSummary(targetMode,inspectMode(targetMode));setError('Unable to open the selected preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
  function startProfileCompletion(){
   if(locked||lock.current||!canCompleteProfile||profile)return;
-  cancelAnchor();setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
+  setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
  }
  function finishProfileCompletion(){
   if(lock.current||sessionRef.current?.state().pending||!storeRef.current)return;
@@ -167,9 +156,9 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  function cancelCreation(){if(creationOperation==='attach'){setCreationOperation('create');setError(null);setScreen('game');setPhoneScreen('status');}else showMenu();}
- const dispatchPhone=(action,appId)=>{cancelAnchor();setPhoneScreen(old=>transitionPhone(old,action,appId));};
+ const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
- const showMenu=()=>{if(!lock.current){cancelAnchor();setPhoneScreen('story');setScreen('menu');}};
+ const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  function chooseContact(id){
   if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
@@ -183,7 +172,15 @@ function App(){
   if(next){setModel(next);dispatchPhone('close');}
   else setModel(sessionRef.current.state());
  }
- const isGame=screen==='game';
+ const introPage=introductionPages(profile?.background)[introIndex]??null;
+ const isGame=screen==='game'||(screen==='intro'&&!introPage);
+ const openingText=storyOpening(introPresented);
+ function advanceIntro(expected){
+  if(busy||lock.current||screen!=='intro'||!introPage)return;
+  setIntroIndex(current=>nextIntroduction(current,expected,profile?.background));
+ }
+ useEffect(()=>{if(screen==='intro'&&introIndex===null)setScreen('game');},[screen,introIndex]);
+ useEffect(()=>{if(screen!=='intro')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen]);
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
   {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'} motion={prefs.motion}/>}
@@ -209,6 +206,13 @@ function App(){
    {!!model?.pending&&<Text style={styles.note}>Recover the pending action in the active world before switching.</Text>}
    <Text style={styles.note}>Two isolated developer worlds. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} allowProfileSkip={canSkipCreationProfile(creationMode,creationOperation==='attach')} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
+  {screen==='intro'&&introPage&&<View style={styles.game}>
+    <View style={styles.toolbar}><Text style={styles.small}>Introduction</Text><Control label="Menu" compact disabled={busy} onPress={showMenu}/></View>
+    <ScrollView key={introPage.id} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}}>
+      <Text style={[styles.paragraph,storyStyle]}>{introPage.text}</Text>
+      <Control label="Continue" primary disabled={busy} onPress={()=>advanceIntro(introIndex)}/>
+    </ScrollView>
+  </View>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
     <View style={styles.header}>
@@ -223,13 +227,10 @@ function App(){
       <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
     </View>
-    <View style={{flex:1}} onLayout={e=>setReadingHeight(e.nativeEvent.layout.height)}><FlatList ref={list} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
-      renderItem={({item})=><Text onLayout={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current,item.key);}} style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<View onLayout={e=>anchor.current.setHeaderHeight(e.nativeEvent.layout.height)}><Text style={[styles.paragraph,storyStyle]}>{OPENING}</Text></View>}
-      onContentSizeChange={()=>{if(phoneScreen==='story')anchor.current.attempt(list.current);}}
-      onScrollToIndexFailed={info=>anchor.current.failed(info,list.current)}
-      onScrollBeginDrag={()=>anchor.current.cancel()}
-      ListFooterComponent={<View style={{minHeight:model?.passages?.length?readingHeight:0}}>
+    <View style={{flex:1}}><FlatList style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+      renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
+      ListHeaderComponent={<View>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}</View>}
+      ListFooterComponent={<View>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}

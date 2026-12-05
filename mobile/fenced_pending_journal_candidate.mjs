@@ -17,7 +17,8 @@ export const PENDING_JOURNAL_SCHEMA=`CREATE TABLE preview_pending_v3(
  bytes TEXT
  ) STRICT;
  INSERT INTO preview_pending_v3 VALUES(1,0,0,NULL,NULL);`;
-export function openFencedPendingJournal(db,{worldMode}){
+export function openFencedPendingJournal(db,{worldMode,format=FORMAT}){
+ check(format===FORMAT||format===4,'invalid journal format');
  const identity=previewIdentity(worldMode);
  check(db&&['exec','get','run','inTransaction'].every(k=>typeof db[k]==='function'),'invalid journal database');
  function tx(write,fn){
@@ -34,7 +35,7 @@ export function openFencedPendingJournal(db,{worldMode}){
   return {read:()=>journal.read(),encode(snapshot){journal.write(snapshot);return bytes;}};
  }
  function state(){
-  check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===FORMAT,'incompatible journal database');
+  check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===format,'incompatible journal database');
   const m=db.get('SELECT world_id,seed,initialized FROM preview_manifest WHERE singleton=1');
   check(m?.world_id==='M1A-FIX'&&m.seed===identity.seed&&m.initialized===1,'invalid world identity');
   const r=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
