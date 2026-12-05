@@ -16,14 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: e477e9b8bd2ed8dbbe991e3106b1d6d299f219f7
-          fetch-depth: 8
+          ref: dad83263ee783a560bee32aeb434cb250012e9c2
+          fetch-depth: 10
           persist-credentials: false
       - name: Verify exact combined source and choose Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = e477e9b8bd2ed8dbbe991e3106b1d6d299f219f7
+          test "$(git rev-parse HEAD)" = dad83263ee783a560bee32aeb434cb250012e9c2
           test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bcc5e80c8a19ec1fa99244a5cf37f7a18130499e
           test "$(git hash-object mobile/bound_profile_migration_candidate.mjs)" = ba445a096bf74ff7658edd060799eccbab983c28
           test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
@@ -43,6 +43,7 @@ jobs:
           test "$(git hash-object mobile/check_v3_definitive_rejection_review.mjs)" = f607bddafefaa9bbc6fcb9b887ce1429c8fcb99d
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
           test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = 7b79535070277a880fdc75c7b01b8c2a03500e00
+          test "$(git hash-object mobile/check_v4_terminal_integrity.mjs)" = 41914337653ca9bf323bf546b0a3ce5f14253520
           bash mobile/prepare-preview-lock.sh
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
@@ -68,6 +69,8 @@ jobs:
           grep -qx '# fail 2' baseline.log
       - name: P01 acceptance matrix on exact combined source
         run: node --experimental-sqlite --test mobile/check_v3_definitive_rejection_review.mjs
+      - name: V4 terminal integrity and transaction faults
+        run: node --experimental-sqlite --test mobile/check_v4_terminal_integrity.mjs
       - name: Full established native inventory and V3 regressions
         run: |
           node --version
