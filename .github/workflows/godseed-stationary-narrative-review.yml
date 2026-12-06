@@ -16,15 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 19bc1e951d644f829a642719ed8bd7359ceac8cf
+          ref: 194fd5b64e127557d20a8d946a613c5f8fdfa0c2
           persist-credentials: false
       - name: Check exact source and run focused native acceptance
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 19bc1e951d644f829a642719ed8bd7359ceac8cf
-          test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = 01c6846d619e2ac27b8421fae20d486d552f8cd6
-          test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 6ee1824fb43d03c26eb485183535c239ca8460af
+          test "$(git rev-parse HEAD)" = 194fd5b64e127557d20a8d946a613c5f8fdfa0c2
+          test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = 5a428b8ace0d37ba545ba38ec0ad931226ae5b61
+          test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = de3916515ef5328ecf89df39260f927ec063651c
           test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
