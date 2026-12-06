@@ -54,3 +54,44 @@ test('invalid scope, duration, effects, dialogue, observation, evidence and revi
  assert.equal(previewStationaryScene(null),null);
  assert.equal(previewStationaryScene({text:'fallback',receipt_bytes:'{'}),null);
 });
+
+ // Actual gateway integration acceptance, separate from the pure receipt tests.
+ // Disposable memory store; no save schema changes or Android activation.
+test('actual Clock gateway admits stationary scenes and reproduces exact v1 history after retry and reopen',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED}=await import('../tools/m1a_demo_gateway.mjs');
+ const {createAtomicMemoryStore}=await import('../tools/world_persistence_reference.mjs');
+ const {createM1aPlayerSession}=await import('../tools/m1a_player_session.mjs');
+ const {novelPassage}=await import('./b2_novel.mjs');
+ const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+ const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+ const store=createAtomicMemoryStore();
+ const bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ let gateway=bind(),n=0;
+ const previews=new Map(),live=new Map();
+ const makeSession=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'STATIONARY-'+(++n),renderPassage:s=>{
+  const preview=previewStationaryScene(s);if(preview)previews.set(s.key,preview);
+  const old=novelPassage(s);live.set(s.key,old);return old;
+ }});
+ const session=makeSession();let m=await session.refresh();
+ const initial=(await gateway.readView()).now_ms;
+ const rows=['TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_CONTROL','WAIT_MINUTE','TRAIN_CONTROL','WAIT_MINUTE','WAIT_MINUTE'];
+ for(const [i,row] of rows.entries()){
+  const choice=m.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(choice,row);
+  const before=store.read();session.select(choice.id);assert.equal(store.read(),before);
+  m=await session.continue();
+  const frame=await gateway.readFrame(),receipt=frame.receipts.at(-1),last=m.passages.at(-1);
+  assert.equal(receipt.source_row_id,row);assert.equal(receipt.end_ms-receipt.start_ms,60000);
+  assert.equal(frame.view.now_ms,initial+(i+1)*60000);assert.equal(m.passages.length,i+1);
+  assert.equal(m.view.location,'Apartment B2');assert.deepEqual(receipt.own_effects,[]);
+  assert.equal(previews.get(last.key).source_receipt_id,receipt.receipt_id);
+  assert.equal(last.text,live.get(last.key));assert.notEqual(previews.get(last.key).text,last.text);
+  const bytes=store.read();
+  assert.equal((await gateway.submit({choice_id:receipt.source_choice_id,command_id:receipt.command_id})).status,'committed');
+  assert.equal(store.read(),bytes);
+ }
+ const bytes=store.read(),history=m.passages,priorPreviews=[...previews],priorLive=[...live];
+ gateway=bind();previews.clear();live.clear();m=await makeSession().refresh();
+ assert.deepEqual(m.passages,history);assert.deepEqual([...previews],priorPreviews);assert.deepEqual([...live],priorLive);
+ assert.equal(store.read(),bytes);
+});
