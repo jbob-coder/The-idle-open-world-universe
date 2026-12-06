@@ -13,7 +13,7 @@ function totals(account){
   return result;
 }
 function validate(s){
-  ok(exact(s,['version','world_id','epoch_id','revision','buyer','seller','buyer_location_id','buyer_in_transit','offer','inventory','processed'])&&s.version==='m1a-purchase-stage-review-v1'&&ID(s.world_id)&&ID(s.epoch_id)&&uint(s.revision)&&typeof s.buyer_in_transit==='boolean'&&ID(s.buyer_location_id),'invalid purchase snapshot');
+  ok(exact(s,['version','world_id','epoch_id','revision','now_ms','buyer','seller','buyer_location_id','buyer_in_transit','offer','inventory','processed'])&&s.version==='m1a-purchase-stage-review-v2'&&ID(s.world_id)&&ID(s.epoch_id)&&uint(s.revision)&&uint(s.now_ms)&&typeof s.buyer_in_transit==='boolean'&&ID(s.buyer_location_id),'invalid purchase snapshot');
   const lots=new Set();
   for(const a of [s.buyer,s.seller]){
     ok(exact(a,['id','owner_id','lots'])&&ID(a.id)&&ID(a.owner_id)&&Array.isArray(a.lots),'invalid account');
@@ -24,16 +24,16 @@ function validate(s){
   }
   ok(s.buyer.id!==s.seller.id&&s.buyer.owner_id!==s.seller.owner_id,'accounts must be distinct');
   const o=s.offer;
-  ok(exact(o,['id','version','seller_account_id','location_id','item_id','unit_price_minor','stock','open'])&&ID(o.id)&&uint(o.version)&&o.version>0&&o.seller_account_id===s.seller.id&&ID(o.location_id)&&ID(o.item_id)&&uint(o.unit_price_minor)&&o.unit_price_minor>0&&uint(o.stock)&&typeof o.open==='boolean','invalid offer');
+  ok(exact(o,['id','version','seller_account_id','location_id','item_id','unit_price_minor','currency','expires_ms','stock','open'])&&ID(o.id)&&uint(o.version)&&o.version>0&&o.seller_account_id===s.seller.id&&ID(o.location_id)&&ID(o.item_id)&&uint(o.unit_price_minor)&&o.unit_price_minor>0&&o.currency==='CR'&&uint(o.expires_ms)&&uint(o.stock)&&typeof o.open==='boolean','invalid offer');
   ok(Array.isArray(s.inventory),'invalid inventory');const items=new Set();
   for(const i of s.inventory){ok(exact(i,['item_id','quantity'])&&ID(i.item_id)&&uint(i.quantity)&&!items.has(i.item_id),'invalid inventory row');items.add(i.item_id);}
   ok(s.processed&&typeof s.processed==='object'&&!Array.isArray(s.processed)&&Object.keys(s.processed).every(k=>ID(k)&&typeof s.processed[k]==='string'),'invalid processed facts');
   return s;
 }
-const fields=['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','offer_version','item_id','quantity','source_lot_id','transfer_lot_id','expected_subject_revision'];
+const fields=['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','offer_version','item_id','quantity','quote_unit_price_minor','quote_currency','quote_expires_ms','source_lot_id','transfer_lot_id','expected_subject_revision'];
 export function stageM1aPurchaseCandidate(source,fact){
   const s=validate(clone(source));
-  ok(exact(fact,fields)&&['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','item_id','source_lot_id','transfer_lot_id'].every(k=>ID(fact[k]))&&uint(fact.offer_version)&&uint(fact.quantity)&&fact.quantity>0&&uint(fact.expected_subject_revision),'invalid purchase fact');
+  ok(exact(fact,fields)&&['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','item_id','source_lot_id','transfer_lot_id'].every(k=>ID(fact[k]))&&uint(fact.offer_version)&&uint(fact.quantity)&&fact.quantity>0&&uint(fact.quote_unit_price_minor)&&fact.quote_unit_price_minor>0&&fact.quote_currency==='CR'&&uint(fact.quote_expires_ms)&&uint(fact.expected_subject_revision),'invalid purchase fact');
   ok(fact.world_id===s.world_id&&fact.epoch_id===s.epoch_id&&fact.actor_id===s.buyer.owner_id&&fact.buyer_account_id===s.buyer.id&&fact.seller_account_id===s.seller.id,'foreign purchase authority');
   const fingerprint=JSON.stringify(fields.map(k=>fact[k]));
   if(Object.hasOwn(s.processed,fact.causal_event_id)){
@@ -41,6 +41,8 @@ export function stageM1aPurchaseCandidate(source,fact){
   }
   const o=s.offer;
   ok(fact.expected_subject_revision===s.revision&&fact.offer_id===o.id&&fact.offer_version===o.version&&fact.item_id===o.item_id,'stale offer or revision');
+  ok(fact.quote_unit_price_minor===o.unit_price_minor&&fact.quote_currency===o.currency&&fact.quote_expires_ms===o.expires_ms,'quote terms changed');
+  ok(s.now_ms<fact.quote_expires_ms,'quote expired');
   ok(o.open&&!s.buyer_in_transit&&s.buyer_location_id===o.location_id&&fact.quantity<=o.stock,'unavailable purchase');
   const costBig=BigInt(o.unit_price_minor)*BigInt(fact.quantity);
   ok(costBig<=BigInt(Number.MAX_SAFE_INTEGER),'purchase cost overflow');const cost=Number(costBig);
@@ -55,6 +57,7 @@ export function stageM1aPurchaseCandidate(source,fact){
   s.processed[fact.causal_event_id]=fingerprint;s.revision=revision;
   return {state:validate(s),replayed:false};
 }
+// Quote fields must be derived from the trusted prepared choice, never UI overrides.
 // Private own-balance projection only; coordinator must authenticate the viewer.
 export function projectM1aOwnBalanceCandidate(source,actor_id){
   const s=validate(clone(source));ok(actor_id===s.buyer.owner_id,'foreign balance request');return totals(s.buyer);
