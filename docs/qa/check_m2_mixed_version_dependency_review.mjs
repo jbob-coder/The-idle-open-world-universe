@@ -39,6 +39,11 @@ function candidateFromCurrent(source) {
     "const next = checkView(framed ? response.view : response);\n    requireReviewScope(next);");
   replace("const receipt = checkReceipt(result.receipt, pending);",
     "const receipt = checkReceipt(result.receipt, pending);\n    requireReviewScope(receipt);");
+  // Review mode requires complete frames throughout the admitted session.
+  replace("const framed = typeof gateway.readFrame === 'function';",
+    "if(review&&typeof gateway.readFrame!=='function') fail('missing required narrative frame');\n    const framed = typeof gateway.readFrame === 'function';");
+  replace("if (typeof gateway.readFrame === 'function' && receipt.content_version",
+    "if ((review || typeof gateway.readFrame === 'function') && receipt.content_version");
   replace("recoverHistory(response.receipts, next)","recoverHistory(response.receipts, next, boundary)");
   replace("receipt.content_version !== 'm1a-demo-v1')\n      fail('invalid framed receipt version');",
     "receipt.content_version !== versionAt(boundary,pending.actor_visible_revision))\n      fail('invalid framed receipt version');");
@@ -259,6 +264,52 @@ function registerTests({current,older,adapted,test,assert}) {
       readFrame:async()=>later?{view:makeView(2,102),receipts:[r0,r1]}:{view:makeView(1,101),receipts:[r0]}});
     const before=await f.refresh();later=true;const after=await f.refresh();
     assert.deepEqual(after.segments[0],before.segments[0]);assert.deepEqual(after.segments.map(s=>s.content_version),['m1a-demo-v1','m1a-demo-v2']);
+  });
+  test('loss of framed read capability cannot downgrade refresh to bare view',async()=>{
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
+      readView:async()=>makeView(1,101)});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    const before=await f.refresh();
+    delete g.readFrame;
+    await assert.rejects(()=>f.refresh(),/missing required narrative frame/);
+    assert.deepEqual(f.state(),before);
+  });
+  test('loss of frame capability cannot admit unknown version acknowledgement',async()=>{
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
+      submit:async()=>({status:'committed',receipt:receipt(0,'future-unknown'),view:makeView(1,101)})});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    await f.refresh();f.select('WAIT-0');delete g.readFrame;
+    await assert.rejects(()=>f.continueSelection(),/invalid framed receipt version/);
+    assert.deepEqual(f.state().pending,binding());assert.equal(f.state().segments.length,0);
+  });
+  test('missing-frame retry preserves exact pending command and never resubmits',async()=>{
+    let calls=0;
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
+      submit:async()=>{calls++;return {status:'pending'};}});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    await f.refresh();f.select('WAIT-0');await f.continueSelection();const before=f.snapshot();delete g.readFrame;
+    assert.equal((await f.retryPending()).status,'pending');
+    assert.equal(calls,1);assert.deepEqual(f.snapshot(),before);
+  });
+  test('restored frame capability can resolve pending without history duplication',async()=>{
+    const r=receipt(0,'m1a-demo-v2');
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
+      submit:async()=>({status:'pending'})});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    await f.refresh();f.select('WAIT-0');await f.continueSelection();delete g.readFrame;
+    assert.equal((await f.retryPending()).status,'pending');
+    g.readFrame=async()=>({view:makeView(1,101),receipts:[r]});
+    assert.equal((await f.retryPending()).status,'resolved');
+    assert.equal(f.state().pending,null);assert.equal(f.state().segments.length,1);
+    assert.deepEqual((await f.refresh()).segments.map(s=>s.receipt_bytes),[JSON.stringify(r)]);
+  });
+  test('legacy bare-view refresh remains available without a review frame',async()=>{
+    const f=flow(adapted,{readView:async()=>makeView(1,101)});
+    const s=await f.refresh();assert.equal(s.view.actor_visible_revision,1);assert.equal(s.segments.length,0);
   });
 }
 
