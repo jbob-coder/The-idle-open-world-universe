@@ -13,7 +13,7 @@ function totals(account){
   return result;
 }
 function validate(s){
-  ok(exact(s,['version','world_id','epoch_id','revision','now_ms','buyer','seller','buyer_location_id','buyer_in_transit','offer','inventory','processed'])&&s.version==='m1a-purchase-stage-review-v2'&&ID(s.world_id)&&ID(s.epoch_id)&&uint(s.revision)&&uint(s.now_ms)&&typeof s.buyer_in_transit==='boolean'&&ID(s.buyer_location_id),'invalid purchase snapshot');
+  ok(exact(s,['version','world_id','epoch_id','revision','now_ms','buyer','seller','buyer_location_id','buyer_in_transit','offer','inventory','processed'])&&s.version==='m1a-purchase-stage-review-v3'&&ID(s.world_id)&&ID(s.epoch_id)&&uint(s.revision)&&uint(s.now_ms)&&typeof s.buyer_in_transit==='boolean'&&ID(s.buyer_location_id),'invalid purchase snapshot');
   const lots=new Set();
   for(const a of [s.buyer,s.seller]){
     ok(exact(a,['id','owner_id','lots'])&&ID(a.id)&&ID(a.owner_id)&&Array.isArray(a.lots),'invalid account');
@@ -30,12 +30,20 @@ function validate(s){
   ok(s.processed&&typeof s.processed==='object'&&!Array.isArray(s.processed)&&Object.keys(s.processed).every(k=>ID(k)&&typeof s.processed[k]==='string'),'invalid processed facts');
   return s;
 }
-const fields=['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','offer_version','item_id','quantity','quote_unit_price_minor','quote_currency','quote_expires_ms','source_lot_id','transfer_lot_id','expected_subject_revision'];
+const fields=['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','offer_version','item_id','quantity','quote_unit_price_minor','quote_currency','quote_expires_ms','funding','expected_subject_revision'];
 export function stageM1aPurchaseCandidate(source,fact){
   const s=validate(clone(source));
-  ok(exact(fact,fields)&&['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','item_id','source_lot_id','transfer_lot_id'].every(k=>ID(fact[k]))&&uint(fact.offer_version)&&uint(fact.quantity)&&fact.quantity>0&&uint(fact.quote_unit_price_minor)&&fact.quote_unit_price_minor>0&&fact.quote_currency==='CR'&&uint(fact.quote_expires_ms)&&uint(fact.expected_subject_revision),'invalid purchase fact');
+  ok(exact(fact,fields)&&['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','item_id'].every(k=>ID(fact[k]))&&uint(fact.offer_version)&&uint(fact.quantity)&&fact.quantity>0&&uint(fact.quote_unit_price_minor)&&fact.quote_unit_price_minor>0&&fact.quote_currency==='CR'&&uint(fact.quote_expires_ms)&&uint(fact.expected_subject_revision),'invalid purchase fact');
   ok(fact.world_id===s.world_id&&fact.epoch_id===s.epoch_id&&fact.actor_id===s.buyer.owner_id&&fact.buyer_account_id===s.buyer.id&&fact.seller_account_id===s.seller.id,'foreign purchase authority');
-  const fingerprint=JSON.stringify(fields.map(k=>fact[k]));
+  // Explicit trusted allocation; no automatic clean/dirty preference.
+  ok(Array.isArray(fact.funding)&&fact.funding.length>0&&fact.funding.length<=32,'invalid funding allocation');
+  const funding=Array.from(fact.funding),sources=new Set(),transfers=new Set();
+  for(const p of funding){
+    ok(exact(p,['source_lot_id','transfer_lot_id','amount_minor'])&&ID(p.source_lot_id)&&ID(p.transfer_lot_id)&&uint(p.amount_minor)&&p.amount_minor>0,'invalid funding allocation');
+    ok(!sources.has(p.source_lot_id)&&!transfers.has(p.transfer_lot_id),'duplicate funding source or transfer');
+    sources.add(p.source_lot_id);transfers.add(p.transfer_lot_id);
+  }
+  const fingerprint=JSON.stringify(fields.map(k=>k==='funding'?funding.map(p=>[p.source_lot_id,p.transfer_lot_id,p.amount_minor]):fact[k]));
   if(Object.hasOwn(s.processed,fact.causal_event_id)){
     ok(s.processed[fact.causal_event_id]===fingerprint,'divergent purchase fact');return {state:s,replayed:true};
   }
@@ -45,13 +53,20 @@ export function stageM1aPurchaseCandidate(source,fact){
   ok(s.now_ms<fact.quote_expires_ms,'quote expired');
   ok(o.open&&!s.buyer_in_transit&&s.buyer_location_id===o.location_id&&fact.quantity<=o.stock,'unavailable purchase');
   const costBig=BigInt(o.unit_price_minor)*BigInt(fact.quantity);
-  ok(costBig<=BigInt(Number.MAX_SAFE_INTEGER),'purchase cost overflow');const cost=Number(costBig);
-  const lot=s.buyer.lots.find(l=>l.id===fact.source_lot_id);
-  ok(lot&&lot.amount_minor>=cost&&!s.buyer.lots.some(l=>l.id===fact.transfer_lot_id)&&!s.seller.lots.some(l=>l.id===fact.transfer_lot_id),'insufficient authorized lot or duplicate transfer');
+  ok(costBig<=BigInt(Number.MAX_SAFE_INTEGER),'purchase cost overflow');
+  ok(funding.reduce((sum,p)=>sum+BigInt(p.amount_minor),0n)===costBig,'funding total differs from quote cost');
+  const existing=new Set([...s.buyer.lots,...s.seller.lots].map(l=>l.id));
+  const debits=funding.map(p=>{
+    const lot=s.buyer.lots.find(l=>l.id===p.source_lot_id);
+    ok(lot&&lot.amount_minor>=p.amount_minor&&!existing.has(p.transfer_lot_id),'insufficient authorized lot or duplicate transfer');
+    return {lot,p};
+  });
   const row=s.inventory.find(i=>i.item_id===o.item_id),quantity=add(row?.quantity??0,fact.quantity);
   const revision=add(s.revision,1);
-  lot.amount_minor-=cost;
-  s.seller.lots.push({id:fact.transfer_lot_id,class:lot.class,amount_minor:cost,origin_kind:lot.origin_kind,origin_event_id:lot.origin_event_id,source_lot_id:lot.id,transfer_event_id:fact.causal_event_id});
+  for(const {lot,p} of debits){
+    lot.amount_minor-=p.amount_minor;
+    s.seller.lots.push({id:p.transfer_lot_id,class:lot.class,amount_minor:p.amount_minor,origin_kind:lot.origin_kind,origin_event_id:lot.origin_event_id,source_lot_id:lot.id,transfer_event_id:fact.causal_event_id});
+  }
   o.stock-=fact.quantity;
   if(row)row.quantity=quantity;else s.inventory.push({item_id:o.item_id,quantity});
   s.processed[fact.causal_event_id]=fingerprint;s.revision=revision;
