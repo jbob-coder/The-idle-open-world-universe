@@ -85,7 +85,7 @@ for(const mode of ['legacy','clock']){
   try{
     prepareHostLockCandidate(owner);
     const before=f.rows();
-    await assert.rejects(f.open({lockDb:owner}),/same.*directory/);
+    await assert.rejects(f.open({lockDb:owner}),/share verified directory/);
     assert.deepEqual(f.rows(),before);
     assert.equal(alien.isTransaction,false);
   }finally{alien.close();rmSync(altPath.slice(0,-HOST_LOCK_FILENAME.length),{recursive:true,force:true});}
