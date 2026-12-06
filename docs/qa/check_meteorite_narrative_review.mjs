@@ -44,6 +44,23 @@ function register({test,assert,preview,createMeteoriteEncounterReview,createCore
  test('claim first reveals no core or rank and cannot activate before inspection',()=>{
   const f=fixture(),c=f.act('M2_CLAIM');assert.equal(f.actor().core,null);assert.equal(f.fragment().inert,false);assert(!c.passage.text.includes('Contact Bias'));assert(!c.passage.text.includes('E rank'));assert.deepEqual(f.view().choices.map(x=>x.rowId),['M2_INSPECT']);assert.throws(()=>f.act('M2_ACTIVATE'));f.act('M2_INSPECT');assert(f.act('M2_ACTIVATE').passage);
  });
+ test('reserved command identities match actual prepared admission',()=>{
+  for(const commandId of ['__proto__','prototype','constructor','C0']){
+   const f=fixture(),x=f.act('M2_INSPECT');
+   const frame={worldId:'FIX-W',epochId:'FIX-E',actorId:A,revision:0,locationId:definition.locationId,inTransit:false,clock:true,access:true,visible:true,knownFragmentId:null,awakened:false};
+   const fragment={worldId:'FIX-W',epochId:'FIX-E',...allocation,locationId:definition.locationId,custodianId:null,inert:false};
+   const binding={...x.intent.binding,command_id:commandId};
+   const receipt={...x.receipt,request:{...x.receipt.request,id:commandId}};
+   const intent={...x.intent,binding};
+   if(commandId==='C0'){
+    assert.deepEqual(scene.bindPrepared(frame,fragment,10000,binding),intent);
+    assert.deepEqual(preview(receipt,intent),x.passage);
+   }else{
+    assert.throws(()=>scene.bindPrepared(frame,fragment,10000,binding));
+    assert.equal(preview(receipt,intent),null,commandId);
+   }
+  }
+ });
  test('binding and stage substitutions rejected',()=>{
   const f=fixture(),x=f.act('M2_INSPECT');
   for(const patch of [{id:'OTHER'},{row:'M2_CLAIM'},{revision:1},{choiceId:'M2_INSPECT-1'},{preparedMs:10001}])assert.equal(preview({...x.receipt,request:{...x.receipt.request,...patch}},x.intent),null);
