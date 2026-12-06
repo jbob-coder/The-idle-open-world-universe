@@ -20,13 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 5474cb9243603fb5da91799aa163147025a3f439
+          ref: 87b2eda5bb2bebdc2ee907252738c0c51c6185d1
           persist-credentials: false
       - name: Check exact source and run focused native acceptance
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5474cb9243603fb5da91799aa163147025a3f439
+          test "$(git rev-parse HEAD)" = 87b2eda5bb2bebdc2ee907252738c0c51c6185d1
           test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = fece280388c3013a941e1304812ddff12588421d
           test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 30c49f80cb016db916c6dac500d94c08bf8072c9
           test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
@@ -34,8 +34,8 @@ jobs:
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
           test "$(git hash-object mobile/b2_lobby_scene_candidate.mjs)" = 62bfafc1e0b7c787d5e48164b26f028aef7a13ec
           test "$(git hash-object mobile/check_b2_lobby_scene_candidate.mjs)" = 5014ea14c509f869dad3c81f5570b1c3f1a423ae
-          test "$(git hash-object mobile/narrative_version_binding.mjs)" = 128adeb0d4d71f7553e6f16c115cb86303404012
-          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = cd8e64dfaf9c8b88220b1ca942aba4306b419410
+          test "$(git hash-object mobile/narrative_version_binding.mjs)" = 10e9ba5491a9c21ac77d7f70e06ffdec10075457
+          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = f6d9d191085d050fc06ac6c8d5a91ae8bec683e2
           test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
           test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bcc5e80c8a19ec1fa99244a5cf37f7a18130499e
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
