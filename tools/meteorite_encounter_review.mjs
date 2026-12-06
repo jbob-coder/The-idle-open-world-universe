@@ -25,8 +25,10 @@ export function createMeteoriteEncounterReview(definition,catalog,policy){
   for(const [kind,row] of Object.entries(rows))check(exact(scene.choices[kind],['rowId','label','durationMs'])&&scene.choices[kind].rowId===row&&typeof scene.choices[kind].label==='string'&&scene.choices[kind].label.length>0&&scene.choices[kind].durationMs===5000);
   function project(frame,fragment){
     check(exact(frame,[...scope,'locationId','inTransit','clock','access','visible','knownFragmentId','awakened']));
-    check(scope.slice(0,3).every(k=>id(frame[k]))&&nat(frame.revision)&&id(frame.locationId));
+    check(scope.slice(0,3).every(k=>id(frame[k]))&&nat(frame.revision));
     check(['inTransit','clock','access','visible','awakened'].every(k=>typeof frame[k]==='boolean'));
+    // The gateway uses a null location until a route leg has actually arrived.
+    check(frame.inTransit?frame.locationId===null:id(frame.locationId));
     check(frame.knownFragmentId===null||frame.knownFragmentId===allocation.fragmentId);
     // A graph anchor is not evidence of actual access, visibility or possession.
     if(!frame.clock||frame.inTransit||frame.locationId!==scene.locationId||!frame.access||!frame.visible||fragment===null)return empty();
