@@ -3,10 +3,14 @@
 // Archive kept in memory here; no durable archive, world CAS, migration or admission.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {toTick} from './world_calendar.mjs';
 import {canonicalWorldJson as canon} from './world_persistence_reference.mjs';
-import {openM1aNpc} from './npc_life_m1a.mjs';
+import {openM1aNpc,stageM1aPayment} from './npc_life_m1a.mjs';
 import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const t=toTick(fixture.opening_civil),HOUR=3600000,STEP=5000,CHUNK=1800000;
@@ -101,4 +105,118 @@ test('actual 24h clock stages retain complete archive with bounded rolling conti
  assert.equal(n.agreement.carry_numerator,Number(numerator%3600000n));
  assert.equal(n.agreement.earned_minor,n.agreement.payable_minor);
  console.log('24h detached archive experiment:',JSON.stringify({windows:n.revision,allocations:n.allocations.length,decisions:n.decisions.length,segments:archive.length,maxRows,maxChars,fullNpcChars:canon(n).length,archiveChars:archive.reduce((s,b)=>s+canon(b).length,0),earnedMinor:n.agreement.earned_minor,carry:n.agreement.carry_numerator}));
+});
+
+ 
+// Disposable SQL composition fixture, not a production storage API/schema.
+// Proves atomic publication and global historical identity reservation.
+test('file SQLite atomically retains compact head, archive and exact command evidence',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-npc-archive-')),path=join(dir,'fixture.db');
+ let db,other;
+ const hash=x=>createHash('sha256').update(x,'utf8').digest('hex');
+ const genesis='0'.repeat(64);
+ const open=()=>new DatabaseSync(path);
+ const head=d=>d.prepare('SELECT * FROM compact_head WHERE id=1').get();
+ const lookup=(d,id)=>d.prepare('SELECT fingerprint FROM event_index WHERE causal_id=?').get(id);
+ const snapshot=d=>canon({head:head(d),blocks:d.prepare('SELECT * FROM archive ORDER BY seq').all(),ids:d.prepare('SELECT * FROM event_index ORDER BY causal_id').all(),commands:d.prepare('SELECT * FROM commands ORDER BY revision').all()});
+ function commit(d,expected,id,end){
+  const binding=canon({expected,end});
+  d.exec('BEGIN IMMEDIATE');
+  try{
+   const replay=d.prepare('SELECT * FROM commands WHERE id=?').get(id);
+   if(replay){
+    if(replay.binding!==binding)throw Error('divergent command');
+    d.exec('COMMIT');return {status:'replayed',receipt:JSON.parse(replay.receipt)};
+   }
+   const h=head(d);
+   if(h.revision!==expected){d.exec('ROLLBACK');return {status:'stale'};}
+   assert.equal(hash(h.bytes),h.digest);
+   const blocks=[],state=advance(JSON.parse(h.bytes),blocks,end);
+   assert.ok(blocks.length<=1);
+   let chain=h.chain;
+   if(blocks.length){
+    const b=blocks[0],bytes=canon(b);
+    chain=hash(chain+'\n'+bytes);
+    d.prepare('INSERT INTO archive VALUES(?,?,?,?)').run(b.first,b.count,bytes,chain);
+    for(const [key,value] of Object.entries(b.processed))d.prepare('INSERT INTO event_index VALUES(?,?,?)').run(key,value,b.first);
+   }
+   const bytes=canon(state),receipt={id,revision:expected+1,end,chain};
+   const changed=d.prepare('UPDATE compact_head SET revision=?,bytes=?,digest=?,chain=? WHERE id=1 AND revision=?').run(expected+1,bytes,hash(bytes),chain,expected);
+   assert.equal(changed.changes,1);
+   d.prepare('INSERT INTO commands VALUES(?,?,?,?)').run(id,expected+1,binding,canon(receipt));
+   d.exec('COMMIT');return {status:'committed',receipt};
+  }catch(e){if(d.isTransaction)d.exec('ROLLBACK');throw e;}
+ }
+ try{
+  db=open();db.exec(`PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON;
+   CREATE TABLE compact_head(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,bytes TEXT NOT NULL,digest TEXT NOT NULL,chain TEXT NOT NULL) STRICT;
+   CREATE TABLE archive(seq INTEGER PRIMARY KEY,count INTEGER NOT NULL,bytes TEXT NOT NULL,chain TEXT NOT NULL) STRICT;
+   CREATE TABLE event_index(causal_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,segment INTEGER NOT NULL REFERENCES archive(seq)) STRICT;
+   CREATE TABLE commands(id TEXT PRIMARY KEY,revision INTEGER UNIQUE NOT NULL,binding TEXT NOT NULL,receipt TEXT NOT NULL) STRICT;
+   CREATE TRIGGER archive_no_update BEFORE UPDATE ON archive BEGIN SELECT RAISE(ABORT,'immutable archive'); END;
+   CREATE TRIGGER archive_no_delete BEFORE DELETE ON archive BEGIN SELECT RAISE(ABORT,'immutable archive'); END;
+   CREATE TRIGGER event_no_update BEFORE UPDATE ON event_index BEGIN SELECT RAISE(ABORT,'immutable event'); END;
+   CREATE TRIGGER event_no_delete BEFORE DELETE ON event_index BEGIN SELECT RAISE(ABORT,'immutable event'); END;`);
+  const initial=canon(fresh());
+  db.prepare('INSERT INTO compact_head VALUES(1,0,?,?,?)').run(initial,hash(initial),genesis);
+  let full=fresh(),rev=0,firstReceipt;
+  const ends=[3001,1800000,3600000,3601001,5400000,7200000];
+  for(const elapsed of ends){
+   const end=t+elapsed,id='ACTION-'+rev;
+   if(rev===1){
+    const before=snapshot(db);
+    db.exec("CREATE TRIGGER fail_receipt BEFORE INSERT ON commands BEGIN SELECT RAISE(ABORT,'injected receipt failure'); END");
+    assert.throws(()=>commit(db,rev,id,end),/injected receipt failure/);
+    assert.equal(snapshot(db),before);assert.equal(db.isTransaction,false);
+    db.exec('DROP TRIGGER fail_receipt');
+   }
+   other=open();other.exec('PRAGMA foreign_keys=ON');
+   const result=commit(db,rev,id,end);
+   assert.equal(result.status,'committed');
+   if(rev===0)firstReceipt=result.receipt;
+   const committed=snapshot(db);
+   assert.deepEqual(commit(other,rev,'STALE-'+rev,end),{status:'stale'});
+   assert.equal(snapshot(other),committed);
+   assert.deepEqual(commit(other,rev,id,end),{status:'replayed',receipt:result.receipt});
+   assert.throws(()=>commit(other,rev,id,end+1),/divergent/);
+   assert.equal(snapshot(other),committed);
+   other.close();other=null;
+   full=stageNpcClockWindows(full,{start_ms:full.cursor.observed_ms,end_ms:end});
+   db.close();db=open();db.exec('PRAGMA foreign_keys=ON');
+   assert.equal(snapshot(db),committed);
+   const h=head(db),stored=db.prepare('SELECT * FROM archive ORDER BY seq').all(),blocks=[];let chain=genesis;
+   for(const row of stored){
+    chain=hash(chain+'\n'+row.bytes);assert.equal(row.chain,chain);
+    const b=JSON.parse(row.bytes);assert.equal(b.first,row.seq);assert.equal(b.count,row.count);blocks.push(b);
+    for(const [key,value] of Object.entries(b.processed))assert.equal(lookup(db,key).fingerprint,value);
+   }
+   assert.equal(h.chain,chain);assert.equal(h.digest,hash(h.bytes));
+   assert.equal(canon(reconstruct(JSON.parse(h.bytes),blocks)),canon(full));
+   assert.equal(h.revision,++rev);
+  }
+  const before=snapshot(db),h=head(db),active=JSON.parse(h.bytes);
+  // Real reducer sees an empty active processed map. Without the historical
+  // index it can accept a conflicting previously committed clock causal ID.
+  const n=active.npc,a=n.agreement,lot=n.accounts.employer.lots[0];
+  const fact={world_id:n.world_id,epoch_id:n.epoch_id,actor_id:n.actor_id,causal_event_id:'FIX-CLOCK-1',agreement_id:a.id,
+   employer_account_id:n.accounts.employer.id,worker_account_id:n.accounts.worker.id,source_lot_id:lot.id,transfer_lot_id:'FIX-TEST-LOT',amount_minor:1,expected_subject_revision:n.revision};
+  const detached=stageM1aPayment(n,fact);
+  assert.equal(detached.replayed,false);assert.equal(detached.state.agreement.paid_minor,1);
+  assert.throws(()=>stageM1aPayment(full.npc,fact),/divergent/);
+  assert.ok(lookup(db,fact.causal_event_id));
+  // Even if a caller misses the pre-stage lookup, the UNIQUE historical
+  // index refuses publication; no new payment is actually committed.
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   assert.throws(()=>db.prepare('INSERT INTO event_index VALUES(?,?,?)').run(fact.causal_event_id,'divergent',1),/UNIQUE|constraint/i);
+  }finally{db.exec('ROLLBACK');}
+  assert.equal(snapshot(db),before);
+  assert.throws(()=>db.exec('UPDATE archive SET count=count+1 WHERE seq=1'),/immutable archive/);
+  assert.throws(()=>db.exec("DELETE FROM event_index WHERE causal_id='FIX-CLOCK-1'"),/immutable event/);
+  assert.deepEqual(commit(db,0,'ACTION-0',t+3001),{status:'replayed',receipt:firstReceipt});
+  assert.equal(snapshot(db),before);
+  const count=db.prepare('SELECT count(*) n FROM event_index').get().n;
+  assert.equal(count,1440);
+  console.log('Durable archive fixture:',JSON.stringify({elapsedHours:2,commits:rev,events:count,blocks:db.prepare('SELECT count(*) n FROM archive').get().n,headChars:h.bytes.length,fullNpcChars:canon(full.npc).length}));
+ }finally{other?.close();db?.close();rmSync(dir,{recursive:true,force:true});}
 });
