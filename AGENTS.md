@@ -20,4 +20,4 @@ This file makes the existing owner requirements discoverable to development agen
 
 ## Capability and scope gate
 
-Read [agent operating standard GAS-01](docs/AGENT_OPERATING_STANDARD.md) before accepting or resuming tasks. Record verified capability, exact ownership, acceptance and blocker resolution. Apply with the existing charter and latest owner decisions; no additional routine owner approval, no bypass of independent technical review.
+Owner-approved 2026-12-06: read [agent operating standard GAS-01](docs/AGENT_OPERATING_STANDARD.md) before accepting or resuming tasks. Record verified capability, exact ownership, acceptance and blocker resolution. Apply with the existing charter and latest owner decisions; no additional routine owner approval, no bypass of independent technical review. Code ownership limits writes, not relevant test reach. Investigate and test across all relevant direct and indirect dependencies, including other agent domains and full-host regressions, within actual access and safety limits. Record coverage gaps and arrange qualified runners. Human supervision is exception-based.
