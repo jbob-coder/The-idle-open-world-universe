@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {previewStationaryScene,stationaryCandidateRows,STATIONARY_CANDIDATE_VERSION} from './b2_stationary_scene_candidate.mjs';
+import {previewStationaryScene,stationaryCandidateRows,STATIONARY_CANDIDATE_VERSION,previewCommunicationScene,COMMUNICATION_CANDIDATE_VERSION} from './b2_stationary_scene_candidate.mjs';
 import {resolveNovelPassage} from './b2_novel.mjs';
 const make=(row,rev=1)=>({receipt_id:'RCPT-CMD'+rev,command_id:'CMD'+rev,world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',
  source_choice_id:row+'-'+(rev-1),source_row_id:row,start_ms:1000,end_ms:61000,outcome:'completed',
@@ -139,4 +139,93 @@ test('actual first balance and controlled practice may land in every global revi
   seenControl.add(control.variant_id);
  }
  assert.equal(seenBalance.size,3);assert.equal(seenControl.size,3);
+});
+
+const communicationRows=['MSG_THANKS','MSG_HELLO','END_CONTACT'];
+const communicationReceipt=(row,rev=1)=>({...make(row,rev),end_ms:6000});
+test('nine communication variants preserve the exact authored outgoing message or withdrawal',async()=>{
+ const {b2MessageText}=await import('../tools/b2_whisper.mjs');
+ const seen=new Set();
+ for(const row of communicationRows)for(const rev of [1,2,3,4,5,6]){
+  const s=wrap(communicationReceipt(row,rev)),before=JSON.stringify(s),v=previewCommunicationScene(s);
+  assert.ok(v);assert.equal(v.version,COMMUNICATION_CANDIDATE_VERSION);
+  assert.equal(v.variant_id,'communication.'+row.toLowerCase()+'.'+((rev-1)%3));
+  assert.equal(v.source_receipt_id,'RCPT-CMD'+rev);assert.deepEqual(v.evidence_ids,['FIX-PLAYER-'+rev]);
+  assert.ok(Object.isFrozen(v)&&Object.isFrozen(v.evidence_ids));
+  if(row==='END_CONTACT')assert.doesNotMatch(v.text,/Mara|deleted|blocked|angry/i);
+  else assert.ok(v.text.includes('“'+b2MessageText(row)+'”'));
+  assert.doesNotMatch(v.text,/she (?:read|replied|received|felt|thinks)|relationship (?:increased|decreased)/i);
+  assert.equal(previewStationaryScene(s),null);
+  assert.notEqual(v.text,resolveNovelPassage(s).text);
+  assert.deepEqual(previewCommunicationScene(JSON.parse(before)),v);
+  assert.equal(JSON.stringify(s),before);
+  if(rev<=3)seen.add(v.text);
+ }
+ assert.equal(seen.size,9);
+});
+test('communication receipt rejects unsupported evidence, timing, response and effects',()=>{
+ for(const row of communicationRows){
+  const r=communicationReceipt(row);
+  for(const patch of [{outcome:'refused'},{outcome:'failed_actual'},{end_ms:6001},{start_ms:-1},
+    {visible_counterparty_response:{source_id:'LOBBY-PERSON',text:'Hello'}},
+    {observed_facts:[{fact_id:'F',source_id:'S',as_of_ms:6000,text:'Read',certainty:'observed'}]},
+    {own_effects:[{kind:'arrival',location_label:'Building lobby'}]},{activity_view:{remaining_mm:1}},
+    {visible_event_ids:['PRIVATE']},{epoch_id:'OTHER'},{actor_id:'OTHER'},{world_id:'OTHER'},
+    {source_choice_id:row+'-99'},{receipt_id:'RCPT-OTHER'},{content_version:'m1a-demo-v2'},{private_state:'x'}]){
+   assert.equal(previewCommunicationScene(wrap({...r,...patch})),null,JSON.stringify(patch));
+  }
+  assert.equal(previewCommunicationScene({...wrap(r),evidence_ids:[]}),null);
+ }
+ assert.equal(previewCommunicationScene(wrap(make('TRAIN_BALANCE'))),null);
+});
+test('actual Clock conversation grants contact, sends both templates, withdraws and restores history',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED}=await import('../tools/m1a_demo_gateway.mjs');
+ const {createAtomicMemoryStore}=await import('../tools/world_persistence_reference.mjs');
+ const {createM1aPlayerSession}=await import('../tools/m1a_player_session.mjs');
+ const {stageNpcClockWindows}=await import('../tools/m1a_npc_clock_windows.mjs');
+ const {novelPassage}=await import('./b2_novel.mjs');
+ const {b2MessageText}=await import('../tools/b2_whisper.mjs');
+ const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+ const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+ const store=createAtomicMemoryStore(),bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ let gateway=bind(),seq=0;
+ const previews=new Map(),makeSession=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'COMM-'+(++seq),renderPassage:s=>{
+  const p=previewCommunicationScene(s);if(p)previews.set(s.key,p);return novelPassage(s);
+ }});
+ let session=makeSession(),m=await session.refresh();
+ const go=async row=>{
+  const c=m.view.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c,row);
+  const bytes=store.read();session.select(c.id);assert.equal(store.read(),bytes);
+  m=await session.continue();const r=(await gateway.readFrame()).receipts.at(-1);assert.equal(r.source_row_id,row);return r;
+ };
+ const waitForFree=async()=>{
+  for(let i=0;i<360;i++){
+   const w=JSON.parse(store.read()).world,next=stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:w.now_ms+5000});
+   if(!next.npc.allocations.some(a=>a.start_ms<w.now_ms+5000&&w.now_ms<a.end_ms))return;
+   await go('WAIT');
+  }
+  assert.fail('no naturally free window');
+ };
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET'])await go(row);
+ assert.equal((await go('TALK')).outcome,'refused');
+ assert.equal(m.contacts.length,0);assert.equal(previews.size,0);
+ for(const row of ['TALK','ASK_NAME','ASK_CONTACT']){await waitForFree();assert.equal((await go(row)).outcome,'completed');}
+ assert.equal(m.contacts.length,1);assert.equal(m.whisper.choices.length,2);
+ for(const row of communicationRows.slice(0,2)){
+  const c=m.whisper.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c);
+  m=await session.send(c.id);const receipt=(await gateway.readFrame()).receipts.at(-1),p=previews.get(m.passages.at(-1).key);
+  assert.equal(receipt.source_row_id,row);assert.equal(receipt.visible_counterparty_response,null);
+  assert.equal(p.source_receipt_id,receipt.receipt_id);assert.ok(p.text.includes('“'+b2MessageText(row)+'”'));
+  const bytes=store.read();assert.equal((await gateway.submit({choice_id:c.id,command_id:receipt.command_id})).status,'committed');assert.equal(store.read(),bytes);
+ }
+ assert.equal(m.whisper.history.length,2);assert.ok(m.whisper.history.every(x=>x.status==='sent_no_delivery_record'));
+ const withdrawal=await go('END_CONTACT');
+ assert.equal(previews.get(m.passages.at(-1).key).source_receipt_id,withdrawal.receipt_id);
+ assert.equal(m.contacts.length,0);assert.equal(m.whisper.active,false);assert.equal(m.whisper.history.length,2);assert.equal(m.whisper.choices.length,0);
+ const bytes=store.read(),history=m.passages,prior=[...previews],whisper=m.whisper;
+ assert.deepEqual(await gateway.submit({choice_id:'MSG_HELLO-'+m.view.revision,command_id:'NO-PERMISSION'}),{status:'rejected'});
+ assert.equal(store.read(),bytes);assert.equal(previews.size,3);
+ gateway=bind();previews.clear();session=makeSession();m=await session.refresh();
+ assert.deepEqual(m.passages,history);assert.deepEqual([...previews],prior);assert.deepEqual(m.whisper,whisper);assert.equal(store.read(),bytes);
 });
