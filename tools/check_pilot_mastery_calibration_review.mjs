@@ -1,4 +1,5 @@
 // Numerical calibration review only. No gameplay imports, receipt admission or state writer.
+import {createPilotMasteryReview,MAX_REVIEW_TICK} from './pilot_mastery_review.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -6,36 +7,10 @@ const read = name => JSON.parse(readFileSync(new URL('../data/abilities/'+name,i
 const policy=read('pilot_mastery_calibration_v01.review.json');
 const catalog=read('pilot_owner_rules_v03.review.json');
 const MIN=60000, UNIT=4*MIN;
-function credits(priorMs,elapsedMs){
-  assert(Number.isSafeInteger(priorMs)&&priorMs>=0&&priorMs<=86400000);
-  assert(Number.isSafeInteger(elapsedMs)&&elapsedMs>=0&&priorMs+elapsedMs<=86400000);
-  let total=0, lower=0;
-  for(const band of policy.dailyBands){
-    const upper=band.throughMinutes*MIN;
-    total+=Math.max(0,Math.min(upper,priorMs+elapsedMs)-Math.max(lower,priorMs))*band.creditsPerMs;
-    lower=upper;
-  }
-  return total;
-}
-function tier(value){
-  assert(Number.isSafeInteger(value)&&value>=0);
-  return policy.tiersFullCreditMinutes.filter(m=>value>=m*UNIT).length;
-}
-function available(a,rank,coreCredit,techCredit){
-  const r=policy.ranks.indexOf(rank);
-  assert(r>=0&&Number.isSafeInteger(coreCredit)&&coreCredit>=0);
-  for(const [key,value] of Object.entries(techCredit)){
-    assert(a.techniques.some(n=>n.id===key)&&Number.isSafeInteger(value)&&value>=0&&value<=coreCredit);
-  }
-  assert(Object.values(techCredit).reduce((x,y)=>x+y,0)===coreCredit);
-  const unlocked=new Set();
-  for(let k=0;k<a.techniques.length;k++)for(const n of a.techniques){
-    if(r>=policy.ranks.indexOf(n.minimumPotentialRank)&&coreCredit>=n.coreFullCreditMinutes*UNIT&&
-       n.requires.every(id=>unlocked.has(id))&&Object.entries(n.priorTechniqueFullCreditMinutes).every(([id,m])=>(techCredit[id]??0)>=m*UNIT))unlocked.add(n.id);
-  }
-  for(const [id,value] of Object.entries(techCredit))if(value>0)assert(unlocked.has(id));
-  return a.techniques.filter(n=>unlocked.has(n.id)).map(n=>n.id);
-}
+const mastery=createPilotMasteryReview(policy);
+const {credits,tier}=mastery;
+const available=(a,rank,coreCredit,techCredit)=>mastery.available(a.coreId,rank,coreCredit,techCredit);
+const replayReview=(a,rank,slices)=>mastery.replay(a.coreId,rank,slices,{awakenedAtMs:0,asOfMs:MAX_REVIEW_TICK});
 test('inactive, pinned catalog and seven separate rank and tier values',()=>{
   assert.equal(policy.runtimeAdmission,false);assert.equal(policy.status,'inactive_review_only');
   assert.equal(policy.source.catalogCommit,'67244ba8a6b27455933c7dc4471fb4447233c0a1');
@@ -105,25 +80,6 @@ for(const a of policy.abilities){
   });
 }
 
-// Aggregate validation cannot establish historical legality. Replay only the
-// already-authorized, day-sliced evidence supplied by the designated host.
-// This is a review oracle, not a receipt verifier or authoritative state writer.
-function replayReview(a,rank,slices){
-  const totals={},usedDays=new Map(),seen=new Set();
-  let core=0,lastEnd=-1;
-  for(const s of slices){
-    assert(typeof s.id==='string'&&s.id.length>0&&!seen.has(s.id));
-    assert(Number.isSafeInteger(s.dayStart)&&s.dayStart>=0&&s.dayStart%86400000===0);
-    assert(Number.isSafeInteger(s.start)&&Number.isSafeInteger(s.end)&&s.start>=s.dayStart&&s.start>=lastEnd&&s.end>s.start&&s.end<=s.dayStart+86400000);
-    assert(available(a,rank,core,totals).includes(s.technique));
-    const prior=usedDays.get(s.dayStart)??0,elapsed=s.end-s.start;
-    const delta=credits(prior,elapsed);
-    assert(Number.isSafeInteger(core+delta));
-    core+=delta;totals[s.technique]=(totals[s.technique]??0)+delta;
-    usedDays.set(s.dayStart,prior+elapsed);seen.add(s.id);lastEnd=s.end;
-  }
-  return {core,totals,available:available(a,rank,core,totals)};
-}
 const a=policy.abilities[0], [root,branch,upgrade]=a.techniques.map(n=>n.id);
 const slice=(id,technique,start,end,dayStart=0)=>({id,technique,start,end,dayStart});
 test('reject peer impossible snapshots',()=>{
@@ -160,4 +116,32 @@ test('day slices reset allowance only and retain previous mastery',()=>{
   const midnight=86400000;
   const r=replayReview(a,'E',[slice('first',root,midnight-180*MIN,midnight),slice('next',root,midnight,midnight+10*MIN,midnight)]);
   assert.equal(r.core,92.5*UNIT);assert.equal(r.totals[root],r.core);
+});
+
+test('replay is bounded by actual acquisition and visible time',()=>{
+  const s=slice('use',root,1000,6000);
+  const run=bounds=>mastery.replay(a.coreId,'E',[s],bounds);
+  assert.equal(run({awakenedAtMs:1000,asOfMs:6000}).core,20000);
+  for(const bounds of [{awakenedAtMs:1001,asOfMs:6000},{awakenedAtMs:0,asOfMs:5999},
+    {awakenedAtMs:-1,asOfMs:6000},{awakenedAtMs:6000,asOfMs:1000},
+    {awakenedAtMs:0,asOfMs:MAX_REVIEW_TICK+1},{awakenedAtMs:0,asOfMs:6000,extra:true},null])
+    assert.throws(()=>run(bounds));
+});
+test('reject foreign core, malformed slices and unauthorised extra data',()=>{
+  const bounds={awakenedAtMs:0,asOfMs:6000},s=slice('use',root,1000,6000);
+  assert.throws(()=>mastery.replay('UNKNOWN','E',[s],bounds));
+  assert.throws(()=>mastery.replay(policy.abilities[1].coreId,'E',[s],bounds));
+  for(const evidence of [null,{},[null],[{...s,extra:true}],[{...s,end:Infinity}]])
+    assert.throws(()=>mastery.replay(a.coreId,'E',evidence,bounds));
+});
+test('factory detaches admitted policy and returns a fresh result on each replay',()=>{
+  const input=JSON.parse(JSON.stringify(policy)),m=createPilotMasteryReview(input);
+  const s=slice('use',root,0,10*MIN),bounds={awakenedAtMs:0,asOfMs:10*MIN};
+  input.abilities[0].techniques[1].coreFullCreditMinutes=0;
+  const first=m.replay(a.coreId,'E',[s],bounds);
+  assert.equal(first.core,10*UNIT);assert.deepEqual(first.available,[root,branch]);
+  first.available.length=0;first.totals[root]=0;
+  assert.deepEqual(m.replay(a.coreId,'E',[s],bounds),{core:10*UNIT,totals:{[root]:10*UNIT},available:[root,branch]});
+  assert.deepEqual(m.replay(a.coreId,'E',[],bounds).available,[root]);
+  assert.throws(()=>createPilotMasteryReview({...policy,runtimeAdmission:true}));
 });
