@@ -23,6 +23,12 @@ function fixture(start=START,rank='E',duration=MIN,cmd='C'){
   const pulse=(slot,meaningful=true,heldMs=5000)=>({slot,meaningful,contact:{actorId:'A',contactId:cmd+'-'+slot,surfaceId:'S',directionId:'D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs,startMs:start+slot*10000,endMs:start+slot*10000+heldMs}});
   return {frame,action,pulse};
 }
+function failedAttempt(f,slot,meaningful=true,elapsed=5000){
+  const c=f.pulse(slot).contact;
+  return {slot,meaningful,attempt:{actorId:c.actorId,contactId:c.contactId,surfaceId:c.surfaceId,directionId:c.directionId,
+    solid:true,controllable:true,normalLoadPresent:true,initialContact:true,consciousAttempt:true,areaMm2:c.areaMm2,
+    startMs:c.startMs,endMs:c.startMs+elapsed,reason:'control_lost_before_modifier'}};
+}
 test('full drill derives 30s credit from actual pulses, never resets',()=>{
   const {frame,action,pulse}=fixture(),obs=Array.from({length:6},(_,i)=>pulse(i));
   const r=stage(frame,action,obs,[]);
@@ -74,4 +80,44 @@ test('staging is deterministic, detached and rejects overlap with prior history'
   assert.deepEqual(r,stage(f.frame,f.action,obs,[]));assert.equal(JSON.stringify([f.frame,f.action,obs]),before);
   assert.throws(()=>stage(f.frame,f.action,obs,r.addedSlices));
   // Zero-credit retries require host command ledger; this function publishes nothing.
+});
+
+test('meaningful failed control earns experience without an applied modifier',()=>{
+  const f=fixture(), fail=failedAttempt(f,0,true,3000);
+  const r=stage(f.frame,f.action,[fail],[]);
+  assert.equal(r.qualifyingMs,3000);assert.equal(r.masteryDelta,12000);
+  assert.equal(r.outcome,'completed_failed_observed');assert.equal(r.effects.length,0);
+  assert.equal(r.failedAttempts.length,1);assert.equal(r.failedAttempts[0].reason,'control_lost_before_modifier');
+  assert.equal(r.addedSlices[0].end-r.addedSlices[0].start,3000);
+  assert.equal(r.qualifiedFailedMs,3000);assert.equal(r.qualifiedEffectMs,0);
+  const g=fixture(START,'E',3000);
+  assert.equal(stage(g.frame,g.action,[failedAttempt(g,0,true,3000)],[]).outcome,'interrupted_failed_observed');
+});
+test('unmeaningful failures earn zero; mixed attempts share one bounded allocation',()=>{
+  const f=fixture();const no=stage(f.frame,f.action,[failedAttempt(f,0,false)],[]);
+  assert.equal(no.qualifyingMs,0);assert.equal(no.masteryDelta,0);assert.equal(no.failedAttempts.length,1);
+  assert.equal(no.outcome,'completed_no_qualifying_evidence');
+  const obs=[f.pulse(0),failedAttempt(f,1),f.pulse(2),failedAttempt(f,3),f.pulse(4),failedAttempt(f,5)];
+  const r=stage(f.frame,f.action,obs,[]);
+  assert.equal(r.qualifyingMs,30000);assert.equal(r.qualifiedEffectMs,15000);assert.equal(r.qualifiedFailedMs,15000);
+  assert.equal(r.masteryDelta,120000);assert.equal(r.outcome,'completed_partial');
+  assert.equal(r.effects.length,3);assert.equal(r.failedAttempts.length,3);
+});
+test('failed-attempt evidence must match actor, surface, initial contact and slot time',()=>{
+  const f=fixture(),v=failedAttempt(f,0);
+  for(const patch of [{actorId:'B'},{surfaceId:'X'},{contactId:'OTHER-0'},{directionId:''},{solid:false},{controllable:false},{normalLoadPresent:false},{initialContact:false},{consciousAttempt:false},{areaMm2:0},{reason:'invented'},{endMs:v.attempt.startMs},{endMs:v.attempt.startMs+5001},{startMs:v.attempt.startMs+5000,endMs:v.attempt.endMs+5000},{modifier:700}]){
+    assert.throws(()=>stage(f.frame,f.action,[{...v,attempt:{...v.attempt,...patch}}],[]));
+  }
+  assert.throws(()=>stage(f.frame,f.action,[v,f.pulse(0)],[]));
+  assert.throws(()=>stage(f.frame,f.action,[{...v,contact:f.pulse(0).contact}],[]));
+  const short=fixture(START,'E',2000);assert.throws(()=>stage(short.frame,short.action,[failedAttempt(short,0)],[]));
+});
+test('failed experience respects midnight and daily exhaustion without inventing a gain',()=>{
+  const midnight=cal.toTick({year:2004,month:2,day:29,hour:0,minute:0,second:0,millisecond:0});
+  const f=fixture(midnight-2500),r=stage(f.frame,f.action,[failedAttempt(f,0)],[]);
+  assert.deepEqual(r.addedSlices.map(x=>x.end-x.start),[2500,2500]);assert.equal(r.masteryDelta,20000);assert.equal(r.effects.length,0);
+  const dayStart=START-START%DAY, prior=[{id:'prior',technique:ROOT,dayStart,start:START-180*MIN,end:START}];
+  const g=fixture(),exhausted=stage(g.frame,g.action,[failedAttempt(g,0)],prior);
+  assert.equal(exhausted.qualifyingMs,5000);assert.equal(exhausted.masteryDelta,0);
+  assert.equal(exhausted.outcome,'completed_failed_observed');assert.deepEqual(exhausted.newlyAvailable,[]);
 });
