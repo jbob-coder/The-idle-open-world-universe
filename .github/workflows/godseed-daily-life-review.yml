@@ -7,6 +7,7 @@ on:
       - 'tools/check_b2_daily_activity_candidate.mjs'
       - 'tools/b2_rest_clock_candidate.mjs'
       - 'tools/check_b2_rest_clock_candidate.mjs'
+      - 'tools/check_b2_daily_activity_durable_candidate.mjs'
       - '.github/workflows/godseed-daily-life-review.yml'
 permissions:
   contents: read
@@ -17,20 +18,24 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f472f38ae6348827ec19ba8c4f4c3c1bf86ce17c
+          ref: ff21a61ea30692c855288fdf624e03aedd36aea3
           persist-credentials: false
       - name: Verify pinned sources and run native tests
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = f472f38ae6348827ec19ba8c4f4c3c1bf86ce17c
+          test "$(git rev-parse HEAD)" = ff21a61ea30692c855288fdf624e03aedd36aea3
           test "$(git hash-object tools/b2_daily_activity_candidate.mjs)" = 60ecf9ae9020cb59267b59023c10c29713827290
           test "$(git hash-object tools/check_b2_daily_activity_candidate.mjs)" = b0dd1e34b4d3eec899a31f4ad211d08c56044557
           test "$(git hash-object tools/b2_rest_clock_candidate.mjs)" = b10c843177ddc91ba14a3d3b72e043ea94d5ee30
           test "$(git hash-object tools/check_b2_rest_clock_candidate.mjs)" = be65fb1741fe44b3e674761c3ed518aa883c05f8
           test "$(git hash-object tools/m1a_npc_clock_windows.mjs)" = dabcabd84c57727117e3b785cd964016c8a38849
           test "$(git hash-object tools/b2_chronicle.mjs)" = 45293f1bcdc6a7d2660f2fde817eda5fb738aefc
+          test "$(git hash-object tools/check_b2_daily_activity_durable_candidate.mjs)" = 5675c278541ffc95877fc7d37b0406d7c22c2b43
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
+          test "$(git hash-object tools/durable_world_store.mjs)" = 0e1d09c8ecc9a293725544f16abeccc58c1c1389
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           "$node22/x64/bin/node" --version
-          "$node22/x64/bin/node" --test tools/check_b2_daily_activity_candidate.mjs tools/check_b2_rest_clock_candidate.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_b2_practice_history.mjs
+          "$node22/x64/bin/node" --test tools/check_b2_daily_activity_candidate.mjs tools/check_b2_rest_clock_candidate.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_b2_practice_history.mjs tools/check_b2_daily_activity_durable_candidate.mjs
