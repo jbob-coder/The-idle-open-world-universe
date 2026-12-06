@@ -8,7 +8,7 @@ const fragment = (id,potential) => ({id,core:'fixture-core',potential,custodian:
 const fixture = () => ({world:'W',epoch:1,revision:0,actors:{A:actor(),B:actor()},fragments:{M:fragment('M','fixture-low'),N:fragment('N','fixture-high')},ops:[],evidence:[]});
 const command = (s,a,kind,f,id=`op${s.revision}`) => ({world:s.world,epoch:s.epoch,expected:s.revision,id,actor:a,kind,fragment:f,proof:`${a}:${kind}:${f}:${id}`});
 // Synthetic trusted evidence, not a production authentication or custody API.
-const proof = c => ({id:c.proof,actor:c.actor,kind:c.kind,fragment:c.fragment,eligible:true});
+const proof = c => ({id:c.proof,actor:c.actor,kind:c.kind,fragment:c.fragment,world:c.world,epoch:c.epoch,expected:c.expected,commandId:c.id,eligible:true});
 function stage(root,c,p,lateFault=false) {
   assert(c && Object.keys(c).sort().join(',')==='actor,epoch,expected,fragment,id,kind,proof,world');
   assert(typeof c.id==='string' && c.id.length>0 && c.world===root.world && c.epoch===root.epoch);
@@ -17,6 +17,7 @@ function stage(root,c,p,lateFault=false) {
   assert(c.expected===root.revision && Object.hasOwn(root.actors,c.actor) && Object.hasOwn(root.fragments,c.fragment));
   assert(p && typeof p.id==='string' && p.id.length>0 && p.id===c.proof && !root.evidence.includes(p.id));
   assert(p.actor===c.actor && p.kind===c.kind && p.fragment===c.fragment && p.eligible===true);
+  assert(p.world===c.world && p.epoch===c.epoch && p.expected===c.expected && p.commandId===c.id);
   const n=copy(root),a=n.actors[c.actor],f=n.fragments[c.fragment];
   assert(f.id===c.fragment);
   let effect;
@@ -60,5 +61,9 @@ test('no natural or random awakening action',()=>{const s=fixture();reject(s,com
 test('missing fixed potential fails closed',()=>{const s=claimed();s.fragments.M.potential=null;reject(s,command(s,'A','activate','M'));});
 test('same proof cannot be consumed under a different command',()=>{const s=claimed(),c=command(s,'A','activate','M');c.proof=s.evidence[0];reject(s,c);});
 test('successful stage does not mutate input or grant unrelated actor',()=>{const s=claimed(),before=copy(s),c=command(s,'A','activate','M'),n=stage(s,c,proof(c)).next;assert.deepEqual(s,before);assert.deepEqual(n.actors.B,actor());assert.deepEqual(n.fragments.N,fragment('N','fixture-high'));});
+test('foreign world proof cannot authorize an otherwise valid activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),world:'other'});});
+test('old epoch proof cannot authorize an otherwise valid activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),epoch:0});});
+test('stale revision proof cannot authorize an otherwise valid activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),expected:0});});
+test('proof issued for another command cannot authorize activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),commandId:'other'});});
 // No production authority, SQLite/CAS, actual authored choice, rank balance, mastery,
 // legal policy, UI, device verification or live game state is exercised by this oracle.
