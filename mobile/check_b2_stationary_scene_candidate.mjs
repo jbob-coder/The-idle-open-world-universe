@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {previewStationaryScene,stationaryCandidateRows,STATIONARY_CANDIDATE_VERSION,previewCommunicationScene,COMMUNICATION_CANDIDATE_VERSION} from './b2_stationary_scene_candidate.mjs';
 import {resolveNovelPassage} from './b2_novel.mjs';
+import {previewConsolidatedNarrative} from './narrative_version_binding.mjs';
 const make=(row,rev=1)=>({receipt_id:'RCPT-CMD'+rev,command_id:'CMD'+rev,world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',
  source_choice_id:row+'-'+(rev-1),source_row_id:row,start_ms:1000,end_ms:61000,outcome:'completed',
  visible_event_ids:['FIX-PLAYER-'+rev],observed_facts:[],own_effects:[],visible_counterparty_response:null,
@@ -70,7 +71,7 @@ test('actual Clock gateway admits stationary scenes and reproduces exact v1 hist
  let gateway=bind(),n=0;
  const previews=new Map(),live=new Map();
  const makeSession=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'STATIONARY-'+(++n),renderPassage:s=>{
-  const preview=previewStationaryScene(s);if(preview)previews.set(s.key,preview);
+  const preview=previewStationaryScene(s);if(preview){const c=previewConsolidatedNarrative(s);assert.equal(c.variant_id,preview.variant_id);assert.equal(c.text,preview.text);previews.set(s.key,preview);}
   const old=novelPassage(s);live.set(s.key,old);return old;
  }});
  const session=makeSession();let m=await session.refresh();
@@ -191,7 +192,7 @@ test('actual Clock conversation grants contact, sends both templates, withdraws 
  const store=createAtomicMemoryStore(),bind=()=>createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
  let gateway=bind(),seq=0;
  const previews=new Map(),makeSession=()=>createM1aPlayerSession({gateway,newCommandId:()=> 'COMM-'+(++seq),renderPassage:s=>{
-  const p=previewCommunicationScene(s);if(p)previews.set(s.key,p);return novelPassage(s);
+  const p=previewCommunicationScene(s);if(p){const c=previewConsolidatedNarrative(s);assert.equal(c.variant_id,p.variant_id);assert.equal(c.text,p.text);previews.set(s.key,p);}return novelPassage(s);
  }});
  let session=makeSession(),m=await session.refresh();
  const go=async row=>{
