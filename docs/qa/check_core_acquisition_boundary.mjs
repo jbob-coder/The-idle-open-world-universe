@@ -2,6 +2,7 @@
 // Owner rules: 456ac472 / #287; D5 requires independent 01/02/03/04 review.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {createCoreAcquisitionReview} from './core_acquisition_review.mjs';
 const copy = structuredClone;
 const actor = () => ({core:null,potential:null,basicUnderstanding:false,acquisition:null});
 const fragment = (id,potential) => ({id,core:'fixture-core',potential,custodian:null,inert:false});
@@ -9,43 +10,7 @@ const fixture = () => ({world:'W',epoch:1,revision:0,actors:{A:actor(),B:actor()
 const command = (s,a,kind,f,id=`op${s.revision}`) => ({world:s.world,epoch:s.epoch,expected:s.revision,id,actor:a,kind,fragment:f,proof:`${a}:${kind}:${f}:${id}`});
 // Synthetic trusted evidence, not a production authentication or custody API.
 const proof = c => ({id:c.proof,actor:c.actor,kind:c.kind,fragment:c.fragment,world:c.world,epoch:c.epoch,expected:c.expected,commandId:c.id,eligible:true});
-function stage(root,c,p,lateFault=false) {
-  assert(c && Object.keys(c).sort().join(',')==='actor,epoch,expected,fragment,id,kind,proof,world');
-  assert(typeof c.id==='string' && c.id.length>0 && c.world===root.world && c.epoch===root.epoch);
-  const old=root.ops.find(o=>o.cmd.id===c.id);
-  if(old){
-    assert.deepEqual(c,old.cmd);
-    // Fixture-only consistency fence, not complete authoritative replay validation.
-    if(old.receipt.effect.kind==='awakened'){
-      const e=old.receipt.effect,a=root.actors[c.actor],f=root.fragments[c.fragment];
-      assert(a?.core===e.core && a.potential===e.potential && a.basicUnderstanding===true);
-      assert.deepEqual(a.acquisition,{fragment:c.fragment,proof:c.proof});
-      assert(f?.id===c.fragment && f.inert===true && f.core===e.core && f.potential===e.potential);
-    }
-    return {next:root,receipt:copy(old.receipt),replayed:true};
-  }
-  assert(c.expected===root.revision && Object.hasOwn(root.actors,c.actor) && Object.hasOwn(root.fragments,c.fragment));
-  assert(p && typeof p.id==='string' && p.id.length>0 && p.id===c.proof && !root.evidence.includes(p.id));
-  assert(p.actor===c.actor && p.kind===c.kind && p.fragment===c.fragment && p.eligible===true);
-  assert(p.world===c.world && p.epoch===c.epoch && p.expected===c.expected && p.commandId===c.id);
-  const n=copy(root),a=n.actors[c.actor],f=n.fragments[c.fragment];
-  assert(f.id===c.fragment);
-  let effect;
-  if(c.kind==='claim'){
-    assert(!f.inert && f.custodian===null); f.custodian=c.actor; effect={kind:'claim',fragment:f.id};
-  }else if(c.kind==='activate'){
-    assert(a.core===null && a.acquisition===null && !f.inert && f.custodian===c.actor);
-    // Only the test catalog is registered here; real catalog authority is not implemented.
-    assert(f.core==='fixture-core' && ['fixture-low','fixture-high'].includes(f.potential));
-    a.core=f.core; a.potential=f.potential; a.basicUnderstanding=true; a.acquisition={fragment:f.id,proof:p.id};
-    f.inert=true; effect={kind:'awakened',fragment:f.id,core:a.core,potential:a.potential,basicUnderstanding:true};
-  }else throw Error('unsupported action');
-  if(lateFault)throw Error('injected late fault');
-  n.evidence.push(p.id); n.revision++;
-  const receipt={id:c.id,actor:c.actor,revision:n.revision,effect};
-  n.ops.push({cmd:copy(c),receipt:copy(receipt)});
-  return {next:n,receipt,replayed:false};
-}
+const {stage}=createCoreAcquisitionReview([{core:'fixture-core',potentials:['fixture-low','fixture-high']}]);
 const apply=(s,a,k,f)=>{const c=command(s,a,k,f);return stage(s,c,proof(c)).next;};
 const reject=(s,c,p=proof(c),fault=false)=>{const before=copy(s);assert.throws(()=>stage(s,c,p,fault));assert.deepEqual(s,before);};
 const claimed=()=>apply(fixture(),'A','claim','M');
