@@ -135,9 +135,9 @@ export function resolveProspectiveNarrative(segment){
  const scene=previewConsolidatedNarrative(input);
  if(scene)return Object.freeze({text:scene.text,version:PROPOSED_PROSE_VERSION,variant_id:scene.variant_id,
   facts:scene.facts,reply_source_id:scene.reply_source_id,reason:null});
- // No new prose for unsupported rows. Use the frozen legacy renderer, with
- // canonical text on unknown evidence, never a runtime generated passage.
- const prior=resolveNovelPassage(input);
- return Object.freeze({...prior,version:prior.version===null?null:PROPOSED_PROSE_VERSION,
-  variant_id:prior.variant_id===null?null:'legacy.'+prior.variant_id});
+ // The unpublished v3 catalog covers the supported fixture rows. A failed
+ // catalog match must never be upgraded to an authored identity by the
+ // more permissive historical renderer. Retain the validated controller's
+ // canonical passage only. v1/v2 dispatch above remains unchanged.
+ return Object.freeze({text:segment.text,version:null,variant_id:null,reason:'unsupported_catalog_evidence'});
 }
