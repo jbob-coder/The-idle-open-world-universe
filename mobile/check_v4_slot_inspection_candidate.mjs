@@ -6,10 +6,10 @@ import {DatabaseSync} from 'node:sqlite';
 import {registerHooks} from 'node:module';
 const target=new URL('./migrated_v4_slot_inspection_candidate.mjs',import.meta.url).href;
 const scope=Symbol.for('godseed-p02-v4-inspector-fixture');
-globalThis[scope]={profile:{name:'Demo'},root:{world_id:'W',world:{epoch_id:'E',player:{actor_id:'A'}},revision:3},failWorld:false,failTerminal:false};
+globalThis[scope]={profile:{name:'Demo'},root:{world_id:'W',world:{epoch_id:'E',player:{actor_id:'A'},now_ms:300},receipts:[{receipt:{start_ms:0}},{receipt:{start_ms:100}},{receipt:{start_ms:200}}],revision:3},terminalIds:[],failWorld:false,failTerminal:false};
 const mod={
  './atomic_profile_migration_candidate.mjs':`export function readMigratedWorldRows(db,opts,version){const f=globalThis[Symbol.for('godseed-p02-v4-inspector-fixture')];if(f.failWorld||version!==4||!db.inTransaction())throw Error('invalid world');return {profile:f.profile,record:{bytes:JSON.stringify(f.root)}};}`,
- './terminal_rejection_candidate.mjs':`export const TERMINAL_VERSION=4;export function readTerminalIndex(db,opts,rows){if(globalThis[Symbol.for('godseed-p02-v4-inspector-fixture')].failTerminal)throw Error('bad terminal proof');return {byId:new Map()};}`,
+ './terminal_rejection_candidate.mjs':`export const TERMINAL_VERSION=4;export function readTerminalIndex(db,opts,rows){if(globalThis[Symbol.for('godseed-p02-v4-inspector-fixture')].failTerminal)throw Error('bad terminal proof');return {byId:new Map(globalThis[Symbol.for('godseed-p02-v4-inspector-fixture')].terminalIds.map(id=>[id,{}]))};}`,
  './pending_action_journal.mjs':`export function createPendingActionJournal(port){return {read(){const value=JSON.parse(port.getItemSync());if(!value||!value.pending)throw Error('bad envelope');return value;}};}`,
  './preview_store.mjs':`export function previewIdentity(worldMode){if(!['clock','legacy'].includes(worldMode))throw Error('wrong world mode');return {name:'test.db',seed:'test',appId:1};}`
 };
@@ -25,7 +25,7 @@ const fixture=()=>{
  const inspect=()=>inspectMigratedV4SlotCandidate(port,{worldMode:'clock',digest:()=>'',fixture:{},routeCatalog:{}});
  return {sql,port,row,put,inspect};
 };
-const pending=(overrides={})=>JSON.stringify({pending:{world_id:'W',epoch_id:'E',actor_id:'A',actor_visible_revision:3,...overrides}});
+const pending=(overrides={})=>JSON.stringify({pending:{world_id:'W',epoch_id:'E',actor_id:'A',actor_visible_revision:3,prepared_ms:300,command_id:'PENDING-1',...overrides}});
 function run(title,fn){test(title,()=>{const f=fixture();try{fn(f);}finally{f.sql.close();}});}
 run('ready valid V4 slot is read-only',f=>{const before=f.row();assert.deepEqual(f.inspect(),{state:'ready',name:'Demo',profileMissing:false});assert.deepEqual(f.row(),before);assert.equal(f.sql.isTransaction,false);});
 run('occupied empty lease is recognized without mutating it',f=>{f.put('OWNER',null);const before=f.row();assert.deepEqual(f.inspect(),{state:'occupied',name:'Demo',profileMissing:false});assert.deepEqual(f.row(),before);});
@@ -36,3 +36,16 @@ run('malformed pending and malformed owner fail closed',f=>{f.put('OWNER','garba
 run('corrupt world or terminal ledger fails closed and leaves SQLite unchanged',f=>{for(const field of ['failWorld','failTerminal']){globalThis[scope][field]=true;const before=f.row();try{assert.equal(f.inspect().state,'unavailable');assert.deepEqual(f.row(),before);}finally{globalThis[scope][field]=false;}}});
 run('never commits or rolls back a caller-owned transaction',f=>{f.sql.exec('BEGIN');try{const before=f.row();assert.equal(f.inspect().state,'unavailable');assert.deepEqual(f.row(),before);assert.equal(f.sql.isTransaction,true);}finally{f.sql.exec('ROLLBACK');}});
 run('missing profile has no invented name',f=>{const original=globalThis[scope].profile;globalThis[scope].profile=null;try{assert.deepEqual(f.inspect(),{state:'ready',name:null,profileMissing:true});}finally{globalThis[scope].profile=original;}});
+
+run('pending ID already in terminal rejection ledger fails closed',f=>{
+ f.put('OWNER',pending());const before=f.row();globalThis[scope].terminalIds=['PENDING-1'];
+ try{assert.equal(f.inspect().state,'unavailable');assert.deepEqual(f.row(),before);}finally{globalThis[scope].terminalIds=[];}
+});
+run('current pending with impossible checkpoint time fails closed',f=>{
+ f.put('OWNER',pending({prepared_ms:999}));const before=f.row();
+ assert.equal(f.inspect().state,'unavailable');assert.deepEqual(f.row(),before);
+});
+run('superseded pending preserves historical prepare instant for recovery',f=>{
+ f.put('OWNER',pending({actor_visible_revision:1,prepared_ms:100}));const before=f.row();
+ assert.equal(f.inspect().state,'pending');assert.deepEqual(f.row(),before);
+});
