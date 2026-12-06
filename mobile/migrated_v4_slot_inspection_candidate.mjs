@@ -7,6 +7,7 @@ import {previewIdentity} from './preview_store.mjs';
 
 const unavailable=()=>Object.freeze({state:'unavailable',name:null,profileMissing:null});
 const safeCounter=n=>Number.isSafeInteger(n)&&n>=0;
+const journalCounter=n=>safeCounter(n)&&n<Number.MAX_SAFE_INTEGER;
 const safeOwner=o=>typeof o==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(o);
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 
@@ -22,7 +23,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
   const rows=readMigratedWorldRows(db,opts,TERMINAL_VERSION);
   const terminal=readTerminalIndex(db,opts,rows);
   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
-  check(j&&safeCounter(j.generation)&&safeCounter(j.revision)&&
+  check(j&&journalCounter(j.generation)&&journalCounter(j.revision)&&
     (j.owner===null||safeOwner(j.owner))&&
     (j.bytes===null||typeof j.bytes==='string'),'invalid V4 journal row');
   check(j.owner!==null||j.bytes===null,'orphan pending action');
@@ -50,6 +51,9 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
    const preparedAt=p.actor_visible_revision===root.revision?root.world.now_ms:
      root.receipts[p.actor_visible_revision]?.receipt?.start_ms;
    check(safeCounter(p.prepared_ms)&&p.prepared_ms===preparedAt,'pending prepare time not in world history');
+   check(p.choice_id===p.row_id+'-'+p.actor_visible_revision,'invalid prepared choice identity');
+   const committed=root.receipts.find(e=>e.command_id===p.command_id);
+   if(committed)check(committed.choice_id===p.choice_id&&committed.receipt.source_row_id===p.row_id&&committed.receipt.start_ms===p.prepared_ms&&committed.receipt.resulting_public_head.actor_visible_revision===p.actor_visible_revision+1,'committed pending identity mismatch');
    status='pending';
   }
   const name=rows.profile?.name??null;
