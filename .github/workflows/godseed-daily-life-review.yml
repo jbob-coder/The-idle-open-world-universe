@@ -21,13 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 5db6d08dd5c4eaf713abd06d2ea58f7ba3af69bb
+          ref: 9f72f708a6e9ab0f88fa5e3db0f9051999e949cf
           persist-credentials: false
       - name: Verify pinned sources and run native tests
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5db6d08dd5c4eaf713abd06d2ea58f7ba3af69bb
+          test "$(git rev-parse HEAD)" = 9f72f708a6e9ab0f88fa5e3db0f9051999e949cf
           test "$(git hash-object tools/b2_daily_activity_candidate.mjs)" = 60ecf9ae9020cb59267b59023c10c29713827290
           test "$(git hash-object tools/check_b2_daily_activity_candidate.mjs)" = b0dd1e34b4d3eec899a31f4ad211d08c56044557
           test "$(git hash-object tools/b2_rest_clock_candidate.mjs)" = b10c843177ddc91ba14a3d3b72e043ea94d5ee30
@@ -39,7 +39,7 @@ jobs:
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
           test "$(git hash-object tools/durable_world_store.mjs)" = 0e1d09c8ecc9a293725544f16abeccc58c1c1389
           test "$(git hash-object tools/check_b2_full_day_capacity_candidate.mjs)" = 2de1543f97142859fed35ce64c700bf06251231b
-          test "$(git hash-object tools/check_b2_npc_archive_continuation_candidate.mjs)" = 8da439a6c428833b8e2928419ce447de00e48dea
+          test "$(git hash-object tools/check_b2_npc_archive_continuation_candidate.mjs)" = d159395ff1a449c8e0fa3e762532fa3b67d4f839
           test "$(git hash-object tools/b2_npc_archive_candidate.mjs)" = f4fa6ac55b21d658cc4b2718e44b0dbbc843ebcf
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
