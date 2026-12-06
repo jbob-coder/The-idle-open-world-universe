@@ -2,12 +2,15 @@
 // GODSEED_ABILITIES_DIR=/checkout/307
 // GODSEED_CALENDAR_PATH=/checkout/291/tools/world_calendar.mjs
 // GODSEED_DAY_SLICE_PATH=/checkout/308/docs/qa/m2_mastery_day_slice_review.mjs
+// Pin durable_world_store.mjs beside the calendar file; disposable SQLite only.
 // node --test docs/qa/check_contact_drill_narrative_review.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {previewContactDrillNarrative,DRILL_EDITORIAL_VERSION} from './contact_drill_narrative_review.mjs';
 const dir=process.env.GODSEED_ABILITIES_DIR;
@@ -22,8 +25,8 @@ const {nextMasteryDaySlice}=await import(pathToFileURL(dayPath).href);
 const {createContactDrillReview,CONTACT_DRILL_ROW}=await import(pathToFileURL(join(dir,'tools/contact_drill_review.mjs')).href);
 const stage=createContactDrillReview(catalog,policy,(s,e)=>nextMasteryDaySlice(cal,s,e)).stage;
 const START=cal.toTick({year:2004,month:2,day:28,hour:12,minute:0,second:0,millisecond:0});
-function fixture(start=START,duration=60000,cmd='D',rank='E'){
- const scope={worldId:'W',epochId:'E',actorId:'A',revision:1};
+function fixture(start=START,duration=60000,cmd='D',rank='E',revision=1){
+ const scope={worldId:'W',epochId:'E',actorId:'A',revision};
  const frame={...scope,nowMs:start,locationId:'LOC-0001',clock:true,inTransit:false,access:true,limbUsable:true,actor:{actorId:'A',coreId:'AB-00001',rank,awakenedAtMs:0}};
  const action={...scope,commandId:cmd,rowId:CONTACT_DRILL_ROW,startMs:start,endMs:start+duration,techniqueId:'AB-00001-N01',surfaceId:'S'};
  const pulse=(slot,meaningful=true,heldMs=5000)=>({slot,meaningful,contact:{actorId:'A',contactId:cmd+'-'+slot,surfaceId:'S',directionId:'D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs,startMs:start+slot*10000,endMs:start+slot*10000+heldMs}});
@@ -98,4 +101,96 @@ test('actual midnight split resumes credit without inventing a second unlock',()
  assert.deepEqual(r.newlyAvailable,[]);
  assert.deepEqual(previewContactDrillNarrative(r).notices,['Contact Bias mastery increased.']);
  assert.equal(JSON.stringify(prior),before);
+});
+
+// Test fixture only: no production receipt version, writer, or authentication.
+// Use the existing durable store; replay the actual stage before presentation.
+const storePath=join(dirname(calendarPath),'durable_world_store.mjs');
+pin(storePath,'0e1d09c8ecc9a293725544f16abeccc58c1c1389');
+pin(new URL('./contact_drill_narrative_review.mjs',import.meta.url),'500688b4bfbe7f1ab4be56ac5c5c27a20adffcbe');
+const {openDurableWorldStore}=await import(pathToFileURL(storePath).href);
+const identity={world_id:'W',seed:'narrative-publication-fixture'};
+const initial=()=>({format:'world-reference-v1',...identity,epoch_id:'E',actor_id:'A',revision:0,nowMs:START,history:[],receipts:[]});
+const request=(h,id,kind='ideal')=>({id,kind,revision:h.revision,startMs:h.nowMs});
+function propose(h,r){
+ assert.deepEqual(r,request(h,r.id,r.kind));
+ assert.match(r.id,/^[A-Za-z0-9_-]{1,40}$/);
+ assert(['ideal','empty'].includes(r.kind));
+ assert(!h.receipts.some(x=>x.request.id===r.id));
+ const f=fixture(h.nowMs,60000,r.id,'E',h.revision);
+ const result=f.run(r.kind==='ideal'?Array.from({length:6},(_,i)=>f.pulse(i)):[],h.history);
+ return {...h,revision:h.revision+1,nowMs:h.nowMs+result.elapsedMs,
+  history:[...h.history,...result.addedSlices],receipts:[...h.receipts,{request:r,result}]};
+}
+function verified(raw){
+ const saved=JSON.parse(raw);let h=initial();
+ for(const row of saved.receipts)h=propose(h,row.request);
+ assert.deepEqual(saved,h,'fixture replay mismatch');
+ return h;
+}
+function commit(store,r){
+ const raw=store.read(),h=verified(raw),old=h.receipts.find(x=>x.request.id===r.id);
+ if(old){assert.deepEqual(old.request,r,'divergent retry');return old.result;}
+ const n=propose(h,r);assert(store.compareAndSwap(raw,JSON.stringify(n)),'stale CAS');
+ return n.receipts.at(-1).result;
+}
+// A history snapshot, not an append-on-ack handler. Only verified persisted rows.
+function published(store){
+ const h=verified(store.read());
+ return h.receipts.map(row=>{
+  const passage=previewContactDrillNarrative(row.result);assert.ok(passage);
+  return {key:JSON.stringify([h.world_id,h.epoch_id,h.actor_id,row.request.id]),passage};
+ });
+}
+function disposable(fn){
+ const dir=mkdtempSync(join(tmpdir(),'godseed-narrative-publication-')),path=join(dir,'world.db');let store;
+ const open=(mode='open')=>{store?.close();store=openDurableWorldStore(path,{mode,identity});};
+ try{open('create');assert(store.compareAndSwap(null,JSON.stringify(initial())));fn({path,open,get store(){return store;},head:()=>verified(store.read()),act:(id,kind)=>commit(store,request(verified(store.read()),id,kind))});}
+ finally{store?.close();rmSync(dir,{recursive:true,force:true});}
+}
+const unlockNotice='Technique available: Release Bias.';
+const unlockCount=rows=>rows.filter(x=>x.passage.notices.includes(unlockNotice)).length;
+test('SQL rollback at mastery unlock cannot publish; lost acknowledgement and reopen recover one passage',()=>disposable(ctx=>{
+ for(let i=0;i<19;i++)ctx.act('D'+i);
+ const raw=ctx.store.read(),prior=published(ctx.store),req=request(ctx.head(),'D19');
+ assert.equal(prior.length,19);assert.equal(unlockCount(prior),0);
+ // A computed stage can contain the unlock even though it has not committed.
+ const staged=propose(ctx.head(),req).receipts.at(-1).result;
+ assert.deepEqual(staged.newlyAvailable,['AB-00001-N02']);
+ assert.deepEqual(published(ctx.store),prior);
+ const db=new DatabaseSync(ctx.path);
+ try{
+  db.exec("CREATE TRIGGER deny_unlock BEFORE UPDATE ON world_record BEGIN SELECT RAISE(ABORT,'fixture rollback'); END;");
+  assert.throws(()=>commit(ctx.store,req),/fixture rollback/);
+  assert.equal(ctx.store.read(),raw);assert.deepEqual(published(ctx.store),prior);
+  db.exec('DROP TRIGGER deny_unlock');
+ }finally{db.close();}
+ // Commit succeeds; simulate a lost acknowledgement by not publishing until reopen.
+ commit(ctx.store,req);const committed=ctx.store.read();ctx.open();
+ assert.equal(ctx.store.read(),committed);
+ const restored=published(ctx.store);assert.equal(restored.length,20);assert.equal(unlockCount(restored),1);
+ assert.deepEqual(restored.slice(0,19),prior);assert.equal(new Set(restored.map(x=>x.key)).size,20);
+ assert.deepEqual(commit(ctx.store,req),staged);assert.equal(ctx.store.read(),committed);
+ assert.deepEqual(published(ctx.store),restored);
+ assert.throws(()=>commit(ctx.store,{...req,kind:'empty'}),/divergent retry/);
+ assert.deepEqual(published(ctx.store),restored);
+}));
+test('stale SQLite CAS cannot publish a losing staged result; zero-credit retry remains inert',()=>disposable(ctx=>{
+ const raw=ctx.store.read(),loser=propose(ctx.head(),request(ctx.head(),'LOSE'));
+ const winner=openDurableWorldStore(ctx.path,{identity});
+ try{commit(winner,request(verified(winner.read()),'WIN','empty'));assert.equal(ctx.store.compareAndSwap(raw,JSON.stringify(loser)),false);}
+ finally{winner.close();}
+ const saved=ctx.store.read(),view=published(ctx.store),r=ctx.head().receipts[0].request;
+ assert.equal(view.length,1);assert.equal(JSON.parse(view[0].key).at(-1),'WIN');
+ assert.equal(view[0].passage.variant_id,'contact-drill.completed_no_qualifying_evidence');
+ assert.deepEqual(view[0].passage.notices,[]);
+ assert.equal(commit(ctx.store,r).masteryDelta,0);assert.equal(ctx.store.read(),saved);
+ ctx.open();assert.deepEqual(published(ctx.store),view);
+}));
+test('storage digest alone cannot authorize fabricated unlock or revised historical text',()=>{
+ for(const tamper of [h=>h.receipts[0].result.newlyAvailable.push('AB-00001-N02'),h=>h.receipts[0].result.outcome='completed_partial'])disposable(ctx=>{
+  ctx.act('D0');const raw=ctx.store.read(),n=propose(ctx.head(),request(ctx.head(),'D1'));
+  tamper(n);assert(ctx.store.compareAndSwap(raw,JSON.stringify(n)));ctx.open();
+  const bytes=ctx.store.read();assert.throws(()=>published(ctx.store),/fixture replay mismatch/);assert.equal(ctx.store.read(),bytes);
+ });
 });
