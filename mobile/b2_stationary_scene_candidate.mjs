@@ -67,7 +67,7 @@ const sentOptions=Object.freeze([
 ]);
 const withdrawOptions=Object.freeze([
  'You withdraw your permission to use the contact. You can no longer send messages through that contact without a new exchange of permission.',
- 'You end the contact permission. This does not erase your earlier outgoing messages or establish a response from the other person.',
+ 'You end the contact permission. Any outgoing messages remain in the record. No response from the other person is established by the withdrawal.',
  'You withdraw the contact. A new exchange of permission is required before you can use it again.'
 ]);
 export function previewCommunicationScene(segment){
