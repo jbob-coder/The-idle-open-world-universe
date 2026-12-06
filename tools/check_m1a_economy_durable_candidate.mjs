@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openDurableWorldStore} from './durable_world_store.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
-import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own} from './m1a_purchase_stage_candidate.mjs';
+import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own,stageM1aPurchaseWithOwnEffectCandidate as stageEffect} from './m1a_purchase_stage_candidate.mjs';
 const pins={
   'tools/m1a_purchase_stage_candidate.mjs':'844a966d094a334f993f4f99849517261005ef36',
   'tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389',
@@ -89,7 +89,7 @@ test('split work with fractional carry matches continuous work after reopening',
 });
 // A disposable composition fixture, not a world-account registry or a save format.
 // Keep only the NPC's worker account in the record; the shop buyer is a projection.
-test('two real wage deposits fund one durable purchase and later wages without duplicate accounts',t=>{
+test('two real wage deposits fund one durable purchase and historical evidence survives later wages',t=>{
   const {s,open,initial}=setup(t);
   const a=stage(fresh(),opening,opening+60000,'1',100),first=committed(s,initial,1,a.state);
   s.close();const r=open();
@@ -102,20 +102,36 @@ test('two real wage deposits fund one durable purchase and later wages without d
     funding:[{source_lot_id:'LOT-PAY-1',transfer_lot_id:'SALE-1',amount_minor:30},{source_lot_id:'LOT-PAY-2',transfer_lot_id:'SALE-2',amount_minor:10}]};
   const invalid={...fact,funding:[{...fact.funding[0],amount_minor:9},{...fact.funding[1],amount_minor:31}]};
   assert.throws(()=>buy(shop,invalid),/insufficient/);assert.equal(r.read(),second);
-  const {buyer,...shopRecord}=buy(shop,fact).state;
+  const staged=stageEffect(shop,fact),{buyer,...shopRecord}=staged.state;
+  const purchaseReceipt={causal_event_id:fact.causal_event_id,own_effect:staged.own_effect};
+  assert.deepEqual(purchaseReceipt.own_effect,{kind:'purchase',item_id:'FIX-ITEM',quantity:1,currency:'CR',unit_price_minor:40,clean_spent_minor:40,dirty_spent_minor:0});
   const after={...n,accounts:{...n.accounts,worker:buyer}};
-  const pack=(revision,npc,purchase)=>JSON.stringify({format:'world-reference-v1',...identity,revision,npc,purchase});
-  const third=pack(3,after,shopRecord),other=open();assert.equal(other.read(),second);
+  const pack=(revision,npc,purchase,purchase_receipt)=>JSON.stringify({format:'world-reference-v1',...identity,revision,npc,purchase,purchase_receipt});
+  const third=pack(3,after,shopRecord,purchaseReceipt),other=open();assert.equal(other.read(),second);
   assert.equal(r.compareAndSwap(second,third),true);assert.equal(other.compareAndSwap(second,third),false);
   r.close();other.close();const recovered=open(),saved=JSON.parse(recovered.read());
   assert.equal(recovered.read(),third);assert.equal(Object.hasOwn(saved.purchase,'buyer'),false);
   const projection={...saved.purchase,buyer:saved.npc.accounts.worker};
   assert.deepEqual(own(projection,n.actor_id),{clean_minor:20,dirty_minor:0});
   assert.equal(saved.purchase.offer.stock,2);assert.equal(saved.purchase.inventory[0].quantity,1);
-  assert.deepEqual(buy(projection,fact),{state:projection,replayed:true});
+  assert.deepEqual(stageEffect(projection,fact),{state:projection,replayed:true,own_effect:null});
+  assert.deepEqual(saved.purchase_receipt,purchaseReceipt);
+  // Reconstruct the historical before-state from the fixed admitted opening and
+  // the actual ordered wage facts, not from the current (later) wallet balance.
+  const beforePurchase=()=>{
+    const one=stageM1aPayment(stageM1aWork(fresh(),a.wf).state,a.pf).state;
+    return stageM1aPayment(stageM1aWork(one,b.wf).state,b.pf).state;
+  };
+  const verifyReceipt=record=>{
+    const replay=stageEffect({...shop,buyer:beforePurchase().accounts.worker},fact);
+    assert.deepEqual(record.purchase_receipt,{causal_event_id:fact.causal_event_id,own_effect:replay.own_effect});
+    const {buyer,...history}=replay.state;assert.deepEqual(record.purchase,history);
+    return replay;
+  };
+  assert.deepEqual(verifyReceipt(saved).state.buyer,saved.npc.accounts.worker);
   // Work/pay again from the one current worker account, not the old payroll copy.
   const c=stage(saved.npc,opening+120000,opening+180000,'3',100);
-  const fourth=pack(4,c.state,saved.purchase);assert.equal(recovered.compareAndSwap(third,fourth),true);
+  const fourth=pack(4,c.state,saved.purchase,saved.purchase_receipt);assert.equal(recovered.compareAndSwap(third,fourth),true);
   recovered.close();const last=open(),final=JSON.parse(last.read());
   const accounts=[final.npc.accounts.employer,final.npc.accounts.worker,final.purchase.seller];
   const lots=accounts.flatMap(a=>a.lots);assert.equal(new Set(lots.map(l=>l.id)).size,lots.length);
@@ -124,6 +140,14 @@ test('two real wage deposits fund one durable purchase and later wages without d
   assert.equal(final.purchase.seller.lots.reduce((sum,l)=>sum+l.amount_minor,0),40);
   assert.equal(final.npc.accounts.employer.lots[0].amount_minor,10);
   const current={...final.purchase,buyer:final.npc.accounts.worker};
-  assert.deepEqual(buy(current,fact),{state:current,replayed:true});
+  assert.deepEqual(stageEffect(current,fact),{state:current,replayed:true,own_effect:null});
+  assert.deepEqual(final.purchase_receipt,purchaseReceipt);
+  const historical=verifyReceipt(final);
+  assert.deepEqual(historical.own_effect,purchaseReceipt.own_effect);
+  assert.deepEqual(stageM1aPayment(stageM1aWork({...after,accounts:{...after.accounts,worker:historical.state.buyer}},c.wf).state,c.pf).state,final.npc);
+  const forged=JSON.parse(last.read());forged.purchase_receipt.own_effect.clean_spent_minor=39;forged.purchase_receipt.own_effect.dirty_spent_minor=1;
+  assert.throws(()=>verifyReceipt(forged)); // Same total, incorrect provenance classification.
+  const missing=JSON.parse(last.read());delete missing.purchase_receipt;
+  assert.throws(()=>verifyReceipt(missing));
   assert.equal(last.read(),fourth);
 });
