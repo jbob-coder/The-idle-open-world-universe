@@ -33,7 +33,7 @@ jobs:
           test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
           test "$(git hash-object mobile/terminal_rejection_candidate.mjs)" = 7c9979bf908df53d3d98af7e17fc7c3862fcb7ac
           test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = 0f5c874dfe6c4c405057c830adeadde7c4d2ad21
-          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 655120debfa37f5c6200616902de7f1ceb028cd5
+          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 49345927d9eb31e784c52870288531f7fa876bee
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
