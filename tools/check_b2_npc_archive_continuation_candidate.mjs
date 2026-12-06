@@ -98,16 +98,68 @@ test('file SQLite atomically retains compact head, archive and exact command evi
  const head=d=>d.prepare('SELECT * FROM compact_head WHERE id=1').get();
  const lookup=(d,id)=>d.prepare('SELECT fingerprint FROM event_index WHERE causal_id=?').get(id);
  const snapshot=d=>canon({head:head(d),blocks:d.prepare('SELECT * FROM archive ORDER BY seq').all(),ids:d.prepare('SELECT * FROM event_index ORDER BY causal_id').all(),commands:d.prepare('SELECT * FROM commands ORDER BY revision').all()});
+ // Test-only full integrity audit. No production bounded-open or malicious
+ // entire-database rewrite protection claimed. Read the same transaction
+ // snapshot before exposing any receipt, including old exact retries.
+ function verify(d){
+  const h=head(d);
+  assert.equal(hash(h.bytes),h.digest,'compact digest mismatch');
+  const state=JSON.parse(h.bytes);
+  assert.equal(canon(state),h.bytes,'noncanonical compact head');
+  const blocks=d.prepare('SELECT * FROM archive ORDER BY seq').all(),archive=[],expectedIndex=[];
+  let chain=genesis,count=0;
+  for(const row of blocks){
+   chain=hash(chain+'\n'+row.bytes);
+   assert.equal(row.chain,chain,'archive chain mismatch');
+   const b=JSON.parse(row.bytes);
+   assert.equal(canon(b),row.bytes,'noncanonical archive');
+   assert.equal(b.first,count+1,'archive sequence mismatch');
+   assert.equal(row.seq,b.first);assert.equal(row.count,b.count);
+   for(const [id,fingerprint] of Object.entries(b.processed))expectedIndex.push({causal_id:id,fingerprint,segment:b.first});
+   archive.push(b);count+=b.count;
+  }
+  assert.equal(h.chain,chain,'head chain mismatch');
+  const index=d.prepare('SELECT * FROM event_index ORDER BY causal_id').all();
+  expectedIndex.sort((a,b)=>a.causal_id<b.causal_id?-1:a.causal_id>b.causal_id?1:0);
+  assert.equal(canon(index),canon(expectedIndex),'archive index mismatch');
+  const restored=reconstruct(state,archive);
+  // Cumulative wage facts must agree with preserved work allocations.
+  const worked=restored.npc.allocations.reduce((s,x)=>s+BigInt(x.eligible_elapsed_ms),0n);
+  const numerator=worked*BigInt(restored.npc.agreement.rate_minor_per_hour);
+  assert.equal(restored.npc.agreement.earned_minor,Number(numerator/3600000n),'archive wage mismatch');
+  assert.equal(restored.npc.agreement.carry_numerator,Number(numerator%3600000n),'archive carry mismatch');
+  const commands=d.prepare('SELECT * FROM commands ORDER BY revision').all();
+  assert.equal(commands.length,h.revision,'command count mismatch');
+  let end=t,blockIndex=0,commandChain=genesis,closed=0;
+  for(let k=0;k<commands.length;k++){
+   const row=commands[k],b=JSON.parse(row.binding),revision=k+1;
+   assert.equal(row.revision,revision,'command sequence mismatch');
+   assert.equal(canon({expected:k,end:b.end}),row.binding,'command binding mismatch');
+   assert.ok(Number.isSafeInteger(b.end)&&b.end>=end&&b.end-end<=CHUNK,'command time mismatch');
+   const nextClosed=Math.floor((b.end-t)/STEP);
+   if(nextClosed>closed){
+    const block=blocks[blockIndex++];
+    assert.ok(block&&block.seq===closed+1&&block.count===nextClosed-closed,'command archive binding mismatch');
+    commandChain=block.chain;
+   }
+   assert.equal(row.receipt,canon({id:row.id,revision,end:b.end,chain:commandChain}),'receipt binding mismatch');
+   end=b.end;closed=nextClosed;
+  }
+  assert.equal(blockIndex,blocks.length,'unbound archive block');
+  assert.equal(end,state.cursor.observed_ms,'command cursor mismatch');
+  assert.equal(closed,count,'command window mismatch');
+  return h;
+ }
  function commit(d,expected,id,end){
   const binding=canon({expected,end});
   d.exec('BEGIN IMMEDIATE');
   try{
+   const h=verify(d);
    const replay=d.prepare('SELECT * FROM commands WHERE id=?').get(id);
    if(replay){
     if(replay.binding!==binding)throw Error('divergent command');
     d.exec('COMMIT');return {status:'replayed',receipt:JSON.parse(replay.receipt)};
    }
-   const h=head(d);
    if(h.revision!==expected){d.exec('ROLLBACK');return {status:'stale'};}
    assert.equal(hash(h.bytes),h.digest);
    const current=JSON.parse(h.bytes),last=d.prepare('SELECT seq,count FROM archive ORDER BY seq DESC LIMIT 1').get();
@@ -197,6 +249,35 @@ test('file SQLite atomically retains compact head, archive and exact command evi
   assert.throws(()=>db.exec("DELETE FROM event_index WHERE causal_id='FIX-CLOCK-1'"),/immutable event/);
   assert.deepEqual(commit(db,0,'ACTION-0',t+3001),{status:'replayed',receipt:firstReceipt});
   assert.equal(snapshot(db),before);
+  // Deliberately corrupt disposable rows, then restore original test bytes.
+  // Commit/retry must fail closed and leave the corrupt snapshot untouched.
+  function rejectsCorrupt(pattern){
+   const corrupt=snapshot(db);
+   assert.throws(()=>commit(db,0,'ACTION-0',t+3001),pattern);
+   assert.equal(snapshot(db),corrupt);
+   assert.throws(()=>commit(db,rev,'NEW',t+7200001),pattern);
+   assert.equal(snapshot(db),corrupt);
+   assert.equal(db.isTransaction,false);
+  }
+  const old=db.prepare("SELECT receipt FROM commands WHERE id='ACTION-0'").get().receipt;
+  db.prepare("UPDATE commands SET receipt=? WHERE id='ACTION-0'").run(canon({...JSON.parse(old),end:t+3002}));
+  rejectsCorrupt(/receipt binding mismatch/);
+  db.prepare("UPDATE commands SET receipt=? WHERE id='ACTION-0'").run(old);
+  db.prepare('UPDATE compact_head SET digest=? WHERE id=1').run(genesis);
+  rejectsCorrupt(/compact digest mismatch/);
+  db.prepare('UPDATE compact_head SET digest=? WHERE id=1').run(h.digest);
+  db.prepare('INSERT INTO event_index VALUES(?,?,?)').run('EXTRA-ID','unbound',1);
+  rejectsCorrupt(/archive index mismatch/);
+  // Only the disposable fixture may disable the trigger for corruption probes.
+  db.exec('DROP TRIGGER event_no_delete');
+  db.prepare("DELETE FROM event_index WHERE causal_id='EXTRA-ID'").run();
+  const originalEvent=db.prepare("SELECT * FROM event_index WHERE causal_id='FIX-CLOCK-1'").get();
+  db.prepare("DELETE FROM event_index WHERE causal_id='FIX-CLOCK-1'").run();
+  rejectsCorrupt(/archive index mismatch/);
+  db.prepare('INSERT INTO event_index VALUES(?,?,?)').run(originalEvent.causal_id,originalEvent.fingerprint,originalEvent.segment);
+  db.exec("CREATE TRIGGER event_no_delete BEFORE DELETE ON event_index BEGIN SELECT RAISE(ABORT,'immutable event'); END");
+  assert.equal(snapshot(db),before);
+  assert.deepEqual(commit(db,0,'ACTION-0',t+3001),{status:'replayed',receipt:firstReceipt});
   const count=db.prepare('SELECT count(*) n FROM event_index').get().n;
   assert.equal(count,1440);
   console.log('Durable archive fixture:',JSON.stringify({elapsedHours:2,commits:rev,events:count,blocks:db.prepare('SELECT count(*) n FROM archive').get().n,headChars:h.bytes.length,fullNpcChars:canon(full.npc).length}));
