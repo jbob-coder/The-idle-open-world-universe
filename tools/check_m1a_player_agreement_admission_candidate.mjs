@@ -1,7 +1,11 @@
 // Synthetic acceptance boundaries only, not actual player admission.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stageM1aPlayerAgreementAdmissionCandidate as stage,stageM1aPlayerJobApplicationCandidate as apply,stageM1aEmployerJobDecisionCandidate as decide} from './m1a_player_agreement_admission_candidate.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openDurableWorldStore} from './durable_world_store.mjs';
+import {stageM1aPlayerAgreementAdmissionCandidate as stage,stageM1aPlayerJobApplicationCandidate as apply,stageM1aEmployerJobDecisionCandidate as decide,stageM1aSinglePositionDecisionCandidate as reserve,stageM1aReservedAgreementCandidate as acceptReserved,stageM1aExpiredPositionReleaseCandidate as release} from './m1a_player_agreement_admission_candidate.mjs';
 const terms=()=>({role_id:'FIX-ROLE',worksite_id:'FIX-SITE',task_id:'FIX-TASK',worker_account_id:'FIX-PLAYER-ACCOUNT',employer_entity_id:'FIX-ORG',employer_account_id:'FIX-EMPLOYER',rate_minor_per_hour:1800,currency:'CR',effective_from_ms:1200,effective_until_ms:5000,pay_policy_id:'FIX-PAY-POLICY'});
 const fresh=()=>({version:'m1a-player-agreement-review-v1',world_id:'M1A-FIX',epoch_id:'E1',revision:3,now_ms:1000,player:{actor_id:'FIX-P',control:'player',life_status:'living',account_id:'FIX-PLAYER-ACCOUNT',account_owner_id:'FIX-P'},employer:{entity_id:'FIX-ORG',account_id:'FIX-EMPLOYER',account_owner_id:'FIX-ORG',representative_actor_id:'FIX-REP'},offer:{id:'FIX-OFFER',version:2,world_id:'M1A-FIX',epoch_id:'E1',candidate_actor_id:'FIX-P',status:'offered',prepared_ms:900,expires_ms:1100,terms:terms(),employer_decision_event_id:'FIX-DECISION',representative_actor_id:'FIX-REP',eligibility_evidence_id:'FIX-ELIGIBLE'},existing_agreement_ids:[]});
 const consent=c=>({world_id:c.world_id,epoch_id:c.epoch_id,actor_id:c.player.actor_id,offer_id:c.offer.id,offer_version:c.offer.version,expected_revision:c.revision,accepted_ms:c.now_ms,agreement_id:'FIX-NEW-AGREEMENT',accepted_event_id:'FIX-ACCEPT',player_consent_event_id:'FIX-CONSENT',employer_decision_event_id:c.offer.employer_decision_event_id,terms:{...c.offer.terms}});
@@ -63,4 +67,53 @@ test('decision output detached, no automatic acceptance or new wages',()=>{
  const c=pending(),d=decision(c),before=JSON.stringify([c,d]),r=decide(c,d);
  assert.equal(JSON.stringify([c,d]),before);assert.deepEqual(Object.keys(r).sort(),['application','offer']);assert.equal(r.offer.status,'offered');
  r.offer.terms.rate_minor_per_hour=1;assert.equal(d.offer.terms.rate_minor_per_hour,1800);assert.throws(()=>decide({...c,application:r.application},d),/application/);
+});
+
+// Single-position fixtures: no new world vacancies or employment policy.
+const slot=c=>({...c.vacancy,reservation:null,filled_agreement_id:null});
+const hold=()=>{const c=pending();return reserve({...c,vacancy:slot(c)},decision(c));};
+const reservedContext=v=>{const {offer,...c}=fresh();return c;};
+const reservedConsent=(v,c=reservedContext(v))=>consent({...c,offer:v.reservation.offer});
+test('one vacancy cannot issue two concurrent reserved offers',()=>{
+ const c=pending(),v=slot(c),d=decision(c),first=reserve({...c,vacancy:v},d);
+ assert.equal(first.vacancy.reservation.offer.id,'FIX-OFFER');assert.equal(Object.hasOwn(first,'offer'),false);assert.equal(v.reservation,null);
+ const other={...c,player:{...c.player,actor_id:'OTHER-P',account_id:'OTHER-ACCOUNT',account_owner_id:'OTHER-P'},application:{...c.application,id:'OTHER-APP',actor_id:'OTHER-P',application_event_id:'OTHER-APPLY'}};
+ const next=decision(other);next.offer={...next.offer,id:'OTHER-OFFER',terms:{...next.offer.terms,worker_account_id:'OTHER-ACCOUNT'}};
+ // Low-level decisions individually succeed; canonical position blocks second offer.
+ assert.equal(decide(other,next).offer.id,'OTHER-OFFER');
+ assert.throws(()=>reserve({...other,vacancy:first.vacancy},next),/position reserved/);
+ const declined=reserve({...other,vacancy:first.vacancy},{...next,outcome:'declined',offer:null});assert.deepEqual(declined.vacancy,first.vacancy);assert.equal(declined.offer,null);
+});
+test('accept reservation uses canonical offer and consumes position once',()=>{
+ const v=hold().vacancy,c=reservedContext(v),f=reservedConsent(v,c),before=JSON.stringify(v),r=acceptReserved(c,f,v);
+ assert.equal(r.vacancy.status,'closed');assert.equal(r.vacancy.version,2);assert.equal(r.vacancy.reservation,null);assert.equal(r.vacancy.filled_agreement_id,r.agreement.id);assert.equal(r.agreement.earned_minor,0);assert.equal(r.application_id,'FIX-APPLICATION');assert.equal(JSON.stringify(v),before);
+ assert.throws(()=>acceptReserved(c,f,r.vacancy),/reservation/);
+ assert.throws(()=>acceptReserved({...c,offer:v.reservation.offer},f,v),/reservation/);
+ assert.throws(()=>acceptReserved(c,{...f,offer_id:'OTHER'},v),/consent/);
+});
+test('expiry releases position only at authoritative boundary, stale offers cannot be accepted',()=>{
+ const v=hold().vacancy,c=reservedContext(v),f=reservedConsent(v,c);
+ assert.throws(()=>release(v,1099,v.version),/expired/);assert.throws(()=>release(v,1100,2),/stale/);
+ assert.throws(()=>acceptReserved({...c,now_ms:1100},{...f,accepted_ms:1100},v),/offer/);
+ const expired=release(v,1100,v.version);assert.equal(expired.vacancy.status,'open');assert.equal(expired.vacancy.version,2);assert.equal(expired.vacancy.reservation,null);assert.equal(expired.expired_offer.status,'expired');
+ assert.throws(()=>acceptReserved(c,f,expired.vacancy),/reservation/);assert.equal(release(v,2000,v.version).vacancy.status,'closed');
+});
+test('reservation rejects mismatched vacancy, offer extending past closing and cross-actor consent',()=>{
+ const c=pending(),v=slot(c),d=decision(c),held=hold().vacancy,accept=reservedContext(held),f=reservedConsent(held,accept);
+ assert.throws(()=>reserve({...c,vacancy:{...v,closes_ms:1000}},d),/closing/);
+ for(const patch of [{role_id:'OTHER'},{version:2},{world_id:'OTHER'},{filled_agreement_id:'OTHER'}])assert.throws(()=>acceptReserved(accept,f,{...held,...patch}));
+ assert.throws(()=>acceptReserved({...accept,player:{...accept.player,actor_id:'OTHER',account_owner_id:'OTHER'}},{...f,actor_id:'OTHER'},held),/offer/);
+});
+test('file SQLite publishes one reserved hire, competing CAS loses and reopen prevents second hire',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-vacancy-')),path=join(dir,'world.db'),identity={world_id:'M1A-FIX',seed:'vacancy-review'},handles=[];
+ t.after(()=>{for(const h of handles)h.close();rmSync(dir,{recursive:true,force:true});});
+ const open=(mode='open')=>{const h=openDurableWorldStore(path,{mode,identity});handles.push(h);return h;};
+ const bytes=(revision,vacancy,agreement)=>JSON.stringify({format:'world-reference-v1',...identity,revision,vacancy,agreement});
+ const c=pending(),v=slot(c),initial=bytes(0,v,null),db=open('create'),other=open();assert.equal(db.compareAndSwap(null,initial),true);
+ const a=reserve({...c,vacancy:v},decision(c));const rival=decision(c);rival.offer={...rival.offer,id:'RIVAL-OFFER'};const b=reserve({...c,vacancy:v},rival);
+ const held=bytes(1,a.vacancy,null);assert.equal(db.compareAndSwap(initial,held),true);assert.equal(other.compareAndSwap(initial,bytes(1,b.vacancy,null)),false);
+ db.close();other.close();const recovered=open(),saved=JSON.parse(recovered.read());assert.deepEqual(saved.vacancy,a.vacancy);
+ const ac=reservedContext(saved.vacancy),f=reservedConsent(saved.vacancy,ac),accepted=acceptReserved(ac,f,saved.vacancy),committed=bytes(2,accepted.vacancy,accepted.agreement);
+ assert.equal(recovered.compareAndSwap(held,committed),true);recovered.close();const last=open(),final=JSON.parse(last.read());assert.equal(final.vacancy.filled_agreement_id,final.agreement.id);
+ assert.throws(()=>acceptReserved(ac,f,final.vacancy),/reservation/);assert.equal(last.read(),committed);
 });

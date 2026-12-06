@@ -98,3 +98,42 @@ export function deriveM1aResolvedWorkFactsCandidate(agreement,admitted,resolved)
  }
  return facts;
 }
+
+// Review-only single-position capacity policy. The canonical vacancy owns the
+// outstanding offer; do not store a second mutable copy. All transitions and
+// historical receipts must be committed by the existing authoritative CAS.
+function singlePosition(v){
+ const fields=['id','version','world_id','epoch_id','status','role_id','worksite_id','task_id','employer_entity_id','employer_account_id','closes_ms','reservation','filled_agreement_id'];
+ ok(exact(v,fields)&&['id','world_id','epoch_id','role_id','worksite_id','task_id','employer_entity_id','employer_account_id'].every(k=>id(v[k]))&&uint(v.version)&&v.version>0&&tick(v.closes_ms)&&['open','closed','withdrawn'].includes(v.status),'invalid single-position vacancy');
+ ok((v.filled_agreement_id===null||id(v.filled_agreement_id)&&v.status==='closed')&&!(v.filled_agreement_id!==null&&v.reservation!==null),'invalid filled position');
+ if(v.reservation!==null){
+  const h=v.reservation,o=h?.offer;
+  ok(v.status==='open'&&exact(h,['application_id','vacancy_version','offer'])&&id(h.application_id)&&h.vacancy_version===v.version&&exact(o,['id','version','world_id','epoch_id','candidate_actor_id','status','prepared_ms','expires_ms','terms','employer_decision_event_id','representative_actor_id','eligibility_evidence_id'])&&[o.id,o.candidate_actor_id,o.employer_decision_event_id,o.representative_actor_id,o.eligibility_evidence_id].every(id)&&uint(o.version)&&o.version>0&&o.world_id===v.world_id&&o.epoch_id===v.epoch_id&&o.status==='offered'&&tick(o.prepared_ms)&&tick(o.expires_ms)&&o.prepared_ms<o.expires_ms&&o.expires_ms<=v.closes_ms&&validTerms(o.terms)&&o.terms.role_id===v.role_id&&o.terms.worksite_id===v.worksite_id&&o.terms.task_id===v.task_id&&o.terms.employer_entity_id===v.employer_entity_id&&o.terms.employer_account_id===v.employer_account_id,'invalid vacancy reservation');
+ }
+ const {reservation,filled_agreement_id,...base}=v;
+ return base;
+}
+export function stageM1aSinglePositionDecisionCandidate(context,decision){
+ const v=context?.vacancy,base=singlePosition(v);
+ const result=stageM1aEmployerJobDecisionCandidate({...context,vacancy:base},decision);
+ if(result.offer===null)return {...result,vacancy:JSON.parse(JSON.stringify(v))};
+ ok(v.reservation===null&&v.filled_agreement_id===null&&result.offer.expires_ms<=v.closes_ms,'position reserved or offer exceeds vacancy closing');
+ const next={...base,reservation:{application_id:result.application.id,vacancy_version:v.version,offer:result.offer},filled_agreement_id:null};
+ singlePosition(next);
+ // The result has one canonical offer in vacancy.reservation, not a duplicate.
+ return {application:result.application,vacancy:next};
+}
+export function stageM1aReservedAgreementCandidate(context,consent,vacancy){
+ const base=singlePosition(vacancy),h=vacancy.reservation;
+ ok(exact(context,['version','world_id','epoch_id','revision','now_ms','player','employer','existing_agreement_ids'])&&h!==null&&base.world_id===context.world_id&&base.epoch_id===context.epoch_id&&context.now_ms<base.closes_ms,'missing or unavailable position reservation');
+ const accepted=stageM1aPlayerAgreementAdmissionCandidate({...context,offer:h.offer},consent);
+ ok(Number.isSafeInteger(base.version+1),'vacancy version overflow');
+ return {...accepted,application_id:h.application_id,vacancy:{...base,version:base.version+1,status:'closed',reservation:null,filled_agreement_id:accepted.agreement.id}};
+}
+// Called only by an authenticated clock/expiry command. No inferred rejection,
+// employment termination, or new vacancy is produced. Retain old offer history.
+export function stageM1aExpiredPositionReleaseCandidate(vacancy,now_ms,expected_version){
+ const base=singlePosition(vacancy),h=vacancy.reservation;
+ ok(h!==null&&tick(now_ms)&&expected_version===base.version&&now_ms>=h.offer.expires_ms&&Number.isSafeInteger(base.version+1),'reservation not expired or stale');
+ return {vacancy:{...base,version:base.version+1,status:now_ms>=base.closes_ms?'closed':'open',reservation:null,filled_agreement_id:null},expired_offer:{id:h.offer.id,version:h.offer.version,status:'expired'},application_id:h.application_id};
+}

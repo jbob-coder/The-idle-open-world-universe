@@ -12,7 +12,7 @@ import {openDurableWorldStore} from './durable_world_store.mjs';
 import {stageM1aPlayerAgreementAdmissionCandidate as accept,validateM1aNewPlayerWorkIntervalCandidate as effective,deriveM1aResolvedWorkFactsCandidate as resolvedFacts} from './m1a_player_agreement_admission_candidate.mjs';
 const root=new URL('../',import.meta.url);
 const hash=path=>{const b=readFileSync(path);return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');};
-for(const [p,sha] of Object.entries({'tools/m1a_player_agreement_admission_candidate.mjs':'cd571e922d9ff04e9274f7e5e113636bd80d0e27','tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
+for(const [p,sha] of Object.entries({'tools/m1a_player_agreement_admission_candidate.mjs':'c0c5a2f6cfc1e20aa8922f977ca69a25b2ac28b4','tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
 assert.ok(process.env.GODSEED_WORK_GUARD_PATH,'provide exact #96 guard path');
 const guardPath=resolve(process.env.GODSEED_WORK_GUARD_PATH);
 assert.equal(hash(guardPath),'be1bf5d4ac3bff0f634421eae18e634ba306a2f4');
