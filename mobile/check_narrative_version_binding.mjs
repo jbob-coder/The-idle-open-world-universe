@@ -137,3 +137,89 @@ test('consolidated editorial preview covers all 34 existing identities without c
  assert.equal(previewConsolidatedNarrative(segment({...make('WAIT',1),content_version:'future'})),null);
  assert.equal(previewConsolidatedNarrative(null),null);
 });
+
+test('actual migrated V4 SQLite host preserves v1 story and consolidated editorial selections through SQL recovery and reopen',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {mkdtempSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {createHash}=await import('node:crypto');
+ const {openPreviewStore}=await import('./preview_store.mjs');
+ const {migratePreviewProfileCandidate}=await import('./atomic_profile_migration_candidate.mjs');
+ const {openMigratedGameplayCandidate}=await import('./migrated_gameplay_candidate.mjs');
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const wrap=d=>({exec:s=>d.exec(s),get:(s,...p)=>d.prepare(s).get(...p),run:(s,...p)=>d.prepare(s).run(...p),inTransaction:()=>d.isTransaction,close:()=>d.close()});
+ const dir=mkdtempSync(join(tmpdir(),'gs-narrative-v4-')),path=join(dir,'world.db');
+ const profile={version:1,name:'Narrative fixture',age:18,alias:null,background:'family',custom:null,allocation:{'0:0':6},alignment:'Undefined'};
+ const worldMode='clock',opts={worldMode,digest,fixture,routeCatalog,assertExclusive:()=>true};
+ let old,db,host,seq=0,owner=0;
+ const previews=new Map(),rendered=new Map();
+ const renderPassage=s=>{
+  const p=previewConsolidatedNarrative(s);
+  if(p)previews.set(s.key,p);
+  const old=resolveBoundNarrative(s);rendered.set(s.key,old);return old.text;
+ };
+ const rows=()=>({record:db.prepare('SELECT * FROM preview_record').get(),profile:db.prepare('SELECT * FROM preview_profile').get(),manifest:db.prepare('SELECT * FROM preview_manifest').get(),journal:db.prepare('SELECT * FROM preview_pending_v3').get()});
+ const open=()=>openMigratedGameplayCandidate(wrap(db),{...opts,owner:'NARR-HOST-'+(++owner),newCommandId:()=> 'NARR-V4-'+(++seq),renderPassage});
+ try{
+  old=openPreviewStore(wrap(new DatabaseSync(path)),{mode:'create',digest,profile,worldMode});
+  const legacy=bind(old);
+  const legacyReceipt=await act(legacy,'WAIT','NARR-LEGACY');
+  const oldBytes=old.read(),oldStory=await createM1aPlayerSession({gateway:legacy,newCommandId:()=> 'UNUSED',renderPassage:s=>resolveNovelPassage(s).text}).refresh();
+  db=new DatabaseSync(path);
+  const migration=await migratePreviewProfileCandidate(wrap(db),{...opts,store:old,gateway:legacy,journal:{readRaw:()=>null,compareAndClear:()=>false}});
+  assert.equal(migration.status,'migrated');
+  host=open();let m=await host.refresh();
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,4);
+  assert.deepEqual(m.passages,oldStory.passages);
+  const start=rows();assert.equal(start.record.bytes,oldBytes);
+  const root=JSON.parse(start.record.bytes);
+  const proposal=planNarrativeActivation(root,null);
+  assert.equal(proposal.format,NEXT_ROOT_FORMAT);
+  assert.deepEqual(proposal.receipts,root.receipts);
+  assert.throws(()=>bind({read:()=>canonicalWorldJson(proposal),compareAndSwap:()=>assert.fail('must not write')}),/invalid fixture checkpoint/);
+  assert.deepEqual(rows(),start);
+  const go=async(row,prefix)=>{
+   const c=m.view.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c,row);
+   const before=rows();host.select(c.id);assert.deepEqual(rows(),before);
+   m=await host.continue();assert.equal(m.pending,false);assert.equal(m.view.revision,before.record.revision+1);
+   const after=rows(),last=JSON.parse(after.record.bytes).receipts.at(-1).receipt;
+   assert.equal(last.source_row_id,row);assert.equal(last.content_version,LEGACY_RECEIPT_VERSION);
+   assert.equal(after.journal.bytes,null);assert.deepEqual(after.profile,start.profile);assert.deepEqual(after.manifest,start.manifest);
+   const p=previews.get(m.passages.at(-1).key);
+   if(prefix){assert.ok(p,row);assert.ok(p.variant_id.startsWith(prefix));assert.equal(p.source_receipt_id,last.receipt_id);}
+   else assert.equal(p,undefined);
+   assert.equal(m.passages.at(-1).text,rendered.get(m.passages.at(-1).key).text);
+  };
+  const first=m.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-'));assert.ok(first);
+  host.select(first.id);
+  db.exec("CREATE TRIGGER narr_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected narrative world write failure'); END;");
+  m=await host.continue();assert.equal(m.pending,true);
+  assert.deepEqual(rows().record,start.record);assert.equal(previews.size,0);assert.deepEqual(m.passages,oldStory.passages);
+  const pending=JSON.parse(rows().journal.bytes).snapshot.pending;assert.equal(pending.command_id,'NARR-V4-1');
+  db.exec('DROP TRIGGER narr_fail');
+  m=await host.refresh();assert.equal(m.pending,false);assert.equal(m.view.revision,2);assert.equal(seq,1);
+  const recovered=JSON.parse(rows().record.bytes).receipts.at(-1).receipt;
+  assert.equal(recovered.command_id,pending.command_id);assert.equal(previews.size,1);
+  assert.equal(previews.get(m.passages.at(-1).key).source_receipt_id,recovered.receipt_id);
+  await go('TRAIN_BALANCE','stationary.train_balance.');
+  await go('TRAIN_BALANCE','stationary.train_balance.');
+  await go('TRAIN_CONTROL','stationary.train_control.');
+  await go('WAIT_MINUTE','stationary.wait_minute.');
+  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await go(row,null);
+  await go('LOOK','lobby.look.');
+  const prior=rows().record,history=m.passages,priorPreviews=[...previews],priorRendered=[...rendered];
+  assert.equal(prior.revision,12);assert.equal(priorPreviews.length,6);
+  assert.deepEqual(JSON.parse(prior.bytes).receipts[0].receipt,legacyReceipt);
+  host.close();host=null;db.close();db=null;
+  old.close();old=null;
+  db=new DatabaseSync(path);previews.clear();rendered.clear();host=open();m=await host.refresh();
+  assert.deepEqual(rows().record,prior);assert.deepEqual(m.passages,history);
+  assert.deepEqual([...previews],priorPreviews);assert.deepEqual([...rendered],priorRendered);
+  assert.equal(rows().journal.bytes,null);
+  assert.deepEqual(rows().profile,start.profile);
+  host.close();host=null;
+ }finally{
+  try{host?.close();}finally{db?.close();old?.close();rmSync(dir,{recursive:true,force:true});}
+ }
+});
