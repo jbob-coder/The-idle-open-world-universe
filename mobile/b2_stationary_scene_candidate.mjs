@@ -5,6 +5,7 @@
 import {validateM1aScopedReceipt} from '../tools/narrative_player_flow.mjs';
 import {validTrainingReceipt} from '../tools/b2_training.mjs';
 import {validMinuteWaitReceipt} from '../tools/b2_wait.mjs';
+import {isB2Message,b2MessageText} from '../tools/b2_whisper.mjs';
 
 export const STATIONARY_CANDIDATE_VERSION='b2-stationary-prose-v3-candidate';
 const rows=Object.freeze({
@@ -27,23 +28,53 @@ const rows=Object.freeze({
 export const stationaryCandidateRows=Object.freeze(Object.keys(rows));
 const uint=n=>Number.isSafeInteger(n)&&n>=0;
 
-export function previewStationaryScene(segment){
+function checkedSceneReceipt(segment){
  if(!segment||typeof segment.receipt_bytes!=='string'||typeof segment.text!=='string')return null;
  try{
   const r=JSON.parse(segment.receipt_bytes);
   if(!r||r.content_version!=='m1a-demo-v1'||r.world_id!=='M1A-FIX'||r.epoch_id!=='E1'||r.actor_id!=='FIX-P'||
      (segment.content_version!==undefined&&segment.content_version!==r.content_version)||
-     !Object.hasOwn(rows,r.source_row_id))return null;
+     typeof r.source_row_id!=='string')return null;
   const rev=r.resulting_public_head?.actor_visible_revision;
   if(!uint(rev)||rev<1||r.receipt_id!=='RCPT-'+r.command_id)return null;
   const checked=validateM1aScopedReceipt(r,{command_id:r.command_id,choice_id:r.source_choice_id,row_id:r.source_row_id,
    world_id:r.world_id,epoch_id:r.epoch_id,actor_id:r.actor_id,actor_visible_revision:rev-1,prepared_ms:r.start_ms});
-  if(!validTrainingReceipt(checked)&&!validMinuteWaitReceipt(checked))return null;
   const evidence='FIX-PLAYER-'+rev;
   if(checked.visible_event_ids.length!==1||checked.visible_event_ids[0]!==evidence)return null;
   if(segment.evidence_ids!==undefined&&(!Array.isArray(segment.evidence_ids)||segment.evidence_ids.length!==1||segment.evidence_ids[0]!==evidence))return null;
-  const options=rows[checked.source_row_id],slot=(rev-1)%options.length;
-  return Object.freeze({version:STATIONARY_CANDIDATE_VERSION,variant_id:'stationary.'+checked.source_row_id.toLowerCase()+'.'+slot,
-   text:options[slot],source_receipt_id:checked.receipt_id,evidence_ids:Object.freeze([evidence])});
+  return checked;
  }catch{return null;}
+}
+
+function sceneResult(r,version,prefix,options){
+ const rev=r.resulting_public_head.actor_visible_revision,slot=(rev-1)%options.length;
+ return Object.freeze({version,variant_id:prefix+'.'+r.source_row_id.toLowerCase()+'.'+slot,
+  text:options[slot],source_receipt_id:r.receipt_id,evidence_ids:Object.freeze([...r.visible_event_ids])});
+}
+export function previewStationaryScene(segment){
+ const r=checkedSceneReceipt(segment);
+ if(!r||!Object.hasOwn(rows,r.source_row_id)||(!validTrainingReceipt(r)&&!validMinuteWaitReceipt(r)))return null;
+ return sceneResult(r,STATIONARY_CANDIDATE_VERSION,'stationary',rows[r.source_row_id]);
+}
+
+// Communication remains authored, outgoing-only and independent of the
+// recipient's private state. Use the existing message catalog verbatim.
+export const COMMUNICATION_CANDIDATE_VERSION='b2-communication-prose-v3-candidate';
+const sentOptions=Object.freeze([
+ text=>'You send Mara a message through Whisper: “'+text+'” No delivery or reply has been recorded.',
+ text=>'You send the following message to Mara: “'+text+'” The outgoing message is recorded. There is no delivery or reply record.',
+ text=>'Through Whisper, you send Mara the message: “'+text+'” For now, the record confirms only your own send.'
+]);
+const withdrawOptions=Object.freeze([
+ 'You withdraw your permission to use the contact. You can no longer send messages through that contact without a new exchange of permission.',
+ 'You end the contact permission. This does not erase your earlier outgoing messages or establish a response from the other person.',
+ 'You withdraw the contact. A new exchange of permission is required before you can use it again.'
+]);
+export function previewCommunicationScene(segment){
+ const r=checkedSceneReceipt(segment);
+ if(!r||r.outcome!=='completed'||r.end_ms-r.start_ms!==5000||r.activity_view!==null||
+  r.own_effects.length!==0||r.observed_facts.length!==0||r.visible_counterparty_response!==null)return null;
+ if(r.source_row_id==='END_CONTACT')return sceneResult(r,COMMUNICATION_CANDIDATE_VERSION,'communication',withdrawOptions);
+ if(!isB2Message(r.source_row_id))return null;
+ return sceneResult(r,COMMUNICATION_CANDIDATE_VERSION,'communication',sentOptions.map(make=>make(b2MessageText(r.source_row_id))));
 }
