@@ -50,3 +50,38 @@ test('definitions detached; output mutation cannot create a new ability choice',
   const known={...frame,knownFragmentId:allocation.fragmentId},r=f(known,fragment);r.choices[0].label='Fake';r.knownFragment.potentialRank='S';
   assert.deepEqual(f(known,fragment),project(known,fragment));
 });
+const bind=createMeteoriteEncounterReview(definition,catalog,policy).bindPrepared;
+const now=123456;
+const binding=(row='M2_CLAIM',patch={})=>({command_id:'CMD-1',choice_id:row+'-3',row_id:row,prepared_ms:now,world_id:'W',epoch_id:'E',actor_id:'A',actor_visible_revision:3,...patch});
+test('prepared binding resolves only an eligible row and fixed local target',()=>{
+  const b=binding(),before=JSON.stringify([frame,fragment,b]);
+  const r=bind(frame,fragment,now,b);
+  assert.deepEqual(r,{binding:b,sceneId:definition.sceneId,eventId:allocation.eventId,fragmentId:allocation.fragmentId,kind:'claim',locationId:definition.locationId,startMs:now,endMs:now+5000});
+  assert.equal(bind(frame,fragment,now,binding('M2_INSPECT')).kind,'inspect');
+  const known={...frame,knownFragmentId:allocation.fragmentId},owned={...fragment,custodianId:'A'};
+  assert.equal(bind(known,owned,now,binding('M2_ACTIVATE')).kind,'activate');
+  r.binding.command_id='OTHER';assert.equal(bind(frame,fragment,now,b).binding.command_id,'CMD-1');
+  assert.equal(JSON.stringify([frame,fragment,b]),before);
+});
+test('prepared binding refuses foreign, stale, inconsistent and extra identity fields',()=>{
+  assert.equal(typeof bind,'function');
+  for(const patch of [{world_id:'X'},{epoch_id:'X'},{actor_id:'B'},{actor_visible_revision:2},{prepared_ms:now-1},{choice_id:'M2_CLAIM-2'},{row_id:'M2_INSPECT'},{command_id:''},{command_id:'constructor'},{eligible:true}])assert.throws(()=>bind(frame,fragment,now,binding('M2_CLAIM',patch)));
+  assert.throws(()=>bind({...frame,revision:4},fragment,now,binding()));
+  assert.throws(()=>bind(frame,fragment,now+1,binding()));
+});
+test('binding rechecks eligibility, custody and safe clock bounds',()=>{
+  assert.equal(typeof bind,'function');
+  for(const patch of [{visible:false},{access:false},{inTransit:true},{locationId:'LOC-0001'}])assert.throws(()=>bind({...frame,...patch},fragment,now,binding()));
+  for(const target of [null,{...fragment,inert:true},{...fragment,custodianId:'B'}])assert.throws(()=>bind(frame,target,now,binding()));
+  assert.throws(()=>bind(frame,fragment,now,binding('M2_ACTIVATE')));
+  const known={...frame,knownFragmentId:allocation.fragmentId,awakened:true},owned={...fragment,custodianId:'A'};
+  assert.throws(()=>bind(known,owned,now,binding('M2_ACTIVATE')));
+  for(const time of [-1,1.5,315537897595000,Number.MAX_SAFE_INTEGER])assert.throws(()=>bind(frame,fragment,time,binding('M2_CLAIM',{prepared_ms:time})));
+});
+test('reject non-data fields and hidden identity overrides without invoking getters',()=>{
+  assert.equal(typeof bind,'function');
+  let invoked=false;const b=binding();Object.defineProperty(b,'actor_id',{enumerable:true,get(){invoked=true;return 'A';}});
+  assert.throws(()=>bind(frame,fragment,now,b));assert.equal(invoked,false);
+  const hidden={...frame};Object.defineProperty(hidden,'private',{value:true});assert.throws(()=>project(hidden,fragment));
+  const inherited=Object.assign(Object.create({foreign:true}),fragment);assert.throws(()=>project(frame,inherited));
+});
