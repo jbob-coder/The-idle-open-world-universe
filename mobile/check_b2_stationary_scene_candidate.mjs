@@ -95,3 +95,48 @@ test('actual Clock gateway admits stationary scenes and reproduces exact v1 hist
  assert.deepEqual(m.passages,history);assert.deepEqual([...previews],priorPreviews);assert.deepEqual([...live],priorLive);
  assert.equal(store.read(),bytes);
 });
+
+// The global receipt revision is not a count of previous training sessions.
+const assumesEarlierSession=/\banother set of balance exercises\b|\bthis time\b|\bas before\b|\bprevious (?:practice|session|exercise)\b|\byour (?:first|second|third) (?:session|practice)\b/i;
+test('all training variants are safe without a prior session of the same type',()=>{
+ for(const row of ['TRAIN_BALANCE','TRAIN_CONTROL'])for(const rev of [1,2,3,4,5,6]){
+  const v=previewStationaryScene(wrap(make(row,rev)));
+  assert.ok(v);assert.doesNotMatch(v.text,assumesEarlierSession,row+' '+rev);
+ }
+});
+test('actual first balance and controlled practice may land in every global revision slot',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED}=await import('../tools/m1a_demo_gateway.mjs');
+ const {createAtomicMemoryStore}=await import('../tools/world_persistence_reference.mjs');
+ const {createM1aPlayerSession}=await import('../tools/m1a_player_session.mjs');
+ const {novelPassage}=await import('./b2_novel.mjs');
+ const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+ const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+ const seenBalance=new Set(),seenControl=new Set();
+ for(const waits of [0,1,2]){
+  const store=createAtomicMemoryStore(),gateway=createM1aDemoGateway({store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+  const rendered=new Map();let seq=0;
+  const session=createM1aPlayerSession({gateway,newCommandId:()=> 'FIRST-'+(++seq),renderPassage:s=>{
+   const v=previewStationaryScene(s);if(v)rendered.set(s.key,v);return novelPassage(s);
+  }});
+  let m=await session.refresh();
+  const go=async row=>{
+   const choice=m.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(choice,row);
+   const prior=store.read();session.select(choice.id);assert.equal(store.read(),prior);
+   m=await session.continue();return rendered.get(m.passages.at(-1).key);
+  };
+  for(let i=0;i<waits;i++)await go('WAIT_MINUTE');
+  assert.equal((await gateway.readFrame()).receipts.filter(r=>r.source_row_id==='TRAIN_BALANCE').length,0);
+  const first=await go('TRAIN_BALANCE');
+  assert.equal(first.variant_id,'stationary.train_balance.'+waits);
+  assert.doesNotMatch(first.text,assumesEarlierSession);
+  seenBalance.add(first.variant_id);
+  await go('TRAIN_BALANCE');await go('TRAIN_BALANCE');
+  assert.equal((await gateway.readFrame()).receipts.filter(r=>r.source_row_id==='TRAIN_CONTROL').length,0);
+  const control=await go('TRAIN_CONTROL');
+  assert.equal(control.variant_id,'stationary.train_control.'+waits);
+  assert.doesNotMatch(control.text,assumesEarlierSession);
+  seenControl.add(control.variant_id);
+ }
+ assert.equal(seenBalance.size,3);assert.equal(seenControl.size,3);
+});
