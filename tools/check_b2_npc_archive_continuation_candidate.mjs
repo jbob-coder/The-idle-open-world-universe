@@ -21,7 +21,7 @@ function fresh(){
 }
 // Only this fixed, autonomous, unchanged fixture. External domain changes
 // (including payments) would need their own authoritative replay/identity proof.
-function advance(state,archive,end){
+function advance(state,archive,end,priorArchivedCount=0){
  const prior=canon(state),start=state.cursor.observed_ms,oldClosed=state.cursor.closed_ms;
  assert.ok(end>=start&&end-start<=CHUNK);
  assert.equal(state.npc.decisions.length,0);assert.deepEqual(state.npc.processed,{});
@@ -41,7 +41,7 @@ function advance(state,archive,end){
  }
  if(count){
   const last=archive.at(-1);
-  assert.equal(first,last?last.first+last.count:1);
+  assert.equal(first,last?last.first+last.count:priorArchivedCount+1);
   archive.push(copy({first,count,allocations:rows,decisions,processed:n.processed}));
  }
  // The real intent reads only preceding-hour work overlap. Use closed_ms,
@@ -131,7 +131,10 @@ test('file SQLite atomically retains compact head, archive and exact command evi
    const h=head(d);
    if(h.revision!==expected){d.exec('ROLLBACK');return {status:'stale'};}
    assert.equal(hash(h.bytes),h.digest);
-   const blocks=[],state=advance(JSON.parse(h.bytes),blocks,end);
+   const current=JSON.parse(h.bytes),last=d.prepare('SELECT seq,count FROM archive ORDER BY seq DESC LIMIT 1').get();
+   const archivedCount=last?last.seq+last.count-1:0;
+   assert.equal(archivedCount,(current.cursor.closed_ms-t)/STEP);
+   const blocks=[],state=advance(current,blocks,end,archivedCount);
    assert.ok(blocks.length<=1);
    let chain=h.chain;
    if(blocks.length){
