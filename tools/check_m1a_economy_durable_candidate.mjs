@@ -8,7 +8,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openDurableWorldStore} from './durable_world_store.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
+import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own} from './m1a_purchase_stage_candidate.mjs';
 const pins={
+  'tools/m1a_purchase_stage_candidate.mjs':'3f1fe44935f29030d71910a6d3f392d8951eb431',
   'tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389',
   'tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606',
   'data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'
@@ -84,4 +86,44 @@ test('split work with fractional carry matches continuous work after reopening',
   s.close();const r=open(),b=stage(JSON.parse(r.read()).npc,opening+3000,opening+9000,'2',100);
   committed(r,bytes,2,b.state);const n=JSON.parse(r.read()).npc,c=stage(fresh(),opening,opening+9000,'C',100).state;
   for(const k of ['earned_minor','paid_minor','payable_minor','carry_numerator'])assert.equal(n.agreement[k],c.agreement[k]);reconcile(n);
+});
+// A disposable composition fixture, not a world-account registry or a save format.
+// Keep only the NPC's worker account in the record; the shop buyer is a projection.
+test('two real wage deposits fund one durable purchase and later wages without duplicate accounts',t=>{
+  const {s,open,initial}=setup(t);
+  const a=stage(fresh(),opening,opening+60000,'1',100),first=committed(s,initial,1,a.state);
+  s.close();const r=open();
+  const b=stage(JSON.parse(r.read()).npc,opening+60000,opening+120000,'2',100),second=committed(r,first,2,b.state);
+  const n=JSON.parse(r.read()).npc;assert.equal(balance(n),60);
+  const shop={version:'m1a-purchase-stage-review-v3',world_id:n.world_id,epoch_id:n.epoch_id,revision:0,now_ms:opening+120000,
+    buyer:n.accounts.worker,seller:{id:'FIX-SELLER',owner_id:'FIX-SHOP',lots:[]},buyer_location_id:n.location_id,buyer_in_transit:false,
+    offer:{id:'FIX-OFFER',version:1,seller_account_id:'FIX-SELLER',location_id:n.location_id,item_id:'FIX-ITEM',unit_price_minor:40,currency:'CR',expires_ms:opening+600000,stock:3,open:true},inventory:[],processed:{}};
+  const fact={world_id:n.world_id,epoch_id:n.epoch_id,causal_event_id:'BUY-1',actor_id:n.actor_id,buyer_account_id:n.accounts.worker.id,seller_account_id:shop.seller.id,offer_id:shop.offer.id,offer_version:1,item_id:shop.offer.item_id,quantity:1,quote_unit_price_minor:40,quote_currency:'CR',quote_expires_ms:shop.offer.expires_ms,expected_subject_revision:0,
+    funding:[{source_lot_id:'LOT-PAY-1',transfer_lot_id:'SALE-1',amount_minor:30},{source_lot_id:'LOT-PAY-2',transfer_lot_id:'SALE-2',amount_minor:10}]};
+  const invalid={...fact,funding:[{...fact.funding[0],amount_minor:9},{...fact.funding[1],amount_minor:31}]};
+  assert.throws(()=>buy(shop,invalid),/insufficient/);assert.equal(r.read(),second);
+  const {buyer,...shopRecord}=buy(shop,fact).state;
+  const after={...n,accounts:{...n.accounts,worker:buyer}};
+  const pack=(revision,npc,purchase)=>JSON.stringify({format:'world-reference-v1',...identity,revision,npc,purchase});
+  const third=pack(3,after,shopRecord),other=open();assert.equal(other.read(),second);
+  assert.equal(r.compareAndSwap(second,third),true);assert.equal(other.compareAndSwap(second,third),false);
+  r.close();other.close();const recovered=open(),saved=JSON.parse(recovered.read());
+  assert.equal(recovered.read(),third);assert.equal(Object.hasOwn(saved.purchase,'buyer'),false);
+  const projection={...saved.purchase,buyer:saved.npc.accounts.worker};
+  assert.deepEqual(own(projection,n.actor_id),{clean_minor:20,dirty_minor:0});
+  assert.equal(saved.purchase.offer.stock,2);assert.equal(saved.purchase.inventory[0].quantity,1);
+  assert.deepEqual(buy(projection,fact),{state:projection,replayed:true});
+  // Work/pay again from the one current worker account, not the old payroll copy.
+  const c=stage(saved.npc,opening+120000,opening+180000,'3',100);
+  const fourth=pack(4,c.state,saved.purchase);assert.equal(recovered.compareAndSwap(third,fourth),true);
+  recovered.close();const last=open(),final=JSON.parse(last.read());
+  const accounts=[final.npc.accounts.employer,final.npc.accounts.worker,final.purchase.seller];
+  const lots=accounts.flatMap(a=>a.lots);assert.equal(new Set(lots.map(l=>l.id)).size,lots.length);
+  assert.equal(lots.reduce((sum,l)=>sum+l.amount_minor,0),100);
+  assert.equal(final.npc.agreement.paid_minor,90);assert.equal(balance(final.npc),50);
+  assert.equal(final.purchase.seller.lots.reduce((sum,l)=>sum+l.amount_minor,0),40);
+  assert.equal(final.npc.accounts.employer.lots[0].amount_minor,10);
+  const current={...final.purchase,buyer:final.npc.accounts.worker};
+  assert.deepEqual(buy(current,fact),{state:current,replayed:true});
+  assert.equal(last.read(),fourth);
 });
