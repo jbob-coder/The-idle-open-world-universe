@@ -25,14 +25,17 @@ function candidateFromCurrent(source) {
   };
   replace("if (receipt.content_version === 'm1a-demo-v1' &&",
     "if (['m1a-demo-v1','m1a-demo-v2'].includes(receipt.content_version) &&");
-  replace("function recoverHistory(receipts, view) {","function recoverHistory(receipts, view, narrativeVersionReview=false) {");
-  replace("let end = null;","let end = null, seenV2=false;");
+  replace("function recoverHistory(receipts, view) {", 
+    "function versionAt(boundary,index) { return boundary!==null&&index>=boundary?'m1a-demo-v2':'m1a-demo-v1'; }\nfunction recoverHistory(receipts, view, boundary) {\n  if(boundary!==null&&(!ms(boundary)||boundary>view.actor_visible_revision)) fail('invalid narrative activation boundary');");
   replace("raw.content_version !== 'm1a-demo-v1' ||",
-    "(raw.content_version !== 'm1a-demo-v1' && !(narrativeVersionReview && raw.content_version === 'm1a-demo-v2')) ||\n        (seenV2 && raw.content_version !== 'm1a-demo-v2') ||");
-  replace("const receipt = validateM1aScopedReceipt(raw,","if (raw.content_version === 'm1a-demo-v2') seenV2=true;\n    const receipt = validateM1aScopedReceipt(raw,");
-  replace("recoverHistory(response.receipts, next)","recoverHistory(response.receipts, next, gateway.narrativeVersionReview===true)");
+    "raw.content_version !== versionAt(boundary,i) ||");
+  // Capture the trusted fixture boundary once, not from receipts or a UI flag.
+  // A real host must derive it from the immutable admitted root and bind scope.
+  replace("let view = null, restoredView = null, selected = null, pending = null;",
+    "const boundary=gateway.narrativeVersionReview===true?gateway.narrativeActivationRevision:null;\n  if((boundary!==null&&!ms(boundary))||(gateway.narrativeVersionReview===true&&typeof gateway.readFrame!=='function')) fail('invalid narrative activation boundary');\n  let view = null, restoredView = null, selected = null, pending = null;");
+  replace("recoverHistory(response.receipts, next)","recoverHistory(response.receipts, next, boundary)");
   replace("receipt.content_version !== 'm1a-demo-v1')\n      fail('invalid framed receipt version');",
-    "receipt.content_version !== (gateway.narrativeVersionReview===true?'m1a-demo-v2':'m1a-demo-v1'))\n      fail('invalid framed receipt version');");
+    "receipt.content_version !== versionAt(boundary,pending.actor_visible_revision))\n      fail('invalid framed receipt version');");
   replace("(receipt.content_version === 'm1a-demo-v1' ? nextView.now_ms",
     "(['m1a-demo-v1','m1a-demo-v2'].includes(receipt.content_version) ? nextView.now_ms");
   return source;
@@ -106,7 +109,7 @@ function registerTests({current,older,adapted,test,assert}) {
     assert.deepEqual(b.segments.map(s=>s.receipt_bytes),rs.map(r=>JSON.stringify(r)));
   });
   test('mixed frame allowed only in explicit review mode; no historical relabel',async()=>{
-    const rs=[receipt(0),receipt(1,'m1a-demo-v2')],g={narrativeVersionReview:true,readFrame:async()=>({view:makeView(2,102),receipts:rs})};
+    const rs=[receipt(0),receipt(1,'m1a-demo-v2')],g={narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:rs})};
     const a=await flow(adapted,g).refresh();
     assert.deepEqual(a.segments.map(x=>x.content_version),['m1a-demo-v1','m1a-demo-v2']);
     assert.deepEqual(a.segments.map(x=>x.receipt_bytes),rs.map(r=>JSON.stringify(r)));
@@ -116,7 +119,7 @@ function registerTests({current,older,adapted,test,assert}) {
   test('review frame rejects downgrade, unknown version, zero duration',async()=>{
     for(const rs of [[receipt(0,'m1a-demo-v2'),receipt(1)],[receipt(0,'future-unknown'),receipt(1,'m1a-demo-v2')],
       [receipt(0),{...receipt(1,'m1a-demo-v2'),end_ms:101}]]){
-      await assert.rejects(()=>flow(adapted,{narrativeVersionReview:true,readFrame:async()=>({view:makeView(2,102),receipts:rs})}).refresh());
+      await assert.rejects(()=>flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:rs})}).refresh());
     }
   });
   test('v2 receipt enforces exact prepared revision/time/positive interval',()=>{
@@ -127,7 +130,7 @@ function registerTests({current,older,adapted,test,assert}) {
   });
   test('v2 live acknowledgement commits once and refresh preserves mixed version',async()=>{
     const r=receipt(0,'m1a-demo-v2');let done=false;
-    const f=flow(adapted,{narrativeVersionReview:true,
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:0,
       readFrame:async()=>done?{view:makeView(1,101),receipts:[r]}:{view:makeView(0,100,[choice()]),receipts:[]},
       submit:async()=>{done=true;return {status:'committed',receipt:r,view:makeView(1,101)};}});
     await f.refresh();f.select('WAIT-0');assert.equal((await f.continueSelection()).status,'committed');
@@ -135,7 +138,7 @@ function registerTests({current,older,adapted,test,assert}) {
     assert.deepEqual(await f.refresh(),before);
   });
   test('malformed live acknowledgement retains exact pending command and no history',async()=>{
-    const f=flow(adapted,{narrativeVersionReview:true,
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:0,
       readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
       submit:async()=>({status:'committed',receipt:receipt(0,'m1a-demo-v2'),unexpected:'PRIVATE'})});
     await f.refresh();f.select('WAIT-0');await assert.rejects(()=>f.continueSelection(),/invalid gateway result envelope/);
@@ -143,11 +146,59 @@ function registerTests({current,older,adapted,test,assert}) {
   });
   test('new receipt version in wrong mode or mismatched public head retains pending',async()=>{
     for(const [review,r,v] of [[false,receipt(0,'m1a-demo-v2'),makeView(1,101)],[true,receipt(),makeView(1,101)],[true,receipt(0,'m1a-demo-v2'),makeView(1,102)]]){
-      const f=flow(adapted,{narrativeVersionReview:review,
+      const f=flow(adapted,{narrativeVersionReview:review,narrativeActivationRevision:0,
         readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),submit:async()=>({status:'committed',receipt:r,view:v})});
       await f.refresh();f.select('WAIT-0');await assert.rejects(()=>f.continueSelection());
       assert.equal(f.state().pending.command_id,'C0');assert.equal(f.state().segments.length,0);
     }
+  });
+  test('exact immutable boundary accepts only the correct version at each index',async()=>{
+    for(const [B,versions] of [[0,['m1a-demo-v2','m1a-demo-v2']],[1,['m1a-demo-v1','m1a-demo-v2']],[2,['m1a-demo-v1','m1a-demo-v1']]]){
+      const rs=versions.map((v,i)=>receipt(i,v));
+      const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:B,readFrame:async()=>({view:makeView(2,102),receipts:rs})});
+      assert.deepEqual((await f.refresh()).segments.map(s=>s.receipt_bytes),rs.map(r=>JSON.stringify(r)));
+    }
+  });
+  test('early and late versions rejected even when chain is monotonic',async()=>{
+    for(const v of ['m1a-demo-v1','m1a-demo-v2']){
+      const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:[receipt(0,v),receipt(1,v)]})});
+      await assert.rejects(()=>f.refresh(),/invalid committed history chain/);
+      assert.equal(f.state().segments.length,0);
+    }
+  });
+  test('missing, malformed and future activation boundary rejected',async()=>{
+    for(const B of [undefined,-1,0.5,Infinity,'1']){
+      assert.throws(()=>flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:B,readFrame:async()=>({view:makeView(),receipts:[]})}),/invalid narrative activation boundary/);
+    }
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:3,readFrame:async()=>({view:makeView(2,102),receipts:[receipt(0),receipt(1)]})});
+    await assert.rejects(()=>f.refresh(),/invalid narrative activation boundary/);
+  });
+  test('lost acknowledgement resolves only the correctly versioned historical receipt',async()=>{
+    for(const index of [0,1]){
+      const selected={...binding(index)};delete selected.command_id;
+      const saved={view:makeView(index,100+index,[choice(index)]),selected,pending:binding(index)};
+      const rs=[receipt(0),receipt(1,'m1a-demo-v2')];
+      const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:rs})},saved);
+      const s=await f.refresh();assert.equal(s.pending,null);assert.equal(s.segments.length,2);
+      assert.equal(s.segments[index].content_version,rs[index].content_version);
+    }
+  });
+  test('wrong-version lost acknowledgement preserves pending snapshot and history',async()=>{
+    for(const index of [0,1]){
+      const selected={...binding(index)};delete selected.command_id;
+      const saved={view:makeView(index,100+index,[choice(index)]),selected,pending:binding(index)};
+      const wrong=index===0?'m1a-demo-v2':'m1a-demo-v1';
+      const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:[receipt(0,wrong),receipt(1,wrong)]})},saved);
+      await assert.rejects(()=>f.refresh(),/invalid committed history chain/);
+      assert.deepEqual(f.snapshot(),saved);assert.equal(f.state().segments.length,0);
+    }
+  });
+  test('captured boundary cannot be moved by later gateway property changes',async()=>{
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:1,readFrame:async()=>({view:makeView(2,102),receipts:[receipt(0),receipt(1,'m1a-demo-v2')]})});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    const before=await f.refresh();
+    g.narrativeActivationRevision=0;
+    assert.deepEqual(await f.refresh(),before);
   });
 }
 
