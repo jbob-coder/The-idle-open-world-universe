@@ -20,13 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 63ffd133d68eb0836cac0ce5631bcebb57722959
+          ref: 904565a15268673050bcb7af7d199a3235427c02
           persist-credentials: false
       - name: Check exact source and run focused native acceptance
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 63ffd133d68eb0836cac0ce5631bcebb57722959
+          test "$(git rev-parse HEAD)" = 904565a15268673050bcb7af7d199a3235427c02
           test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = 46276455337c63c97bb2cbe146ed150fee400a4a
           test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 30c49f80cb016db916c6dac500d94c08bf8072c9
           test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
@@ -35,8 +35,10 @@ jobs:
           test "$(git hash-object mobile/b2_lobby_scene_candidate.mjs)" = 62bfafc1e0b7c787d5e48164b26f028aef7a13ec
           test "$(git hash-object mobile/check_b2_lobby_scene_candidate.mjs)" = 5014ea14c509f869dad3c81f5570b1c3f1a423ae
           test "$(git hash-object mobile/narrative_version_binding.mjs)" = e5a2897ba30ea61edbfa765a439cebb0b4de1d97
-          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = 9b1ed95af334ffee86c38d374802af3f21c8ae5d
+          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = a69a3ed643e9f1c2ff98edac0919449f2d1a77e1
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
+          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = bcc5e80c8a19ec1fa99244a5cf37f7a18130499e
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           "$node22/x64/bin/node" --version
-          "$node22/x64/bin/node" --test mobile/check_b2_stationary_scene_candidate.mjs mobile/check_b2_novel.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_narrative_version_binding.mjs
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_b2_stationary_scene_candidate.mjs mobile/check_b2_novel.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_narrative_version_binding.mjs
