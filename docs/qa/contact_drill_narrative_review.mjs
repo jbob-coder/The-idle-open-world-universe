@@ -21,11 +21,14 @@ export function previewContactDrillNarrative(stage){
     ![stage.qualifyingMs,stage.qualifiedEffectMs,stage.qualifiedFailedMs,stage.masteryDelta].every(nat)||
     stage.qualifyingMs>Math.min(30000,stage.elapsedMs)||stage.qualifiedEffectMs+stage.qualifiedFailedMs!==stage.qualifyingMs||
     !Array.isArray(stage.effects)||!Array.isArray(stage.failedAttempts)||!Array.isArray(stage.newlyAvailable)||!Array.isArray(stage.mastery?.available))return null;
- if((stage.elapsedMs<60000)!==stage.outcome.startsWith('interrupted_'))return null;
- if(stage.outcome.endsWith('no_qualifying_evidence')?(stage.qualifyingMs!==0||stage.masteryDelta!==0):stage.qualifyingMs===0)return null;
+ // The pinned drill stage has exactly one label for a given evidence summary.
+ // Reject relabelled results rather than select a different authored passage.
+ const interrupted=stage.elapsedMs<60000;
+ const failureOnly=stage.qualifiedEffectMs===0&&stage.qualifiedFailedMs>0;
+ const expected=interrupted?(failureOnly?'interrupted_failed_observed':stage.qualifyingMs?'interrupted_observed':'interrupted_no_qualifying_evidence'):
+   stage.qualifiedEffectMs===30000?'completed_observed':failureOnly?'completed_failed_observed':stage.qualifyingMs?'completed_partial':'completed_no_qualifying_evidence';
+ if(stage.outcome!==expected||(stage.qualifyingMs===0&&stage.masteryDelta!==0))return null;
  if((stage.qualifiedEffectMs>0&&stage.effects.length===0)||(stage.qualifiedFailedMs>0&&!stage.failedAttempts.some(x=>x?.meaningful===true)))return null;
- if(stage.outcome.endsWith('failed_observed')&&(stage.qualifiedFailedMs===0||stage.qualifiedEffectMs!==0))return null;
- if(stage.outcome==='completed_observed'&&stage.qualifiedEffectMs!==30000)return null;
  if(new Set(stage.newlyAvailable).size!==stage.newlyAvailable.length||stage.newlyAvailable.some(id=>typeof id!=='string'||!Object.hasOwn(unlocks,id)||!stage.mastery.available.includes(id))||
     (stage.newlyAvailable.length&&stage.masteryDelta===0))return null;
  const notices=[];
