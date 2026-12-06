@@ -7,6 +7,8 @@ const baseline = read('pilot_00001_00003.json');
 const candidate = read('pilot_owner_rules_v03.review.json');
 const copy = x => JSON.parse(JSON.stringify(x));
 function validateDraft(p, old) {
+  assert.deepEqual(Object.keys(p).sort(),['abilities','policy','source','status','version']);
+  assert.deepEqual(Object.keys(p.source).sort(),['blob','commit','ownerRulesCommit']);
   assert.equal(p.version,'0.3.0-review');
   assert.equal(p.status,'inactive_review_only');
   assert.equal(p.source.commit,'41abb8abfc48965b464f8fe2272db857c850feaa');
@@ -43,6 +45,10 @@ function validateDraft(p, old) {
 test('three preserved inactive powers and nine techniques',()=>{validateDraft(candidate,baseline);assert.equal(candidate.abilities.length,3);assert.equal(candidate.abilities.flatMap(a=>a.nodes).length,9)});
 test('one basic and two mastery-gated techniques per pilot',()=>{for(const a of candidate.abilities){assert.equal(a.nodes.filter(n=>n.unlock.mode==='on_awakening').length,1);assert.equal(a.nodes.filter(n=>n.unlock.mode==='automatic_mastery').length,2)}});
 const mutations=[
+ ['extra top-level runtime AI flag',p=>p.runtimeAI=true],
+ ['extra source approval flag',p=>p.source.approved=true],
+ ['extra top-level rank map',p=>p.rankMap={}],
+ ['extra source reviewer',p=>p.source.reviewer='invented'],
  ['runtime admission',p=>p.policy.runtimeAdmission=true],
  ['natural awakening',p=>p.abilities[0].acquisition.natural=true],
  ['serum',p=>p.abilities[0].acquisition.route='serum'],
