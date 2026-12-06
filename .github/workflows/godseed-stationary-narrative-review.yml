@@ -5,6 +5,10 @@ on:
     paths:
       - 'mobile/b2_stationary_scene_candidate.mjs'
       - 'mobile/check_b2_stationary_scene_candidate.mjs'
+      - 'mobile/b2_lobby_scene_candidate.mjs'
+      - 'mobile/check_b2_lobby_scene_candidate.mjs'
+      - 'mobile/narrative_version_binding.mjs'
+      - 'mobile/check_narrative_version_binding.mjs'
       - '.github/workflows/godseed-stationary-narrative-review.yml'
 permissions:
   contents: read
@@ -16,19 +20,23 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 95b0551f217ec5f3f3d63b7458426e953e65ddee
+          ref: 63ffd133d68eb0836cac0ce5631bcebb57722959
           persist-credentials: false
       - name: Check exact source and run focused native acceptance
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 95b0551f217ec5f3f3d63b7458426e953e65ddee
+          test "$(git rev-parse HEAD)" = 63ffd133d68eb0836cac0ce5631bcebb57722959
           test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = 46276455337c63c97bb2cbe146ed150fee400a4a
-          test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 7cab7eb34426489dedbd2a9a2254a8035b5e6fc4
+          test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 30c49f80cb016db916c6dac500d94c08bf8072c9
           test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
           test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
           test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
+          test "$(git hash-object mobile/b2_lobby_scene_candidate.mjs)" = 62bfafc1e0b7c787d5e48164b26f028aef7a13ec
+          test "$(git hash-object mobile/check_b2_lobby_scene_candidate.mjs)" = 5014ea14c509f869dad3c81f5570b1c3f1a423ae
+          test "$(git hash-object mobile/narrative_version_binding.mjs)" = e5a2897ba30ea61edbfa765a439cebb0b4de1d97
+          test "$(git hash-object mobile/check_narrative_version_binding.mjs)" = 9b1ed95af334ffee86c38d374802af3f21c8ae5d
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           "$node22/x64/bin/node" --version
-          "$node22/x64/bin/node" --test mobile/check_b2_stationary_scene_candidate.mjs mobile/check_b2_novel.mjs
+          "$node22/x64/bin/node" --test mobile/check_b2_stationary_scene_candidate.mjs mobile/check_b2_novel.mjs mobile/check_b2_lobby_scene_candidate.mjs mobile/check_narrative_version_binding.mjs
