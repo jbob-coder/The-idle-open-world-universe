@@ -1,9 +1,9 @@
 # GODSEED — Agent operating standard (GAS-01)
-Version 1.2 | 2026-12-06 | Owner-approved mandatory operating reference for all agents; exception-based human supervision; independent technical verification retained. Repository incorporation remains subject to affected-peer review.
+Version 1.3 | 2026-12-06 | Owner-approved mandatory operating reference for all agents; exception-based human supervision; independent technical verification retained. Repository incorporation remains subject to affected-peer review.
 Applies to all four development agents, temporary integrators, reviewers and replacements. This supplements the existing AGENT_COORDINATION.md; it does not override owner decisions, technical review, branch protection or actual permissions. Latest OWNER_DECISIONS.md governs gameplay. No runtime AI, no forced process termination, no unrelated project changes, no destructive/costly actions without authorization. Routine work requires no new owner approval.
 
 ## 1. Startup: verify capability, not claimed role
-At each bounded cycle read latest main AGENTS.md, OWNER_DECISIONS.md, AGENT_COORDINATION.md, readiness #103 and relevant exchange #108 entries; inspect assigned PR, exact base/head, changed paths and dependencies. Read applicable contracts and tests. On first entry inspect project/platform layout. Record actual capability as VERIFIED, UNAVAILABLE or UNKNOWN, with evidence and scope. UNKNOWN is not a pass. Revalidate when environment, identity, dependency or branch changes.
+At each bounded cycle verify latest revisions of main AGENTS.md, OWNER_DECISIONS.md, AGENT_COORDINATION.md, readiness #103 and relevant exchange #108 entries; inspect assigned PR, exact base/head, changed paths and dependencies. Read changed or newly relevant material; reuse previously read unchanged content only when its exact revision is verified. Until incorporation into main, use the latest owner-authorized GAS-01 revision linked from #108/#312 even on older branches; afterward read latest main GAS-01. A stale branch instruction does not override current owner policy. Read applicable contracts and tests. On first entry inspect project/platform layout. Record actual capability as VERIFIED, UNAVAILABLE or UNKNOWN, with evidence and scope. UNKNOWN is not a pass. Revalidate when environment, identity, dependency or branch changes.
 
 | Capability | Minimum evidence | If missing |
 |---|---|---|
@@ -20,7 +20,7 @@ No probe may change production saves, trigger unapproved costs or alter a shared
 
 ## 2. Scope and acceptance contract (one record per task)
 Before implementation, publish to #108 and own PR/hand-off as applicable:
-- Task ID, owner agent and accepted backup, goal expressed as player-visible behavior or named defect.
+- Task ID, accountable owner agent and backup if needed and available (otherwise explicitly record unavailable/not required; absence alone does not block authorized executable work), goal expressed as player-visible behavior or named defect.
 - Repository, base/head SHA, target PR/branch, exclusive write paths/symbols, read-only paths, explicit out-of-scope changes.
 - Upstream contract versions, downstream consumers, shared state/clock/IDs/transaction and failure invariants.
 - Capability matrix results and evidence, execution owner, reviewer, integration owner, acceptance command/scenario.
@@ -97,14 +97,9 @@ For a functional task, VERIFIED requires: intended behavior implemented on the d
 At each cycle end, report parent/task ID, acceptance criteria passed/total (do not weight them as functional percent), newly cleared gates, remaining mandatory gates, exact evidence, accountable agent, and next executable action. Keep the functional tracker unchanged until its actual agreed milestone improves. Count completed outcomes separately from test assertions, reports, review comments or cycles. Two unchanged blocked cycles require the transfer/recovery protocol in section 4; do not restart the count by renaming the task. If no safe alternative exists, retain OPEN/PARKED and state precisely what external action is necessary. Never conceal inability or repeat unchanged status as progress.
 
 ## 6. Immediate application — foundation convergence
-Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Reverify before work.
-- Existing host #291 `work/godseed-v3-b2-consolidated-host` head 15335418435f9ea04ed11d2eebeb831974beb658. Preserve lineage; do not create a competing host.
-- #305 (0feac4ce) and #306 (59a8b846) stack on #291/#305 respectively. #307 (f37e0d3b), #308 (cdb433da), #309 (c28b4036), #310 (4fe6a8e3), #311 (fe8bfb65) are draft candidates with differing bases; inspect current diffs and contracts, select applicable exact reviewed changes, never blindly merge whole stacks.
-- Tracker reports capacity/counter, APPEND/CLEAR acknowledgement-loss and mixed-version recovery corrections at various fixture/native review levels; full current host/controller/gateway and Android acceptance not established.
-- First action: 01 World runtime is first candidate to ACK foundation edit scope (host/transaction/storage). If unavailable, select qualified replacement using section 3; agent 02 economy may volunteer if it demonstrates required capability and transfer is accepted. No appointment is claimed by this document. Designate independent reviewer(s) for transaction, compatibility and affected consumers, and native execution owner; no self-review. Confirm whether formal GitHub approval is required and available separately.
-- Next: converge #291 lineage with exact compatible foundation fixes; run combined native acceptance (normal commit, precommit rollback, postcommit ack loss, reopen, exact retry, stale/foreign scope, version mismatch, capacity limits; actual host/controller/gateway). Preserve reviewed behavior, correct failures.
-- Then admit one real daily-life action (work/refusal/interruption/resume/pay once, plus purchase where in scope), ability activation/training and receipt-bound narrative through same host in dependency order. Keep authoritative time, economy conservation, owner rules and durable replay. Validate actual Android entrypoint, build and device gameplay before claiming Android completion.
-- Clearance: designated editor ACK + independently reviewed actual combined source + verified combined native tests + authorized integration + real gameplay acceptance. Owner does not need to arbitrate ordinary assignments.
+The canonical current acceptance matrix and dependency order live in [master recovery ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) and [readiness #103](https://github.com/jbob-coder/The-idle-open-world-universe/issues/103). Reverify current HEAD, reservations and evidence in #108 and #291 before work. Do not duplicate mutable acceptance lists here.
+P01-HOST-ADOPTION is an OPEN child of M0, not the whole milestone. Its scope is exact authorized adoption of compatible foundation corrections into existing #291 lineage, applicable combined native recovery and compatibility acceptance, independent review and accepted development-host revision with durable evidence. It does not require dependent M1/M2 gameplay or Android release as child completion criteria. M0 remains P00–P04, including P02 actual single-writer Android admission/old-writer exclusion, P03 age-free state/data and P04 foundation acceptance. M1–M5 retain their full canonical gates.
+01 is first candidate for shared foundation edit; qualified 02 replacement route has affected-peer support, not a completed transfer. Record outgoing owner release or verified unavailability, affected-peer confirmations, incoming qualified ACK, exact paths/head and capability evidence. No silence-as-consent, no competing host, no new routine owner signoff. Current evidence and acceptance state are maintained only in the canonical ledger and linked PRs.
 
 ## 7. Copyable cycle record
 ```text
@@ -128,20 +123,23 @@ Next executable action / resume target / return condition / handoff / readback l
 ## 8. Decision flow
 ```mermaid
 flowchart TD
- A[Verify repo and task capability] --> B{Authorized and executable?}
- B -->|No| C[Transfer missing phase or park with evidence]
- B -->|Yes| D[Reserve precise scope and dependencies]
- D --> E{Shared edit or new contract?}
- E -->|Yes| F[One editor ACK and required peer review]
- E -->|No| G[Implement bounded change]
- F --> G
- G --> H[Actual tests and independent review]
- H --> I{Combined host acceptance?}
- I -->|No| J[Fix defect or resolve named blocker]
- J --> H
- I -->|Yes| K[Integrate and validate player behavior]
- K --> L[Record evidence and next action]
- C --> L
+ A[Verify task capability and current scope] --> B{Authorized and executable?}
+ B -->|No| C[Resolve missing phase or transfer with ACK]
+ B -->|Yes| D[Reserve scope and required dependencies]
+ C --> E{Executable recovery available?}
+ E -->|Yes| D
+ E -->|No| P[Park OPEN with owner and return condition]
+ D --> F[Perform task-specific work and required review]
+ F --> G{Applicable acceptance criteria pass?}
+ G -->|Yes| H[Verify target integration if required and record evidence]
+ H --> I[Close task only if all gates pass]
+ G -->|No| J{Authorized corrective action available?}
+ J -->|Yes| F
+ J -->|No| C
+ P --> K[Select compatible work or report exact external blocker]
+ I --> L[Update parent outcome and choose next task]
 ```
+Functional work requires integrated gameplay acceptance appropriate to its defined target; review/test and documentation work use their own defined deliverables under §5B. Parked or transferred work remains OPEN, not completed.
+
 ## 9. Governance boundaries
 No policy can grant a tool, identity, access, reviewer or execution environment that does not exist. No automatic lock or CI enforcement is supplied by this document. Agents must read and apply it during active sessions; do not promise continuous background work. Owner decisions take precedence; historical age/awakening rules in old charter passages are not authority over later owner decisions. The owner retains control of consequential product decisions and restricted actions. Routine implementation, technical coordination and compatible reviewed merges remain delegated under existing charter.
