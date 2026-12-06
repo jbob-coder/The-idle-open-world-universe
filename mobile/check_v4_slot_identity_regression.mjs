@@ -22,19 +22,22 @@ const hook=registerHooks({resolve(specifier,context,next){if(context.parentURL==
 let inspect;
 try{({inspectMigratedV4SlotCandidate:inspect}=await import(target));}finally{hook.deregister();}
 
-function encode(mode,overrides={}){
+function encode(mode,overrides={},mutateView=()=>{}){
  const pending={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',actor_visible_revision:1,choice_id:'WAIT-1',row_id:'WAIT',prepared_ms:100,command_id:'CMD1',...overrides};
  const {command_id,...selected}=pending;
- const view=Object.fromEntries(['world_id','epoch_id','actor_id','actor_visible_revision'].map(k=>[k,pending[k]]));
+ const view={version:'ActorViewM1A-v1',world_id:pending.world_id,epoch_id:pending.epoch_id,actor_id:pending.actor_id,actor_visible_revision:pending.actor_visible_revision,now_ms:pending.prepared_ms,
+  calendar_version:'gregorian-ms-v1',display_date:'Fixture day',location:{anchor_id:'LOC-0001',label:'Apartment B2'},own_status:{},visible_facts:[],known_capabilities:[],active_activity:null,
+  choices:[{...selected,row_version:'v1',expires_ms:pending.prepared_ms+100,label:'Wait',preview:{kind:'conditional'},warnings:[]}]};
+ mutateView(view);
  let raw=null;
  createPendingActionJournal({getItemSync:()=>raw,setItemSync:(_,v)=>{raw=v;},removeItemSync:()=>{raw=null;}},{worldMode:mode,identity:identities[mode]}).write({view,selected,pending});
  return raw;
 }
-function withSlot(mode,patch,pending,fn){
+function withSlot(mode,patch,pending,fn,mutateView){
  const db=new DatabaseSync(':memory:');
  try{
   db.exec('CREATE TABLE preview_pending_v3(singleton INTEGER PRIMARY KEY,generation INTEGER,revision INTEGER,owner TEXT,bytes TEXT) STRICT');
-  const row={generation:pending?1:0,revision:pending?2:0,owner:pending?'OWNER':null,bytes:pending?encode(mode,pending):null,...patch};
+  const row={generation:pending?1:0,revision:pending?2:0,owner:pending?'OWNER':null,bytes:pending?encode(mode,pending,mutateView):null,...patch};
   db.prepare('INSERT INTO preview_pending_v3 VALUES(1,?,?,?,?)').run(row.generation,row.revision,row.owner,row.bytes);
   const read=()=>db.prepare('SELECT * FROM preview_pending_v3').get();
   const port={exec:s=>db.exec(s),get:s=>db.prepare(s).get(),inTransaction:()=>db.isTransaction};
@@ -59,3 +62,12 @@ for(const mode of ['clock','legacy']){
  test(mode+' terminal collision unchanged',()=>withSlot(mode,{}, {command_id:'REJECTED'},({port})=>{globalThis[scope].terminalIds=['REJECTED'];try{assert.equal(inspect(port,{worldMode:mode}).state,'unavailable');}finally{globalThis[scope].terminalIds=[];}}));
  test(mode+' caller transaction preserved',()=>withSlot(mode,{},null,({db,port})=>{db.exec('BEGIN');try{assert.equal(inspect(port,{worldMode:mode}).state,'unavailable');assert.equal(db.isTransaction,true);}finally{db.exec('ROLLBACK');}}));
 }
+
+const malformedViews=[
+ ['scope-only',v=>{for(const k of Object.keys(v))if(!['world_id','epoch_id','actor_id','actor_visible_revision'].includes(k))delete v[k];}],
+ ['missing choice',v=>{v.choices=[];}],
+ ['choice preparation mismatch',v=>{v.choices[0].prepared_ms--;}],
+ ['private status field',v=>{v.own_status.private_fact='secret';}],
+ ['duplicate choice',v=>{v.choices.push({...v.choices[0]});}]
+];
+for(const mode of ['clock','legacy'])for(const [label,mutate] of malformedViews)test(mode+' malformed saved presentation: '+label,()=>withSlot(mode,{}, {},({port})=>assert.equal(inspect(port,{worldMode:mode}).state,'unavailable'),mutate));
