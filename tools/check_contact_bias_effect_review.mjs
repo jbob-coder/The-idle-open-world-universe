@@ -1,4 +1,5 @@
 // Inactive effect arithmetic review. No actual geometry, permission, time or world-state authority.
+import {createContactBiasReview} from './contact_bias_review.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -6,40 +7,13 @@ const read=name=>JSON.parse(readFileSync(new URL('../data/abilities/'+name,impor
 const catalog=read('pilot_owner_rules_v03.review.json');
 const calibration=read('pilot_mastery_calibration_v01.review.json');
 const core=catalog.abilities.find(a=>a.id==='AB-00001');
-const rankPolicy=calibration.abilities.find(a=>a.coreId===core.id);
-const keys=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join('|')===[...k].sort().join('|');
-const nat=n=>Number.isSafeInteger(n)&&n>=0;
-const id=s=>typeof s==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(s);
-// Proposed per resolved action boundary, not a finalized gameplay duration.
-const MAX_HELD_MS=5000;
-function reference(actor,techniqueId,contact){
-  assert(keys(actor,['actorId','coreId','rank','unlocked']));
-  assert(id(actor.actorId)&&actor.coreId===core.id&&calibration.ranks.includes(actor.rank));
-  assert(Array.isArray(actor.unlocked)&&new Set(actor.unlocked).size===actor.unlocked.length&&actor.unlocked.every(id=>core.nodes.some(n=>n.id===id)));
-  const n=core.nodes.find(n=>n.id===techniqueId),gate=rankPolicy.techniques.find(n=>n.id===techniqueId);
-  assert(n&&gate&&actor.unlocked.includes(techniqueId));
-  assert(calibration.ranks.indexOf(actor.rank)>=calibration.ranks.indexOf(gate.minimumPotentialRank));
-  assert(n.requires.every(id=>actor.unlocked.includes(id)));
-  // These are prevalidated coordinator facts for this calculation ONLY. A true flag
-  // here is not proof of real contact. Never accept this object from the player.
-  assert(keys(contact,['actorId','contactId','surfaceId','directionId','solid','controllable','maintained','normalLoadPresent','areaMm2','baseCoefficientPermille','heldMs']));
-  assert(contact.actorId===actor.actorId&&['contactId','surfaceId','directionId'].every(k=>id(contact[k])));
-  assert(contact.solid===true&&contact.controllable===true&&contact.maintained===true&&contact.normalLoadPresent===true);
-  assert(nat(contact.areaMm2)&&contact.areaMm2>0&&nat(contact.baseCoefficientPermille)&&nat(contact.heldMs)&&contact.heldMs>0&&contact.heldMs<=MAX_HELD_MS);
-  const p=n.parameters;
-  assert(p.kind==='traction_bias'&&Number.isSafeInteger(p.deltaPermille)&&nat(p.patchMm2)&&p.patchMm2>0);
-  const sum=contact.baseCoefficientPermille+p.deltaPermille;
-  assert(Number.isSafeInteger(sum));
-  // Explicit saturation at zero; never negative friction. An altered coefficient
-  // is not an applied force, momentum, movement, damage or permanent material edit.
-  const coefficient=Math.max(0,sum);
-  return {kind:'directional_contact_modifier_review',contactId:contact.contactId,surfaceId:contact.surfaceId,directionId:contact.directionId,
-    patchMm2:Math.min(contact.areaMm2,p.patchMm2),coefficientPermille:coefficient,
-    actualDeltaPermille:coefficient-contact.baseCoefficientPermille,heldMs:contact.heldMs};
-}
+const effect=createContactBiasReview(catalog,calibration);
 const [root,branch,upgrade]=core.nodes.map(n=>n.id);
-const actor=(rank='E',unlocked=[root,branch,upgrade])=>({actorId:'A',coreId:core.id,rank,unlocked});
-const contact=(changes={})=>({actorId:'A',contactId:'C',surfaceId:'S',directionId:'D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs:5000,...changes});
+const MIN=60000,START=30*MIN;
+const fullHistory=[{id:'practice',technique:root,dayStart:0,start:0,end:START}];
+const actor=(rank='E')=>({actorId:'A',coreId:core.id,rank,awakenedAtMs:0});
+const contact=(changes={})=>({actorId:'A',contactId:'C',surfaceId:'S',directionId:'D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs:5000,startMs:START,endMs:START+5000,...changes});
+const reference=(a,n,c,h=fullHistory)=>effect.reference(a,n,c,h);
 test('pinned pilot parameter values and inactive calibration',()=>{
   assert.equal(catalog.policy.runtimeAdmission,false);assert.equal(calibration.runtimeAdmission,false);
   assert.deepEqual(core.nodes.map(n=>n.parameters),[
@@ -48,8 +22,8 @@ test('pinned pilot parameter values and inactive calibration',()=>{
     {kind:'traction_bias',deltaPermille:200,patchMm2:2000}]);
 });
 test('F root and branch give additive coefficient change, not percentage',()=>{
-  assert.equal(reference(actor('F',[root,branch]),root,contact()).coefficientPermille,700);
-  assert.equal(reference(actor('F',[root,branch]),branch,contact()).coefficientPermille,300);
+  assert.equal(reference(actor('F'),root,contact()).coefficientPermille,700);
+  assert.equal(reference(actor('F'),branch,contact()).coefficientPermille,300);
 });
 test('release saturates explicitly at zero, actual delta reflects saturation',()=>{
   const r=reference(actor(),branch,contact({baseCoefficientPermille:75}));
@@ -66,8 +40,8 @@ test('F cannot execute upgrade; all E+ use same pilot cap',()=>{
   for(const rank of calibration.ranks.slice(1))assert.equal(reference(actor(rank),upgrade,contact()).patchMm2,2000);
 });
 test('locked technique, absent prerequisite and foreign core cannot execute',()=>{
-  assert.throws(()=>reference(actor('E',[root]),branch,contact()));
-  assert.throws(()=>reference(actor('E',[upgrade]),upgrade,contact()));
+  assert.throws(()=>reference(actor(),branch,contact(),[]));
+  assert.throws(()=>reference(actor(),upgrade,contact(),[{...fullHistory[0],technique:upgrade}]));
   assert.throws(()=>reference({...actor(),coreId:'AB-00002'},root,contact()));
   assert.throws(()=>reference(actor(), 'AB-00002-N01',contact()));
 });
@@ -87,4 +61,33 @@ test('untrusted extra modifiers and invented rank are refused',()=>{
   assert.throws(()=>reference(actor(),root,contact({rankMultiplier:10})));
   assert.throws(()=>reference(actor('SSS'),root,contact()));
   assert.throws(()=>reference({...actor(),stamina:100},root,contact()));
+});
+
+test('effect uses actual earned history at the exact start boundary',()=>{
+  const partial=ms=>[{...fullHistory[0],end:ms}];
+  assert.equal(reference(actor(),root,contact(),[]).coefficientPermille,700);
+  assert.throws(()=>reference(actor(),branch,contact(),partial(10*MIN-1)));
+  assert.equal(reference(actor(),branch,contact(),partial(10*MIN)).coefficientPermille,300);
+  assert.throws(()=>reference(actor(),upgrade,contact(),partial(30*MIN-1)));
+  assert.equal(reference(actor(),upgrade,contact(),fullHistory).patchMm2,2000);
+  assert.throws(()=>reference(actor('F'),upgrade,contact(),fullHistory));
+});
+test('reject self-authorizing effect history and pre-awakening practice',()=>{
+  assert.throws(()=>reference(actor(),branch,contact(),[{...fullHistory[0],end:START+1}]));
+  assert.throws(()=>reference({...actor(),awakenedAtMs:1},root,contact(),fullHistory));
+  assert.throws(()=>reference({...actor(),awakenedAtMs:START+1},root,contact(),[]));
+  assert.throws(()=>reference({...actor(),unlocked:[root,branch,upgrade]},upgrade,contact(),[]));
+  assert.throws(()=>reference(actor(),root,contact({startMs:START+1}),fullHistory));
+  assert.throws(()=>reference(actor(),root,contact({endMs:START+4999}),fullHistory));
+  assert.throws(()=>reference(actor(),root,contact(),[...fullHistory,...fullHistory]));
+});
+test('definition mutation after admission cannot change effects or unlock thresholds',()=>{
+  const c=JSON.parse(JSON.stringify(catalog)),p=JSON.parse(JSON.stringify(calibration));
+  const f=createContactBiasReview(c,p);
+  c.abilities[0].nodes[0].parameters.deltaPermille=9999;
+  p.abilities[0].techniques[1].coreFullCreditMinutes=0;
+  assert.equal(f.reference(actor(),root,contact(),[]).coefficientPermille,700);
+  assert.throws(()=>f.reference(actor(),branch,contact(),[]));
+  assert.throws(()=>createContactBiasReview({...c,policy:{runtimeAdmission:true}},p));
+  assert.throws(()=>createContactBiasReview(c,{...p,runtimeAdmission:true}));
 });
