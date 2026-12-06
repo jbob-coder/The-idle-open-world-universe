@@ -31,3 +31,40 @@ export function stageM1aPlayerAgreementAdmissionCandidate(context,consent){
  // hours worked, wage transfer or eligibility decision is created here.
  return {agreement:{id:consent.agreement_id,version:1,...Object.fromEntries(termsKeys.map(k=>[k,t[k]])),worker_id:p.actor_id,status:c.now_ms===t.effective_from_ms?'accepted_active':'accepted_pending',accepted_event_id:consent.accepted_event_id,accepted_ms:c.now_ms,earned_minor:0,payable_minor:0,paid_minor:0,carry_numerator:0},consumed_offer:{id:o.id,version:o.version,status:'accepted'},evidence:{player_consent_event_id:consent.player_consent_event_id,employer_decision_event_id:o.employer_decision_event_id,eligibility_evidence_id:o.eligibility_evidence_id}};
 }
+
+// Review-only bridge from scoped discovery to an actual employer decision.
+// The authoritative host supplies these records, not the UI or lead generator.
+// Each result is staged data only: reserve IDs, update vacancy/offer capacity,
+// and publish application/decision/evidence atomically with the real command.
+const applicationKeys=['id','world_id','epoch_id','actor_id','vacancy_id','vacancy_version','role_id','employer_entity_id','submitted_ms','discovery_event_id','application_event_id','status'];
+function jobContext(c){
+ const p=c?.player,e=c?.employer,v=c?.vacancy;
+ ok(exact(c,['version','world_id','epoch_id','revision','now_ms','player','employer','vacancy','application'])&&c.version==='m1a-job-application-review-v1'&&id(c.world_id)&&id(c.epoch_id)&&uint(c.revision)&&tick(c.now_ms),'invalid job context');
+ ok(exact(p,['actor_id','control','life_status','account_id','account_owner_id'])&&id(p.actor_id)&&p.control==='player'&&p.life_status==='living'&&id(p.account_id)&&p.account_owner_id===p.actor_id,'invalid player account authority');
+ ok(exact(e,['entity_id','account_id','account_owner_id','representative_actor_id'])&&[e.entity_id,e.account_id,e.representative_actor_id].every(id)&&e.account_owner_id===e.entity_id&&e.entity_id!==p.actor_id&&e.account_id!==p.account_id&&e.representative_actor_id!==p.actor_id,'invalid employer account authority');
+ ok(exact(v,['id','version','world_id','epoch_id','status','role_id','worksite_id','task_id','employer_entity_id','employer_account_id','closes_ms'])&&id(v.id)&&uint(v.version)&&v.version>0&&v.world_id===c.world_id&&v.epoch_id===c.epoch_id&&['open','closed','withdrawn'].includes(v.status)&&[v.role_id,v.worksite_id,v.task_id].every(id)&&v.employer_entity_id===e.entity_id&&v.employer_account_id===e.account_id&&tick(v.closes_ms),'invalid vacancy');
+ return {p,e,v};
+}
+export function stageM1aPlayerJobApplicationCandidate(context,lead,request){
+ const c=context,{p,v}=jobContext(c);
+ ok(c.application===null&&v.status==='open'&&c.now_ms<v.closes_ms,'vacancy unavailable or existing application');
+ ok(exact(lead,['world_id','epoch_id','actor_id','vacancy_id','vacancy_version','observation_event_id','observed_ms','channel'])&&lead.world_id===c.world_id&&lead.epoch_id===c.epoch_id&&lead.actor_id===p.actor_id&&lead.vacancy_id===v.id&&lead.vacancy_version===v.version&&id(lead.observation_event_id)&&tick(lead.observed_ms)&&lead.observed_ms<=c.now_ms&&['direct','report','record'].includes(lead.channel),'invalid scoped job discovery');
+ ok(exact(request,['world_id','epoch_id','actor_id','vacancy_id','vacancy_version','expected_revision','submitted_ms','application_id','application_event_id','discovery_event_id'])&&request.world_id===c.world_id&&request.epoch_id===c.epoch_id&&request.actor_id===p.actor_id&&request.vacancy_id===v.id&&request.vacancy_version===v.version&&request.expected_revision===c.revision&&request.submitted_ms===c.now_ms&&id(request.application_id)&&id(request.application_event_id)&&request.discovery_event_id===lead.observation_event_id&&request.application_event_id!==request.discovery_event_id,'stale or mismatched application');
+ return {application:{id:request.application_id,world_id:c.world_id,epoch_id:c.epoch_id,actor_id:p.actor_id,vacancy_id:v.id,vacancy_version:v.version,role_id:v.role_id,employer_entity_id:v.employer_entity_id,submitted_ms:c.now_ms,discovery_event_id:lead.observation_event_id,application_event_id:request.application_event_id,status:'submitted'}};
+}
+export function stageM1aEmployerJobDecisionCandidate(context,decision){
+ const c=context,{p,e,v}=jobContext(c),a=c.application;
+ ok(exact(a,applicationKeys)&&id(a.id)&&a.world_id===c.world_id&&a.epoch_id===c.epoch_id&&a.actor_id===p.actor_id&&a.vacancy_id===v.id&&uint(a.vacancy_version)&&a.vacancy_version>0&&a.role_id===v.role_id&&a.employer_entity_id===e.entity_id&&tick(a.submitted_ms)&&a.submitted_ms<=c.now_ms&&id(a.discovery_event_id)&&id(a.application_event_id)&&a.discovery_event_id!==a.application_event_id&&a.status==='submitted','invalid pending application');
+ ok(exact(decision,['world_id','epoch_id','actor_id','application_id','vacancy_id','vacancy_version','expected_revision','decided_ms','representative_actor_id','decision_event_id','outcome','offer'])&&decision.world_id===c.world_id&&decision.epoch_id===c.epoch_id&&decision.actor_id===p.actor_id&&decision.application_id===a.id&&decision.vacancy_id===v.id&&decision.vacancy_version===v.version&&decision.expected_revision===c.revision&&decision.decided_ms===c.now_ms&&decision.representative_actor_id===e.representative_actor_id&&id(decision.decision_event_id)&&![a.discovery_event_id,a.application_event_id].includes(decision.decision_event_id)&&['offered','declined'].includes(decision.outcome),'stale or unauthorized employer decision');
+ const resolved={...a,status:decision.outcome,decision_event_id:decision.decision_event_id,decided_ms:c.now_ms};
+ if(decision.outcome==='declined'){
+  ok(decision.offer===null,'decline cannot issue offer');
+  return {application:resolved,offer:null};
+ }
+ const o=decision.offer;
+ ok(v.status==='open'&&c.now_ms<v.closes_ms&&a.vacancy_version===v.version,'vacancy unavailable or changed');
+ ok(exact(o,['id','expires_ms','terms','eligibility_evidence_id'])&&id(o.id)&&tick(o.expires_ms)&&c.now_ms<o.expires_ms&&id(o.eligibility_evidence_id)&&![a.discovery_event_id,a.application_event_id,decision.decision_event_id].includes(o.eligibility_evidence_id)&&validTerms(o.terms),'invalid approved offer terms');
+ const t=o.terms;
+ ok(t.role_id===v.role_id&&t.worksite_id===v.worksite_id&&t.task_id===v.task_id&&t.worker_account_id===p.account_id&&t.employer_entity_id===e.entity_id&&t.employer_account_id===e.account_id&&c.now_ms<=t.effective_from_ms,'offer differs from vacancy or account authority');
+ return {application:{...resolved,offer_id:o.id},offer:{id:o.id,version:1,world_id:c.world_id,epoch_id:c.epoch_id,candidate_actor_id:p.actor_id,status:'offered',prepared_ms:c.now_ms,expires_ms:o.expires_ms,terms:Object.fromEntries(termsKeys.map(k=>[k,t[k]])),employer_decision_event_id:decision.decision_event_id,representative_actor_id:e.representative_actor_id,eligibility_evidence_id:o.eligibility_evidence_id}};
+}

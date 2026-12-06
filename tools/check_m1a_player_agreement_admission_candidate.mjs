@@ -1,7 +1,7 @@
 // Synthetic acceptance boundaries only, not actual player admission.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stageM1aPlayerAgreementAdmissionCandidate as stage} from './m1a_player_agreement_admission_candidate.mjs';
+import {stageM1aPlayerAgreementAdmissionCandidate as stage,stageM1aPlayerJobApplicationCandidate as apply,stageM1aEmployerJobDecisionCandidate as decide} from './m1a_player_agreement_admission_candidate.mjs';
 const terms=()=>({role_id:'FIX-ROLE',worksite_id:'FIX-SITE',task_id:'FIX-TASK',worker_account_id:'FIX-PLAYER-ACCOUNT',employer_entity_id:'FIX-ORG',employer_account_id:'FIX-EMPLOYER',rate_minor_per_hour:1800,currency:'CR',effective_from_ms:1200,effective_until_ms:5000,pay_policy_id:'FIX-PAY-POLICY'});
 const fresh=()=>({version:'m1a-player-agreement-review-v1',world_id:'M1A-FIX',epoch_id:'E1',revision:3,now_ms:1000,player:{actor_id:'FIX-P',control:'player',life_status:'living',account_id:'FIX-PLAYER-ACCOUNT',account_owner_id:'FIX-P'},employer:{entity_id:'FIX-ORG',account_id:'FIX-EMPLOYER',account_owner_id:'FIX-ORG',representative_actor_id:'FIX-REP'},offer:{id:'FIX-OFFER',version:2,world_id:'M1A-FIX',epoch_id:'E1',candidate_actor_id:'FIX-P',status:'offered',prepared_ms:900,expires_ms:1100,terms:terms(),employer_decision_event_id:'FIX-DECISION',representative_actor_id:'FIX-REP',eligibility_evidence_id:'FIX-ELIGIBLE'},existing_agreement_ids:[]});
 const consent=c=>({world_id:c.world_id,epoch_id:c.epoch_id,actor_id:c.player.actor_id,offer_id:c.offer.id,offer_version:c.offer.version,expected_revision:c.revision,accepted_ms:c.now_ms,agreement_id:'FIX-NEW-AGREEMENT',accepted_event_id:'FIX-ACCEPT',player_consent_event_id:'FIX-CONSENT',employer_decision_event_id:c.offer.employer_decision_event_id,terms:{...c.offer.terms}});
@@ -18,3 +18,49 @@ test('malformed or unapproved terms and ended agreement denied',()=>{for(const p
 test('no caller-supplied wage or age fields',()=>{const c=fresh(),f=consent(c);for(const patch of [{earned_minor:100},{starting_balance:100},{age:18},{eligible:true}])deny(c,{...f,...patch},/consent/);});
 test('returned agreement detaches terms; already consumed offer denied',()=>{const c=fresh(),f=consent(c),r=stage(c,f);r.agreement.rate_minor_per_hour=1;assert.equal(c.offer.terms.rate_minor_per_hour,1800);deny({...c,offer:{...c.offer,status:r.consumed_offer.status},existing_agreement_ids:[r.agreement.id]},f,/offer/);});
 test('future agreement cannot be active, immediate terms can; retroactive terms denied',()=>{const c=fresh();assert.equal(stage(c,consent(c)).agreement.status,'accepted_pending');c.offer.terms.effective_from_ms=c.now_ms;assert.equal(stage(c,consent(c)).agreement.status,'accepted_active');c.offer.terms.effective_from_ms=c.now_ms-1;deny(c,consent(c),/interval/);});
+
+// A discovered job is not a vacancy, and an application is not an offer.
+// Synthetic proof identities stand in for already authenticated world events.
+const job=()=>{const c=fresh();return {version:'m1a-job-application-review-v1',world_id:c.world_id,epoch_id:c.epoch_id,revision:1,now_ms:800,player:c.player,employer:c.employer,vacancy:{id:'FIX-VACANCY',version:1,world_id:c.world_id,epoch_id:c.epoch_id,status:'open',role_id:c.offer.terms.role_id,worksite_id:c.offer.terms.worksite_id,task_id:c.offer.terms.task_id,employer_entity_id:c.employer.entity_id,employer_account_id:c.employer.account_id,closes_ms:2000},application:null};};
+const lead=c=>({world_id:c.world_id,epoch_id:c.epoch_id,actor_id:c.player.actor_id,vacancy_id:c.vacancy.id,vacancy_version:c.vacancy.version,observation_event_id:'FIX-DISCOVERY',observed_ms:700,channel:'direct'});
+const request=c=>({world_id:c.world_id,epoch_id:c.epoch_id,actor_id:c.player.actor_id,vacancy_id:c.vacancy.id,vacancy_version:c.vacancy.version,expected_revision:c.revision,submitted_ms:c.now_ms,application_id:'FIX-APPLICATION',application_event_id:'FIX-APPLY',discovery_event_id:'FIX-DISCOVERY'});
+const pending=()=>{const c=job();return {...c,revision:2,now_ms:900,application:apply(c,lead(c),request(c)).application};};
+const decision=c=>({world_id:c.world_id,epoch_id:c.epoch_id,actor_id:c.player.actor_id,application_id:c.application?.id??'FIX-APPLICATION',vacancy_id:c.vacancy.id,vacancy_version:c.vacancy.version,expected_revision:c.revision,decided_ms:c.now_ms,representative_actor_id:c.employer.representative_actor_id,decision_event_id:'FIX-DECISION',outcome:'offered',offer:{id:'FIX-OFFER',expires_ms:1100,terms:terms(),eligibility_evidence_id:'FIX-ELIGIBLE'}});
+test('real vacancy and scoped discovery submit only application; separate employer offer composes with acceptance',()=>{
+ const c=job(),f=request(c),l=lead(c),before=JSON.stringify([c,f,l]),a=apply(c,l,f);
+ assert.equal(a.application.status,'submitted');assert.deepEqual(Object.keys(a),['application']);assert.equal(JSON.stringify([c,f,l]),before);
+ const d={...c,revision:2,now_ms:900,application:a.application},r=decide(d,decision(d));assert.equal(r.application.status,'offered');assert.equal(r.application.offer_id,r.offer.id);
+ const accepted={...fresh(),offer:r.offer};const agreement=stage(accepted,consent(accepted));
+ assert.equal(agreement.agreement.status,'accepted_pending');assert.equal(agreement.agreement.earned_minor,0);assert.equal(agreement.agreement.worker_id,c.player.actor_id);
+});
+test('hidden or internal lead, foreign actor and stale vacancy do not submit',()=>{
+ const c=job(),l=lead(c),f=request(c);
+ for(const x of [null,{...l,channel:'internal'},{...l,actor_id:'OTHER'},{...l,epoch_id:'E0'},{...l,vacancy_version:2},{...l,observed_ms:801}])assert.throws(()=>apply(c,x,f),/discovery/);
+ for(const x of [{...c,vacancy:{...c.vacancy,status:'closed'}},{...c,now_ms:c.vacancy.closes_ms},{...c,application:apply(c,l,f).application}])assert.throws(()=>apply(x,l,f),/unavailable|existing/);
+});
+test('application binds exact player intent, not caller eligibility or offered wage',()=>{
+ const c=job(),l=lead(c),f=request(c);
+ for(const patch of [{expected_revision:2},{discovery_event_id:'OTHER'},{application_event_id:l.observation_event_id},{eligible:true},{rate_minor_per_hour:99999},{actor_id:'OTHER'}])assert.throws(()=>apply(c,l,{...f,...patch}),/application/);
+});
+test('employer decline produces no offer, even if vacancy closed',()=>{
+ const c=pending();c.vacancy.status='closed';const d={...decision(c),outcome:'declined',offer:null},r=decide(c,d);
+ assert.equal(r.application.status,'declined');assert.equal(r.offer,null);
+ assert.throws(()=>decide(c,{...d,offer:decision(c).offer}),/decline/);
+});
+test('no pending application or unauthorized decision cannot produce offer',()=>{
+ const c=pending(),d=decision(c);
+ for(const x of [{...c,application:null},{...c,application:{...c.application,status:'offered'}},{...c,application:{...c.application,actor_id:'OTHER'}},{...c,application:{...c.application,submitted_ms:901}}])assert.throws(()=>decide(x,d),/application/);
+ for(const patch of [{representative_actor_id:'OTHER'},{expected_revision:3},{application_id:'OTHER'},{decision_event_id:c.application.application_event_id},{epoch_id:'E0'},{decided_ms:899}])assert.throws(()=>decide(c,{...d,...patch}),/decision/);
+});
+test('employer cannot issue offer against filled, expired or version-changed vacancy',()=>{
+ const c=pending();for(const patch of [{status:'closed'},{status:'withdrawn'},{version:2},{closes_ms:900}]){const x={...c,vacancy:{...c.vacancy,...patch}};assert.throws(()=>decide(x,decision(x)),/unavailable|changed/);}
+});
+test('offer binds actual role, task, site, accounts, eligibility and times',()=>{
+ const c=pending(),d=decision(c);for(const patch of [{role_id:'OTHER'},{task_id:'OTHER'},{worksite_id:'OTHER'},{worker_account_id:'OTHER'},{employer_account_id:'OTHER'},{employer_entity_id:'OTHER'},{effective_from_ms:899}])assert.throws(()=>decide(c,{...d,offer:{...d.offer,terms:{...d.offer.terms,...patch}}}),/differs/);
+ for(const patch of [{eligibility_evidence_id:''},{eligibility_evidence_id:d.decision_event_id},{expires_ms:900},{id:''}])assert.throws(()=>decide(c,{...d,offer:{...d.offer,...patch}}),/offer terms/);
+});
+test('decision output detached, no automatic acceptance or new wages',()=>{
+ const c=pending(),d=decision(c),before=JSON.stringify([c,d]),r=decide(c,d);
+ assert.equal(JSON.stringify([c,d]),before);assert.deepEqual(Object.keys(r).sort(),['application','offer']);assert.equal(r.offer.status,'offered');
+ r.offer.terms.rate_minor_per_hour=1;assert.equal(d.offer.terms.rate_minor_per_hour,1800);assert.throws(()=>decide({...c,application:r.application},d),/application/);
+});
