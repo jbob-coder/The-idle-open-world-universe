@@ -19,7 +19,7 @@ function pinned(path,sha) {
   return b.toString('utf8');
 }
 pinned(fileURLToPath(new URL('./m2_mastery_day_slice_review.mjs',import.meta.url)),'cec836239c7d74a2ee75a119387a02b94551511b');
-pinned(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'97c973c7d3504bcb4e02007bad89e31a20d6150e');
+pinned(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'e89122b33b38a632084c286b072f32b5d8113f90');
 pinned(calendarPath,'0ff8c58a413f2d6dd99de7b41a3efc9fd960e826');
 const cal=await import(pathToFileURL(resolve(calendarPath)).href);
 const catalog=JSON.parse(pinned(resolve(sourceDir,'data/abilities/pilot_owner_rules_v03.review.json'),'3b21da26985707e284441ca394f5f8b7b0904dfd'));
