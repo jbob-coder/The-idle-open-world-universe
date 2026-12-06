@@ -22,9 +22,9 @@ const {nextMasteryDaySlice}=await import(pathToFileURL(dayPath).href);
 const {createContactDrillReview,CONTACT_DRILL_ROW}=await import(pathToFileURL(join(dir,'tools/contact_drill_review.mjs')).href);
 const stage=createContactDrillReview(catalog,policy,(s,e)=>nextMasteryDaySlice(cal,s,e)).stage;
 const START=cal.toTick({year:2004,month:2,day:28,hour:12,minute:0,second:0,millisecond:0});
-function fixture(start=START,duration=60000,cmd='D'){
+function fixture(start=START,duration=60000,cmd='D',rank='E'){
  const scope={worldId:'W',epochId:'E',actorId:'A',revision:1};
- const frame={...scope,nowMs:start,locationId:'LOC-0001',clock:true,inTransit:false,access:true,limbUsable:true,actor:{actorId:'A',coreId:'AB-00001',rank:'E',awakenedAtMs:0}};
+ const frame={...scope,nowMs:start,locationId:'LOC-0001',clock:true,inTransit:false,access:true,limbUsable:true,actor:{actorId:'A',coreId:'AB-00001',rank,awakenedAtMs:0}};
  const action={...scope,commandId:cmd,rowId:CONTACT_DRILL_ROW,startMs:start,endMs:start+duration,techniqueId:'AB-00001-N01',surfaceId:'S'};
  const pulse=(slot,meaningful=true,heldMs=5000)=>({slot,meaningful,contact:{actorId:'A',contactId:cmd+'-'+slot,surfaceId:'S',directionId:'D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs,startMs:start+slot*10000,endMs:start+slot*10000+heldMs}});
  const fail=(slot,meaningful=true,elapsed=5000)=>{const c=pulse(slot).contact;return {slot,meaningful,attempt:{actorId:c.actorId,contactId:c.contactId,surfaceId:c.surfaceId,directionId:c.directionId,solid:true,controllable:true,normalLoadPresent:true,initialContact:true,consciousAttempt:true,areaMm2:c.areaMm2,startMs:c.startMs,endMs:c.startMs+elapsed,reason:'control_lost_before_modifier'}};};
@@ -73,4 +73,29 @@ test('unsupported labels, inconsistent evidence and fabricated unlock IDs are re
  const f=fixture(),r=f.run([f.fail(0)]);
  for(const patch of [{outcome:'unknown'},{elapsedMs:3000},{qualifyingMs:0},{qualifiedFailedMs:0},{failedAttempts:[]},{masteryDelta:-1},{newlyAvailable:['OTHER']},{newlyAvailable:['AB-00001-N02']},{newlyAvailable:['AB-00001-N02','AB-00001-N02']}])assert.equal(previewContactDrillNarrative({...r,...patch}),null);
  assert.equal(previewContactDrillNarrative(null),null);
+});
+test('rank F practice never announces the rank E upgrade',()=>{
+ let history=[];
+ for(let i=0;i<60;i++){
+  const f=fixture(START+i*60000,60000,'F'+i,'F'),r=f.run(Array.from({length:6},(_,j)=>f.pulse(j)),history);
+  history.push(...r.addedSlices);
+  const p=previewContactDrillNarrative(r);
+  assert.ok(p);
+  assert.deepEqual(p.notices,i===19?['Contact Bias mastery increased.','Technique available: Release Bias.']:['Contact Bias mastery increased.']);
+  assert.ok(!r.mastery.available.includes('AB-00001-N03'));
+  if(i===59)assert.equal(r.mastery.core,30*240000);
+ }
+});
+test('actual midnight split resumes credit without inventing a second unlock',()=>{
+ const midnight=cal.toTick({year:2004,month:2,day:29,hour:0,minute:0,second:0,millisecond:0});
+ const start=midnight-2000,f=fixture(start,60000,'MIDNIGHT');
+ const prior=[{id:'exhausted',technique:'AB-00001-N01',dayStart:midnight-86400000,start:start-180*60000,end:start}];
+ const before=JSON.stringify(prior),r=f.run([f.pulse(0)],prior);
+ assert.equal(r.outcome,'completed_partial');
+ assert.equal(r.qualifyingMs,5000);
+ assert.deepEqual(r.addedSlices.map(s=>[s.dayStart,s.start,s.end]),[[midnight-86400000,start,midnight],[midnight,midnight,midnight+3000]]);
+ assert.equal(r.masteryDelta,12000);
+ assert.deepEqual(r.newlyAvailable,[]);
+ assert.deepEqual(previewContactDrillNarrative(r).notices,['Contact Bias mastery increased.']);
+ assert.equal(JSON.stringify(prior),before);
 });
