@@ -90,12 +90,12 @@ const shortWait=Object.freeze([
 ]);
 const routeProgress=Object.freeze([
  'You walk along the route. There is still part of the way left to cover, and you stop short of your destination.',
- 'You cover another stretch of the route without reaching the destination. The walk is paused here.',
+ 'You cover part of the route without reaching the destination. The walk is paused here.',
  'You make some progress along the route, then stop. You have not yet reached the other end.'
 ]);
 const arrivalScenes=Object.freeze({
  'Apartment B2':Object.freeze({id:'b2',texts:Object.freeze([
-  'You reach Apartment B2. The apartment contains the bedroom, bathroom, kitchen and living area. From here, the available activities are those you can carry out in your own starting space.',
+  'You reach Apartment B2. The apartment contains the bedroom, bathroom, kitchen and living area. The entrance connects the apartment to the shared landing outside.',
   'You arrive at Apartment B2. The shared corridor is outside the apartment, with the private living space on this side of the entrance.',
   'You reach the apartment. Its rooms provide the basic spaces of everyday life: somewhere to prepare food, wash, rest or spend time. What you do next depends on the activities available to you.'
  ])}),
