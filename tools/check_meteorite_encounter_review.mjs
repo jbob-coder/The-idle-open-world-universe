@@ -15,7 +15,7 @@ test('inactive authored encounter uses fixed registered Contact Bias E allocatio
 });
 test('no event, remote, transit, inaccessible and unseen fragments reveal nothing',()=>{
   assert.deepEqual(project(frame,null),none);
-  for(const patch of [{locationId:'LOC-0001'},{inTransit:true},{clock:false},{access:false},{visible:false}])assert.deepEqual(project({...frame,...patch},fragment),none);
+  for(const patch of [{locationId:'LOC-0001'},{inTransit:true,locationId:null},{clock:false},{access:false},{visible:false}])assert.deepEqual(project({...frame,...patch},fragment),none);
   assert.deepEqual(project(frame,{...fragment,locationId:'LOC-0003'}),none);
 });
 test('local notice is not inspection, collection, or activation',()=>{
@@ -71,7 +71,7 @@ test('prepared binding refuses foreign, stale, inconsistent and extra identity f
 });
 test('binding rechecks eligibility, custody and safe clock bounds',()=>{
   assert.equal(typeof bind,'function');
-  for(const patch of [{visible:false},{access:false},{inTransit:true},{locationId:'LOC-0001'}])assert.throws(()=>bind({...frame,...patch},fragment,now,binding()));
+  for(const patch of [{visible:false},{access:false},{inTransit:true,locationId:null},{locationId:'LOC-0001'}])assert.throws(()=>bind({...frame,...patch},fragment,now,binding()));
   for(const target of [null,{...fragment,inert:true},{...fragment,custodianId:'B'}])assert.throws(()=>bind(frame,target,now,binding()));
   assert.throws(()=>bind(frame,fragment,now,binding('M2_ACTIVATE')));
   const known={...frame,knownFragmentId:allocation.fragmentId,awakened:true},owned={...fragment,custodianId:'A'};
@@ -84,4 +84,11 @@ test('reject non-data fields and hidden identity overrides without invoking gett
   assert.throws(()=>bind(frame,fragment,now,b));assert.equal(invoked,false);
   const hidden={...frame};Object.defineProperty(hidden,'private',{value:true});assert.throws(()=>project(hidden,fragment));
   const inherited=Object.assign(Object.create({foreign:true}),fragment);assert.throws(()=>project(frame,inherited));
+});
+test('actual gateway null location during transit suppresses choices and rejects stale anchor',()=>{
+  const moving={...frame,inTransit:true,locationId:null,knownFragmentId:allocation.fragmentId};
+  assert.deepEqual(project(moving,fragment),none);
+  assert.throws(()=>bind(moving,fragment,now,binding()));
+  assert.throws(()=>project({...moving,locationId:'LOC-0002'},fragment));
+  assert.throws(()=>project({...frame,locationId:null},fragment));
 });
