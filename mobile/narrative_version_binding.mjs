@@ -90,7 +90,7 @@ export function resolveBoundNarrative(segment){
   variant_id:legacy.variant_id===null?null:'legacy.'+legacy.variant_id});
 }
 
-import {previewStationaryScene,previewCommunicationScene} from './b2_stationary_scene_candidate.mjs';
+import {previewStationaryScene,previewCommunicationScene,previewMovementScene} from './b2_stationary_scene_candidate.mjs';
 
 // M1-NARR-05: one consolidated editorial preview, not an activated receipt
 // version. Only causally audited v1 segments may enter. Keep resolveBoundNarrative
@@ -107,7 +107,7 @@ export function previewConsolidatedNarrative(segment){
   const checked=validateShape(r,index,null),evidence='FIX-PLAYER-'+(index+1);
   if(checked.visible_event_ids.length!==1||checked.visible_event_ids[0]!==evidence)return null;
   if(segment.evidence_ids!==undefined&&(!Array.isArray(segment.evidence_ids)||segment.evidence_ids.length!==1||segment.evidence_ids[0]!==evidence))return null;
-  const options=[previewLobbyScene(segment),previewStationaryScene(segment),previewCommunicationScene(segment)].filter(Boolean);
+  const options=[previewLobbyScene(segment),previewStationaryScene(segment),previewCommunicationScene(segment),previewMovementScene(segment)].filter(Boolean);
   if(options.length!==1)return null; // No ambiguous match or fabricated fallback.
   const scene=options[0];
   return Object.freeze({version:CONSOLIDATED_PREVIEW_VERSION,catalog_version:scene.version,variant_id:scene.variant_id,text:scene.text,
