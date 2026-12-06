@@ -318,3 +318,34 @@ test('actual Clock return path and waits during transit retain accurate movement
  assert.equal(previewMovementScene(segment({...arrival,activity_view:{remaining_mm:3000}})),null);
  seen.clear();m=await make().refresh();assert.deepEqual(m.passages,history);assert.deepEqual([...seen],prior);assert.equal(store.read(),raw);
 });
+
+test('proposed v3 never assigns a legacy authored identity to unsupported catalog evidence',()=>{
+ const make=(row,patch={})=>({receipt_id:'RCPT-FALLBACK',command_id:'FALLBACK',world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',
+  source_choice_id:row+'-0',source_row_id:row,start_ms:1000,end_ms:6000,outcome:'completed',visible_event_ids:['FIX-PLAYER-1'],
+  observed_facts:[],own_effects:[],visible_counterparty_response:null,activity_view:null,resulting_public_head:{actor_visible_revision:1},
+  content_version:LEGACY_RECEIPT_VERSION,...patch});
+ const reply={source_id:'LOBBY-PERSON',text:'A different reply.'};
+ const fact={fact_id:'OTHER-F',source_id:'FIX-PLAYER-1',as_of_ms:6000,text:'Other information.',certainty:'observed'};
+ const cases=[
+  ['short wait with wrong duration',make('WAIT',{end_ms:5000})],
+  ['short wait with unsupported activity',make('WAIT',{activity_view:{remaining_mm:1000}})],
+  ['message with wrong duration',make('MSG_THANKS',{end_ms:5000})],
+  ['message with additional observation',make('MSG_HELLO',{observed_facts:[fact]})],
+  ['contact withdrawal with unexpected reply',make('END_CONTACT',{visible_counterparty_response:reply})],
+  ['greeting with unsupported reply',make('GREET',{visible_counterparty_response:reply})],
+  ['observation missing required fact',make('LOOK')],
+  ['movement with inconsistent remaining distance',make('TRAVEL',{end_ms:4000,outcome:'interrupted',own_effects:[{kind:'travel_progress',traversed_mm:3000,remaining_mm:3000}],activity_view:{remaining_mm:6000}})],
+  ['arrival at unsupported location',make('RESUME',{end_ms:4000,own_effects:[{kind:'arrival',location_label:'Unknown site'}]})],
+  ['arrival with active transit',make('RESUME',{end_ms:4000,own_effects:[{kind:'arrival',location_label:'Apartment B2'}],activity_view:{remaining_mm:3000}})]
+ ];
+ for(const [label,r] of cases){
+  const original=segment(r),v2=segment({...r,content_version:NEXT_RECEIPT_VERSION}),v3=segment({...r,content_version:PROPOSED_RECEIPT_VERSION});
+  assert.equal(previewConsolidatedNarrative(original),null,label);
+  assert.ok(resolveNovelPassage(original).variant_id,label+' historical fallback control');
+  assert.deepEqual(resolveProspectiveNarrative(original),resolveBoundNarrative(original),label);
+  assert.deepEqual(resolveProspectiveNarrative(v2),resolveBoundNarrative(v2),label);
+  const before=JSON.stringify(v3),result=resolveProspectiveNarrative(v3);
+  assert.deepEqual(result,{text:v3.text,version:null,variant_id:null,reason:'unsupported_catalog_evidence'},label);
+  assert.ok(Object.isFrozen(result));assert.equal(JSON.stringify(v3),before);
+ }
+});
