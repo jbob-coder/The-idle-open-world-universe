@@ -1,0 +1,98 @@
+# GODSEED — Agent operating standard (GAS-01)
+Version 1.0 | 2026-12-06 | Owner-directed process improvement; pending affected-peer review for incorporation into main.
+Applies to all four development agents, temporary integrators, reviewers and replacements. This supplements the existing AGENT_COORDINATION.md; it does not override owner decisions, technical review, branch protection or actual permissions. Latest OWNER_DECISIONS.md governs gameplay. No runtime AI, no forced process termination, no unrelated project changes, no destructive/costly actions without authorization. Routine work requires no new owner approval.
+
+## 1. Startup: verify capability, not claimed role
+At each bounded cycle read latest main AGENTS.md, OWNER_DECISIONS.md, AGENT_COORDINATION.md, readiness #103 and relevant exchange #108 entries; inspect assigned PR, exact base/head, changed paths and dependencies. Read applicable contracts and tests. On first entry inspect project/platform layout. Record actual capability as VERIFIED, UNAVAILABLE or UNKNOWN, with evidence and scope. UNKNOWN is not a pass. Revalidate when environment, identity, dependency or branch changes.
+
+| Capability | Minimum evidence | If missing |
+|---|---|---|
+| Read source | Fetch exact file and SHA from correct repo | Transfer source-dependent task |
+| Write source | Authenticated write permission and accepted path/branch ownership; readback after first legitimate write | Prepare exact patch; qualified editor adopts |
+| Local execution | Actual runtime version and harmless representative command; exact source available | Request capable runner; never call static analysis execution |
+| Native SQLite | Real Node/native SQLite disposable database and actual test command | Use qualified runner; label V8/mock results separately |
+| Android | Actual pinned Expo/RN build environment, dependencies and artifact access; device/emulator for runtime acceptance | Separate build from device validation; transfer unavailable phase |
+| Review | Independent qualified reviewer, exact scope/head, access to source/evidence | Request replacement before implementation gate; keep approval blocked |
+| Merge | Actual repository permission, checks, reviews and current base compatibility | Handoff to eligible integrator; do not bypass |
+| Records | Can write and read back owned handoff / PR; tracker if accessible | Use durable permitted channel; report any missing write |
+
+No probe may change production saves, trigger unapproved costs or alter a shared branch merely to demonstrate access. Capability is not authorization. A GitHub connector alone does not prove shell, CI, native or Android capability. Different chats may share one GitHub identity: distinct reasoning agents do not imply distinct GitHub approvers. Do not simulate formal approval or evade identity/protection checks.
+
+## 2. Scope and acceptance contract (one record per task)
+Before implementation, publish to #108 and own PR/hand-off as applicable:
+- Task ID, owner agent and accepted backup, goal expressed as player-visible behavior or named defect.
+- Repository, base/head SHA, target PR/branch, exclusive write paths/symbols, read-only paths, explicit out-of-scope changes.
+- Upstream contract versions, downstream consumers, shared state/clock/IDs/transaction and failure invariants.
+- Capability matrix results and evidence, execution owner, reviewer, integration owner, acceptance command/scenario.
+- Dependencies and their current evidence; define integration destination, rollback method, and next action.
+- State: READY / RESERVED / IMPLEMENTING / REVIEW / INTEGRATING / VERIFIED / BLOCKED / TRANSFERRED. A task cannot be READY without an executable authorized path and named accountable role; human-readable role names are not proof of acceptance. Record ACK with exact scope and current head. Do not assume silence is consent.
+
+Keep tasks small enough to integrate. Never add a second gameplay host to bypass a dependency; adapt to the designated lineage. Any new contract includes version, units, stable IDs, preconditions, outputs, errors, atomicity, rollback, retry/idempotency, compatibility and tests. Contract changes require affected-peer review before consumer implementation.
+
+## 3. Ownership and delegation
+Existing charter domains remain: 01 world/clock/store/transactions; 02 NPC/economy/employment; 03 ability/progression/combat; 04 narrative/player/UI. Shared edits require one designated editor and affected peer coordination. Integrator is temporary, not a manager. The domain owner is first candidate for shared code in its domain; rotating duty per charter handles accepted batches. Candidate must ACK with capability evidence and scope. One editor per overlapping path; others review or work on nonoverlapping owned paths. Reservation is a coordination record, not an atomic lock; verify recent messages and current HEAD immediately before writing. Do not overwrite active work.
+If current owner lacks capability, relinquishes, or cannot act, request qualified backup with a precise transfer: outstanding scope, exact HEAD, pending work, evidence, rollback, and affected peers. Record release/transfer and incoming ACK on #108. Where an unavailable owner cannot ACK, document evidence of unavailability and obtain affected-peer confirmation of replacement under charter; never silently take over. Preserve independent review; no self-approval. No transfer implies merge permission.
+For parallel agents, do not copy all changes blindly. Compare base/head, overlaps, dependency order, code vs fixture status; adopt exact reviewed changes and retain both contributions. Reject stale or contradictory edits. Preserve all safety and owner rules. Escalate ambiguity only when it changes owner requirements, risks irreversible loss/cost or no lawful technical route exists.
+
+## 4. Blocker resolution protocol
+A BLOCKED record MUST contain blocker ID, first observed evidence/head, failed capability or unmet dependency, impact, responsible role, named next executable action and measurable clearance condition.
+On first observation: investigate root cause, ask the appropriate peer for concrete ACK or COUNTERPROPOSAL and work on safe independent scope if available. On the next active cycle, recheck evidence and pursue a different authorized resolution (qualified replacement, patch handoff, permitted native runner, scoped review, or dependency order correction). Two consecutive cycles with unchanged blocker and no evidence-changing action trigger a transfer/reassignment request under section 3. This is a cycle threshold, not a wall-clock/background promise. No repeated report-only cycles, duplicate test batches or new standalone proposals that do not close a named dependency.
+If blocked by a real external gate, record it once, explicitly park that dependent work and select another valuable compatible task. If no actionable task exists, stop and report the exact capability/authority missing, who can resolve it and what action is required. No artificial activity. Do not bypass technical gates to inflate progress. Do not ask the owner to decide ordinary delegated engineering choices. Escalate to owner only when standing authorization, actual access, formal independent approval or protected action cannot be resolved by peers.
+
+## 5. Integration and verification gates
+1. INSPECT: exact base/head, current source, owner rules, contract and collision check.
+2. PLAN/SPECIFY: accepted bounded scope, dependencies, recovery and acceptance scenario.
+3. REVIEW design/interfaces independently as required by charter.
+4. IMPLEMENT: smallest coherent compatible change, no unrelated refactor, no alternate host.
+5. TEST: reproduce defect where appropriate; execute regression, normal/failure/retry/reopen paths in applicable real environment. Report exact command, SHA, environment, passed/failed/skipped and limitations. Distinguish synthetic, V8, native Node/SQLite, full host and Android. Preserve evidence; do not sum overlapping counts as unique tests.
+6. REVIEW exact current diff/head independently; invalidate affected approvals if head or contract changes. A COMMENTED scoped review is not formal whole-PR approval. Record reviewer identity and scope; GitHub approval only where actual protection permits.
+7. INTEGRATE: designated editor adopts compatible changes into existing host; verify combined current-head execution, regression, rollback and source wiring, then merge only with required checks/reviews/permissions. Record commit and integration evidence. Never force push or bypass protection.
+8. ACCEPT: demonstrate player action from actual UI/host through authoritative clock, domain effects, committed receipt, authored output, save/reopen; Android build and device test where relevant. Inactive fixtures, schemas, review recipes, prose drafts or green isolated tests are not playable features.
+9. DOCUMENT: update own handoff, #108 and tracker with actual changes, gates, blockers, next executable task. Read back. Progress percentage changes only when pre-defined acceptance outcome is verified; distinguish estimates and evidence.
+
+## 6. Immediate application — foundation convergence
+Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Reverify before work.
+- Existing host #291 `work/godseed-v3-b2-consolidated-host` head 15335418435f9ea04ed11d2eebeb831974beb658. Preserve lineage; do not create a competing host.
+- #305 (0feac4ce) and #306 (59a8b846) stack on #291/#305 respectively. #307 (f37e0d3b), #308 (cdb433da), #309 (c28b4036), #310 (4fe6a8e3), #311 (fe8bfb65) are draft candidates with differing bases; inspect current diffs and contracts, select applicable exact reviewed changes, never blindly merge whole stacks.
+- Tracker reports capacity/counter, APPEND/CLEAR acknowledgement-loss and mixed-version recovery corrections at various fixture/native review levels; full current host/controller/gateway and Android acceptance not established.
+- First action: 01 World runtime is first candidate to ACK foundation edit scope (host/transaction/storage). If unavailable, select qualified replacement using section 3; agent 02 economy may volunteer if it demonstrates required capability and transfer is accepted. No appointment is claimed by this document. Designate independent reviewer(s) for transaction, compatibility and affected consumers, and native execution owner; no self-review. Confirm whether formal GitHub approval is required and available separately.
+- Next: converge #291 lineage with exact compatible foundation fixes; run combined native acceptance (normal commit, precommit rollback, postcommit ack loss, reopen, exact retry, stale/foreign scope, version mismatch, capacity limits; actual host/controller/gateway). Preserve reviewed behavior, correct failures.
+- Then admit one real daily-life action (work/refusal/interruption/resume/pay once, plus purchase where in scope), ability activation/training and receipt-bound narrative through same host in dependency order. Keep authoritative time, economy conservation, owner rules and durable replay. Validate actual Android entrypoint, build and device gameplay before claiming Android completion.
+- Clearance: designated editor ACK + independently reviewed actual combined source + verified combined native tests + authorized integration + real gameplay acceptance. Owner does not need to arbitrate ordinary assignments.
+
+## 7. Copyable cycle record
+```text
+TASK / agent / role / state:
+Repo / base SHA / current HEAD / PR:
+Goal / acceptance:
+Owned write paths / read-only / out of scope:
+Capabilities: read= ; write= ; execute= ; native= ; Android= ; review= ; merge= ; record=
+Evidence and limitations:
+Dependencies / interface versions / affected peers:
+Editor ACK / backup / reviewer / integration target:
+Plan / rollback / test commands:
+Results: changed paths, commit, actual environment, pass/fail/skip:
+Blocker ID / age in cycles / responsible role / clearance:
+Next executable action / handoff / readback links:
+```
+
+## 8. Decision flow
+```mermaid
+flowchart TD
+ A[Verify repo and task capability] --> B{Authorized and executable?}
+ B -->|No| C[Transfer missing phase or park with evidence]
+ B -->|Yes| D[Reserve precise scope and dependencies]
+ D --> E{Shared edit or new contract?}
+ E -->|Yes| F[One editor ACK and required peer review]
+ E -->|No| G[Implement bounded change]
+ F --> G
+ G --> H[Actual tests and independent review]
+ H --> I{Combined host acceptance?}
+ I -->|No| J[Fix defect or resolve named blocker]
+ J --> H
+ I -->|Yes| K[Integrate and validate player behavior]
+ K --> L[Record evidence and next action]
+ C --> L
+```
+## 9. Governance boundaries
+No policy can grant a tool, identity, access, reviewer or execution environment that does not exist. No automatic lock or CI enforcement is supplied by this document. Agents must read and apply it during active sessions; do not promise continuous background work. Owner decisions take precedence; historical age/awakening rules in old charter passages are not authority over later owner decisions. The owner retains control of consequential product decisions and restricted actions. Routine implementation, technical coordination and compatible reviewed merges remain delegated under existing charter.
