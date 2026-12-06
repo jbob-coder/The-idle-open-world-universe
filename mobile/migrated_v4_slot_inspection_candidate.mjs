@@ -4,6 +4,7 @@ import {readMigratedWorldRows} from './atomic_profile_migration_candidate.mjs';
 import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {previewIdentity} from './preview_store.mjs';
+import {createNarrativePlayerFlow} from '../tools/narrative_player_flow.mjs';
 
 const unavailable=()=>Object.freeze({state:'unavailable',name:null,profileMissing:null});
 const safeCounter=n=>Number.isSafeInteger(n)&&n>=0;
@@ -38,6 +39,10 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
     setItemSync:()=>{throw Error('read-only slot inspection');},
     removeItemSync:()=>{throw Error('read-only slot inspection');}
    },{worldMode,identity}).read();
+   // Reuse the actual restore constructor's saved-presentation validation.
+   // No transport, recovery or command allocation is permitted during inspection.
+   const deny=()=>{throw Error('read-only slot inspection');};
+   createNarrativePlayerFlow({gateway:{readView:deny,submit:deny,reconcile:deny},newCommandId:deny,saved:snapshot});
    const root=JSON.parse(rows.record.bytes),p=snapshot?.pending;
    check(p&&p.world_id===root.world_id&&p.epoch_id===root.world.epoch_id&&
      p.actor_id===root.world.player.actor_id&&safeCounter(p.actor_visible_revision)&&
