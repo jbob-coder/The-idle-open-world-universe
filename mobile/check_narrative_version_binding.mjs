@@ -122,6 +122,7 @@ test('consolidated editorial preview covers all 49 existing identities without c
   const s={...segment(r),evidence_ids:[...r.visible_event_ids]},before=JSON.stringify(s);
   const actual=previewConsolidatedNarrative(s),expected=previewLobbyScene(s)??previewStationaryScene(s)??previewCommunicationScene(s)??previewMovementScene(s);
   assert.ok(actual,r.source_row_id);assert.ok(expected);
+  if(actual.variant_id.startsWith('movement.'))assert.doesNotMatch(actual.text,/another stretch|a little longer|own starting space/i);
   assert.equal(actual.version,CONSOLIDATED_PREVIEW_VERSION);assert.equal(actual.catalog_version,expected.version);
   assert.equal(actual.variant_id,expected.variant_id);assert.equal(actual.text,expected.text);
   assert.equal(actual.source_receipt_id,r.receipt_id);assert.deepEqual(actual.evidence_ids,r.visible_event_ids);
