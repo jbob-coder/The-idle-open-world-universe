@@ -78,3 +78,54 @@ export function previewCommunicationScene(segment){
  if(!isB2Message(r.source_row_id))return null;
  return sceneResult(r,COMMUNICATION_CANDIDATE_VERSION,'communication',sentOptions.map(make=>make(b2MessageText(r.source_row_id))));
 }
+
+// Unpublished v3 movement/short-wait content. No additional world facts:
+// the three arrival anchors come from docs/WORLD.md; a progress receipt
+// establishes movement but not arrival, route destination or a new sighting.
+export const MOVEMENT_CANDIDATE_VERSION='b2-movement-prose-v3-candidate';
+const shortWait=Object.freeze([
+ 'You stay where you are and let a few seconds pass.',
+ 'For a few seconds you remain in place, without starting another activity.',
+ 'You spend a brief moment waiting before the next choice.'
+]);
+const routeProgress=Object.freeze([
+ 'You walk along the route. There is still part of the way left to cover, and you stop short of your destination.',
+ 'You cover another stretch of the route without reaching the destination. The walk is paused here.',
+ 'You make some progress along the route, then stop. You have not yet reached the other end.'
+]);
+const arrivalScenes=Object.freeze({
+ 'Apartment B2':Object.freeze({id:'b2',texts:Object.freeze([
+  'You reach Apartment B2. The apartment contains the bedroom, bathroom, kitchen and living area. From here, the available activities are those you can carry out in your own starting space.',
+  'You arrive at Apartment B2. The shared corridor is outside the apartment, with the private living space on this side of the entrance.',
+  'You reach the apartment. Its rooms provide the basic spaces of everyday life: somewhere to prepare food, wash, rest or spend time. What you do next depends on the activities available to you.'
+ ])}),
+ 'Upper-floor landing':Object.freeze({id:'landing',texts:Object.freeze([
+  'You reach the shared landing on the upper floor. This corridor connects the apartment to the stairs leading down to the entrance hall.',
+  'You arrive on the upper-floor landing. You are in the shared part of the residential building rather than inside the apartment. The stairs connect this floor to the lobby below.',
+  'You reach the upper-floor corridor. Apartment B2 opens onto this landing, and the stairs provide a route between here and the ground-floor lobby.'
+ ])}),
+ 'Building lobby':Object.freeze({id:'lobby',texts:Object.freeze([
+  'You reach the building lobby, the shared entrance hall at ground level. The stairs connect it to the upper-floor landing. You have arrived in the common area of the building.',
+  'You arrive in the ground-floor lobby. It is the building’s shared entrance hall, separate from the upper-floor corridor and the private apartments.',
+  'You reach the entrance hall on the ground floor. The lobby is a shared part of the residential building, linked by the stairs to the floor above.'
+ ])})
+});
+export function previewMovementScene(segment){
+ const r=checkedSceneReceipt(segment);
+ if(!r||r.observed_facts.length!==0||r.visible_counterparty_response!==null)return null;
+ const rev=r.resulting_public_head.actor_visible_revision,slot=(rev-1)%3,activity=r.activity_view;
+ const transit=activity!==null&&Object.keys(activity).length===1&&[3000,6000].includes(activity.remaining_mm);
+ let id,text;
+ if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.end_ms-r.start_ms===5000&&r.own_effects.length===0&&(activity===null||transit)){
+  id='wait';text=shortWait[slot];
+ }else if(['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)&&r.end_ms-r.start_ms===3000&&r.own_effects.length===1){
+  const e=r.own_effects[0];
+  if(r.outcome==='interrupted'&&e.kind==='travel_progress'&&e.traversed_mm===3000&&transit&&e.remaining_mm===activity.remaining_mm){
+   id='progress';text=routeProgress[slot];
+  }else if(r.outcome==='completed'&&e.kind==='arrival'&&activity===null&&Object.hasOwn(arrivalScenes,e.location_label)){
+   const a=arrivalScenes[e.location_label];id='arrival.'+a.id;text=a.texts[slot];
+  }else return null;
+ }else return null;
+ return Object.freeze({version:MOVEMENT_CANDIDATE_VERSION,variant_id:'movement.'+id+'.'+slot,text,
+  source_receipt_id:r.receipt_id,evidence_ids:Object.freeze([...r.visible_event_ids])});
+}
