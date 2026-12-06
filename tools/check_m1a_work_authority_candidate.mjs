@@ -7,12 +7,12 @@ import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {openM1aNpc,stageM1aWork} from './npc_life_m1a.mjs';
+import {openM1aNpc,stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
 import {openDurableWorldStore} from './durable_world_store.mjs';
-import {stageM1aPlayerAgreementAdmissionCandidate as accept,validateM1aNewPlayerWorkIntervalCandidate as effective} from './m1a_player_agreement_admission_candidate.mjs';
+import {stageM1aPlayerAgreementAdmissionCandidate as accept,validateM1aNewPlayerWorkIntervalCandidate as effective,deriveM1aResolvedWorkFactsCandidate as resolvedFacts} from './m1a_player_agreement_admission_candidate.mjs';
 const root=new URL('../',import.meta.url);
 const hash=path=>{const b=readFileSync(path);return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');};
-for(const [p,sha] of Object.entries({'tools/m1a_player_agreement_admission_candidate.mjs':'e7c4a54cfe634b68889eef9a1898d40cd3287de0','tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
+for(const [p,sha] of Object.entries({'tools/m1a_player_agreement_admission_candidate.mjs':'cd571e922d9ff04e9274f7e5e113636bd80d0e27','tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
 assert.ok(process.env.GODSEED_WORK_GUARD_PATH,'provide exact #96 guard path');
 const guardPath=resolve(process.env.GODSEED_WORK_GUARD_PATH);
 assert.equal(hash(guardPath),'be1bf5d4ac3bff0f634421eae18e634ba306a2f4');
@@ -144,4 +144,36 @@ test('durable exact-end work and historical retry remain valid after expiry; no 
  assert.throws(()=>stageM1aWork(ended,{...f,task_evidence_id:'OTHER'}),/divergent/);
  assert.throws(()=>newWork(saved.npc,fact(saved.npc,'LATE',t0+5000,t0+6000),saved.allocations),/outside effective/);
  assert.equal(recovered.read(),committed);
+});
+
+function slice(s,start,planned,end,outcome,intervals){
+ const p={world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,activity_id:'SHIFT-1',agreement_id:s.agreement.id,agreement_version:s.agreement.version,start_ms:t0+start,planned_end_ms:t0+planned,subject_revision:s.revision};
+ const r={world_id:p.world_id,epoch_id:p.epoch_id,actor_id:p.actor_id,activity_id:p.activity_id,start_ms:p.start_ms,end_ms:t0+end,outcome,qualifying_intervals:intervals.map(([id,start,end])=>({causal_event_id:id,start_ms:t0+start,end_ms:t0+end}))};
+ return {p,r};
+}
+test('resolved interruption and resume accrue only actual eligible subintervals, never planned time',()=>{
+ const s=playerWork();const a=slice(s,1000,5000,3000,'interrupted',[['W1',1000,2000]]),before=JSON.stringify([s,a]);
+ const f=resolvedFacts(s.agreement,a.p,a.r);assert.equal(f.length,1);assert.equal(f[0].eligible_elapsed_ms,1000);
+ const one=newWork(s,f[0]).state;assert.equal(one.agreement.earned_minor,0);assert.equal(one.agreement.carry_numerator,1800000);
+ const b=slice(one,3000,5000,5000,'completed',[['W2',3000,4000],['W3',4500,5000]]),fs=resolvedFacts(one.agreement,b.p,b.r);
+ const two=newWork(one,fs[0],[allocation(s,f[0])]).state,three=newWork(two,fs[1],[allocation(s,f[0]),allocation(one,fs[0])]).state;
+ assert.equal(three.agreement.earned_minor,1);assert.equal(three.agreement.carry_numerator,900000);assert.equal(three.allocations.reduce((n,x)=>n+x.eligible_elapsed_ms,0),2500);assert.equal(JSON.stringify([s,a]),before);
+});
+test('resolved facts reject planned-time injection, overlap, scope mismatch and refusal credit',()=>{
+ const s=playerWork(),{p,r}=slice(s,1000,5000,3000,'interrupted',[['W1',1000,2000]]);
+ for(const patch of [{end_ms:t0+5001},{outcome:'completed'},{actor_id:'OTHER'},{outcome:'refused'},{qualifying_intervals:[{causal_event_id:'W1',start_ms:t0+1000,end_ms:t0+5000}]},{qualifying_intervals:[...r.qualifying_intervals,{causal_event_id:'W2',start_ms:t0+1500,end_ms:t0+2500}]},{qualifying_intervals:[...r.qualifying_intervals,{causal_event_id:'W1',start_ms:t0+2000,end_ms:t0+3000}]}])assert.throws(()=>resolvedFacts(s.agreement,p,{...r,...patch}));
+ assert.deepEqual(resolvedFacts(s.agreement,p,{...r,outcome:'refused',qualifying_intervals:[]}),[]);
+ assert.deepEqual(resolvedFacts(s.agreement,p,{...r,outcome:'failed_actual',qualifying_intervals:[]}),[]);
+});
+test('actual partial work, funded payment and receipt survive SQLite reopen; retry earns nothing',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-resolved-work-')),path=join(dir,'world.db'),identity={world_id:admission.world_id,seed:'resolved-work-test-only'},handles=[];
+ t.after(()=>{for(const h of handles)h.close();rmSync(dir,{recursive:true,force:true});});
+ const open=(mode='open')=>{const h=openDurableWorldStore(path,{mode,identity});handles.push(h);return h;};
+ const bytes=(revision,npc,receipt)=>JSON.stringify({format:'world-reference-v1',...identity,revision,npc,receipt});
+ const s=playerWork(),a=slice(s,1000,5000,4000,'interrupted',[['WORK-PART',1000,3000]]),f=resolvedFacts(s.agreement,a.p,a.r)[0],w=newWork(s,f),n=w.state;
+ assert.equal(w.earned_minor,1);const pay={world_id:n.world_id,epoch_id:n.epoch_id,actor_id:n.actor_id,causal_event_id:'PAY-PART',agreement_id:n.agreement.id,employer_account_id:n.accounts.employer.id,worker_account_id:n.accounts.worker.id,source_lot_id:n.accounts.employer.lots[0].id,transfer_lot_id:'LOT-PART',amount_minor:1,expected_subject_revision:n.revision};
+ const paid=stageM1aPayment(n,pay).state,receipt={resolution:a.r,fact:f,earned_minor:1,paid_minor:1};
+ const db=open('create'),initial=bytes(0,s,null);assert.equal(db.compareAndSwap(null,initial),true);const committed=bytes(1,paid,receipt);assert.equal(db.compareAndSwap(initial,committed),true);db.close();
+ const re=open(),saved=JSON.parse(re.read());assert.deepEqual(saved.receipt,receipt);assert.equal(saved.npc.agreement.paid_minor,1);assert.equal(saved.npc.agreement.payable_minor,0);assert.equal(saved.npc.accounts.employer.lots[0].amount_minor,99);assert.equal(saved.npc.accounts.worker.lots[0].amount_minor,1);
+ assert.equal(stageM1aWork(saved.npc,f).replayed,true);assert.equal(stageM1aPayment(saved.npc,pay).replayed,true);assert.equal(re.read(),committed);
 });

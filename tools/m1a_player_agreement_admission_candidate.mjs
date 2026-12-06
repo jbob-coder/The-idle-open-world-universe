@@ -80,3 +80,21 @@ export function validateM1aNewPlayerWorkIntervalCandidate(agreement,fact){
  ok(tick(f.start_ms)&&tick(f.end_ms)&&f.start_ms<f.end_ms&&f.eligible_elapsed_ms===f.end_ms-f.start_ms&&f.start_ms>=Math.max(a.accepted_ms,a.effective_from_ms)&&(a.effective_until_ms===null||f.end_ms<=a.effective_until_ms),'work outside effective agreement interval');
  return true;
 }
+
+// Review-only projection from already resolved, authoritative work time.
+// The caller verifies occupancy, task evidence and interruption causality.
+// Do not infer eligible work from elapsed or planned time; do not advance time.
+export function deriveM1aResolvedWorkFactsCandidate(agreement,admitted,resolved){
+ const a=agreement,p=admitted,r=resolved;
+ const keys=['world_id','epoch_id','actor_id','activity_id','agreement_id','agreement_version','start_ms','planned_end_ms','subject_revision'];
+ ok(exact(p,keys)&&['world_id','epoch_id','actor_id','activity_id','agreement_id'].every(k=>id(p[k]))&&uint(p.agreement_version)&&uint(p.subject_revision)&&tick(p.start_ms)&&tick(p.planned_end_ms)&&p.start_ms<p.planned_end_ms&&a&&p.actor_id===a.worker_id&&p.agreement_id===a.id&&p.agreement_version===a.version,'invalid admitted work slice');
+ ok(exact(r,['world_id','epoch_id','actor_id','activity_id','start_ms','end_ms','outcome','qualifying_intervals'])&&['world_id','epoch_id','actor_id','activity_id','start_ms'].every(k=>r[k]===p[k])&&tick(r.end_ms)&&p.start_ms<r.end_ms&&r.end_ms<=p.planned_end_ms&&['completed','interrupted','failed_actual','refused'].includes(r.outcome)&&(r.outcome!=='completed'||r.end_ms===p.planned_end_ms),'invalid resolved work boundary');
+ ok(Array.isArray(r.qualifying_intervals)&&r.qualifying_intervals.length<=64&&(r.outcome!=='refused'||r.qualifying_intervals.length===0),'invalid qualifying intervals');
+ const seen=new Set(),facts=[];let last=r.start_ms;
+ for(const i of r.qualifying_intervals){
+  ok(exact(i,['causal_event_id','start_ms','end_ms'])&&id(i.causal_event_id)&&!seen.has(i.causal_event_id)&&tick(i.start_ms)&&tick(i.end_ms)&&last<=i.start_ms&&i.start_ms<i.end_ms&&i.end_ms<=r.end_ms&&Number.isSafeInteger(p.subject_revision+facts.length),'invalid qualifying work interval');
+  const f={world_id:p.world_id,epoch_id:p.epoch_id,actor_id:p.actor_id,activity_id:p.activity_id,causal_event_id:i.causal_event_id,agreement_id:a.id,agreement_version:a.version,employer_entity_id:a.employer_entity_id,employer_account_id:a.employer_account_id,worksite_id:a.worksite_id,start_ms:i.start_ms,end_ms:i.end_ms,eligible_elapsed_ms:i.end_ms-i.start_ms,authorization_evidence_id:a.accepted_event_id,task_evidence_id:a.task_id,expected_subject_revision:p.subject_revision+facts.length};
+  validateM1aNewPlayerWorkIntervalCandidate(a,f);facts.push(f);seen.add(i.causal_event_id);last=i.end_ms;
+ }
+ return facts;
+}
