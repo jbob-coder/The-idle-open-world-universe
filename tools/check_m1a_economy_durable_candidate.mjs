@@ -10,7 +10,7 @@ import {openDurableWorldStore} from './durable_world_store.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
 import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own} from './m1a_purchase_stage_candidate.mjs';
 const pins={
-  'tools/m1a_purchase_stage_candidate.mjs':'3f1fe44935f29030d71910a6d3f392d8951eb431',
+  'tools/m1a_purchase_stage_candidate.mjs':'844a966d094a334f993f4f99849517261005ef36',
   'tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389',
   'tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606',
   'data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'

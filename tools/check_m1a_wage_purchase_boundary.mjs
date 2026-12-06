@@ -11,7 +11,7 @@ import * as clock from './m1a_npc_clock_windows.mjs';
 import * as audit from './m1a_npc_clock_audit.mjs';
 const pins={
   "tools/npc_life_m1a.mjs": "e43a8b3ee18beb79639627a0e54bd164d10f8606",
-  "tools/m1a_purchase_stage_candidate.mjs": "3f1fe44935f29030d71910a6d3f392d8951eb431",
+  "tools/m1a_purchase_stage_candidate.mjs": "844a966d094a334f993f4f99849517261005ef36",
   "data/npcs/m1a_synthetic.json": "b26c80dc296bbb6821b511a49d97a2e076ad08e5",
   "tools/world_persistence_reference.mjs": "351280acb8b1ff6bae5deec4133ce3bb658d3894",
   "tools/world_calendar.mjs": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826",

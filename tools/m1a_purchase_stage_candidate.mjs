@@ -77,3 +77,22 @@ export function stageM1aPurchaseCandidate(source,fact){
 export function projectM1aOwnBalanceCandidate(source,actor_id){
   const s=validate(clone(source));ok(actor_id===s.buyer.owner_id,'foreign balance request');return totals(s.buyer);
 }
+
+// Review-only bridge for the receipt owner. Stage once; derive public evidence
+// from the same detached before/after state. Never publish before world CAS.
+// An exact retry emits no new effect; the coordinator returns the original receipt.
+export function stageM1aPurchaseWithOwnEffectCandidate(source,fact){
+  const before=validate(clone(source));
+  const staged=stageM1aPurchaseCandidate(before,fact);
+  if(staged.replayed)return {...staged,own_effect:null};
+  const after=staged.state,item=before.offer.item_id;
+  const quantityOf=s=>s.inventory.find(i=>i.item_id===item)?.quantity??0;
+  const quantity=quantityOf(after)-quantityOf(before);
+  const a=totals(before.buyer),b=totals(after.buyer);
+  const clean=a.clean_minor-b.clean_minor,dirty=a.dirty_minor-b.dirty_minor;
+  ok(uint(quantity)&&quantity>0&&before.offer.stock-after.offer.stock===quantity&&
+    uint(clean)&&uint(dirty)&&BigInt(clean)+BigInt(dirty)===BigInt(quantity)*BigInt(before.offer.unit_price_minor),
+    'purchase effect mismatch');
+  return {...staged,own_effect:Object.freeze({kind:'purchase',item_id:item,quantity,currency:before.offer.currency,
+    unit_price_minor:before.offer.unit_price_minor,clean_spent_minor:clean,dirty_spent_minor:dirty})};
+}

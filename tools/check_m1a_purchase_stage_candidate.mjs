@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openDurableWorldStore} from './durable_world_store.mjs';
-import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own} from './m1a_purchase_stage_candidate.mjs';
+import {stageM1aPurchaseCandidate as buy,projectM1aOwnBalanceCandidate as own,stageM1aPurchaseWithOwnEffectCandidate as stageEffect} from './m1a_purchase_stage_candidate.mjs';
 const fresh=()=>({version:'m1a-purchase-stage-review-v3',world_id:'M1A-FIX',epoch_id:'E1',revision:0,now_ms:1000,buyer:{id:'FIX-BUYER',owner_id:'FIX-P',lots:[{id:'FIX-CASH',class:'clean',amount_minor:250,origin_kind:'synthetic_test',origin_event_id:'FIX-ORIGIN'}]},seller:{id:'FIX-SELLER',owner_id:'FIX-SHOP',lots:[]},buyer_location_id:'FIX-STORE',buyer_in_transit:false,offer:{id:'FIX-OFFER',version:1,seller_account_id:'FIX-SELLER',location_id:'FIX-STORE',item_id:'FIX-WATER',unit_price_minor:100,currency:'CR',expires_ms:2000,stock:2,open:true},inventory:[],processed:{}});
 const fact=(s,{source_lot_id='FIX-CASH',transfer_lot_id='LOT-1',...patch}={})=>({world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:'PURCHASE-1',actor_id:s.buyer.owner_id,buyer_account_id:s.buyer.id,seller_account_id:s.seller.id,offer_id:s.offer.id,offer_version:s.offer.version,item_id:s.offer.item_id,quantity:1,quote_unit_price_minor:s.offer.unit_price_minor,quote_currency:s.offer.currency,quote_expires_ms:s.offer.expires_ms,funding:[{source_lot_id,transfer_lot_id,amount_minor:Math.min(Number.MAX_SAFE_INTEGER,(patch.quantity??1)*s.offer.unit_price_minor)}],expected_subject_revision:s.revision,...patch});
 const next=(s)=>fact(s,{causal_event_id:'PURCHASE-2',transfer_lot_id:'LOT-2'});
@@ -47,4 +47,37 @@ test('real reference SQLite CAS, stale competing purchase, reopen and inert retr
  const a=buy(s,f).state,b=buy(s,fact(s,{quantity:2,causal_event_id:'OTHER',transfer_lot_id:'OTHER-LOT'})).state;
  assert.equal(store.compareAndSwap(initial,bytes(a)),true);assert.equal(other.compareAndSwap(initial,bytes(b)),false);store.close();other.close();
  const recovered=open(),state=JSON.parse(recovered.read()).purchase;assert.deepEqual(state,a);assert.deepEqual(buy(state,f),{state:a,replayed:true});assert.equal(recovered.read(),bytes(a));
+});
+test('public purchase effect is derived from the actual staged mixed payment',()=>{
+ const s=split(),f=fact(s,{funding:allocation}),before=JSON.stringify(s),r=stageEffect(s,f);
+ assert.deepEqual(r.state,buy(s,f).state);assert.equal(JSON.stringify(s),before);
+ assert.deepEqual(r.own_effect,{kind:'purchase',item_id:'FIX-WATER',quantity:1,currency:'CR',unit_price_minor:100,clean_spent_minor:60,dirty_spent_minor:40});
+ assert.equal(Object.isFrozen(r.own_effect),true);
+ assert.deepEqual(own(r.state,'FIX-P'),{clean_minor:0,dirty_minor:30});
+});
+test('effect reports the inventory delta not prior inventory or remaining stock',()=>{
+ const s=fresh();s.inventory=[{item_id:'FIX-WATER',quantity:7},{item_id:'OTHER',quantity:9}];
+ const r=stageEffect(s,fact(s,{quantity:2}));assert.equal(r.own_effect.quantity,2);assert.equal(r.own_effect.clean_spent_minor,200);assert.equal(r.own_effect.dirty_spent_minor,0);
+ assert.deepEqual(r.state.inventory,[{item_id:'FIX-WATER',quantity:9},{item_id:'OTHER',quantity:9}]);assert.equal(r.state.offer.stock,0);
+});
+test('exact retry after expiry and legitimate consumption emits no new purchase effect',()=>{
+ const s=fresh(),f=fact(s),r=stageEffect(s,f);r.state.inventory=[];r.state.now_ms=3000;r.state.offer.unit_price_minor=200;r.state.offer.version=2;
+ assert.deepEqual(stageEffect(r.state,f),{state:r.state,replayed:true,own_effect:null});
+ assert.throws(()=>stageEffect(r.state,{...f,quantity:2}),/divergent/);
+});
+test('invalid or injected public effect cannot bypass economic stage',()=>{
+ const s=split(),f=fact(s,{funding:allocation}),before=JSON.stringify(s);
+ for(const patch of [{own_effect:{clean_spent_minor:50,dirty_spent_minor:50}},{clean_spent_minor:50},{actor_id:'OTHER'},{funding:[{...allocation[0],amount_minor:61},{...allocation[1],amount_minor:39}]}])assert.throws(()=>stageEffect(s,{...f,...patch}));
+ assert.equal(JSON.stringify(s),before);assert.throws(()=>stageEffect({...s,now_ms:2000},f),/quote expired/);
+});
+test('native CAS publishes staged effect with its state once; conflict and reopen do not reissue',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'godseed-effect-review-')),path=join(dir,'world.db'),identity={world_id:'M1A-FIX',seed:'effect-test-only'},handles=[];
+ t.after(()=>{for(const h of handles)h.close();rmSync(dir,{recursive:true,force:true});});
+ const open=(mode='open')=>{const h=openDurableWorldStore(path,{mode,identity});handles.push(h);return h;};
+ const bytes=(s,effect)=>JSON.stringify({format:'world-reference-v1',...identity,revision:s.revision,purchase:s,own_effect:effect});
+ const s=split(),f=fact(s,{funding:allocation}),store=open('create'),initial=bytes(s,null);assert.equal(store.compareAndSwap(null,initial),true);
+ const other=open(),a=stageEffect(s,f),b=stageEffect(s,fact(s,{causal_event_id:'OTHER',funding:allocation.map((p,i)=>({...p,transfer_lot_id:'OTHER-'+i}))}));
+ const committed=bytes(a.state,a.own_effect);assert.equal(store.compareAndSwap(initial,committed),true);assert.equal(other.compareAndSwap(initial,bytes(b.state,b.own_effect)),false);
+ store.close();other.close();const recovered=open(),saved=JSON.parse(recovered.read());assert.deepEqual(saved.own_effect,a.own_effect);
+ assert.deepEqual(stageEffect(saved.purchase,f),{state:saved.purchase,replayed:true,own_effect:null});assert.equal(recovered.read(),committed);
 });
