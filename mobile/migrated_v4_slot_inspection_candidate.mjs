@@ -20,7 +20,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
   // The validated reader checks DB identity, schema V4, profile, hash,
   // checkpoint and deterministic history. Terminal receipts are verified too.
   const rows=readMigratedWorldRows(db,opts,TERMINAL_VERSION);
-  readTerminalIndex(db,opts,rows);
+  const terminal=readTerminalIndex(db,opts,rows);
   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
   check(j&&safeCounter(j.generation)&&safeCounter(j.revision)&&
     (j.owner===null||safeOwner(j.owner))&&
@@ -41,6 +41,15 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
    check(p&&p.world_id===root.world_id&&p.epoch_id===root.world.epoch_id&&
      p.actor_id===root.world.player.actor_id&&safeCounter(p.actor_visible_revision)&&
      p.actor_visible_revision<=root.revision,'foreign or future pending command');
+   // Rejection proof and journal cleanup commit atomically. A surviving
+   // pending record for that same ID is a contradiction, not recoverable work.
+   check(!terminal.byId.has(p.command_id),'terminally rejected command is still pending');
+   // Recovery can legitimately find a prepared command from an older world
+   // revision. Preserve it, but bind its preparation time to the actual
+   // immutable receipt history rather than trusting the pending envelope.
+   const preparedAt=p.actor_visible_revision===root.revision?root.world.now_ms:
+     root.receipts[p.actor_visible_revision]?.receipt?.start_ms;
+   check(safeCounter(p.prepared_ms)&&p.prepared_ms===preparedAt,'pending prepare time not in world history');
    status='pending';
   }
   const name=rows.profile?.name??null;
