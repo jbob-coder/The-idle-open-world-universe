@@ -1,5 +1,5 @@
 # GODSEED — Agent operating standard (GAS-01)
-Version 1.1 | 2026-12-06 | Owner-approved mandatory operating reference for all agents; exception-based human supervision; independent technical verification retained. Repository incorporation remains subject to affected-peer review.
+Version 1.2 | 2026-12-06 | Owner-approved mandatory operating reference for all agents; exception-based human supervision; independent technical verification retained. Repository incorporation remains subject to affected-peer review.
 Applies to all four development agents, temporary integrators, reviewers and replacements. This supplements the existing AGENT_COORDINATION.md; it does not override owner decisions, technical review, branch protection or actual permissions. Latest OWNER_DECISIONS.md governs gameplay. No runtime AI, no forced process termination, no unrelated project changes, no destructive/costly actions without authorization. Routine work requires no new owner approval.
 
 ## 1. Startup: verify capability, not claimed role
@@ -25,7 +25,7 @@ Before implementation, publish to #108 and own PR/hand-off as applicable:
 - Upstream contract versions, downstream consumers, shared state/clock/IDs/transaction and failure invariants.
 - Capability matrix results and evidence, execution owner, reviewer, integration owner, acceptance command/scenario.
 - Dependencies and their current evidence; define integration destination, rollback method, and next action.
-- State: READY / RESERVED / IMPLEMENTING / REVIEW / INTEGRATING / VERIFIED / BLOCKED / TRANSFERRED. A task cannot be READY without an executable authorized path and named accountable role; human-readable role names are not proof of acceptance. Record ACK with exact scope and current head. Do not assume silence is consent.
+- State: READY / RESERVED / IMPLEMENTING / REVIEW / INTEGRATING / VERIFIED / BLOCKED / TRANSFER REQUESTED / PARKED / TRANSFERRED / CANCELLED / SUPERSEDED (see 5B). A task cannot be READY without an executable authorized path and named accountable role; human-readable role names are not proof of acceptance. Record ACK with exact scope and current head. Do not assume silence is consent.
 
 Keep tasks small enough to integrate. Never add a second gameplay host to bypass a dependency; adapt to the designated lineage. Any new contract includes version, units, stable IDs, preconditions, outputs, errors, atomicity, rollback, retry/idempotency, compatibility and tests. Contract changes require affected-peer review before consumer implementation.
 
@@ -63,6 +63,39 @@ If blocked by a real external gate, record it once, explicitly park that depende
 - Choose coverage by risk, causal relevance, and acceptance requirements, not arbitrary test quotas. Include normal, adverse, boundary, fault/recovery, compatibility and regression cases where applicable. Independent verification and justified repeat testing are allowed and required when evidence is stale, a dependency changes, or a new environment is needed. Do not repeat identical tests solely to inflate progress.
 - Record exact source revisions, environment, test commands, test reach (near/intermediate/far), coverage limits, failed/skipped/not-run cases, and reasons for any relevant omission. If a relevant test cannot run, arrange a qualified runner; a missing capability does not narrow the acceptance gate. A passing local test cannot certify untested remote dependencies or an unverified full game.
 
+## 5B. Mandatory completion accountability — owner direction 2026-12-06
+
+An accepted task is an obligation to deliver its defined outcome, not merely to perform work on it. Complete the task within active authorized sessions, or preserve it as OPEN with accountable ownership and an executable recovery path. A cycle, report, patch, review, test count or handoff alone cannot close a parent functional task. Never fabricate completion, bypass a gate or promise background work to satisfy this rule.
+
+### Acceptance and work selection
+- Define the parent outcome, task type (functional implementation, defect repair, review/test, documentation, or integration), target destination, mandatory acceptance criteria and exact evidence required for each criterion before starting. A review/test or documentation task may finish on its own defined deliverable; it must not be counted as completion of its parent functional task.
+- Decompose work only where it produces independently useful deliverables on the same critical path. Link child tasks to their stable parent ID and dependencies. A parent stays OPEN until all mandatory children and the combined acceptance criteria pass. A new task ID, reclassification, percentage, split or reduced scope must not hide unfinished work.
+- Prefer finishing existing accepted work and removing integration blockers over opening additional unrelated work. One primary executable task per agent by default; parallel supporting tasks are allowed when necessary to resolve dependencies or use a genuinely separate capability. Do not abandon the primary obligation to manufacture progress. Track any exception and its return condition. Relevant distant tests remain required under 5A; run them when they establish acceptance or close a named risk, not as a substitute for integrating known fixes.
+- Do not impose an arbitrary cycle deadline, test quota or code quota. Continue within the current authorized session while meaningful work remains feasible. At the session boundary, persist exact completed work, pending criteria, next executable action and resume target. Resume the unfinished primary task on the next active cycle unless an evidence-based priority change or accepted transfer is recorded.
+
+### Status and responsibility
+| Status | Meaning and required action |
+|---|---|
+| READY / RESERVED | Executable plan and accepted ownership; no completion credit |
+| IMPLEMENTING | Make the agreed change and correct discovered defects |
+| REVIEW | Deliver exact revision for independent review; address findings |
+| INTEGRATING | Adopt into designated host and verify combined behavior |
+| BLOCKED / TRANSFER REQUESTED | Identify failing gate, accountable owner and resolution; remains OPEN |
+| PARKED | External gate prevents safe progress; owner, return condition and next feasible action recorded; remains OPEN |
+| TRANSFERRED | Incoming qualified owner explicitly ACKs exact remaining scope and evidence; obligation persists under new owner |
+| VERIFIED | Every applicable acceptance criterion satisfied with evidence, independent review and integration as required for the task type |
+| CANCELLED / SUPERSEDED | Explicit authorized decision with reason and successor task if applicable; not successful completion |
+
+The current owner retains responsibility until VERIFIED, authorized cancellation/supersession, or recorded incoming ACK. Sending a request, naming another role, or leaving a comment does not transfer responsibility. An unavailable owner is handled through section 3; record the last known owner and unresolved assignment until an affected-peer-confirmed replacement accepts. There is no orphaned-task closure. No task is automatically assigned to a human because an agent encounters friction. External gates can prevent completion; state the exact missing capability or authority rather than claiming success.
+
+### Required completion record
+Every accepted task uses its existing PR/issue and handoff as the durable source; #108 points to that record. Maintain one current acceptance matrix with criterion, required evidence, actual evidence and PASS / FAIL / NOT RUN / BLOCKED / NOT APPLICABLE (justify N/A). No mandatory criterion may be waived by the implementing agent to close work. Changes to material requirements need affected-peer review and owner authorization only if outside delegated scope. Preserve prior failures and corrections. Use exact current source/head, target integration revision, real environment and actual results. Reopen or invalidate completion if material code, dependency, test or review evidence changes.
+
+For a functional task, VERIFIED requires: intended behavior implemented on the designated target, applicable near/intermediate/far verification passed, independent review at the applicable revision, actual integration accepted, end-to-end behavior verified (including Android if part of the agreed objective), and durable readback. A draft PR, standalone fixture, native excerpt or proposed patch cannot substitute for that target. If release merge is not part of a defined development-host milestone, name the accepted host revision and leave release acceptance open separately. For a review/test task, VERIFIED requires actual agreed inspection/execution, scoped evidence and independent status where applicable; discovered defects must link to open repairs. For a documentation task, VERIFIED requires reviewed/accepted document at its intended destination when that is part of its scope, and verified readback. No gameplay credit for nonfunctional tasks.
+
+### Anti-stagnation and completion metrics
+At each cycle end, report parent/task ID, acceptance criteria passed/total (do not weight them as functional percent), newly cleared gates, remaining mandatory gates, exact evidence, accountable agent, and next executable action. Keep the functional tracker unchanged until its actual agreed milestone improves. Count completed outcomes separately from test assertions, reports, review comments or cycles. Two unchanged blocked cycles require the transfer/recovery protocol in section 4; do not restart the count by renaming the task. If no safe alternative exists, retain OPEN/PARKED and state precisely what external action is necessary. Never conceal inability or repeat unchanged status as progress.
+
 ## 6. Immediate application — foundation convergence
 Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Reverify before work.
 - Existing host #291 `work/godseed-v3-b2-consolidated-host` head 15335418435f9ea04ed11d2eebeb831974beb658. Preserve lineage; do not create a competing host.
@@ -75,7 +108,9 @@ Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Rever
 
 ## 7. Copyable cycle record
 ```text
-TASK / agent / role / state:
+PARENT OUTCOME ID / TASK ID / type / agent / role / state:
+Acceptance matrix: criterion | required evidence | actual evidence | status
+Primary task / child dependencies / target integration revision:
 Repo / base SHA / current HEAD / PR:
 Goal / acceptance:
 Owned write paths / read-only / out-of-scope modifications:
@@ -87,7 +122,7 @@ Editor ACK / backup / reviewer / integration target:
 Plan / rollback / test commands:
 Results: changed paths, commit, actual environment, pass/fail/skip:
 Blocker ID / age in cycles / responsible role / clearance:
-Next executable action / handoff / readback links:
+Next executable action / resume target / return condition / handoff / readback links:
 ```
 
 ## 8. Decision flow
