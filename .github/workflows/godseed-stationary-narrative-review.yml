@@ -1,0 +1,34 @@
+name: Godseed M1 stationary narrative native acceptance
+on:
+  pull_request:
+    branches: [work/godseed-v3-b2-consolidated-host]
+    paths:
+      - 'mobile/b2_stationary_scene_candidate.mjs'
+      - 'mobile/check_b2_stationary_scene_candidate.mjs'
+      - '.github/workflows/godseed-stationary-narrative-review.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-m1-stationary-prose-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 63718914d0aacba59d338d790d6e687de60838ab
+          persist-credentials: false
+      - name: Check exact source and run focused native acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 63718914d0aacba59d338d790d6e687de60838ab
+          test "$(git hash-object mobile/b2_stationary_scene_candidate.mjs)" = 931e1b6ef4b929bc6a8e732881b92511c8f3aaf9
+          test "$(git hash-object mobile/check_b2_stationary_scene_candidate.mjs)" = 447904fa64ed68d85e6adb074be7011bbb249176
+          test "$(git hash-object mobile/b2_novel.mjs)" = 3cd3e5ef9829001f4ec971ef9f80d0877e616b54
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --test mobile/check_b2_stationary_scene_candidate.mjs mobile/check_b2_novel.mjs
