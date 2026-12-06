@@ -23,7 +23,7 @@ pin(fileURLToPath(new URL('./m2_mastery_day_slice_review.mjs',import.meta.url)),
 pin(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'e89122b33b38a632084c286b072f32b5d8113f90');
 pin(resolve(ab,'tools/pilot_mastery_review.mjs'),'9bead56529966cb69ad395e9e72156207c345d11');
 pin(resolve(ab,'tools/contact_bias_review.mjs'),'06af1315166a22693da8e7c9fe4c20d2c97020fb');
-const {createContactDrillReview,CONTACT_DRILL_ROW}=await load(ab,'tools/contact_drill_review.mjs','53de57d5571f9f67864cf322911469f3026c82b5');
+const {createContactDrillReview,CONTACT_DRILL_ROW}=await load(ab,'tools/contact_drill_review.mjs','697a5013cabfbf40acc7426b5c306942f36dd273');
 const {openDurableWorldStore}=await load(clock,'tools/durable_world_store.mjs','0e1d09c8ecc9a293725544f16abeccc58c1c1389');
 const cal=await load(clock,'tools/world_calendar.mjs','0ff8c58a413f2d6dd99de7b41a3efc9fd960e826');
 const catalogBlob='3b21da26985707e284441ca394f5f8b7b0904dfd',policyBlob='ff99ff77703f577031f61bd735cb1f78329ce9e9';
@@ -107,3 +107,52 @@ test('valid storage digest is not proof of mastery or receipt semantics',()=>dis
   assert(ctx.store.compareAndSwap(ctx.store.read(),JSON.stringify(n)));ctx.open();
   const bytes=ctx.store.read();assert.throws(()=>verify(bytes),/fixture differs from replay/);assert.equal(ctx.store.read(),bytes);
 }));
+// Only fixture evidence, never a claim of physical contact or failed control.
+function failedEvidence(request,slots,meaningful=true){
+  return {...request,observations:request.observations.map(o=>{
+    if(!slots.includes(o.slot))return o;
+    const c=o.contact;
+    return {slot:o.slot,meaningful,attempt:{actorId:c.actorId,contactId:c.contactId,surfaceId:c.surfaceId,directionId:c.directionId,
+      solid:true,controllable:true,normalLoadPresent:true,initialContact:true,consciousAttempt:true,areaMm2:c.areaMm2,
+      startMs:c.startMs,endMs:c.endMs,reason:'control_lost_before_modifier'}};
+  })};
+}
+test('meaningful failed-only twentieth drill unlocks without any invented modifier',()=>disposable(ctx=>{
+  for(let i=0;i<19;i++)commit(ctx.store,input(verify(ctx.store.read()),'P'+i));
+  const request=failedEvidence(input(verify(ctx.store.read()),'FAILED20'),[0,1,2,3,4,5]);
+  const {result}=commit(ctx.store,request);
+  assert.equal(result.outcome,'completed_failed_observed');assert.equal(result.qualifiedFailedMs,30000);
+  assert.equal(result.qualifiedEffectMs,0);assert.deepEqual(result.effects,[]);
+  assert.equal(result.failedAttempts.length,6);assert.equal(result.masteryDelta,120000);
+  assert.deepEqual(result.newlyAvailable,[BRANCH]);
+  const raw=ctx.store.read();ctx.open();const h=verify(ctx.store.read());
+  assert.equal(h.mastery.core,2400000);assert.equal(panel(h).techniques[1].state,'available');
+  assert.deepEqual(commit(ctx.store,request),{replayed:true,result});assert.equal(ctx.store.read(),raw);
+}));
+test('unmeaningful failed observation persists but grants no mastery on retry',()=>disposable(ctx=>{
+  const request=failedEvidence(input(initial(),'NOLEARN',1),[0],false),{result}=commit(ctx.store,request);
+  assert.equal(result.outcome,'completed_no_qualifying_evidence');assert.equal(result.masteryDelta,0);
+  assert.equal(result.failedAttempts.length,1);assert.deepEqual(result.effects,[]);assert.deepEqual(result.addedSlices,[]);
+  const raw=ctx.store.read();ctx.open();assert.deepEqual(commit(ctx.store,request),{replayed:true,result});
+  const altered=structuredClone(request);altered.observations[0].meaningful=true;
+  assert.throws(()=>commit(ctx.store,altered),/divergent retry/);assert.equal(ctx.store.read(),raw);
+}));
+test('mixed successful and failed observations share one allocation and reconstruct exact history',()=>disposable(ctx=>{
+  const request=failedEvidence(input(initial(),'MIXED'),[1,3,5]),{result}=commit(ctx.store,request);
+  assert.equal(result.outcome,'completed_partial');assert.equal(result.qualifiedEffectMs,15000);assert.equal(result.qualifiedFailedMs,15000);
+  assert.equal(result.qualifyingMs,30000);assert.equal(result.masteryDelta,120000);
+  assert.equal(result.effects.length,3);assert.equal(result.failedAttempts.length,3);
+  const bytes=ctx.store.read();ctx.open();assert.equal(ctx.store.read(),bytes);
+  const restored=verify(bytes);assert.deepEqual(restored.receipts[0].result,result);
+  const follow=input(restored,'NEXT',1);assert.equal(commit(ctx.store,follow).result.masteryDelta,20000);
+  assert.equal(verify(ctx.store.read()).mastery.core,140000);
+  assert.deepEqual(commit(ctx.store,request),{replayed:true,result});
+}));
+test('replay detects fabricated successful effect or missing failed evidence despite valid storage digest',()=>{
+  for(const tamper of [r=>{r.effects=[{slot:0,modifier:{coefficientPermille:700}}];},r=>{r.failedAttempts=[];},r=>{r.qualifiedFailedMs=0;},r=>{r.outcome='completed_observed';}])disposable(ctx=>{
+    const n=proposed(initial(),failedEvidence(input(initial(),'TAMPER',1),[0]));
+    tamper(n.receipts[0].result);
+    assert(ctx.store.compareAndSwap(ctx.store.read(),JSON.stringify(n)));ctx.open();const bytes=ctx.store.read();
+    assert.throws(()=>verify(bytes));assert.equal(ctx.store.read(),bytes);
+  });
+});
