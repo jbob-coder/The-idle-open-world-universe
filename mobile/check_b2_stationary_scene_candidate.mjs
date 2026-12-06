@@ -152,7 +152,7 @@ test('nine communication variants preserve the exact authored outgoing message o
   assert.equal(v.variant_id,'communication.'+row.toLowerCase()+'.'+((rev-1)%3));
   assert.equal(v.source_receipt_id,'RCPT-CMD'+rev);assert.deepEqual(v.evidence_ids,['FIX-PLAYER-'+rev]);
   assert.ok(Object.isFrozen(v)&&Object.isFrozen(v.evidence_ids));
-  if(row==='END_CONTACT')assert.doesNotMatch(v.text,/Mara|deleted|blocked|angry/i);
+  if(row==='END_CONTACT')assert.doesNotMatch(v.text,/Mara|deleted|blocked|angry|your earlier outgoing messages/i);
   else assert.ok(v.text.includes('“'+b2MessageText(row)+'”'));
   assert.doesNotMatch(v.text,/she (?:read|replied|received|felt|thinks)|relationship (?:increased|decreased)/i);
   assert.equal(previewStationaryScene(s),null);
@@ -212,6 +212,22 @@ test('actual Clock conversation grants contact, sends both templates, withdraws 
  assert.equal(m.contacts.length,0);assert.equal(previews.size,0);
  for(const row of ['TALK','ASK_NAME','ASK_CONTACT']){await waitForFree();assert.equal((await go(row)).outcome,'completed');}
  assert.equal(m.contacts.length,1);assert.equal(m.whisper.choices.length,2);
+ // Branch from the genuine grant checkpoint; withdrawal need not follow a send.
+ const grantBytes=store.read(),branchStore=createAtomicMemoryStore();
+ assert.equal(branchStore.compareAndSwap(null,grantBytes),true);
+ const branchGateway=createM1aDemoGateway({store:branchStore,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});
+ const branchPreviews=new Map(),branchSession=createM1aPlayerSession({gateway:branchGateway,newCommandId:()=> 'COMM-WITHDRAW-FIRST',renderPassage:s=>{
+  const p=previewCommunicationScene(s);if(p)branchPreviews.set(s.key,p);return novelPassage(s);
+ }});
+ let branchModel=await branchSession.refresh();
+ assert.equal(branchModel.whisper.history.length,0);
+ const end=branchModel.view.choices.find(x=>x.id.startsWith('END_CONTACT-'));assert.ok(end);
+ branchSession.select(end.id);branchModel=await branchSession.continue();
+ assert.equal(branchModel.whisper.active,false);assert.equal(branchModel.whisper.history.length,0);
+ assert.equal(branchModel.contacts.length,0);
+ const branchPreview=branchPreviews.get(branchModel.passages.at(-1).key);assert.ok(branchPreview);
+ assert.doesNotMatch(branchPreview.text,/your earlier outgoing messages/i);
+ assert.equal(store.read(),grantBytes);
  for(const row of communicationRows.slice(0,2)){
   const c=m.whisper.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c);
   m=await session.send(c.id);const receipt=(await gateway.readFrame()).receipts.at(-1),p=previews.get(m.passages.at(-1).key);
