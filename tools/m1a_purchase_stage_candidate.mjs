@@ -1,0 +1,61 @@
+// Review-only D4/M1 detached purchase stage. No storage, clock or UI authority.
+// Caller must derive this snapshot and fact from the same trusted world stage,
+// reserve the causal ID globally, validate actual access, and publish via world CAS.
+const ID=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const uint=x=>Number.isSafeInteger(x)&&x>=0;
+const ok=(v,m)=>{if(!v)throw Error(m)};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const clone=x=>JSON.parse(JSON.stringify(x));
+const add=(a,b)=>{const n=BigInt(a)+BigInt(b);ok(n<=BigInt(Number.MAX_SAFE_INTEGER),'integer overflow');return Number(n)};
+function totals(account){
+  const result={clean_minor:0,dirty_minor:0};
+  for(const lot of account.lots){const key=lot.class+'_minor';result[key]=add(result[key],lot.amount_minor);}
+  return result;
+}
+function validate(s){
+  ok(exact(s,['version','world_id','epoch_id','revision','buyer','seller','buyer_location_id','buyer_in_transit','offer','inventory','processed'])&&s.version==='m1a-purchase-stage-review-v1'&&ID(s.world_id)&&ID(s.epoch_id)&&uint(s.revision)&&typeof s.buyer_in_transit==='boolean'&&ID(s.buyer_location_id),'invalid purchase snapshot');
+  const lots=new Set();
+  for(const a of [s.buyer,s.seller]){
+    ok(exact(a,['id','owner_id','lots'])&&ID(a.id)&&ID(a.owner_id)&&Array.isArray(a.lots),'invalid account');
+    for(const l of a.lots){
+      ok(l&&ID(l.id)&&!lots.has(l.id)&&['clean','dirty'].includes(l.class)&&uint(l.amount_minor)&&ID(l.origin_kind)&&ID(l.origin_event_id),'invalid or duplicate provenance lot');lots.add(l.id);
+    }
+    totals(a);
+  }
+  ok(s.buyer.id!==s.seller.id&&s.buyer.owner_id!==s.seller.owner_id,'accounts must be distinct');
+  const o=s.offer;
+  ok(exact(o,['id','version','seller_account_id','location_id','item_id','unit_price_minor','stock','open'])&&ID(o.id)&&uint(o.version)&&o.version>0&&o.seller_account_id===s.seller.id&&ID(o.location_id)&&ID(o.item_id)&&uint(o.unit_price_minor)&&o.unit_price_minor>0&&uint(o.stock)&&typeof o.open==='boolean','invalid offer');
+  ok(Array.isArray(s.inventory),'invalid inventory');const items=new Set();
+  for(const i of s.inventory){ok(exact(i,['item_id','quantity'])&&ID(i.item_id)&&uint(i.quantity)&&!items.has(i.item_id),'invalid inventory row');items.add(i.item_id);}
+  ok(s.processed&&typeof s.processed==='object'&&!Array.isArray(s.processed)&&Object.keys(s.processed).every(k=>ID(k)&&typeof s.processed[k]==='string'),'invalid processed facts');
+  return s;
+}
+const fields=['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','offer_version','item_id','quantity','source_lot_id','transfer_lot_id','expected_subject_revision'];
+export function stageM1aPurchaseCandidate(source,fact){
+  const s=validate(clone(source));
+  ok(exact(fact,fields)&&['world_id','epoch_id','causal_event_id','actor_id','buyer_account_id','seller_account_id','offer_id','item_id','source_lot_id','transfer_lot_id'].every(k=>ID(fact[k]))&&uint(fact.offer_version)&&uint(fact.quantity)&&fact.quantity>0&&uint(fact.expected_subject_revision),'invalid purchase fact');
+  ok(fact.world_id===s.world_id&&fact.epoch_id===s.epoch_id&&fact.actor_id===s.buyer.owner_id&&fact.buyer_account_id===s.buyer.id&&fact.seller_account_id===s.seller.id,'foreign purchase authority');
+  const fingerprint=JSON.stringify(fields.map(k=>fact[k]));
+  if(Object.hasOwn(s.processed,fact.causal_event_id)){
+    ok(s.processed[fact.causal_event_id]===fingerprint,'divergent purchase fact');return {state:s,replayed:true};
+  }
+  const o=s.offer;
+  ok(fact.expected_subject_revision===s.revision&&fact.offer_id===o.id&&fact.offer_version===o.version&&fact.item_id===o.item_id,'stale offer or revision');
+  ok(o.open&&!s.buyer_in_transit&&s.buyer_location_id===o.location_id&&fact.quantity<=o.stock,'unavailable purchase');
+  const costBig=BigInt(o.unit_price_minor)*BigInt(fact.quantity);
+  ok(costBig<=BigInt(Number.MAX_SAFE_INTEGER),'purchase cost overflow');const cost=Number(costBig);
+  const lot=s.buyer.lots.find(l=>l.id===fact.source_lot_id);
+  ok(lot&&lot.amount_minor>=cost&&!s.buyer.lots.some(l=>l.id===fact.transfer_lot_id)&&!s.seller.lots.some(l=>l.id===fact.transfer_lot_id),'insufficient authorized lot or duplicate transfer');
+  const row=s.inventory.find(i=>i.item_id===o.item_id),quantity=add(row?.quantity??0,fact.quantity);
+  const revision=add(s.revision,1);
+  lot.amount_minor-=cost;
+  s.seller.lots.push({id:fact.transfer_lot_id,class:lot.class,amount_minor:cost,origin_kind:lot.origin_kind,origin_event_id:lot.origin_event_id,source_lot_id:lot.id,transfer_event_id:fact.causal_event_id});
+  o.stock-=fact.quantity;
+  if(row)row.quantity=quantity;else s.inventory.push({item_id:o.item_id,quantity});
+  s.processed[fact.causal_event_id]=fingerprint;s.revision=revision;
+  return {state:validate(s),replayed:false};
+}
+// Private own-balance projection only; coordinator must authenticate the viewer.
+export function projectM1aOwnBalanceCandidate(source,actor_id){
+  const s=validate(clone(source));ok(actor_id===s.buyer.owner_id,'foreign balance request');return totals(s.buyer);
+}
