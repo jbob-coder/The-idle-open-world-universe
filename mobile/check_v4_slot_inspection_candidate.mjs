@@ -25,7 +25,14 @@ const fixture=()=>{
  const inspect=()=>inspectMigratedV4SlotCandidate(port,{worldMode:'clock',digest:()=>'',fixture:{},routeCatalog:{}});
  return {sql,port,row,put,inspect};
 };
-const pending=(overrides={})=>JSON.stringify({pending:{world_id:'W',epoch_id:'E',actor_id:'A',actor_visible_revision:3,prepared_ms:300,command_id:'PENDING-1',row_id:'WAIT',choice_id:'WAIT-'+(overrides.actor_visible_revision??3),...overrides}});
+const pending=(overrides={})=>{
+ const pending={world_id:'W',epoch_id:'E',actor_id:'A',actor_visible_revision:3,prepared_ms:300,command_id:'PENDING-1',row_id:'WAIT',choice_id:'WAIT-'+(overrides.actor_visible_revision??3),...overrides};
+ const {command_id,...selected}=pending;
+ const view={version:'ActorViewM1A-v1',world_id:pending.world_id,epoch_id:pending.epoch_id,actor_id:pending.actor_id,actor_visible_revision:pending.actor_visible_revision,now_ms:pending.prepared_ms,
+  calendar_version:'gregorian-ms-v1',display_date:'Fixture day',location:{anchor_id:'LOC-0001',label:'Apartment B2'},own_status:{},visible_facts:[],known_capabilities:[],active_activity:null,
+  choices:[{...selected,row_version:'v1',expires_ms:pending.prepared_ms+100,label:'Wait',preview:{kind:'conditional'},warnings:[]}]};
+ return JSON.stringify({view,selected,pending});
+};
 function run(title,fn){test(title,()=>{const f=fixture();try{fn(f);}finally{f.sql.close();}});}
 run('ready valid V4 slot is read-only',f=>{const before=f.row();assert.deepEqual(f.inspect(),{state:'ready',name:'Demo',profileMissing:false});assert.deepEqual(f.row(),before);assert.equal(f.sql.isTransaction,false);});
 run('occupied empty lease is recognized without mutating it',f=>{f.put('OWNER',null);const before=f.row();assert.deepEqual(f.inspect(),{state:'occupied',name:'Demo',profileMissing:false});assert.deepEqual(f.row(),before);});
