@@ -114,3 +114,30 @@ export function previewConsolidatedNarrative(segment){
    source_receipt_id:checked.receipt_id,evidence_ids:Object.freeze([evidence]),facts:scene.facts??Object.freeze([]),reply_source_id:scene.reply_source_id??null});
  }catch{return null;}
 }
+
+// M1-NARR-07: proposed immutable v3 presentation, for review only. This
+// does not admit v3 checkpoints or authorize a writer. The existing v1/v2
+// dispatcher remains frozen. Do not use this export on a live save until
+// the coordinator approves and persists an immutable version boundary.
+export const PROPOSED_RECEIPT_VERSION='m1a-demo-v3';
+export const PROPOSED_PROSE_VERSION='b2-novel-v3';
+export function resolveProspectiveNarrative(segment){
+ if(!segment||typeof segment.text!=='string'||typeof segment.receipt_bytes!=='string')fail('invalid narrative segment');
+ let r;try{r=JSON.parse(segment.receipt_bytes);}catch{fail('invalid narrative receipt bytes');}
+ if(r?.content_version!==PROPOSED_RECEIPT_VERSION)return resolveBoundNarrative(segment);
+ if(!scope(r)||(segment.content_version!==undefined&&segment.content_version!==r.content_version))fail('unsupported or divergent narrative version');
+ const index=r.resulting_public_head?.actor_visible_revision-1;
+ if(!uint(index)||r.receipt_id!=='RCPT-'+r.command_id)fail('invalid proposed narrative identity');
+ const checked=validateShape(r,index,null),evidence='FIX-PLAYER-'+(index+1);
+ if(checked.visible_event_ids.length!==1||checked.visible_event_ids[0]!==evidence||
+    (segment.evidence_ids!==undefined&&(!Array.isArray(segment.evidence_ids)||segment.evidence_ids.length!==1||segment.evidence_ids[0]!==evidence)))fail('invalid proposed narrative evidence');
+ const input={...segment,content_version:LEGACY_RECEIPT_VERSION,receipt_bytes:JSON.stringify(checked)};
+ const scene=previewConsolidatedNarrative(input);
+ if(scene)return Object.freeze({text:scene.text,version:PROPOSED_PROSE_VERSION,variant_id:scene.variant_id,
+  facts:scene.facts,reply_source_id:scene.reply_source_id,reason:null});
+ // No new prose for unsupported rows. Use the frozen legacy renderer, with
+ // canonical text on unknown evidence, never a runtime generated passage.
+ const prior=resolveNovelPassage(input);
+ return Object.freeze({...prior,version:prior.version===null?null:PROPOSED_PROSE_VERSION,
+  variant_id:prior.variant_id===null?null:'legacy.'+prior.variant_id});
+}
