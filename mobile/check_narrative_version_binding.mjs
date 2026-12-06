@@ -6,7 +6,7 @@ import {createAtomicMemoryStore,canonicalWorldJson} from '../tools/world_persist
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {resolveNovelPassage} from './b2_novel.mjs';
 import {previewLobbyScene} from './b2_lobby_scene_candidate.mjs';
-import {previewStationaryScene,previewCommunicationScene} from './b2_stationary_scene_candidate.mjs';
+import {previewStationaryScene,previewCommunicationScene,previewMovementScene} from './b2_stationary_scene_candidate.mjs';
 import {previewConsolidatedNarrative,CONSOLIDATED_PREVIEW_VERSION,resolveProspectiveNarrative,PROPOSED_RECEIPT_VERSION,PROPOSED_PROSE_VERSION} from './narrative_version_binding.mjs';
 import {receiptVersionAt,validateNarrativeCheckpoint,planNarrativeActivation,resolveBoundNarrative,NEXT_RECEIPT_VERSION,NEXT_ROOT_FORMAT,LEGACY_RECEIPT_VERSION} from './narrative_version_binding.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
@@ -48,7 +48,7 @@ test('actual v1 gateway history plus proposed v2 suffix preserves all previous p
  assert.deepEqual(proposed.world,actualRoot.world);
  for(const s of oldSegments)assert.deepEqual(resolveBoundNarrative(s),resolveNovelPassage(s));
  const suffix=actualSegments.slice(oldSegments.length);
- for(const s of actualSegments){const expected=previewLobbyScene(s);const combined=previewConsolidatedNarrative(s);assert.equal(combined?.variant_id??null,expected?.variant_id??null);if(expected)assert.equal(combined.text,expected.text);}
+ for(const s of actualSegments){const expected=previewLobbyScene(s)??previewMovementScene(s);const combined=previewConsolidatedNarrative(s);assert.equal(combined?.variant_id??null,expected?.variant_id??null);if(expected)assert.equal(combined.text,expected.text);}
  const versioned=suffix.map((s,i)=>({...s,content_version:NEXT_RECEIPT_VERSION,receipt_bytes:JSON.stringify(proposed.receipts[oldRoot.revision+i].receipt)}));
  for(let i=0;i<versioned.length;i++){
   const p=resolveBoundNarrative(versioned[i]),scene=previewLobbyScene(suffix[i]);
@@ -94,7 +94,7 @@ test('version-chain and segment mismatch, reorder, downgrade, scope and future v
  const fallback=resolveBoundNarrative(unknown);assert.equal(fallback.version,null);assert.equal(fallback.variant_id,null);assert.equal(fallback.text,unknown.text);
 });
 
-test('consolidated editorial preview covers all 34 existing identities without changing bound v1/v2 rendering',()=>{
+test('consolidated editorial preview covers all 49 existing identities without changing bound v1/v2 rendering',()=>{
  const seen=new Set(),reply={
   GREET:['Hello.','Not right now, please.'],GREET_AGAIN:['Hello again.','Hello again. Not right now, please.'],
   TALK:['I have a moment. Good to see you.','I cannot talk right now.'],
@@ -112,9 +112,15 @@ test('consolidated editorial preview covers all 34 existing identities without c
  const records=[look];
  for(const [row,[yes,no]] of Object.entries(reply))records.push(make(row,1,'completed',yes),make(row,1,'refused',no),make(row,1,'failed_actual'));
  for(const row of ['TRAIN_BALANCE','TRAIN_CONTROL','WAIT_MINUTE','MSG_THANKS','MSG_HELLO','END_CONTACT'])for(let rev=1;rev<=3;rev++)records.push(make(row,rev));
+ for(let rev=1;rev<=3;rev++){
+  records.push(make('WAIT',rev));
+  const move={...make('TRAVEL',rev,'interrupted'),end_ms:4000,own_effects:[{kind:'travel_progress',traversed_mm:3000,remaining_mm:3000}],activity_view:{remaining_mm:3000}};
+  records.push(move);
+  for(const location_label of ['Apartment B2','Upper-floor landing','Building lobby'])records.push({...make('RESUME',rev),end_ms:4000,own_effects:[{kind:'arrival',location_label}]});
+ }
  for(const r of records){
   const s={...segment(r),evidence_ids:[...r.visible_event_ids]},before=JSON.stringify(s);
-  const actual=previewConsolidatedNarrative(s),expected=previewLobbyScene(s)??previewStationaryScene(s)??previewCommunicationScene(s);
+  const actual=previewConsolidatedNarrative(s),expected=previewLobbyScene(s)??previewStationaryScene(s)??previewCommunicationScene(s)??previewMovementScene(s);
   assert.ok(actual,r.source_row_id);assert.ok(expected);
   assert.equal(actual.version,CONSOLIDATED_PREVIEW_VERSION);assert.equal(actual.catalog_version,expected.version);
   assert.equal(actual.variant_id,expected.variant_id);assert.equal(actual.text,expected.text);
@@ -145,12 +151,12 @@ test('consolidated editorial preview covers all 34 existing identities without c
   assert.equal(previewConsolidatedNarrative(segment({...r,receipt_id:'RCPT-OTHER'})),null);
   assert.equal(previewConsolidatedNarrative(segment({...r,visible_event_ids:['OTHER']})),null);
  }
- assert.equal(seen.size,34);
- assert.equal(previewConsolidatedNarrative(segment(make('WAIT',1))),null);
+ assert.equal(seen.size,49);
+ assert.equal(previewConsolidatedNarrative(segment(make('FUTURE',1))),null);
  assert.equal(previewConsolidatedNarrative(segment({...make('WAIT',1),content_version:'future'})),null);
  assert.equal(previewConsolidatedNarrative(null),null);
  const wait=segment(make('WAIT',1)),v3wait=segment({...make('WAIT',1),content_version:PROPOSED_RECEIPT_VERSION});
- assert.deepEqual(resolveProspectiveNarrative(v3wait),{...resolveNovelPassage(wait),version:PROPOSED_PROSE_VERSION,variant_id:'legacy.'+resolveNovelPassage(wait).variant_id});
+ assert.equal(resolveProspectiveNarrative(v3wait).variant_id,'movement.wait.0');assert.equal(resolveProspectiveNarrative(v3wait).text,previewMovementScene(wait).text);
  const unknown=segment({...make('FUTURE',1),content_version:PROPOSED_RECEIPT_VERSION});assert.equal(resolveProspectiveNarrative(unknown).variant_id,null);assert.equal(resolveProspectiveNarrative(unknown).text,unknown.text);
 });
 
@@ -215,27 +221,27 @@ test('actual migrated V4 SQLite host preserves v1 story and consolidated editori
   host.select(first.id);
   db.exec("CREATE TRIGGER narr_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected narrative world write failure'); END;");
   m=await host.continue();assert.equal(m.pending,true);
-  assert.deepEqual(rows().record,start.record);assert.equal(previews.size,0);assert.deepEqual(m.passages,oldStory.passages);
+  assert.deepEqual(rows().record,start.record);assert.equal(previews.size,1);assert.deepEqual(m.passages,oldStory.passages);
   const pending=JSON.parse(rows().journal.bytes).snapshot.pending;assert.equal(pending.command_id,'NARR-V4-1');
   db.exec('DROP TRIGGER narr_fail');
   m=await host.refresh();assert.equal(m.pending,false);assert.equal(m.view.revision,2);assert.equal(seq,1);
   const recovered=JSON.parse(rows().record.bytes).receipts.at(-1).receipt;
-  assert.equal(recovered.command_id,pending.command_id);assert.equal(previews.size,1);
+  assert.equal(recovered.command_id,pending.command_id);assert.equal(previews.size,2);
   assert.equal(previews.get(m.passages.at(-1).key).source_receipt_id,recovered.receipt_id);
   await go('TRAIN_BALANCE','stationary.train_balance.');
   await go('TRAIN_BALANCE','stationary.train_balance.');
   await go('TRAIN_CONTROL','stationary.train_control.');
   await go('WAIT_MINUTE','stationary.wait_minute.');
-  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await go(row,null);
+  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await go(row,'movement.');
   await go('LOOK','lobby.look.');
-  assert.equal(rows().record.revision,12);assert.equal(previews.size,6);
+  assert.equal(rows().record.revision,12);assert.equal(previews.size,12);
   const {stageNpcClockWindows}=await import('../tools/m1a_npc_clock_windows.mjs');
   // Find a naturally free window; never override the NPC's schedule or policy.
   const waitForFree=async()=>{
    for(let i=0;i<360;i++){
     const w=JSON.parse(rows().record.bytes).world,next=stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:w.now_ms+5000});
     if(!next.npc.allocations.some(a=>a.start_ms<w.now_ms+5000&&w.now_ms<a.end_ms))return;
-    await go('WAIT',null);
+    await go('WAIT','movement.wait.');
    }
    assert.fail('no naturally free window');
   };
@@ -258,7 +264,7 @@ test('actual migrated V4 SQLite host preserves v1 story and consolidated editori
   await go('END_CONTACT','communication.end_contact.');
   assert.equal(m.whisper.active,false);assert.equal(m.whisper.history.length,2);assert.equal(m.contacts.length,0);
   const prior=rows().record,history=m.passages,priorPreviews=[...previews],priorRendered=[...rendered],priorProspective=[...prospective],priorWhisper=m.whisper;
-  assert.equal(priorPreviews.length,13);
+  assert.equal(priorPreviews.length,prior.revision);
   assert.equal(priorProspective.length,prior.revision);
   assert.ok(JSON.parse(prior.bytes).receipts.every(x=>x.receipt.content_version===LEGACY_RECEIPT_VERSION));
   assert.deepEqual(JSON.parse(prior.bytes).receipts[0].receipt,legacyReceipt);
@@ -274,4 +280,40 @@ test('actual migrated V4 SQLite host preserves v1 story and consolidated editori
  }finally{
   try{host?.close();}finally{db?.close();old?.close();rmSync(dir,{recursive:true,force:true});}
  }
+});
+
+test('actual Clock return path and waits during transit retain accurate movement identities',async()=>{
+ const {store,gateway}=setup();let seq=0;const seen=new Map();
+ const make=()=>createM1aPlayerSession({gateway:bind(store),newCommandId:()=> 'MOVEMENT-'+(++seq),renderPassage:s=>{
+  const p=previewMovementScene(s);assert.ok(p);assert.deepEqual(previewConsolidatedNarrative(s),{...p,version:CONSOLIDATED_PREVIEW_VERSION,catalog_version:p.version,facts:[],reply_source_id:null});
+  seen.set(s.key,p);return resolveBoundNarrative(s).text;
+ }});
+ const session=make();let m=await session.refresh();
+ const go=async(row,prefix)=>{
+  const c=m.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(c,row);
+  const bytes=store.read();session.select(c.id);assert.equal(store.read(),bytes);
+  m=await session.continue();
+  const p=seen.get(m.passages.at(-1).key);assert.ok(p.variant_id.startsWith(prefix),p.variant_id);
+  assert.equal(p.source_receipt_id,(await gateway.readFrame()).receipts.at(-1).receipt_id);
+  return p;
+ };
+ await go('TRAVEL','movement.progress.');assert.equal(m.view.location,'In transit');
+ await go('WAIT','movement.wait.');assert.equal(m.view.location,'In transit');
+ await go('RESUME','movement.arrival.landing.');assert.equal(m.view.location,'Upper-floor landing');
+ await go('TRAVEL','movement.progress.');await go('RESUME','movement.progress.');
+ await go('RESUME','movement.arrival.lobby.');assert.equal(m.view.location,'Building lobby');
+ await go('RETURN','movement.progress.');await go('RESUME','movement.progress.');
+ await go('RESUME','movement.arrival.landing.');await go('RETURN','movement.progress.');
+ await go('RESUME','movement.arrival.b2.');assert.equal(m.view.location,'Apartment B2');
+ const raw=store.read(),history=m.passages,prior=[...seen],frame=await gateway.readFrame();
+ const progress=frame.receipts[0],wait=frame.receipts[1],arrival=frame.receipts[2];
+ for(const r of [progress,wait,arrival]){
+  for(const patch of [{end_ms:r.end_ms+1},{visible_counterparty_response:{source_id:'NPC',text:'Hello'}},{observed_facts:[{fact_id:'F',source_id:'NPC',as_of_ms:r.end_ms,text:'Someone is here.',certainty:'observed'}]}])
+   assert.equal(previewMovementScene(segment({...r,...patch})),null);
+ }
+ assert.equal(previewMovementScene(segment({...progress,activity_view:{remaining_mm:6000}})),null);
+ assert.equal(previewMovementScene(segment({...progress,own_effects:[{kind:'travel_progress',traversed_mm:2999,remaining_mm:3000}]})),null);
+ assert.equal(previewMovementScene(segment({...arrival,own_effects:[{kind:'arrival',location_label:'Unknown site'}]})),null);
+ assert.equal(previewMovementScene(segment({...arrival,activity_view:{remaining_mm:3000}})),null);
+ seen.clear();m=await make().refresh();assert.deepEqual(m.passages,history);assert.deepEqual([...seen],prior);assert.equal(store.read(),raw);
 });
