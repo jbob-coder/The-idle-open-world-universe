@@ -16,7 +16,7 @@ export function previewMeteoriteNarrative(receipt,intent){
  if(!exact(receipt,['request','result'])||!exact(intent,['binding','sceneId','eventId','fragmentId','kind','locationId','startMs','endMs']))return null;
  const {request:r,result:e}=receipt,b=intent.binding;
  if(!exact(r,['id','row','revision','choiceId','preparedMs'])||!exact(b,['command_id','choice_id','row_id','prepared_ms','world_id','epoch_id','actor_id','actor_visible_revision']))return null;
- if(typeof r.row!=='string'||!Object.hasOwn(rows,r.row)||!id(r.id)||!nat(r.revision)||!nat(r.preparedMs)||r.preparedMs>315537897599999-5000||r.revision>=Number.MAX_SAFE_INTEGER)return null;
+ if(typeof r.row!=='string'||!Object.hasOwn(rows,r.row)||!id(r.id)||['__proto__','prototype','constructor'].includes(r.id)||!nat(r.revision)||!nat(r.preparedMs)||r.preparedMs>315537897599999-5000||r.revision>=Number.MAX_SAFE_INTEGER)return null;
  const kind=rows[r.row];
  if(r.choiceId!==r.row+'-'+r.revision||!['world_id','epoch_id','actor_id'].every(k=>id(b[k]))||b.command_id!==r.id||b.choice_id!==r.choiceId||b.row_id!==r.row||b.prepared_ms!==r.preparedMs||b.actor_visible_revision!==r.revision||intent.kind!==kind||intent.sceneId!=='M2-REVIEW-LANDING'||intent.eventId!=='M2-REVIEW-INITIAL-FALL'||intent.fragmentId!==F||intent.locationId!=='LOC-0002'||intent.startMs!==r.preparedMs||intent.endMs!==r.preparedMs+5000)return null;
  if(kind==='activate'){
