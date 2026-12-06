@@ -7,7 +7,7 @@ import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {resolveNovelPassage} from './b2_novel.mjs';
 import {previewLobbyScene} from './b2_lobby_scene_candidate.mjs';
 import {previewStationaryScene,previewCommunicationScene} from './b2_stationary_scene_candidate.mjs';
-import {previewConsolidatedNarrative,CONSOLIDATED_PREVIEW_VERSION} from './narrative_version_binding.mjs';
+import {previewConsolidatedNarrative,CONSOLIDATED_PREVIEW_VERSION,resolveProspectiveNarrative,PROPOSED_RECEIPT_VERSION,PROPOSED_PROSE_VERSION} from './narrative_version_binding.mjs';
 import {receiptVersionAt,validateNarrativeCheckpoint,planNarrativeActivation,resolveBoundNarrative,NEXT_RECEIPT_VERSION,NEXT_ROOT_FORMAT,LEGACY_RECEIPT_VERSION} from './narrative_version_binding.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
@@ -122,9 +122,22 @@ test('consolidated editorial preview covers all 34 existing identities without c
   assert.ok(!seen.has(actual.variant_id));seen.add(actual.variant_id);
   assert.deepEqual(previewConsolidatedNarrative(clone(s)),actual);assert.ok(Object.isFrozen(actual)&&Object.isFrozen(actual.evidence_ids));
   assert.deepEqual(resolveBoundNarrative(s),resolveNovelPassage(s));
+  assert.deepEqual(resolveProspectiveNarrative(s),resolveBoundNarrative(s));
+  const v3={...s,content_version:PROPOSED_RECEIPT_VERSION,receipt_bytes:JSON.stringify({...r,content_version:PROPOSED_RECEIPT_VERSION})};
+  const v3Before=JSON.stringify(v3),next=resolveProspectiveNarrative(v3);
+  assert.equal(next.version,PROPOSED_PROSE_VERSION);assert.equal(next.text,actual.text);assert.equal(next.variant_id,actual.variant_id);
+  assert.deepEqual(next.facts,actual.facts);assert.equal(next.reply_source_id,actual.reply_source_id);
+  assert.deepEqual(resolveProspectiveNarrative(clone(v3)),next);assert.equal(JSON.stringify(v3),v3Before);
+  assert.throws(()=>resolveBoundNarrative(v3),/unsupported/);
+  assert.throws(()=>resolveProspectiveNarrative({...v3,content_version:LEGACY_RECEIPT_VERSION}),/divergent/);
+  assert.throws(()=>resolveProspectiveNarrative({...v3,evidence_ids:['OTHER']}),/evidence/);
+  for(const patch of [{receipt_id:'RCPT-OTHER'},{actor_id:'OTHER'},{source_choice_id:r.source_row_id+'-99'},{end_ms:r.start_ms},{visible_event_ids:['OTHER']}]){
+   assert.throws(()=>resolveProspectiveNarrative(segment({...r,...patch,content_version:PROPOSED_RECEIPT_VERSION})));
+  }
   const v2=segment({...r,content_version:NEXT_RECEIPT_VERSION});
   assert.equal(previewConsolidatedNarrative(v2),null);
   const oldV2=resolveBoundNarrative(v2),lobby=previewLobbyScene(s);
+  assert.deepEqual(resolveProspectiveNarrative(v2),oldV2);
   assert.equal(oldV2.text,lobby?.text??resolveNovelPassage(s).text);
   assert.equal(oldV2.variant_id,lobby?.variant_id??('legacy.'+resolveNovelPassage(s).variant_id));
   assert.equal(JSON.stringify(s),before);
@@ -136,6 +149,9 @@ test('consolidated editorial preview covers all 34 existing identities without c
  assert.equal(previewConsolidatedNarrative(segment(make('WAIT',1))),null);
  assert.equal(previewConsolidatedNarrative(segment({...make('WAIT',1),content_version:'future'})),null);
  assert.equal(previewConsolidatedNarrative(null),null);
+ const wait=segment(make('WAIT',1)),v3wait=segment({...make('WAIT',1),content_version:PROPOSED_RECEIPT_VERSION});
+ assert.deepEqual(resolveProspectiveNarrative(v3wait),{...resolveNovelPassage(wait),version:PROPOSED_PROSE_VERSION,variant_id:'legacy.'+resolveNovelPassage(wait).variant_id});
+ const unknown=segment({...make('FUTURE',1),content_version:PROPOSED_RECEIPT_VERSION});assert.equal(resolveProspectiveNarrative(unknown).variant_id,null);assert.equal(resolveProspectiveNarrative(unknown).text,unknown.text);
 });
 
 test('actual migrated V4 SQLite host preserves v1 story and consolidated editorial selections through SQL recovery and reopen',async()=>{
@@ -153,10 +169,14 @@ test('actual migrated V4 SQLite host preserves v1 story and consolidated editori
  const profile={version:1,name:'Narrative fixture',age:18,alias:null,background:'family',custom:null,allocation:{'0:0':6},alignment:'Undefined'};
  const worldMode='clock',opts={worldMode,digest,fixture,routeCatalog,assertExclusive:()=>true};
  let old,db,host,seq=0,owner=0;
- const previews=new Map(),rendered=new Map();
+ const previews=new Map(),rendered=new Map(),prospective=new Map();
  const renderPassage=s=>{
   const p=previewConsolidatedNarrative(s);
   if(p)previews.set(s.key,p);
+  const r=JSON.parse(s.receipt_bytes);
+  const projected=resolveProspectiveNarrative({...s,content_version:PROPOSED_RECEIPT_VERSION,receipt_bytes:JSON.stringify({...r,content_version:PROPOSED_RECEIPT_VERSION})});
+  prospective.set(s.key,projected);
+  if(p){assert.equal(projected.variant_id,p.variant_id);assert.equal(projected.text,p.text);}
   const old=resolveBoundNarrative(s);rendered.set(s.key,old);return old.text;
  };
  const rows=()=>({record:db.prepare('SELECT * FROM preview_record').get(),profile:db.prepare('SELECT * FROM preview_profile').get(),manifest:db.prepare('SELECT * FROM preview_manifest').get(),journal:db.prepare('SELECT * FROM preview_pending_v3').get()});
@@ -208,14 +228,46 @@ test('actual migrated V4 SQLite host preserves v1 story and consolidated editori
   await go('WAIT_MINUTE','stationary.wait_minute.');
   for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await go(row,null);
   await go('LOOK','lobby.look.');
-  const prior=rows().record,history=m.passages,priorPreviews=[...previews],priorRendered=[...rendered];
-  assert.equal(prior.revision,12);assert.equal(priorPreviews.length,6);
+  assert.equal(rows().record.revision,12);assert.equal(previews.size,6);
+  const {stageNpcClockWindows}=await import('../tools/m1a_npc_clock_windows.mjs');
+  // Find a naturally free window; never override the NPC's schedule or policy.
+  const waitForFree=async()=>{
+   for(let i=0;i<360;i++){
+    const w=JSON.parse(rows().record.bytes).world,next=stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:w.now_ms+5000});
+    if(!next.npc.allocations.some(a=>a.start_ms<w.now_ms+5000&&w.now_ms<a.end_ms))return;
+    await go('WAIT',null);
+   }
+   assert.fail('no naturally free window');
+  };
+  await go('GREET','lobby.greet.');
+  for(const row of ['TALK','ASK_NAME','ASK_CONTACT']){
+   await waitForFree();await go(row,'lobby.'+row.toLowerCase()+'.');
+   assert.equal(JSON.parse(rows().record.bytes).receipts.at(-1).receipt.outcome,'completed');
+  }
+  assert.equal(m.contacts.length,1);assert.equal(m.whisper.choices.length,2);
+  for(const row of ['MSG_THANKS','MSG_HELLO']){
+   const c=m.whisper.choices.find(x=>x.id.startsWith(row+'-'));assert.ok(c,row);
+   const before=rows();m=await host.send(c.id);
+   const after=rows(),receipt=JSON.parse(after.record.bytes).receipts.at(-1).receipt;
+   assert.equal(after.record.revision,before.record.revision+1);assert.equal(receipt.source_row_id,row);
+   assert.equal(receipt.content_version,LEGACY_RECEIPT_VERSION);assert.equal(receipt.visible_counterparty_response,null);
+   assert.equal(after.journal.bytes,null);assert.deepEqual(after.profile,start.profile);assert.deepEqual(after.manifest,start.manifest);
+   const p=previews.get(m.passages.at(-1).key);assert.equal(p.source_receipt_id,receipt.receipt_id);assert.ok(p.variant_id.startsWith('communication.'));
+  }
+  assert.equal(m.whisper.history.length,2);assert.ok(m.whisper.history.every(x=>x.status==='sent_no_delivery_record'));
+  await go('END_CONTACT','communication.end_contact.');
+  assert.equal(m.whisper.active,false);assert.equal(m.whisper.history.length,2);assert.equal(m.contacts.length,0);
+  const prior=rows().record,history=m.passages,priorPreviews=[...previews],priorRendered=[...rendered],priorProspective=[...prospective],priorWhisper=m.whisper;
+  assert.equal(priorPreviews.length,13);
+  assert.equal(priorProspective.length,prior.revision);
+  assert.ok(JSON.parse(prior.bytes).receipts.every(x=>x.receipt.content_version===LEGACY_RECEIPT_VERSION));
   assert.deepEqual(JSON.parse(prior.bytes).receipts[0].receipt,legacyReceipt);
   host.close();host=null;db.close();db=null;
   old.close();old=null;
-  db=new DatabaseSync(path);previews.clear();rendered.clear();host=open();m=await host.refresh();
+  db=new DatabaseSync(path);previews.clear();rendered.clear();prospective.clear();host=open();m=await host.refresh();
   assert.deepEqual(rows().record,prior);assert.deepEqual(m.passages,history);
   assert.deepEqual([...previews],priorPreviews);assert.deepEqual([...rendered],priorRendered);
+  assert.deepEqual([...prospective],priorProspective);assert.deepEqual(m.whisper,priorWhisper);
   assert.equal(rows().journal.bytes,null);
   assert.deepEqual(rows().profile,start.profile);
   host.close();host=null;
