@@ -68,3 +68,15 @@ export function stageM1aEmployerJobDecisionCandidate(context,decision){
  ok(t.role_id===v.role_id&&t.worksite_id===v.worksite_id&&t.task_id===v.task_id&&t.worker_account_id===p.account_id&&t.employer_entity_id===e.entity_id&&t.employer_account_id===e.account_id&&c.now_ms<=t.effective_from_ms,'offer differs from vacancy or account authority');
  return {application:{...resolved,offer_id:o.id},offer:{id:o.id,version:1,world_id:c.world_id,epoch_id:c.epoch_id,candidate_actor_id:p.actor_id,status:'offered',prepared_ms:c.now_ms,expires_ms:o.expires_ms,terms:Object.fromEntries(termsKeys.map(k=>[k,t[k]])),employer_decision_event_id:decision.decision_event_id,representative_actor_id:e.representative_actor_id,eligibility_evidence_id:o.eligibility_evidence_id}};
 }
+
+// New work only. Resolve historical retries using the verified original receipt
+// before checking current terms. The host must authenticate the agreement and
+// actual interval, reserve actor occupancy, and commit with the wage reducer.
+// Do not silently clip a fact or activate an agreement here.
+export function validateM1aNewPlayerWorkIntervalCandidate(agreement,fact){
+ const a=agreement,f=fact;
+ ok(a&&id(a.id)&&uint(a.version)&&a.version>0&&id(a.worker_id)&&id(a.accepted_event_id)&&tick(a.accepted_ms)&&validTerms(Object.fromEntries(termsKeys.map(k=>[k,a[k]])))&&a.accepted_ms<=a.effective_from_ms&&a.status==='accepted_active','invalid active agreement');
+ ok(f&&f.actor_id===a.worker_id&&f.agreement_id===a.id&&f.agreement_version===a.version&&f.employer_entity_id===a.employer_entity_id&&f.employer_account_id===a.employer_account_id&&f.worksite_id===a.worksite_id&&f.authorization_evidence_id===a.accepted_event_id&&f.task_evidence_id===a.task_id,'work agreement binding mismatch');
+ ok(tick(f.start_ms)&&tick(f.end_ms)&&f.start_ms<f.end_ms&&f.eligible_elapsed_ms===f.end_ms-f.start_ms&&f.start_ms>=Math.max(a.accepted_ms,a.effective_from_ms)&&(a.effective_until_ms===null||f.end_ms<=a.effective_until_ms),'work outside effective agreement interval');
+ return true;
+}

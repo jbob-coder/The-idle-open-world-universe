@@ -9,9 +9,10 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {openM1aNpc,stageM1aWork} from './npc_life_m1a.mjs';
 import {openDurableWorldStore} from './durable_world_store.mjs';
+import {stageM1aPlayerAgreementAdmissionCandidate as accept,validateM1aNewPlayerWorkIntervalCandidate as effective} from './m1a_player_agreement_admission_candidate.mjs';
 const root=new URL('../',import.meta.url);
 const hash=path=>{const b=readFileSync(path);return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');};
-for(const [p,sha] of Object.entries({'tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
+for(const [p,sha] of Object.entries({'tools/m1a_player_agreement_admission_candidate.mjs':'e7c4a54cfe634b68889eef9a1898d40cd3287de0','tools/npc_life_m1a.mjs':'e43a8b3ee18beb79639627a0e54bd164d10f8606','tools/durable_world_store.mjs':'0e1d09c8ecc9a293725544f16abeccc58c1c1389','data/npcs/m1a_synthetic.json':'b26c80dc296bbb6821b511a49d97a2e076ad08e5'}))assert.equal(hash(new URL(p,root)),sha,p);
 assert.ok(process.env.GODSEED_WORK_GUARD_PATH,'provide exact #96 guard path');
 const guardPath=resolve(process.env.GODSEED_WORK_GUARD_PATH);
 assert.equal(hash(guardPath),'be1bf5d4ac3bff0f634421eae18e634ba306a2f4');
@@ -88,4 +89,59 @@ test('file SQLite preserves guard evidence with wage obligation; conflicting his
 test('existing NPC initializer is not a player employment admission API',()=>{
  const f=clone(fixture);f.actor.id='FIX-P';f.agreement.worker_id='FIX-P';f.accounts[1].owner_id='FIX-P';
  assert.throws(()=>openM1aNpc(f,admission),/incoherent actor or agreement/);
+});
+
+// A detached synthetic player-shaped projection for composition only. Do not
+// relabel a real NPC or use this helper to admit a player in the actual host.
+function playerWork(){
+ const s=fresh(),a=s.agreement;
+ const player={actor_id:'FIX-P',control:'player',life_status:'living',account_id:'FIX-P-ACCOUNT',account_owner_id:'FIX-P'};
+ const employer={entity_id:a.employer_entity_id,account_id:a.employer_account_id,account_owner_id:a.employer_entity_id,representative_actor_id:'FIX-REP'};
+ const terms={role_id:'FIX-ROLE',worksite_id:a.worksite_id,task_id:a.task_id,worker_account_id:player.account_id,employer_entity_id:employer.entity_id,employer_account_id:employer.account_id,rate_minor_per_hour:a.rate_minor_per_hour,currency:'CR',effective_from_ms:t0+1000,effective_until_ms:t0+5000,pay_policy_id:'FIX-POLICY'};
+ const offer={id:'FIX-OFFER',version:1,world_id:s.world_id,epoch_id:s.epoch_id,candidate_actor_id:player.actor_id,status:'offered',prepared_ms:t0,expires_ms:t0+2000,terms,employer_decision_event_id:'FIX-DECISION',representative_actor_id:employer.representative_actor_id,eligibility_evidence_id:'FIX-ELIGIBLE'};
+ const context={version:'m1a-player-agreement-review-v1',world_id:s.world_id,epoch_id:s.epoch_id,revision:0,now_ms:t0+1000,player,employer,offer,existing_agreement_ids:[]};
+ const accepted=accept(context,{world_id:s.world_id,epoch_id:s.epoch_id,actor_id:player.actor_id,offer_id:offer.id,offer_version:offer.version,expected_revision:0,accepted_ms:context.now_ms,agreement_id:'FIX-P-AGREEMENT',accepted_event_id:'FIX-ACCEPT',player_consent_event_id:'FIX-CONSENT',employer_decision_event_id:offer.employer_decision_event_id,terms}).agreement;
+ return {...s,actor_id:player.actor_id,agreement:accepted,accounts:{employer:s.accounts.employer,worker:{id:player.account_id,owner_id:player.actor_id,lots:[]}},history:[],knowledge:[],goals:[]};
+}
+function newWork(s,f,history=[]){
+ effective(s.agreement,f);
+ const r=guard([allocation(s,f)],history,f.start_ms,f.end_ms);
+ assert.equal(r.newFacts.length,1);
+ return stageM1aWork(s,f);
+}
+test('actual wage reducer alone accepts out-of-term work; new interval guard rejects',()=>{
+ const s=playerWork(),before=JSON.stringify(s);
+ for(const [start,end] of [[0,1000],[4000,5001],[5000,7000]]){
+  const f=fact(s,'INVALID',t0+start,t0+end);
+  assert.equal(stageM1aWork(s,f).replayed,false);
+  assert.throws(()=>newWork(s,f),/outside effective/);
+ }
+ assert.equal(JSON.stringify(s),before);
+});
+test('exact start/end, separate carry and indefinite term pass; pending and wrong binding denied',()=>{
+ const s=playerWork(),first=fact(s,'FIRST',t0+1000,t0+2000),r=newWork(s,first);
+ assert.equal(r.earned_minor,0);assert.equal(r.state.agreement.carry_numerator,1800000);
+ const last=fact(r.state,'LAST',t0+2000,t0+5000),next=newWork(r.state,last,[allocation(s,first)]);
+ assert.equal(next.state.agreement.earned_minor,2);assert.equal(next.state.agreement.carry_numerator,0);
+ for(const status of ['accepted_pending','ended','withdrawn'])assert.throws(()=>effective({...s.agreement,status},first),/active agreement/);
+ for(const patch of [{agreement_version:2},{actor_id:'OTHER'},{authorization_evidence_id:'OTHER'},{task_evidence_id:'OTHER'},{worksite_id:'OTHER'}])assert.throws(()=>effective(s.agreement,{...first,...patch}),/binding/);
+ assert.throws(()=>effective(s.agreement,{...first,eligible_elapsed_ms:1}),/interval/);
+ assert.equal(effective({...s.agreement,effective_until_ms:null},fact(s,'OPEN',t0+5000,t0+6000)),true);
+});
+test('durable exact-end work and historical retry remain valid after expiry; no new out-of-term claim',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-effective-work-')),path=join(dir,'world.db'),identity={world_id:admission.world_id,seed:'effective-work-test-only'},handles=[];
+ t.after(()=>{for(const h of handles)h.close();rmSync(dir,{recursive:true,force:true});});
+ const open=(mode='open')=>{const h=openDurableWorldStore(path,{mode,identity});handles.push(h);return h;};
+ const bytes=(revision,npc,allocations,receipt)=>JSON.stringify({format:'world-reference-v1',...identity,revision,npc,allocations,receipt});
+ const s=playerWork(),f=fact(s,'TERM-WORK',t0+1000,t0+5000),db=open('create'),initial=bytes(0,s,[],null);assert.equal(db.compareAndSwap(null,initial),true);
+ const r=newWork(s,f),row=allocation(s,f),receipt={fact:f,earned_minor:r.earned_minor};
+ const committed=bytes(1,r.state,[row],receipt);assert.equal(db.compareAndSwap(initial,committed),true);
+ db.close();const recovered=open(),saved=JSON.parse(recovered.read());
+ assert.deepEqual(saved.receipt,receipt);assert.equal(saved.npc.agreement.payable_minor,2);
+ const ended={...saved.npc,agreement:{...saved.npc.agreement,status:'ended'}};
+ assert.throws(()=>effective(ended.agreement,f),/active agreement/);
+ assert.deepEqual(stageM1aWork(ended,saved.receipt.fact),{state:ended,replayed:true,earned_minor:0});
+ assert.throws(()=>stageM1aWork(ended,{...f,task_evidence_id:'OTHER'}),/divergent/);
+ assert.throws(()=>newWork(saved.npc,fact(saved.npc,'LATE',t0+5000,t0+6000),saved.allocations),/outside effective/);
+ assert.equal(recovered.read(),committed);
 });
