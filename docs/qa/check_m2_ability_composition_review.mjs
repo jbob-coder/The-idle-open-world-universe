@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {nextMasteryDaySlice as day} from './m2_mastery_day_slice_review.mjs';
-import {projectOwnAbilityStatusReview as project} from './m2_ability_status_review.mjs';
+import {projectReplayBoundOwnAbilityStatusReview as project} from './m2_ability_status_review.mjs';
 
 const sourceDir=process.env.GODSEED_ABILITIES_DIR, calendarPath=process.env.GODSEED_CALENDAR_PATH;
 assert(sourceDir&&calendarPath,'set both pinned dependency paths');
@@ -19,7 +19,7 @@ function pinned(path,sha) {
   return b.toString('utf8');
 }
 pinned(fileURLToPath(new URL('./m2_mastery_day_slice_review.mjs',import.meta.url)),'cec836239c7d74a2ee75a119387a02b94551511b');
-pinned(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'713c00dd9f023fb6e5f384d1ea6ab23fdb30c059');
+pinned(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'97c973c7d3504bcb4e02007bad89e31a20d6150e');
 pinned(calendarPath,'0ff8c58a413f2d6dd99de7b41a3efc9fd960e826');
 const cal=await import(pathToFileURL(resolve(calendarPath)).href);
 const catalog=JSON.parse(pinned(resolve(sourceDir,'data/abilities/pilot_owner_rules_v03.review.json'),'3b21da26985707e284441ca394f5f8b7b0904dfd'));
@@ -64,7 +64,7 @@ function registerCompositionTests({cal,day,project,replay,catalog,policy,test,as
   }
   const pulses=Array.from({length:60},(_,i)=>drill(i)).flat();
   const run=(rank,intervals)=>replay(gates,rank,slices(intervals));
-  function panel(rank,result,revision=0) {
+  function panel(rank,result,revision=0,mutate=()=>{}) {
     const binding={...scope,actor_visible_revision:revision};
     const view={version:'ActorViewM1A-v1',...binding,choices:[],known_capabilities:[]};
     const own={...binding,catalog_version:catalog.version,acquisition_state:'awakened',core_id:core.id,
@@ -73,7 +73,12 @@ function registerCompositionTests({cal,day,project,replay,catalog,policy,test,as
         state:result.available.includes(g.id)?'available':
           policy.ranks.indexOf(rank)<policy.ranks.indexOf(g.minimumPotentialRank)?'locked_potential':'locked_mastery'
       }))};
-    return project(view,own,catalog,policy,'status');
+    const frame={...binding,version:'M2VerifiedAbilityReplay-review-v1',
+      catalog_blob:'3b21da26985707e284441ca394f5f8b7b0904dfd',
+      policy_blob:'ff99ff77703f577031f61bd735cb1f78329ce9e9',
+      acquisition_state:'awakened',core_id:core.id,potential_rank:rank,progression:result};
+    mutate(own,frame);
+    return project(view,own,catalog,policy,'status',frame);
   }
   const states=p=>p.techniques.map(x=>x.state);
   test('awakening-only initial status has basic technique and no mastery',()=>{
@@ -128,6 +133,12 @@ function registerCompositionTests({cal,day,project,replay,catalog,policy,test,as
   test('duplicate and overlapping evidence do not earn additional mastery',()=>{
     const first=pulses[0], second={...first,id:'overlap',start:first.start+1,end:first.end+1};
     assert.throws(()=>run('E',[first,first]));assert.throws(()=>run('E',[first,second]));
+  });
+  test('actual replay rejects falsely available or falsely locked presentation facts',()=>{
+    const initial=run('E',[]), trained=run('E',pulses);
+    assert.throws(()=>panel('E',initial,0,o=>{o.techniques[1].state='available';}));
+    assert.throws(()=>panel('E',trained,60,o=>{o.techniques[1].state='locked_mastery';}));
+    assert.throws(()=>panel('E',trained,60,(o,f)=>{f.policy_blob='substitute';}));
   });
   test('replay and read projection are deterministic and leave evidence unchanged',()=>{
     const inputs=pulses.slice(0,120), before=JSON.stringify(inputs);
