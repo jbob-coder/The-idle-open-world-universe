@@ -17,3 +17,7 @@ The [latest owner decision](docs/OWNER_DECISIONS.md#owner-decision--no-runtime-a
 Read the latest [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), even when working on an older branch. Follow [agent coordination](docs/AGENT_COORDINATION.md), [readiness issue #103](https://github.com/jbob-coder/The-idle-open-world-universe/issues/103) and [coordination PR #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Permanent YES authorizes project-wide ordinary development without repeated owner permission; technical review, branch ownership and safety constraints remain. Do not modify unrelated projects.
 
 This file makes the existing owner requirements discoverable to development agents. It does not establish a new gameplay interface, claim runtime compliance, or replace peer review.
+
+## Capability and scope gate
+
+Read [agent operating standard GAS-01](docs/AGENT_OPERATING_STANDARD.md) before accepting or resuming tasks. Record verified capability, exact ownership, acceptance and blocker resolution. Apply with the existing charter and latest owner decisions; no additional routine owner approval, no bypass of independent technical review.
