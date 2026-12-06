@@ -26,20 +26,32 @@ export function createContactDrillReview(catalog,policy,daySlice){
     const bounds={awakenedAtMs:frame.actor.awakenedAtMs,asOfMs:action.startMs};
     const before=mastery.replay(CORE,frame.actor.rank,history,bounds);
     check(before.available.includes(ROOT)&&Array.isArray(observations)&&observations.length<=6);
-    const next=history.map(s=>({...s})), added=[], effects=[];
-    let lastSlot=-1,qualifyingMs=0;
+    const next=history.map(s=>({...s})), added=[], effects=[], failedAttempts=[];
+    let lastSlot=-1,qualifyingMs=0,qualifiedEffectMs=0,qualifiedFailedMs=0;
     for(const obs of observations){
-      check(exact(obs,['slot','meaningful','contact'])&&nat(obs.slot)&&obs.slot<6&&obs.slot>lastSlot&&typeof obs.meaningful==='boolean');
-      const c=obs.contact;
-      check(c&&c.surfaceId===action.surfaceId&&c.contactId===action.commandId+'-'+obs.slot);
+      const sustained=exact(obs,['slot','meaningful','contact']);
+      const failed=exact(obs,['slot','meaningful','attempt']);
+      check((sustained||failed)&&nat(obs.slot)&&obs.slot<6&&obs.slot>lastSlot&&typeof obs.meaningful==='boolean');
+      const c=sustained?obs.contact:obs.attempt;
+      check(c&&c.actorId===frame.actorId&&c.surfaceId===action.surfaceId&&c.contactId===action.commandId+'-'+obs.slot);
       const slotStart=action.startMs+obs.slot*SLOT;
-      check(c.startMs>=slotStart&&c.endMs<=slotStart+HOLD&&c.endMs<=action.endMs);
-      const modifier=effect.reference(frame.actor,ROOT,c,next);
-      effects.push({slot:obs.slot,startMs:c.startMs,endMs:c.endMs,modifier});
+      check(nat(c.startMs)&&nat(c.endMs)&&c.startMs>=slotStart&&c.endMs>c.startMs&&c.endMs<=slotStart+HOLD&&c.endMs<=action.endMs);
+      const elapsed=c.endMs-c.startMs;
+      if(sustained){
+        const modifier=effect.reference(frame.actor,ROOT,c,next);
+        effects.push({slot:obs.slot,startMs:c.startMs,endMs:c.endMs,modifier});
+      }else{
+        // A failed attempt is separate trusted evidence, never a fictitious modifier.
+        check(exact(c,['actorId','contactId','surfaceId','directionId','solid','controllable','normalLoadPresent','initialContact','consciousAttempt','areaMm2','startMs','endMs','reason']));
+        check(typeof c.directionId==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(c.directionId)&&nat(c.areaMm2)&&c.areaMm2>0);
+        check(c.solid===true&&c.controllable===true&&c.normalLoadPresent===true&&c.initialContact===true&&c.consciousAttempt===true&&c.reason==='control_lost_before_modifier');
+        failedAttempts.push({slot:obs.slot,startMs:c.startMs,endMs:c.endMs,reason:c.reason,meaningful:obs.meaningful});
+      }
       // Meaningfulness is an authenticated observation, not decided by this
       // calculator. A caller cannot supply a weight, result or mastery amount.
       if(obs.meaningful){
-        qualifyingMs+=c.heldMs;
+        qualifyingMs+=elapsed;
+        if(sustained)qualifiedEffectMs+=elapsed;else qualifiedFailedMs+=elapsed;
         let cursor=c.startMs,part=0;
         while(cursor!==null){
           check(part<2);
@@ -54,12 +66,13 @@ export function createContactDrillReview(catalog,policy,daySlice){
     check(qualifyingMs<=30000);
     const after=mastery.replay(CORE,frame.actor.rank,next,{...bounds,asOfMs:action.endMs});
     const interrupted=action.endMs-action.startMs<WINDOW;
-    const outcome=interrupted?(qualifyingMs?'interrupted_observed':'interrupted_no_qualifying_evidence'):
-      qualifyingMs===30000?'completed_observed':qualifyingMs?'completed_partial':'completed_no_qualifying_evidence';
-    // These typed result labels are not public receipts or approved prose.
-    // The host uses only after successful atomic commit. No mastery effect on retry.
-    return {commandId:action.commandId,elapsedMs:action.endMs-action.startMs,qualifyingMs,
-      outcome,effects,addedSlices:added,masteryDelta:after.core-before.core,mastery:after,
+    const failureOnly=qualifiedEffectMs===0&&qualifiedFailedMs>0;
+    const outcome=interrupted?(failureOnly?'interrupted_failed_observed':qualifyingMs?'interrupted_observed':'interrupted_no_qualifying_evidence'):
+      qualifiedEffectMs===30000?'completed_observed':failureOnly?'completed_failed_observed':qualifyingMs?'completed_partial':'completed_no_qualifying_evidence';
+    // Labels describe observed evidence, not a guaranteed mastery gain or prose.
+    // The host must return the original committed receipt on exact retry.
+    return {commandId:action.commandId,elapsedMs:action.endMs-action.startMs,qualifyingMs,qualifiedEffectMs,qualifiedFailedMs,
+      outcome,effects,failedAttempts,addedSlices:added,masteryDelta:after.core-before.core,mastery:after,
       newlyAvailable:after.available.filter(x=>!before.available.includes(x))};
   }});
 }
