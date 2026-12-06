@@ -71,3 +71,32 @@ export function projectOwnAbilityStatusReview(view, own, catalog, policy, contex
   result.techniques=projected;
   return result;
 }
+
+// Integration-facing review adapter. The coordinator must authenticate the
+// replay frame and load exact immutable definition bytes before calling.
+// The blob identifiers below bind that trusted admission, not a hash check
+// of the supplied objects. No eligibility formula is duplicated here.
+export function projectReplayBoundOwnAbilityStatusReview(view, own, catalog, policy, context, frame) {
+  const panel=projectOwnAbilityStatusReview(view,own,catalog,policy,context);
+  if(panel===null)return null;
+  need(record(frame,[...scopeKeys,'version','catalog_blob','policy_blob','acquisition_state','core_id','potential_rank','progression']) &&
+    frame.version==='M2VerifiedAbilityReplay-review-v1' && scopeKeys.every(k=>frame[k]===own[k]) &&
+    frame.catalog_blob==='3b21da26985707e284441ca394f5f8b7b0904dfd' &&
+    frame.policy_blob==='ff99ff77703f577031f61bd735cb1f78329ce9e9' &&
+    frame.acquisition_state===own.acquisition_state && frame.core_id===own.core_id &&
+    frame.potential_rank===own.potential_rank,'inconsistent replay identity');
+  if(panel.ability===null){need(frame.progression===null,'unexpected unowned replay progression');return panel;}
+  const p=frame.progression;
+  need(record(p,['core','totals','available']) && p.core===own.core_mastery_credit &&
+    p.totals && typeof p.totals==='object' && !Array.isArray(p.totals) &&
+    Array.isArray(p.available) && new Set(p.available).size===p.available.length,'invalid replay progression');
+  const rows=new Map(panel.techniques.map(n=>[n.technique_id,n]));
+  need(Object.entries(p.totals).every(([k,v])=>rows.has(k)&&nat(v)) &&
+    Array.from(p.available).every(k=>rows.has(k)),'foreign replay technique');
+  const available=new Set(p.available);
+  for(const row of rows.values()){
+    need(row.mastery_credit===(Object.hasOwn(p.totals,row.technique_id)?p.totals[row.technique_id]:0) &&
+      (row.state==='available')===available.has(row.technique_id),'status disagrees with replay');
+  }
+  return panel;
+}
