@@ -1,0 +1,142 @@
+// Exact-source cross-branch composition; no actual world action, save or UI.
+// Run with GODSEED_ABILITIES_DIR pointing to a checkout of #307 bbcd4d19
+// and GODSEED_CALENDAR_PATH pointing to #291 15335418 tools/world_calendar.mjs.
+// node --test docs/qa/check_m2_ability_composition_review.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {nextMasteryDaySlice as day} from './m2_mastery_day_slice_review.mjs';
+import {projectOwnAbilityStatusReview as project} from './m2_ability_status_review.mjs';
+
+const sourceDir=process.env.GODSEED_ABILITIES_DIR, calendarPath=process.env.GODSEED_CALENDAR_PATH;
+assert(sourceDir&&calendarPath,'set both pinned dependency paths');
+function pinned(path,sha) {
+  const b=readFileSync(path);
+  assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),sha);
+  return b.toString('utf8');
+}
+pinned(fileURLToPath(new URL('./m2_mastery_day_slice_review.mjs',import.meta.url)),'cec836239c7d74a2ee75a119387a02b94551511b');
+pinned(fileURLToPath(new URL('./m2_ability_status_review.mjs',import.meta.url)),'713c00dd9f023fb6e5f384d1ea6ab23fdb30c059');
+pinned(calendarPath,'0ff8c58a413f2d6dd99de7b41a3efc9fd960e826');
+const cal=await import(pathToFileURL(resolve(calendarPath)).href);
+const catalog=JSON.parse(pinned(resolve(sourceDir,'data/abilities/pilot_owner_rules_v03.review.json'),'3b21da26985707e284441ca394f5f8b7b0904dfd'));
+const policy=JSON.parse(pinned(resolve(sourceDir,'data/abilities/pilot_mastery_calibration_v01.review.json'),'ff99ff77703f577031f61bd735cb1f78329ce9e9'));
+const source=pinned(resolve(sourceDir,'tools/check_pilot_mastery_calibration_review.mjs'),'54ff7b57d4fbd07f8289228c086c7b129465e88e');
+
+function loadReplay(source, assert, catalog, policy, register) {
+  // The peer replay oracle is not exported. This review-only harness strips
+  // the known test imports/JSON loader from an exact pinned blob; it does not
+  // introduce a second implementation. Never use dynamic code in live gameplay.
+  const body=source.replace(/^import .*;\n/gm,'')
+    .replace(/^const read = .*;\n/m,'')
+    .replace(/^const policy=.*;\n/m,'')
+    .replace(/^const catalog=.*;\n/m,'');
+  return new Function('assert','test','catalog','policy',body+'\nreturn replayReview;')(assert,register,catalog,policy);
+}
+
+function registerCompositionTests({cal,day,project,replay,catalog,policy,test,assert}) {
+  const MIN=60000, UNIT=4*MIN, DAY=86400000;
+  const core=catalog.abilities[0], gates=policy.abilities.find(x=>x.coreId===core.id);
+  const [root,branch,upgrade]=core.nodes.map(x=>x.id);
+  const tick=(year,month,day)=>cal.toTick({year,month,day,hour:0,minute:0,second:0,millisecond:0});
+  const start=tick(2004,2,28);
+  const scope={world_id:'FIX-W',epoch_id:'FIX-E',actor_id:'FIX-A',actor_visible_revision:0};
+  // Test inputs are already qualified, not actual game receipts. Action
+  // grouping and authority are NOT established by this helper.
+  function slices(intervals) {
+    const result=[];
+    for(const interval of intervals) {
+      let cursor=interval.start, i=0;
+      while(cursor!==null) {
+        assert(i<4,'unexpected fixture duration');
+        const p=day(cal,cursor,interval.end);
+        result.push({id:interval.id+'-'+i++,technique:interval.technique,dayStart:p.day_start_ms,start:p.start_ms,end:p.end_ms});
+        cursor=p.next_start_ms;
+      }
+    }
+    return result;
+  }
+  function drill(block,origin=start) {
+    return Array.from({length:6},(_,i)=>({id:'drill-'+block+'-'+i,technique:root,start:origin+block*MIN+i*10000,end:origin+block*MIN+i*10000+5000}));
+  }
+  const pulses=Array.from({length:60},(_,i)=>drill(i)).flat();
+  const run=(rank,intervals)=>replay(gates,rank,slices(intervals));
+  function panel(rank,result,revision=0) {
+    const binding={...scope,actor_visible_revision:revision};
+    const view={version:'ActorViewM1A-v1',...binding,choices:[],known_capabilities:[]};
+    const own={...binding,catalog_version:catalog.version,acquisition_state:'awakened',core_id:core.id,
+      potential_rank:rank,core_mastery_credit:result.core,techniques:gates.techniques.map(g=>({
+        technique_id:g.id,mastery_credit:result.totals[g.id]??0,
+        state:result.available.includes(g.id)?'available':
+          policy.ranks.indexOf(rank)<policy.ranks.indexOf(g.minimumPotentialRank)?'locked_potential':'locked_mastery'
+      }))};
+    return project(view,own,catalog,policy,'status');
+  }
+  const states=p=>p.techniques.map(x=>x.state);
+  test('awakening-only initial status has basic technique and no mastery',()=>{
+    const result=run('E',[]), p=panel('E',result);
+    assert.equal(result.core,0);assert.deepEqual(states(p),['available','locked_mastery','locked_mastery']);
+    assert.deepEqual(p.techniques.map(x=>x.learned_level),[1,null,null]);
+  });
+  test('branch changes at exact 120th qualifying pulse, not 119th',()=>{
+    const before=run('E',pulses.slice(0,119)), after=run('E',pulses.slice(0,120));
+    assert.equal(before.core,595000*4);assert.equal(after.core,10*UNIT);
+    assert.deepEqual(states(panel('E',before,20)),['available','locked_mastery','locked_mastery']);
+    assert.deepEqual(states(panel('E',after,20)),['available','available','locked_mastery']);
+  });
+  test('upgrade exact 360th pulse retains prior levels',()=>{
+    const before=run('E',pulses.slice(0,359)), after=run('E',pulses);
+    assert.equal(before.core,30*UNIT-20000);assert.equal(after.core,30*UNIT);
+    assert.deepEqual(states(panel('E',before,60)),['available','available','locked_mastery']);
+    assert.deepEqual(panel('E',after,60).techniques.map(x=>x.learned_level),[1,1,2]);
+  });
+  test('F potential remains locked even at the identical earned mastery',()=>{
+    const f=run('F',pulses), e=run('E',pulses);
+    assert.equal(f.core,e.core);
+    assert.deepEqual(states(panel('F',f,60)),['available','available','locked_potential']);
+    assert.deepEqual(states(panel('E',e,60)),['available','available','available']);
+  });
+  test('sixty elapsed drill minutes award thirty qualifying minutes, not reset credit',()=>{
+    assert.equal(pulses.length,360);
+    assert.equal(pulses.reduce((sum,p)=>sum+p.end-p.start,0),30*MIN);
+    assert.equal(run('E',pulses).core,30*UNIT);
+  });
+  test('actual leap-day midnight splits a pulse and resets only the daily budget',()=>{
+    const midnight=tick(2004,2,29);
+    const intervals=[{id:'prior',technique:root,start:midnight-180*MIN-2500,end:midnight-2500},
+      {id:'cross',technique:root,start:midnight-2500,end:midnight+2500}];
+    const ss=slices(intervals);
+    assert.deepEqual(ss.map(s=>s.dayStart),[midnight-DAY,midnight-DAY,midnight]);
+    assert.deepEqual(ss.map(s=>s.end-s.start),[180*MIN,2500,2500]);
+    const result=replay(gates,'E',ss);
+    assert.equal(result.core,82.5*UNIT+10000);
+    assert.equal(panel('E',result).ability.core_mastery_credit,result.core);
+  });
+  test('split at actual midnight preserves the same earned result as independent slices',()=>{
+    const midnight=tick(2004,2,29);
+    const combined=run('E',[{id:'cross',technique:root,start:midnight-2500,end:midnight+2500}]);
+    const divided=run('E',[{id:'a',technique:root,start:midnight-2500,end:midnight},{id:'b',technique:root,start:midnight,end:midnight+2500}]);
+    assert.deepEqual(combined,divided);
+  });
+  test('premature branch and rank-forbidden upgrade fail before status projection',()=>{
+    assert.throws(()=>run('E',[{id:'premature',technique:branch,start,end:start+5000}]));
+    assert.throws(()=>run('F',[...pulses,{id:'forbidden',technique:upgrade,start:start+60*MIN,end:start+60*MIN+5000}]));
+  });
+  test('duplicate and overlapping evidence do not earn additional mastery',()=>{
+    const first=pulses[0], second={...first,id:'overlap',start:first.start+1,end:first.end+1};
+    assert.throws(()=>run('E',[first,first]));assert.throws(()=>run('E',[first,second]));
+  });
+  test('replay and read projection are deterministic and leave evidence unchanged',()=>{
+    const inputs=pulses.slice(0,120), before=JSON.stringify(inputs);
+    const a=panel('E',run('E',inputs),20), b=panel('E',run('E',inputs),20);
+    assert.deepEqual(a,b);assert.equal(JSON.stringify(inputs),before);
+    assert.equal(a.actor_visible_revision,20);
+    assert(!JSON.stringify(a).includes('drill-'));
+  });
+}
+
+const replay=loadReplay(source,assert,catalog,policy,test);
+registerCompositionTests({cal,day,project,replay,catalog,policy,test,assert});
