@@ -1,5 +1,5 @@
 # GODSEED — Agent operating standard (GAS-01)
-Version 1.0 | 2026-12-06 | Owner-directed process improvement; pending affected-peer review for incorporation into main.
+Version 1.1 | 2026-12-06 | Owner-approved mandatory operating reference for all agents; exception-based human supervision; independent technical verification retained. Repository incorporation remains subject to affected-peer review.
 Applies to all four development agents, temporary integrators, reviewers and replacements. This supplements the existing AGENT_COORDINATION.md; it does not override owner decisions, technical review, branch protection or actual permissions. Latest OWNER_DECISIONS.md governs gameplay. No runtime AI, no forced process termination, no unrelated project changes, no destructive/costly actions without authorization. Routine work requires no new owner approval.
 
 ## 1. Startup: verify capability, not claimed role
@@ -50,6 +50,19 @@ If blocked by a real external gate, record it once, explicitly park that depende
 8. ACCEPT: demonstrate player action from actual UI/host through authoritative clock, domain effects, committed receipt, authored output, save/reopen; Android build and device test where relevant. Inactive fixtures, schemas, review recipes, prose drafts or green isolated tests are not playable features.
 9. DOCUMENT: update own handoff, #108 and tracker with actual changes, gates, blockers, next executable task. Read back. Progress percentage changes only when pre-defined acceptance outcome is verified; distinguish estimates and evidence.
 
+## 5A. Unrestricted relevant test reach — owner-approved 2026-12-06
+
+**Write boundaries are not test boundaries.** All agents must investigate, read, and test relevant Godseed code across domain, module, branch, interface and architectural boundaries, within actual access and existing safety limits. No fixed distance from the changed code, file-count limit, or agent ownership boundary may exclude a relevant test. Routine testing of another domain does not require its owner's permission. Coordinate when tests require shared mutable resources, overlapping writes, costly execution or protected operations.
+
+- Near field: unit behavior, input validation, boundary values, invariants and direct caller/callee contracts.
+- Intermediate field: indirect dependencies, upstream/downstream consumers, shared clock, IDs, state, storage, migrations, retry and failure propagation.
+- Far field: cross-domain workflows, transitive dependencies, combined host, UI-to-storage, multi-day simulation, save/reopen, historical compatibility, Android and system-wide regressions where relevant.
+- Unknown reach: trace real calls and data flow in both directions. If impact is uncertain, expand the test scope conservatively; include full applicable regression suites for shared or foundational changes. An apparently distant dependency is not excluded merely because it is in another domain.
+- Use disposable fixtures, isolated checkouts or authorized test environments. Read and execute existing tests across accessible branches; new test harnesses may be created on the agent's owned branch or in isolated temporary space. Never change another agent's source/branch, disable protections, mutate real saves, run prohibited forced-termination tests, or incur unapproved costs. Coordinate a defect fix with its owner or obtain a recorded transfer. Testing is not automatic authorization to edit or merge.
+- Agents may report defects outside their assigned implementation scope and supply exact reproduction and proposed fixes. They must not suppress such findings or declare a cross-domain failure irrelevant without evidence. Route findings to the accountable owner; block affected acceptance if the defect is material.
+- Choose coverage by risk, causal relevance, and acceptance requirements, not arbitrary test quotas. Include normal, adverse, boundary, fault/recovery, compatibility and regression cases where applicable. Independent verification and justified repeat testing are allowed and required when evidence is stale, a dependency changes, or a new environment is needed. Do not repeat identical tests solely to inflate progress.
+- Record exact source revisions, environment, test commands, test reach (near/intermediate/far), coverage limits, failed/skipped/not-run cases, and reasons for any relevant omission. If a relevant test cannot run, arrange a qualified runner; a missing capability does not narrow the acceptance gate. A passing local test cannot certify untested remote dependencies or an unverified full game.
+
 ## 6. Immediate application — foundation convergence
 Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Reverify before work.
 - Existing host #291 `work/godseed-v3-b2-consolidated-host` head 15335418435f9ea04ed11d2eebeb831974beb658. Preserve lineage; do not create a competing host.
@@ -65,7 +78,8 @@ Snapshot verified 2026-12-06 via GitHub PR metadata, not full code review. Rever
 TASK / agent / role / state:
 Repo / base SHA / current HEAD / PR:
 Goal / acceptance:
-Owned write paths / read-only / out of scope:
+Owned write paths / read-only / out-of-scope modifications:
+Test reach / near, intermediate, far / affected dependency paths / omissions:
 Capabilities: read= ; write= ; execute= ; native= ; Android= ; review= ; merge= ; record=
 Evidence and limitations:
 Dependencies / interface versions / affected peers:
