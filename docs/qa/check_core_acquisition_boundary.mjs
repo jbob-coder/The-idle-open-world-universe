@@ -13,7 +13,17 @@ function stage(root,c,p,lateFault=false) {
   assert(c && Object.keys(c).sort().join(',')==='actor,epoch,expected,fragment,id,kind,proof,world');
   assert(typeof c.id==='string' && c.id.length>0 && c.world===root.world && c.epoch===root.epoch);
   const old=root.ops.find(o=>o.cmd.id===c.id);
-  if(old){assert.deepEqual(c,old.cmd);return {next:root,receipt:copy(old.receipt),replayed:true};}
+  if(old){
+    assert.deepEqual(c,old.cmd);
+    // Fixture-only consistency fence, not complete authoritative replay validation.
+    if(old.receipt.effect.kind==='awakened'){
+      const e=old.receipt.effect,a=root.actors[c.actor],f=root.fragments[c.fragment];
+      assert(a?.core===e.core && a.potential===e.potential && a.basicUnderstanding===true);
+      assert.deepEqual(a.acquisition,{fragment:c.fragment,proof:c.proof});
+      assert(f?.id===c.fragment && f.inert===true && f.core===e.core && f.potential===e.potential);
+    }
+    return {next:root,receipt:copy(old.receipt),replayed:true};
+  }
   assert(c.expected===root.revision && Object.hasOwn(root.actors,c.actor) && Object.hasOwn(root.fragments,c.fragment));
   assert(p && typeof p.id==='string' && p.id.length>0 && p.id===c.proof && !root.evidence.includes(p.id));
   assert(p.actor===c.actor && p.kind===c.kind && p.fragment===c.fragment && p.eligible===true);
@@ -25,7 +35,8 @@ function stage(root,c,p,lateFault=false) {
     assert(!f.inert && f.custodian===null); f.custodian=c.actor; effect={kind:'claim',fragment:f.id};
   }else if(c.kind==='activate'){
     assert(a.core===null && a.acquisition===null && !f.inert && f.custodian===c.actor);
-    assert(typeof f.core==='string' && f.core.length>0 && typeof f.potential==='string' && f.potential.length>0);
+    // Only the test catalog is registered here; real catalog authority is not implemented.
+    assert(f.core==='fixture-core' && ['fixture-low','fixture-high'].includes(f.potential));
     a.core=f.core; a.potential=f.potential; a.basicUnderstanding=true; a.acquisition={fragment:f.id,proof:p.id};
     f.inert=true; effect={kind:'awakened',fragment:f.id,core:a.core,potential:a.potential,basicUnderstanding:true};
   }else throw Error('unsupported action');
@@ -65,5 +76,10 @@ test('foreign world proof cannot authorize an otherwise valid activation',()=>{c
 test('old epoch proof cannot authorize an otherwise valid activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),epoch:0});});
 test('stale revision proof cannot authorize an otherwise valid activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),expected:0});});
 test('proof issued for another command cannot authorize activation',()=>{const s=claimed(),c=command(s,'A','activate','M');reject(s,c,{...proof(c),commandId:'other'});});
+test('world-adjusted command cannot reuse original proof',()=>{const s=claimed(),c=command(s,'A','activate','M');reject({...s,world:'OTHER'},{...c,world:'OTHER'},proof(c));});
+test('epoch-adjusted command cannot reuse original proof',()=>{const s=claimed(),c=command(s,'A','activate','M');reject({...s,epoch:2},{...c,epoch:2},proof(c));});
+test('later revision cannot reuse an earlier scene proof',()=>{const s=claimed(),c=command(s,'A','activate','M','old-scene-intent'),later=apply(s,'B','claim','N');reject(later,{...c,expected:later.revision},proof(c));});
+test('unknown fixture core or potential cannot be granted',()=>{for(const patch of [{core:'unregistered'},{potential:'INVALID'}]){const s=claimed();Object.assign(s.fragments.M,patch);reject(s,command(s,'A','activate','M'));}});
+test('awakening replay refuses corrupt retained actor or fragment',()=>{const s=claimed(),c=command(s,'A','activate','M'),n=stage(s,c,proof(c)).next;for(const mutate of [v=>v.actors.A=actor(),v=>v.fragments.M.inert=false,v=>v.fragments.M.potential='fixture-high']){const corrupt=copy(n);mutate(corrupt);reject(corrupt,c);}});
 // No production authority, SQLite/CAS, actual authored choice, rank balance, mastery,
 // legal policy, UI, device verification or live game state is exercised by this oracle.
