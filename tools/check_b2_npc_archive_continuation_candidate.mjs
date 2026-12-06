@@ -1,6 +1,6 @@
 // Test-only experiment for the named M1 capacity blocker.
 // Uses the existing deterministic Clock stage, NOT a new scheduler or storage port.
-// Archive kept in memory here; no durable archive, world CAS, migration or admission.
+// In-memory and disposable SQLite fixtures; no production storage or admission.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
+import {stageB2NpcArchiveCandidate} from './b2_npc_archive_candidate.mjs';
 import {toTick} from './world_calendar.mjs';
 import {canonicalWorldJson as canon} from './world_persistence_reference.mjs';
 import {openM1aNpc,stageM1aPayment} from './npc_life_m1a.mjs';
@@ -22,35 +23,13 @@ function fresh(){
 // Only this fixed, autonomous, unchanged fixture. External domain changes
 // (including payments) would need their own authoritative replay/identity proof.
 function advance(state,archive,end,priorArchivedCount=0){
- const prior=canon(state),start=state.cursor.observed_ms,oldClosed=state.cursor.closed_ms;
- assert.ok(end>=start&&end-start<=CHUNK);
- assert.equal(state.npc.decisions.length,0);assert.deepEqual(state.npc.processed,{});
- const staged=stageNpcClockWindows(state,{start_ms:start,end_ms:end});
+ const prior=canon(state),last=archive.at(-1);
+ const count=last?last.first+last.count-1:priorArchivedCount;
+ const result=stageB2NpcArchiveCandidate(state,{start_ms:state.cursor.observed_ms,end_ms:end,archived_window_count:count});
  assert.equal(canon(state),prior);
- const n=staged.npc,c=staged.cursor,rows=n.allocations.slice(state.npc.allocations.length),decisions=n.decisions;
- const first=(oldClosed-t)/STEP+1,count=(c.closed_ms-oldClosed)/STEP;
- assert.equal(rows.length+decisions.length,count);
- assert.equal(Object.keys(n.processed).length,count);
- assert.equal(n.revision,state.npc.revision+count);
- // Deterministic causal namespace and monotone cursor ensure no ID can be
- // reused across these archive blocks. Do not generalize to external events.
- const ids=new Set([...rows,...decisions].map(x=>x.causal_event_id));
- for(let j=0;j<count;j++){
-  const id='FIX-CLOCK-'+(first+j);
-  assert.ok(ids.has(id)&&Object.hasOwn(n.processed,id));
- }
- if(count){
-  const last=archive.at(-1);
-  assert.equal(first,last?last.first+last.count:priorArchivedCount+1);
-  archive.push(copy({first,count,allocations:rows,decisions,processed:n.processed}));
- }
- // The real intent reads only preceding-hour work overlap. Use closed_ms,
- // not observed_ms, so a partial five-second window cannot lose evidence.
- const retained=n.allocations.filter(x=>x.end_ms>c.closed_ms-HOUR);
- const compact={npc:{...n,allocations:retained,decisions:[],processed:{}},cursor:c};
- assert.ok(retained.length<=HOUR/STEP);
- assert.equal(compact.npc.agreement.earned_minor,compact.npc.agreement.payable_minor+compact.npc.agreement.paid_minor);
- return compact;
+ assert.ok(Object.isFrozen(result)&&Object.isFrozen(result.state)&&Object.isFrozen(result.state.npc.allocations));
+ if(result.block)archive.push(copy(result.block));
+ return copy(result.state);
 }
 function reconstruct(state,archive){
  const all={allocations:[],decisions:[],processed:{}};
@@ -222,4 +201,37 @@ test('file SQLite atomically retains compact head, archive and exact command evi
   assert.equal(count,1440);
   console.log('Durable archive fixture:',JSON.stringify({elapsedHours:2,commits:rev,events:count,blocks:db.prepare('SELECT count(*) n FROM archive').get().n,headChars:h.bytes.length,fullNpcChars:canon(full.npc).length}));
  }finally{other?.close();db?.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('portable archive adapter rejects foreign, stale, paid and invalid rolling input without mutation',()=>{
+ const state=fresh(),i={start_ms:t,end_ms:t+60000,archived_window_count:0};
+ const first=stageB2NpcArchiveCandidate(state,i);
+ assert.equal(first.block.count,12);assert.equal(first.block.first,1);
+ assert.ok(Object.isFrozen(first.block)&&Object.isFrozen(first.block.processed)&&Object.isFrozen(first.block.allocations[0]));
+ const partial=stageB2NpcArchiveCandidate(state,{...i,end_ms:t+3001});
+ assert.equal(partial.block,null);assert.equal(partial.state.cursor.closed_ms,t);
+ const completed=stageB2NpcArchiveCandidate(partial.state,{start_ms:t+3001,end_ms:t+5000,archived_window_count:0});
+ assert.equal(completed.block.first,1);assert.equal(completed.block.count,1);
+ for(const patch of [{archived_window_count:1},{start_ms:t+1},{end_ms:t-1},{end_ms:t+1800001},{extra:true}]){
+  assert.throws(()=>stageB2NpcArchiveCandidate(state,{...i,...patch}),/archive/);
+ }
+ const next={start_ms:t+60000,end_ms:t+65000,archived_window_count:12};
+ const cases=[
+  [n=>n.cursor.world_id='OTHER',/scope/],
+  [n=>n.npc.revision++,/tail/],
+  [n=>n.npc.settlements.push({}),/unpaid/],
+  [n=>n.npc.agreement.paid_minor=1,/unpaid/],
+  [n=>n.npc.processed.OLD='old',/unpaid/],
+  [n=>n.npc.decisions.push({}),/unpaid/],
+  [n=>n.npc.location_id='OTHER',/authority/],
+  [n=>n.npc.allocations[0].causal_event_id='OTHER',/rolling/],
+  [n=>n.npc.allocations[0].end_ms++,/rolling/],
+  [n=>n.npc.allocations.reverse(),/rolling/]
+ ];
+ for(const [change,pattern] of cases){
+  const bad=copy(first.state);change(bad);const before=canon(bad);
+  assert.throws(()=>stageB2NpcArchiveCandidate(bad,next),pattern);
+  assert.equal(canon(bad),before);
+ }
+ assert.equal(canon(state),canon(fresh()));
 });
