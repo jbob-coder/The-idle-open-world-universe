@@ -29,10 +29,16 @@ function candidateFromCurrent(source) {
     "function versionAt(boundary,index) { return boundary!==null&&index>=boundary?'m1a-demo-v2':'m1a-demo-v1'; }\nfunction recoverHistory(receipts, view, boundary) {\n  if(boundary!==null&&(!ms(boundary)||boundary>view.actor_visible_revision)) fail('invalid narrative activation boundary');");
   replace("raw.content_version !== 'm1a-demo-v1' ||",
     "raw.content_version !== versionAt(boundary,i) ||");
-  // Capture the trusted fixture boundary once, not from receipts or a UI flag.
-  // A real host must derive it from the immutable admitted root and bind scope.
+  // Capture a detached scope and boundary for ONE admitted root/session.
+  // Fixture inputs only; actual root authentication is the host's responsibility.
   replace("let view = null, restoredView = null, selected = null, pending = null;",
-    "const boundary=gateway.narrativeVersionReview===true?gateway.narrativeActivationRevision:null;\n  if((boundary!==null&&!ms(boundary))||(gateway.narrativeVersionReview===true&&typeof gateway.readFrame!=='function')) fail('invalid narrative activation boundary');\n  let view = null, restoredView = null, selected = null, pending = null;");
+    "const review=gateway.narrativeVersionReview===true;\n  const boundary=review?gateway.narrativeActivationRevision:null;\n  if(review&&(!ms(boundary)||typeof gateway.readFrame!=='function')) fail('invalid narrative activation boundary');\n  const admittedScope=review?snapshotData(gateway.narrativeReviewScope,'invalid narrative review scope'):null;\n  const scopeFields=['world_id','epoch_id','actor_id'];\n  if(review&&(!keys(admittedScope,scopeFields)||!scopeFields.every(k=>id(admittedScope[k])))) fail('invalid narrative review scope');\n  const requireReviewScope=value=>{if(review&&!scopeFields.every(k=>value[k]===admittedScope[k])) fail('foreign narrative review scope');};\n  let view = null, restoredView = null, selected = null, pending = null;");
+  replace("restoredView = saved.view === null ? null : checkView(saved.view);",
+    "restoredView = saved.view === null ? null : checkView(saved.view);\n    if(restoredView!==null) requireReviewScope(restoredView);");
+  replace("const next = checkView(framed ? response.view : response);",
+    "const next = checkView(framed ? response.view : response);\n    requireReviewScope(next);");
+  replace("const receipt = checkReceipt(result.receipt, pending);",
+    "const receipt = checkReceipt(result.receipt, pending);\n    requireReviewScope(receipt);");
   replace("recoverHistory(response.receipts, next)","recoverHistory(response.receipts, next, boundary)");
   replace("receipt.content_version !== 'm1a-demo-v1')\n      fail('invalid framed receipt version');",
     "receipt.content_version !== versionAt(boundary,pending.actor_visible_revision))\n      fail('invalid framed receipt version');");
@@ -59,7 +65,7 @@ function registerTests({current,older,adapted,test,assert}) {
   const choice=(i=0)=>({...scope,actor_visible_revision:i,choice_id:'WAIT-'+i,row_id:'WAIT',row_version:'m1a-demo-v1',
     prepared_ms:100+i,expires_ms:200+i,label:'Wait',preview:{kind:'unresolved'},warnings:[]});
   const baseGateway=patch=>({readView:async()=>makeView(),submit:async()=>({status:'pending'}),
-    reconcile:async()=>({status:'pending'}),...patch});
+    reconcile:async()=>({status:'pending'}),narrativeReviewScope:{...scope},...patch});
   const flow=(api,gateway,saved=null)=>api.createNarrativePlayerFlow({gateway:baseGateway(gateway),newCommandId:()=> 'C0',saved});
   const variants=[
     ['getter',()=>{let n=0;const o={};Object.defineProperty(o,'display_name',{enumerable:true,get(){return ++n===1?'Jack':'PRIVATE';}});return {...makeView(),own_status:o};}],
@@ -199,6 +205,60 @@ function registerTests({current,older,adapted,test,assert}) {
     const before=await f.refresh();
     g.narrativeActivationRevision=0;
     assert.deepEqual(await f.refresh(),before);
+  });
+  test('explicit null boundary rejected in review mode but legacy null still allowed',async()=>{
+    const g={narrativeActivationRevision:null,readFrame:async()=>({view:makeView(),receipts:[]})};
+    assert.throws(()=>flow(adapted,{...g,narrativeVersionReview:true}),/invalid narrative activation boundary/);
+    assert.equal((await flow(adapted,g).refresh()).view.actor_visible_revision,0);
+  });
+  test('review scope must contain exactly three plain valid identifiers',()=>{
+    const g={narrativeVersionReview:true,narrativeActivationRevision:0,readFrame:async()=>({view:makeView(),receipts:[]})};
+    const hook={...scope};Object.defineProperty(hook,'actor_id',{enumerable:true,get(){throw Error('getter invoked');}});
+    for(const bad of [null,undefined,{}, {...scope,actor_id:''},{...scope,extra:'x'},hook])
+      assert.throws(()=>flow(adapted,{...g,narrativeReviewScope:bad}),/invalid narrative review scope/);
+  });
+  test('foreign initial world epoch or actor rejected before publishing a view',async()=>{
+    for(const k of Object.keys(scope)){
+      const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:0,readFrame:async()=>({view:{...makeView(),[k]:'FOREIGN'},receipts:[]})});
+      await assert.rejects(()=>f.refresh(),/foreign narrative review scope/);
+      assert.equal(f.state().view,null);assert.equal(f.state().segments.length,0);
+    }
+  });
+  test('foreign replacement frame cannot clear a previously accepted history',async()=>{
+    let foreign=false;const rs=[receipt(0,'m1a-demo-v2')];
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:0,readFrame:async()=>({view:{...makeView(1,101),epoch_id:foreign?'FOREIGN':'E'},receipts:rs.map(r=>({...r,epoch_id:foreign?'FOREIGN':'E'}))})});
+    const before=await f.refresh();foreign=true;
+    await assert.rejects(()=>f.refresh(),/foreign narrative review scope/);assert.deepEqual(f.state(),before);
+  });
+  test('foreign saved view and pending scope rejected at construction',()=>{
+    const g={narrativeVersionReview:true,narrativeActivationRevision:0,readFrame:async()=>({view:makeView(),receipts:[]})};
+    for(const k of Object.keys(scope)){
+      const v={...makeView(0,100,[{...choice(),[k]:'FOREIGN'}]),[k]:'FOREIGN'};
+      const pending={...binding(),[k]:'FOREIGN'},selected={...pending};delete selected.command_id;
+      assert.throws(()=>flow(adapted,g,{view:v,selected,pending}),/foreign narrative review scope/);
+    }
+  });
+  test('mutating gateway scope and boundary cannot move the admitted root',async()=>{
+    let foreign=false;
+    const g=baseGateway({narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:{...makeView(),actor_id:foreign?'FOREIGN':'A'},receipts:[]})});
+    const f=adapted.createNarrativePlayerFlow({gateway:g,newCommandId:()=> 'C0'});
+    const before=await f.refresh();g.narrativeReviewScope.actor_id='FOREIGN';g.narrativeActivationRevision=1;foreign=true;
+    await assert.rejects(()=>f.refresh(),/foreign narrative review scope/);assert.deepEqual(f.state(),before);
+  });
+  test('foreign acknowledgement retains the original pending command and snapshot',async()=>{
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:0,
+      readFrame:async()=>({view:makeView(0,100,[choice()]),receipts:[]}),
+      submit:async()=>({status:'committed',receipt:{...receipt(0,'m1a-demo-v2'),epoch_id:'FOREIGN'},view:{...makeView(1,101),epoch_id:'FOREIGN'}})});
+    await f.refresh();f.select('WAIT-0');await assert.rejects(()=>f.continueSelection());
+    assert.deepEqual(f.state().pending,binding());assert.equal(f.state().segments.length,0);
+  });
+  test('same admitted scope can continue from legacy history across exact boundary',async()=>{
+    let later=false;const r0=receipt(),r1=receipt(1,'m1a-demo-v2');
+    const f=flow(adapted,{narrativeVersionReview:true,narrativeActivationRevision:1,
+      readFrame:async()=>later?{view:makeView(2,102),receipts:[r0,r1]}:{view:makeView(1,101),receipts:[r0]}});
+    const before=await f.refresh();later=true;const after=await f.refresh();
+    assert.deepEqual(after.segments[0],before.segments[0]);assert.deepEqual(after.segments.map(s=>s.content_version),['m1a-demo-v1','m1a-demo-v2']);
   });
 }
 
