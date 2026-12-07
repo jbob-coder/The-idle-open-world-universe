@@ -7,6 +7,7 @@ import {inspectMigratedProfile,bindMigratedProfileCompletionCandidate} from './a
 import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';
+import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 export const HOST_LOCK_FILENAME='godseed-host-lock.db';
 const APP=0x47534c4b;
@@ -32,8 +33,9 @@ export function prepareHostLockCandidate(db){
   identity(db);db.exec('COMMIT');
  }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch='E1'}){
- check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null}){
+ check(expectedEpoch===undefined||typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
+ check(worldMode==='clock'||expectedReservation===null,'legacy cannot use Clock reservation');
  const modeIdentity=previewIdentity(worldMode);
  lockFile(lockDb);check(db!==lockDb&&file(db)!==file(lockDb),'host requires distinct world and lock files');
  check(parentDir(file(db))===parentDir(file(lockDb)),'host world and lock must share verified directory');
@@ -49,14 +51,18 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
  const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};
  const active=()=>check(exclusive(),'exclusive unified host unavailable');
  const release=()=>{if(held){check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');held=false;}closed=true;};
- const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,assertExclusive:exclusive};
  try{
   identity(lockDb);active();
+  const admittedEpoch=worldMode==='clock'?resolveClockAdmissionEpoch(lockDb,{assertExclusive:exclusive,allowHistoricalClock,expectedEpoch,expectedReservation}):'E1';
+  const admittedFixture=admittedEpoch==='E1'?fixture:freshFixture;
+  check(worldMode!=='clock'||admittedFixture?.version===(admittedEpoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong admitted Clock fixture');
+  const opts={worldMode,digest,fixture:admittedFixture,routeCatalog,expectedEpoch:admittedEpoch,assertExclusive:exclusive};
+  active();
   check(db.get('PRAGMA application_id')?.application_id===modeIdentity.appId,'foreign host world identity');
   const version=db.get('PRAGMA user_version')?.user_version;
   let recovery='none';
   if(version===2){
-   check(expectedEpoch==='E1','legacy migration requires historical epoch');
+   check(admittedEpoch==='E1','legacy migration requires historical epoch');
    const result=await migrateBoundPreviewProfileCandidate(db,{...opts,journal,retryUncommitted});
    if(result.status!=='migrated'){release();return result;}
    recovery=result.recovered;
@@ -83,5 +89,5 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
    });},
    close(){active();check(!admission,'gameplay admission unresolved');if(gameplay)gameplay.close();completion?.close();release();}
   });
- }catch(e){release();throw e;}
+ }catch(e){if(exclusive()&&!db.inTransaction())release();throw e;}
 }

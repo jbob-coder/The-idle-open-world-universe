@@ -3,7 +3,7 @@
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
 import {createLegacyKvBinding} from './legacy_kv_binding_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
-export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,routeCatalog,renderPassage=null}){
+export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,renderPassage=null}){
  check([assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId].every(f=>typeof f==='function'),'invalid host ports');
  let phase='idle',lost=false,connections=null,kv=null,host=null,game=null,ports=null,busy=false;
  const usedOwners=new Set();
@@ -50,7 +50,7 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale journal handle');locked();};
     const journal=Object.freeze({readRaw(){journalLock();return raw.readRaw();},compareAndClear(value){journalLock();return raw.compareAndClear(value);}});
     attempted=true;
-    const admitted=await openUnifiedHost({...ports,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,retryUncommitted});
+    const admitted=await openUnifiedHost({...ports,worldMode,digest,fixture,freshFixture,allowHistoricalClock,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,retryUncommitted});
     authority();
     if(admitted?.status==='blocked'&&['explicit-retry-required','terminal-proof-unavailable'].includes(admitted.reason)&&Object.keys(admitted).length===2){attempted=false;cleanup();return admitted;}
     host=admitted;

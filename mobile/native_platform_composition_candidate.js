@@ -10,6 +10,7 @@ import {prepareHostLockCandidate,openUnifiedPreviewHostCandidate} from './unifie
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
+import freshFixture from '../data/npcs/m1a_synthetic_agefree.review.json';
 import routeCatalog from '../data/world/local_route_design.json';
 const exists=path=>new File('file://'+path.split('/').map(encodeURIComponent).join('/')).exists;
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -18,5 +19,5 @@ export function createAndroidPlatformComposition({assertLegacyRetired}){
  if(typeof assertLegacyRetired!=='function')throw Error('verified legacy retirement port required');
  return createPlatformComposition({sqlite:SQLite,documentUri:Paths.document.uri,exists,identityFor:previewIdentity,
   assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,openUnifiedHost:openUnifiedPreviewHostCandidate,
-  makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,routeCatalog,renderPassage:novelPassage});
+  makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage});
 }
