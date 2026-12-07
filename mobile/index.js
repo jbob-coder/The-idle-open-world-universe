@@ -86,14 +86,16 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
- const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
+ const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false),recoveryRef=useRef(false);
+ const [recoveryRequired,setRecoveryRequired]=useState(false);
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
- const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
- const resumeTarget=continueTarget(saves,activeMode.current,!!model?.pending);
+ const actionUnresolved=!!model?.pending||recoveryRequired;
+ const canStart=mode=>!busy&&!recoveryRef.current&&canCreatePreview(saves,mode,actionUnresolved);
+ const resumeTarget=continueTarget(saves,activeMode.current,actionUnresolved);
  const saveAccess={exists:previewExists,open:m=>openNativePreview('open',null,m),readPending:m=>createPendingActionJournal(Storage,{worldMode:m,identity:previewIdentity(m)}).read()};
  const inspectMode=mode=>inspectSavedPreview(mode,saveAccess);
- function refreshSaves(){if(!lock.current)setSaves(inspectPreviewSaves(saveAccess));}
+ function refreshSaves(){if(!lock.current&&!recoveryRef.current)setSaves(inspectPreviewSaves(saveAccess));}
  function updateSaveSummary(mode,summary){setSaves(old=>({...old,[mode]:summary}));}
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
  useEffect(()=>{try{setPrefs(readPrefs(Storage.getItemSync('godseed-ui-preferences-v1')));}catch{setPrefsError('Local preferences could not be read. Defaults in use.');}},[]);
@@ -102,19 +104,21 @@ function App(){
  const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
  useEffect(()=>{try{setGuideDismissed(readGuideDismissed(Storage.getItemSync(GUIDE_KEY)));}catch{setGuideDismissed(true);}},[]);
  function skipGuide(){setGuideDismissed(true);try{Storage.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be saved.');}}
- const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
+ const guide=guideDismissed===false&&!actionUnresolved&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
  useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
+ function requireRecovery(){recoveryRef.current=true;setRecoveryRequired(true);setError('Unable to recover the session. Retry without submitting a new action.');}
  async function act(method,arg){
-  if(lock.current||!sessionRef.current)return;
+  if(lock.current||!sessionRef.current||(recoveryRef.current&&method!=='refresh'))return;
   lock.current=true;setBusy(true);
-  try{const next=await sessionRef.current[method](arg);setModel(next);if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
-  catch{setError('Unable to recover the session. Retry without submitting a new action.');}
+  try{const next=await sessionRef.current[method](arg);setModel(next);if(!recoveryRef.current||(method==='refresh'&&next.view&&!next.busy&&!next.pending&&!next.notice)){recoveryRef.current=false;setRecoveryRequired(false);setError(null);}if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
+  catch{requireRecovery();}
   finally{lock.current=false;setBusy(false);}
  }
  async function openPreview(mode,useDraft=false,targetMode='legacy'){
   if(lock.current)return;
+  if(recoveryRef.current){if(mode==='open'&&targetMode===activeMode.current&&sessionRef.current){setPhoneScreen('story');setScreen('game');}return;}
   lock.current=true;setBusy(true);setError(null);let store=null;
   try{
     if(mode==='create'){
@@ -143,13 +147,13 @@ function App(){
   }catch{store?.close();updateSaveSummary(targetMode,inspectMode(targetMode));setError('Unable to open the selected preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
- const locked=busy||model?.busy||model?.pending;
+ const locked=busy||model?.busy||actionUnresolved;
  function startProfileCompletion(){
   if(locked||lock.current||!canCompleteProfile||profile)return;
   setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
  }
  function finishProfileCompletion(){
-  if(lock.current||sessionRef.current?.state().pending||!storeRef.current)return;
+  if(lock.current||recoveryRef.current||sessionRef.current?.state().pending||!storeRef.current)return;
   lock.current=true;setBusy(true);setError(null);
   try{const chosen=storeRef.current.attachProfile(profileFromDraft(draft));setProfile(chosen);setCanCompleteProfile(false);updateSaveSummary(activeMode.current,readySummary(chosen));setCreationOperation('create');setScreen('game');setPhoneScreen('status');}
   catch{setError('Unable to complete this profile safely. Existing character and world data were preserved.');}
@@ -159,18 +163,18 @@ function App(){
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
- const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
+ const select=id=>{if(lock.current||recoveryRef.current||!sessionRef.current)return;try{setModel(sessionRef.current.select(id));}catch{requireRecovery();}};
  function chooseContact(id){
-  if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
-  const next=stageContactAction(sessionRef.current,id);
+  if(lock.current||recoveryRef.current||phoneScreen!=='threadline'||!sessionRef.current)return;
+  try{const next=stageContactAction(sessionRef.current,id);
   if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());
+  else setModel(sessionRef.current.state());}catch{requireRecovery();}
  }
  function chooseObjective(kind,id){
-  if(lock.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
-  const next=stageChronicleAction(sessionRef.current,kind,id);
+  if(lock.current||recoveryRef.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
+  try{const next=stageChronicleAction(sessionRef.current,kind,id);
   if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());
+  else setModel(sessionRef.current.state());}catch{requireRecovery();}
  }
  const introPage=introductionPages(profile?.background)[introIndex]??null;
  const isGame=screen==='game'||(screen==='intro'&&!introPage);
@@ -199,11 +203,11 @@ function App(){
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </View>}
-  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Test worlds</Text><Text style={styles.paragraph}>NPC-enabled world</Text><Text style={styles.note}>Conversations, contacts, fictional time and optional objectives.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume NPC-enabled world" disabled={busy||hasClockSave!==true||!!model?.pending&&activeMode.current!=='clock'} onPress={()=>openPreview('open',false,'clock')}/><Text style={styles.heading}>Legacy B2 preview</Text><Text style={styles.note}>Separate earlier movement fixture; existing saves are not converted.</Text><Control label="Create legacy test" disabled={!canStart('legacy')} onPress={()=>{if(!canStart('legacy'))return;setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume legacy test" disabled={busy||hasSave!==true||!!model?.pending&&activeMode.current!=='legacy'} onPress={()=>openPreview('open',false,'legacy')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Test worlds</Text><Text style={styles.paragraph}>NPC-enabled world</Text><Text style={styles.note}>Conversations, contacts, fictional time and optional objectives.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume NPC-enabled world" disabled={busy||hasClockSave!==true||actionUnresolved&&activeMode.current!=='clock'} onPress={()=>openPreview('open',false,'clock')}/><Text style={styles.heading}>Legacy B2 preview</Text><Text style={styles.note}>Separate earlier movement fixture; existing saves are not converted.</Text><Control label="Create legacy test" disabled={!canStart('legacy')} onPress={()=>{if(!canStart('legacy'))return;setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume legacy test" disabled={busy||hasSave!==true||actionUnresolved&&activeMode.current!=='legacy'} onPress={()=>openPreview('open',false,'legacy')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text>
-   {PREVIEW_MODES.map(mode=><View key={mode}><Text style={styles.heading}>{mode==='legacy'?'B2 preview':'NPC clock test'}</Text><Text style={styles.paragraph}>{savedPreviewLabel(saves[mode])}</Text>{saves[mode].profile&&<Text style={styles.small}>Starting age: {saves[mode].profile.age}</Text>}{saves[mode].state==='ready'&&saves[mode].recovery&&<Text style={styles.note}>Pending action recorded. Open this world to inspect and recover it.</Text>}{saves[mode].state==='ready'&&<Control label={(activeMode.current===mode&&model?.pending)||saves[mode].recovery?'Recover this world':'Open saved character'} primary disabled={busy||!!model?.pending&&activeMode.current!==mode} onPress={()=>openPreview('open',false,mode)}/>}</View>)}
-   {!!model?.pending&&<Text style={styles.note}>Recover the pending action in the active world before switching.</Text>}
+   {PREVIEW_MODES.map(mode=><View key={mode}><Text style={styles.heading}>{mode==='legacy'?'B2 preview':'NPC clock test'}</Text><Text style={styles.paragraph}>{savedPreviewLabel(saves[mode])}</Text>{saves[mode].profile&&<Text style={styles.small}>Starting age: {saves[mode].profile.age}</Text>}{saves[mode].state==='ready'&&saves[mode].recovery&&<Text style={styles.note}>Pending action recorded. Open this world to inspect and recover it.</Text>}{saves[mode].state==='ready'&&<Control label={(activeMode.current===mode&&actionUnresolved)||saves[mode].recovery?'Recover this world':'Open saved character'} primary disabled={busy||actionUnresolved&&activeMode.current!==mode} onPress={()=>openPreview('open',false,mode)}/>}</View>)}
+   {actionUnresolved&&<Text style={styles.note}>Recover the pending action in the active world before switching.</Text>}
    <Text style={styles.note}>Two isolated developer worlds. Three character slots and intentional rewind are not active.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='preview'&&<CharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={cancelCreation} completing={creationOperation==='attach'} allowProfileSkip={canSkipCreationProfile(creationMode,creationOperation==='attach')} onTest={useDraft=>creationOperation==='attach'?finishProfileCompletion():openPreview('create',useDraft,creationMode)} busy={busy} error={error}/>}
   {screen==='intro'&&introPage&&<View style={styles.game}>
@@ -239,13 +243,13 @@ function App(){
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
-        {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
-        {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
-        {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
+        {!actionUnresolved&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
+        {actionUnresolved||!model?.view?<Control label={actionUnresolved?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
+        {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{recoveryRequired?error:model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
+    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={actionUnresolved} notice={recoveryRequired?error:model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
   </View>}
  </SafeAreaView>;
 }
