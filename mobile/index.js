@@ -82,24 +82,22 @@ function FrontScreen({children,menu=false,motion=true}){
  const window=useWindowDimensions(),insets=useSafeAreaInsets();
  const [bounds,setBounds]=useState(null);
  const width=bounds?.width||window.width,height=bounds?.height||window.height;
- const art=frontLayout(Math.max(1,width),Math.max(1,height),insets.top);
+ const art=frontLayout(Math.max(1,width-insets.left-insets.right),Math.max(1,height-insets.top-insets.bottom));
  return <View style={styles.frontShell} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
   <StatusBar barStyle="light-content" translucent backgroundColor="transparent"/>
   <Image source={require('./assets/ui/menu-body-approved.webp')} pointerEvents="none" accessible={false} importantForAccessibility="no" resizeMode="cover" style={StyleSheet.absoluteFillObject}/>
-  <Image source={require('./assets/ui/menu-body-approved.webp')} pointerEvents="none" accessible={false} importantForAccessibility="no" resizeMode="cover" style={{position:'absolute',top:art.bodyTop,left:0,right:0,height:art.bodyHeight}}/>
-  <Image source={require('./assets/ui/menu-header-approved.webp')} accessibilityLabel="GODSEED" accessible resizeMode="contain" style={{position:'absolute',width:art.headerWidth,height:art.headerHeight,left:art.headerLeft,top:0}}/>
   {menu&&<View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:.22}]}><Fragments menu motion={motion}/></View>}
   <SafeAreaView style={styles.frontSafe} edges={['top','bottom','left','right']}>
-   <View style={{height:art.headerSpace}}/>
    <ScrollView style={styles.frontSafe} contentContainerStyle={styles.frontContent} keyboardShouldPersistTaps="handled">
+    <Image source={require('./assets/ui/menu-header-approved.webp')} accessibilityLabel="GODSEED" accessible resizeMode="contain" style={{width:art.headerWidth,height:art.headerHeight,alignSelf:'center'}}/>
     <View style={menu?styles.menu:styles.titleScreen}>{children}</View>
    </ScrollView>
   </SafeAreaView>
  </View>;
 }
 function MenuOption({label,onPress,disabled=false,kind='secondary'}){
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.pressed]}>
-  <Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn]}>{label.toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase())}</Text>
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
+  {({pressed})=><Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn,pressed&&!disabled&&styles.menuPressedText]}>{label.toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase())}</Text>}
  </Pressable>;
 }
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
@@ -268,7 +266,7 @@ function App(){
 }
 function Root(){return <SafeAreaProvider><App/></SafeAreaProvider>;}
 const styles=StyleSheet.create({
- safe:{flex:1,backgroundColor:C.bg},frontShell:{flex:1,backgroundColor:C.title,overflow:'hidden'},frontSafe:{flex:1},frontContent:{flexGrow:1,paddingHorizontal:20,paddingBottom:18},titleScreen:{flexGrow:1,justifyContent:'center',alignItems:'center',paddingBottom:20},menu:{flexGrow:1,gap:8,justifyContent:'center',alignSelf:'center',width:'84%',maxWidth:360},menuItems:{gap:8},enterWrap:{width:'76%',maxWidth:300,borderColor:'#b8a0cd'},menuOption:{position:'relative',minHeight:52,justifyContent:'center',alignItems:'center',paddingHorizontal:14,paddingVertical:11,backgroundColor:'#21192ded',borderWidth:1,borderColor:'#8b729c',borderRadius:4},menuPrimary:{borderColor:'#d2b88d',backgroundColor:'#34253e'},menuText:{color:'#f1e9db',fontFamily:'serif',fontSize:18,letterSpacing:.5,textAlign:'center'},menuNew:{color:'#f1dec1',fontWeight:'700'},menuContinue:{color:'#f1e9db'},menuReturn:{fontSize:16},
+ safe:{flex:1,backgroundColor:C.bg},frontShell:{flex:1,backgroundColor:C.title,overflow:'hidden'},frontSafe:{flex:1},frontContent:{flexGrow:1,paddingBottom:18},titleScreen:{alignItems:'center',marginTop:8,paddingHorizontal:16,paddingBottom:20},menu:{gap:8,alignSelf:'center',width:'84%',maxWidth:360,marginTop:8,paddingBottom:12},menuItems:{gap:8},enterWrap:{width:'86%',maxWidth:340,borderColor:'#d2b88d',backgroundColor:'#34253e'},menuOption:{position:'relative',minHeight:56,justifyContent:'center',alignItems:'center',paddingHorizontal:14,paddingVertical:12,backgroundColor:'#21192d',borderWidth:1,borderColor:'#8b729c',borderRadius:4,overflow:'hidden'},menuPrimary:{borderColor:'#d2b88d',backgroundColor:'#34253e'},menuPressed:{backgroundColor:'#513866',borderColor:'#f0d4a2'},menuPressedText:{color:'#fff2cf'},menuText:{color:'#f1e9db',fontFamily:'serif',fontSize:18,letterSpacing:.5,textAlign:'center'},menuNew:{color:'#f1dec1',fontWeight:'700'},menuContinue:{color:'#f1e9db'},menuReturn:{fontSize:16},
  brand:{alignItems:'center'},wordmark:{fontSize:46,fontWeight:'900',letterSpacing:-2,color:C.ink},underline:{height:2,width:'88%',backgroundColor:C.violet},control:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.line,marginVertical:3},compact:{paddingHorizontal:8,paddingVertical:4},primary:{backgroundColor:C.amber,borderRadius:3,borderBottomWidth:0},selected:{backgroundColor:'#30233d',borderColor:C.violet,borderWidth:1,borderRadius:4},pressed:{opacity:.75},disabled:{opacity:.38},controlText:{color:C.ink,fontSize:16,fontWeight:'600',textAlign:'center'},primaryText:{color:'#151017',fontWeight:'800'},note:{color:C.muted,fontSize:12,textAlign:'center',padding:6},heading:{color:C.ink,fontWeight:'700',fontSize:20},preview:{flex:1,padding:24,justifyContent:'center',gap:15},game:{flex:1},header:{flexDirection:'row',gap:8,padding:12,borderBottomWidth:1,borderColor:C.line},headerCol:{flex:1},small:{fontSize:12,color:C.muted},toolbar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12},bubble:{width:48,height:48,borderWidth:1,borderColor:C.line,borderRadius:24,alignItems:'center',justifyContent:'center'},status:{padding:16,borderBottomWidth:1,borderColor:C.line},list:{flex:1},paragraph:{fontFamily:'serif',fontSize:18,lineHeight:29,textAlign:'justify',color:C.ink,marginVertical:14}
 });
 registerRootComponent(Root);

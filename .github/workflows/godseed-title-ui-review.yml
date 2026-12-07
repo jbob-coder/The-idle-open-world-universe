@@ -49,7 +49,7 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-phone";a.expo.android.versionCode=21;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-touch";a.expo.android.versionCode=22;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           bash mobile/build-preview-apk.sh
       - name: Verify exact image inside APK
         run: |
@@ -68,7 +68,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui-phone-review-arm64
+          name: godseed-ui-touch-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
