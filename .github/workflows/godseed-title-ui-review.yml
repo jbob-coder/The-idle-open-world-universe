@@ -1,7 +1,7 @@
-name: Godseed title UI isolated APK review
+name: Godseed exact UI-01 isolated APK review
 on:
   push:
-    branches: [work/godseed-ui-reference-v03]
+    branches: [work/godseed-ui01-exact-owner-reference]
     paths:
       - 'mobile/index.js'
       - 'mobile/story_reference_layout.mjs'
@@ -12,15 +12,14 @@ on:
       - 'mobile/PhonePanel.js'
       - 'mobile/check_phone_icon_assets.mjs'
       - 'mobile/assets/ui/phone/**'
-      - 'mobile/assets/ui/menu-header-approved.webp'
-      - 'mobile/assets/ui/menu-body-approved.webp'
+      - 'mobile/assets/ui/menu-owner-10.png'
       - 'mobile/front_layout.mjs'
       - 'mobile/check_front_layout.mjs'
       - '.github/workflows/godseed-title-ui-review.yml'
 permissions:
   contents: read
 concurrency:
-  group: godseed-title-ui-review
+  group: godseed-ui01-exact-review
   cancel-in-progress: false
 jobs:
   apk:
@@ -37,8 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object mobile/assets/ui/menu-header-approved.webp)" = e5429c9c8fb6f6486dcd55ca1bf3836ca0c3a9e8
-          test "$(git hash-object mobile/assets/ui/menu-body-approved.webp)" = f7fc58d603cf23bfffb8eb60f81be4bc0afd2d2a
+          test "$(git hash-object mobile/assets/ui/menu-owner-10.png)" = d6f5b7ef813f6588ce7d4ffb6b80e01685d64722
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
@@ -54,17 +52,44 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-actions";a.expo.android.versionCode=24;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          # Review package must not be able to replace the owner's installed app.
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.8-ui01";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=1;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('mobile/build-preview-apk.sh')
+          s=p.read_text()
+          assert s.count("com.godseed.preview")==1
+          p.write_text(s.replace("com.godseed.preview","com.godseed.ui01review"))
+          PY
           bash mobile/build-preview-apk.sh
+          grep -F "package: name='com.godseed.ui01review'" godseed-preview-output/apk-info.txt
+      - name: Verify image decoder
+        run: python3 -c 'from PIL import Image'
       - name: Verify exact image inside APK
         run: |
           python3 - <<'PY'
-          import zipfile, hashlib, pathlib
+          import zipfile, hashlib, pathlib, io
+          from PIL import Image
           root=pathlib.Path('godseed-preview-output')
           apk=root/'Godseed-preview-arm64.apk'
           evidence=[]
           with zipfile.ZipFile(apk) as z:
-              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','menu-header-approved.webp','menu-body-approved.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp'):
+              original=pathlib.Path('mobile/assets/ui/menu-owner-10.png').read_bytes()
+              expected=hashlib.sha256(original).hexdigest()
+              assert expected=='19a95500b04039f18c0e89df66dfa1ec16c5dbde0b20099a323fa4a863cef068'
+              source=Image.open(io.BytesIO(original)).convert('RGBA')
+              hits=[]
+              for n in z.namelist():
+                  if n.lower().endswith('.png'):
+                      try:
+                          with Image.open(io.BytesIO(z.read(n))) as candidate:
+                              if candidate.size==source.size and candidate.convert('RGBA').tobytes()==source.tobytes():
+                                  hits.append(n)
+                      except (OSError,ValueError):
+                          continue
+              assert hits, 'Original menu PNG pixels absent from APK'
+              evidence.append('menu-owner-10.png '+expected+' exact decoded pixels '+', '.join(hits))
+              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp'):
                   expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
                   found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
                   assert found, 'Exact asset absent from APK: '+asset
@@ -73,7 +98,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui-actions-review-arm64
+          name: godseed-ui01-exact-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
