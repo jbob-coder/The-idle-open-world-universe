@@ -12,5 +12,16 @@ test('standard A54 portrait exact art; narrow and enlarged text use native contr
 test('invalid geometry rejected',()=>{for(const p of [[0,800],[360,NaN],[360,0],[360,800,0]])assert.throws(()=>frontLayout(...p));});
 const s=readFileSync(new URL('./index.js',import.meta.url),'utf8');
 test('single original menu image and native hit targets',()=>{const f=s.slice(s.indexOf('const OWNER_MENU_ART='),s.indexOf('function Brand'));assert.ok(f.includes("require('./assets/ui/menu-owner-10.png')"));assert.doesNotMatch(f,/menu-(header|body)-approved/);assert.ok(f.includes('React.cloneElement(action'));assert.ok(f.includes('artRect:art.rows[i]'));assert.ok(f.includes('accessibilityState={{disabled}}'));assert.ok(f.includes('disabled={disabled} onPress={onPress}'));assert.ok(f.includes('pressed&&!disabled'));assert.ok(f.includes('overflow:\'hidden\''));});
-test('all existing routes and admission guards retained',()=>{for(const a of ["disabled={!canStart('clock')}","if(!canStart('clock'))return","disabled={busy||!resumeTarget}","resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)","label=\"SETTINGS\" disabled={busy} onPress={()=>setScreen('settings')}","label=\"EXIT\" kind=\"return\" onPress={()=>setScreen('title')}","label=\"SAVED CHARACTERS\"","label=\"TEST WORLDS\"","label=\"ENTER\" kind=\"enter\" onPress={()=>setScreen('menu')}"])assert.ok(s.includes(a),a);});
+test('all existing routes and admission guards retained',()=>{for(const a of ["disabled={!canStart('clock')}","if(!canStart('clock'))return","disabled={busy||!resumeTarget}","resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)","label=\"SETTINGS\" disabled={busy} onPress={()=>setScreen('settings')}","label=\"EXIT\" kind=\"return\" disabled={busy} onPress={returnFromMenu}","label=\"SAVED CHARACTERS\"","label=\"TEST WORLDS\"","label=\"ENTER\" kind=\"enter\" onPress={()=>setScreen('menu')}"])assert.ok(s.includes(a),a);});
 test('original owner PNG byte identity',()=>{const b=readFileSync(new URL('./assets/ui/menu-owner-10.png',import.meta.url));assert.equal(b.length,2794475);assert.equal(createHash('sha256').update(b).digest('hex'),'19a95500b04039f18c0e89df66dfa1ec16c5dbde0b20099a323fa4a863cef068');assert.equal(b.readUInt32BE(16),1024);assert.equal(b.readUInt32BE(20),1536);});
+
+test('menu Exit and Android Back share busy-safe title navigation',()=>{
+ const source=s.match(/function returnFromMenu\(\)\{([^\n]+)\}/)?.[1];assert.ok(source);
+ const make=new Function('lock','busy','setScreen',source);
+ for(const busy of [false,true])for(const current of [false,true]){
+  const transitions=[];assert.equal(make({current},busy,next=>transitions.push(next)),true);
+  assert.deepEqual(transitions,busy||current?[]:['title']);
+ }
+ assert.ok(s.includes("if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',returnFromMenu);return ()=>sub.remove();"));
+ assert.ok(s.includes('label="EXIT" kind="return" disabled={busy} onPress={returnFromMenu}'));
+});

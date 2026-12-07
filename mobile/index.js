@@ -188,6 +188,8 @@ function App(){
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
+ function returnFromMenu(){if(!lock.current&&!busy)setScreen('title');return true;}
+ useEffect(()=>{if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',returnFromMenu);return ()=>sub.remove();},[screen,busy]);
  const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
  function chooseContact(id){
   if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
@@ -217,7 +219,7 @@ function App(){
     <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>,
     <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>,
     <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>,
-    <MenuOption label="EXIT" kind="return" onPress={()=>setScreen('title')}/>
+    <MenuOption label="EXIT" kind="return" disabled={busy} onPress={returnFromMenu}/>
   ]}>
     <View style={styles.menuItems}>
      <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>
