@@ -1,0 +1,330 @@
+{
+  "status": "inactive_review_only",
+  "parent": "P01-HOST-ADOPTION",
+  "child": "P01-LEASE-RECOVERY",
+  "base": "15335418435f9ea04ed11d2eebeb831974beb658",
+  "p02": "59a8b846ca603a11186ee3488e099bdc1af6b5a1",
+  "dependencies": [
+    {
+      "path": "docs/qa/p01_combined_recovery_adoption.review.json",
+      "blob": "f66ce2410bbe17f2d418c27e11c90711e61437ec"
+    },
+    {
+      "path": "docs/qa/p01_host_lease_lifecycle.review.json",
+      "blob": "0c5114ada461db42dfb2221936781223db20f533"
+    },
+    {
+      "path": "docs/qa/p01_host_lease_lifecycle_refinement.review.json",
+      "blob": "d9b20a7b57af872e4569cc35e38420750c4fa2f6"
+    }
+  ],
+  "source": {
+    "workflow": {
+      "commit": "ffbdf2918b59003e8d6099a59df8e8d99dd5bc7a",
+      "blob": "564bb2af58095ae9a3648def1b7f8246234513de"
+    },
+    "typedRefusalPeer": "ff009c4230228c1dcfb68c637ff03fc68904ee16"
+  },
+  "edits": [
+    {
+      "path": "mobile/fenced_pending_journal_candidate.mjs",
+      "source_blob": "c0215c9fb8196ad3a29b858a3e0808fd338d4847",
+      "applyAfter": "combined recovery recipe",
+      "edits": [
+        {
+          "old": "{worldMode,format=FORMAT})",
+          "replacement": "{worldMode,format=FORMAT,assertExclusive=null})"
+        },
+        {
+          "old": " function owns(r,lease)",
+          "replacement": " // Review-only live-process retained lease attempt. No crash takeover.\n // Caller must supply a non-reused owner token bound to continuously retained\n // exclusive authority. A boolean callback is not proof of platform exclusion.\n let retained=null;\n const authority=()=>check(typeof assertExclusive==='function'&&assertExclusive()===true,'exclusive lease unavailable');\n const ordinary=()=>check(retained===null,'lease recovery unresolved');\n const sameRow=(a,b)=>['generation','revision','owner','bytes'].every(k=>a[k]===b[k]);\n function beginLeaseAttempt(prepare){\n  ordinary();authority();\n  let phase='READY',attempt=null,result;\n  const fail=()=>{phase='CONFLICT';throw Error('lease attempt row changed');};\n  const finish=()=>{authority();phase='COMMITTED';retained=null;return Object.freeze({status:phase,result});};\n  function resume(){\n   check(retained===handle,'inactive lease attempt');authority();\n   check(!db.inTransaction(),'unresolved database transaction');\n   if(phase==='CONFLICT')throw Error('lease attempt row changed');\n   if(phase==='UNCERTAIN'){\n    // A successful verification transaction, not just a SELECT, is required.\n    let observed;\n    try{\n     db.exec('BEGIN');observed=state();authority();db.exec('COMMIT');authority();\n    }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}\n    if(sameRow(observed,attempt.next))return finish();\n    if(!sameRow(observed,attempt.prior))return fail();\n    phase='RETRYABLE';return Object.freeze({status:phase});\n   }\n   let commitStarted=false;\n   try{\n    db.exec('BEGIN IMMEDIATE');const prior=state();\n    if(attempt===null){\n     const prepared=prepare(prior);\n     attempt=Object.freeze({prior:Object.freeze({...prior}),next:Object.freeze({...prepared.next})});result=prepared.result;\n    }else if(!sameRow(prior,attempt.prior))return fail();\n    put(attempt.prior,attempt.next);authority();commitStarted=true;\n    db.exec('COMMIT');phase='UNCERTAIN';return finish();\n   }catch(e){\n    if(phase!=='CONFLICT')phase=commitStarted?'UNCERTAIN':'RETRYABLE';\n    if(db.inTransaction()){\n     // Never adopt an identical row after an observed explicit rollback.\n     phase=phase==='CONFLICT'?'CONFLICT':'RETRYABLE';db.exec('ROLLBACK');\n    }\n    throw e;\n   }\n  }\n  const handle=Object.freeze({status:()=>phase,resume});retained=handle;return handle;\n }\n function owns(r,lease)"
+        },
+        {
+          "old": "  inspect:()=>tx(false,()=>{const r=state();return Object.freeze({generation:r.generation,revision:r.revision,occupied:r.owner!==null,hasPending:r.bytes!==null});}),",
+          "replacement": "  beginClaim(owner,expectedGeneration){\n   check(token(owner)&&counter(expectedGeneration),'invalid journal claim');\n   return beginLeaseAttempt(r=>{\n    check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');\n    check(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');\n    const next={...r,generation:r.generation+1,revision:r.revision+1,owner};\n    return {next,result:Object.freeze({owner,generation:next.generation,worldMode,appId:identity.appId,seed:identity.seed})};\n   });\n  },\n  beginRelease(lease){\n   const captured=Object.freeze({...lease});\n   return beginLeaseAttempt(r=>{\n    check(owns(r,captured),'stale journal owner');check(r.bytes===null,'pending action must be recovered before release');\n    return {next:{...r,revision:r.revision+1,owner:null},result:undefined};\n   });\n  },\n  inspect:()=>{ordinary();return tx(false,()=>{const r=state();return Object.freeze({generation:r.generation,revision:r.revision,occupied:r.owner!==null,hasPending:r.bytes!==null});});},"
+        },
+        {
+          "old": "  claim(owner,expectedGeneration){return",
+          "replacement": "  claim(owner,expectedGeneration){ordinary();return"
+        },
+        {
+          "old": "  read,\n",
+          "replacement": "  read(lease){ordinary();return read(lease);},\n"
+        },
+        {
+          "old": "  append(lease,e,snapshot){check",
+          "replacement": "  append(lease,e,snapshot){ordinary();check"
+        },
+        {
+          "old": "  clear(lease,e,commandId){return",
+          "replacement": "  clear(lease,e,commandId){ordinary();return"
+        },
+        {
+          "old": "  release(lease){return",
+          "replacement": "  release(lease){ordinary();return"
+        },
+        {
+          "old": " const ordinary=()=>check(retained===null,'lease recovery unresolved');",
+          "replacement": " const ordinary=()=>check(retained===null,'lease recovery unresolved');\n class LeaseRefusal extends Error{}\n const refuse=(v,m)=>{if(!v)throw new LeaseRefusal(m);};"
+        },
+        {
+          "old": "     phase=phase==='CONFLICT'?'CONFLICT':'RETRYABLE';db.exec('ROLLBACK');",
+          "replacement": "     phase=phase==='CONFLICT'?'CONFLICT':'RETRYABLE';db.exec('ROLLBACK');\n     if(e instanceof LeaseRefusal&&attempt===null&&!commitStarted&&!db.inTransaction()){\n      authority();phase='REJECTED';retained=null;\n     }"
+        },
+        {
+          "old": "    check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');\n    check(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');",
+          "replacement": "    refuse(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');\n    refuse(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');"
+        },
+        {
+          "old": "    check(owns(r,captured),'stale journal owner');check(r.bytes===null,'pending action must be recovered before release');",
+          "replacement": "    refuse(owns(r,captured),'stale journal owner');refuse(r.bytes===null,'pending action must be recovered before release');\n    refuse(counter(r.revision+1),'journal release counter exhausted');"
+        },
+        {
+          "old": "  check(!db.inTransaction(),'nested journal transaction');\n  db.exec(write?'BEGIN IMMEDIATE':'BEGIN');\n  try{const result=fn();db.exec('COMMIT');return result;}\n  catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}",
+          "replacement": "  if(assertExclusive!==null)authority();check(!db.inTransaction(),'nested journal transaction');\n  try{db.exec(write?'BEGIN IMMEDIATE':'BEGIN');const result=fn();if(assertExclusive!==null)authority();db.exec('COMMIT');if(assertExclusive!==null)authority();return result;}\n  catch(e){try{if(db.inTransaction())db.exec('ROLLBACK');}finally{if(assertExclusive!==null)assertExclusive();}throw e;}"
+        },
+        {
+          "old": "    }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}",
+          "replacement": "    }catch(e){try{if(db.inTransaction())db.exec('ROLLBACK');}finally{assertExclusive();}throw e;}"
+        },
+        {
+          "old": "    if(phase!=='CONFLICT')phase=commitStarted?'UNCERTAIN':'RETRYABLE';",
+          "replacement": "    assertExclusive();\n    if(phase!=='CONFLICT')phase=commitStarted?'UNCERTAIN':'RETRYABLE';"
+        }
+      ]
+    },
+    {
+      "path": "mobile/unified_preview_host_candidate.mjs",
+      "source_blob": "0f5c874dfe6c4c405057c830adeadde7c4d2ad21",
+      "applyAfter": "P02 base",
+      "edits": [
+        {
+          "old": "import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';",
+          "replacement": "import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs';"
+        },
+        {
+          "old": "let held=true,completion=null,gameplay=null,closed=false;",
+          "replacement": "let held=true,completion=null,gameplay=null,admission=null,closed=false;"
+        },
+        {
+          "old": "status:gameplay?'playing':inspected.profile===null?'needs-profile':'ready'",
+          "replacement": "status:gameplay?'playing':admission?'admission-unresolved':inspected.profile===null?'needs-profile':'ready'"
+        },
+        {
+          "old": "check(!gameplay&&completion,'profile completion unavailable')",
+          "replacement": "check(!gameplay&&!admission&&completion,'profile completion unavailable')"
+        },
+        {
+          "old": "gameplay=openMigratedGameplayCandidate(db,{...opts,owner,newCommandId,renderPassage});return Object.freeze({",
+          "replacement": "if(!admission)admission=beginMigratedGameplayAdmission(db,{...opts,owner,newCommandId,renderPassage});const result=admission.resume();if(result.status==='REJECTED'){admission=null;throw result.error;}check(result.status==='OPEN','gameplay admission retry required');gameplay=result.host;admission=null;return Object.freeze({"
+        },
+        {
+          "old": "close(){active();if(gameplay)gameplay.close();completion?.close();release();}",
+          "replacement": "close(){active();check(!admission,'gameplay admission unresolved');if(gameplay)gameplay.close();completion?.close();release();}"
+        },
+        {
+          "old": "const result=admission.resume();if(result.status==='REJECTED')",
+          "replacement": "let result;try{result=admission.resume();}catch(error){if(admission.status()==='REJECTED')admission=null;throw error;}if(result.status==='REJECTED')"
+        },
+        {
+          "old": " const exclusive=()=>held&&!closed&&lockDb.inTransaction()&&assertLegacyRetired()===true;",
+          "replacement": " let authorityLost=false;\n const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "sourcePins": [
+      "f66ce2410bbe17f2d418c27e11c90711e61437ec",
+      "0c5114ada461db42dfb2221936781223db20f533",
+      "d9b20a7b57af872e4569cc35e38420750c4fa2f6",
+      "564bb2af58095ae9a3648def1b7f8246234513de",
+      "c0215c9fb8196ad3a29b858a3e0808fd338d4847",
+      "c541b1f1e8131a701608024e547fb2662a78b767",
+      "0f5c874dfe6c4c405057c830adeadde7c4d2ad21"
+    ],
+    "environment": "V8 actual journal/host/unified consumer, simulated transactional SQL, cooperative lock, identity/codec, migration/session ports; no gameplay action",
+    "results": [
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "ordinary open close",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "typed counter refusal",
+        "pass": false,
+        "error": "Error: terminal admission retained"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "claim repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "initialization cleanup",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "closing repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "outer observed authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "open gameplay outer authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "ordinary open close",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "typed counter refusal",
+        "pass": false,
+        "error": "Error: terminal admission retained"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "claim repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "initialization cleanup",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "closing repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "outer observed authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "open gameplay outer authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "ordinary open close",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "typed counter refusal",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "claim repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "initialization cleanup",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "closing repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "outer observed authority loss cannot revive",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "legacy",
+        "name": "open gameplay outer authority loss cannot revive",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "ordinary open close",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "typed counter refusal",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "claim repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "initialization cleanup",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "closing repeated ack loss",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "outer observed authority loss cannot revive",
+        "pass": true
+      },
+      {
+        "variant": "corrected",
+        "mode": "clock",
+        "name": "open gameplay outer authority loss cannot revive",
+        "pass": true
+      }
+    ]
+  },
+  "limitations": [
+    "Provisional composition only; actual native/host/controller/gateway acceptance NOT RUN",
+    "Outer quarantine deliberately retains borrowed lock and does not invent authority recovery; separate lock ack repair, platform lock and unique token policy required",
+    "P02 inspector headroom, UI busy handling, adapter rollback policy remain open",
+    "Independent affected review and authorized integration required"
+  ]
+}
