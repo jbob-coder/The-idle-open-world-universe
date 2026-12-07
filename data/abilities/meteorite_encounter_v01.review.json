@@ -1,0 +1,24 @@
+{
+  "version": "meteorite-encounter-v0.1-review",
+  "status": "inactive_review_only",
+  "runtimeAdmission": false,
+  "sceneId": "M2-REVIEW-LANDING",
+  "locationId": "LOC-0002",
+  "approachRouteId": "RTE-0001",
+  "initialAllocation": {
+    "eventId": "M2-REVIEW-INITIAL-FALL",
+    "fragmentId": "M2-REVIEW-FRAGMENT-01",
+    "coreId": "AB-00001",
+    "potentialRank": "E"
+  },
+  "choices": {
+    "inspect": {"rowId": "M2_INSPECT", "label": "Inspect the dark stone", "durationMs": 5000},
+    "claim": {"rowId": "M2_CLAIM", "label": "Pick up the stone", "durationMs": 5000},
+    "activate": {"rowId": "M2_ACTIVATE", "label": "Consciously activate the fragment", "durationMs": 5000}
+  },
+  "passages": {
+    "noticed": "A dark stone lies near the edge of the landing. You could examine it, pick it up, or continue on your way.",
+    "claimed": "You pick up the stone. Holding it has not awakened an ability.",
+    "awakened": "The change comes as you deliberately activate the fragment. You understand how to alter traction along a direction while maintaining contact with a solid surface. The stone remains in your possession, but its power is spent."
+  }
+}

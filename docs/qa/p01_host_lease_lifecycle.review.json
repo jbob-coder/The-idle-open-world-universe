@@ -1,0 +1,153 @@
+{
+  "status": "inactive_review_only",
+  "parent": "P01-HOST-ADOPTION",
+  "child": "P01-LEASE-RECOVERY",
+  "base": "15335418435f9ea04ed11d2eebeb831974beb658",
+  "combinedRecipe": {
+    "commit": "f37e0d3b88c75da751cc07680722f83b00aed718",
+    "blob": "f66ce2410bbe17f2d418c27e11c90711e61437ec",
+    "requiredPatchedHostBlob": "d0c4176db8f9dccddad822110725e1e566349cd0"
+  },
+  "requiredJournalContract": {
+    "candidate": "34f5939282d6024d339c69032e9df5faf914de11",
+    "status": "proposed, not included or executed",
+    "methods": [
+      "beginClaim",
+      "beginRelease"
+    ],
+    "outcomes": [
+      "COMMITTED",
+      "RETRYABLE",
+      "throw with retained handle"
+    ]
+  },
+  "path": "mobile/migrated_gameplay_candidate.mjs",
+  "edits": [
+    {
+      "old": "export function openMigratedGameplayCandidate(db,{",
+      "replacement": "export function beginMigratedGameplayAdmission(db,{"
+    },
+    {
+      "old": " active();tx(true,()=>{\n  const version=db.get('PRAGMA user_version')?.user_version;\n  check(version===3||version===TERMINAL_VERSION,'incompatible gameplay database');\n  const s=readMigratedWorldRows(db,opts,version);\n  if(version===3){\n   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');\n   check(j&&Number.isSafeInteger(j.generation)&&j.generation>=0&&Number.isSafeInteger(j.revision)&&j.revision>=0&&j.owner===null&&j.bytes===null,'migrated host requires recovery before admission');\n   initializeTerminalIndex(db,opts,s);\n   const after=rows();\n   check(canon(after)===canon(s)&&canon(db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1'))===canon(j),'terminal migration changed existing state');\n  }else terminal(s);\n });\n const journal=openFencedPendingJournal(db,{worldMode,format:TERMINAL_VERSION});\n const info=journal.inspect();\n check(!info.occupied&&!info.hasPending,'migrated host requires recovery before admission');\n lease=journal.claim(owner,info.generation);\n",
+      "replacement": " let journal=null,claimAttempt=null,releaseAttempt=null,admissionError=null,phase='READY';\n function prepareAdmission(){\n active();tx(true,()=>{\n  const version=db.get('PRAGMA user_version')?.user_version;\n  check(version===3||version===TERMINAL_VERSION,'incompatible gameplay database');\n  const s=readMigratedWorldRows(db,opts,version);\n  if(version===3){\n   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');\n   check(j&&Number.isSafeInteger(j.generation)&&j.generation>=0&&Number.isSafeInteger(j.revision)&&j.revision>=0&&j.owner===null&&j.bytes===null,'migrated host requires recovery before admission');\n   initializeTerminalIndex(db,opts,s);\n   const after=rows();\n   check(canon(after)===canon(s)&&canon(db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1'))===canon(j),'terminal migration changed existing state');\n  }else terminal(s);\n });\n\n  journal=openFencedPendingJournal(db,{worldMode,format:TERMINAL_VERSION,assertExclusive});\n  const info=journal.inspect();\n  check(!info.occupied&&!info.hasPending,'migrated host requires recovery before admission');\n  claimAttempt=journal.beginClaim(owner,info.generation);phase='CLAIMING';\n }\n"
+    },
+    {
+      "old": " try{\n  active();const raw=gatewayFor(store);\n  const guarded=async(method,command,binding=null)=>{\n   if(preflight(command,binding))return {status:'rejected'};\n   const result=await raw[method](binding??command);\n   if(result?.status==='rejected'){\n    check(Object.keys(result).length===1,'invalid terminal acknowledgement');\n    return settleRejected(command,binding);\n   }\n   return result;\n  };\n  const gateway={...raw,submit:c=>guarded('submit',c),reconcile:c=>guarded('reconcile',c),reconcilePrepared:b=>guarded('reconcilePrepared',{command_id:b.command_id,choice_id:b.choice_id},b)};\n  session=createM1aPlayerSession({gateway,newCommandId:safeId,renderPassage,pendingStore,clockObjectives:worldMode==='clock'});\n }catch(e){\n  // Admission cannot have committed an action. Release only if still owned/empty.\n  try{journal.release(lease)}catch{}throw e;\n }\n const invoke=(method,...args)=>{active();return session[method](...args);};\n return Object.freeze({\n  state:()=>invoke('state'),refresh:()=>invoke('refresh'),select:id=>invoke('select',id),cancel:()=>invoke('cancel'),continue:()=>invoke('continue'),move:id=>invoke('move',id),send:id=>invoke('send',id),\n  close(){active();const s=session.state();check(!s.busy&&!s.pending,'cannot close unresolved gameplay session');journal.release(lease);closed=true;}\n });",
+      "replacement": " function initializeSession(){\n  active();const raw=gatewayFor(store);\n  const guarded=async(method,command,binding=null)=>{\n   if(preflight(command,binding))return {status:'rejected'};\n   const result=await raw[method](binding??command);\n   if(result?.status==='rejected'){\n    check(Object.keys(result).length===1,'invalid terminal acknowledgement');\n    return settleRejected(command,binding);\n   }\n   return result;\n  };\n  const gateway={...raw,submit:c=>guarded('submit',c),reconcile:c=>guarded('reconcile',c),reconcilePrepared:b=>guarded('reconcilePrepared',{command_id:b.command_id,choice_id:b.choice_id},b)};\n  session=createM1aPlayerSession({gateway,newCommandId:safeId,renderPassage,pendingStore,clockObjectives:worldMode==='clock'});\n\n }\n function advanceRelease(){\n  active();\n  if(!releaseAttempt)releaseAttempt=journal.beginRelease(lease);\n  const outcome=releaseAttempt.resume();\n  if(outcome.status!=='COMMITTED'){check(outcome.status==='RETRYABLE','invalid lease release result');return Object.freeze({status:'RETRYABLE'});}\n  closed=true;\n  if(phase==='ADMISSION_CLEANUP'){phase='REJECTED';return Object.freeze({status:phase,error:admissionError});}\n  phase='CLOSED';return Object.freeze({status:phase});\n }\n const invoke=(method,...args)=>{check(phase==='OPEN','gameplay host is not open');active();return session[method](...args);};\n const host=Object.freeze({\n  state:()=>invoke('state'),refresh:()=>invoke('refresh'),select:id=>invoke('select',id),cancel:()=>invoke('cancel'),continue:()=>invoke('continue'),move:id=>invoke('move',id),send:id=>invoke('send',id),\n  close(){\n   active();\n   if(phase==='OPEN'){const s=session.state();check(!s.busy&&!s.pending,'cannot close unresolved gameplay session');phase='CLOSING_UNRESOLVED';}\n   check(phase==='CLOSING_UNRESOLVED','invalid close phase');\n   const result=advanceRelease();check(result.status==='CLOSED','lease release retry required');\n  }\n });\n const admission=Object.freeze({status:()=>phase,resume(){\n  check(['READY','CLAIMING','ADMISSION_CLEANUP'].includes(phase),'inactive admission attempt');active();\n  if(phase==='ADMISSION_CLEANUP')return advanceRelease();\n  if(phase==='READY')prepareAdmission();\n  const outcome=claimAttempt.resume();\n  if(outcome.status!=='COMMITTED'){check(outcome.status==='RETRYABLE','invalid lease claim result');return Object.freeze({status:'RETRYABLE'});}\n  lease=outcome.result;\n  try{active();initializeSession();}\n  catch(e){admissionError=e;phase='ADMISSION_CLEANUP';return advanceRelease();}\n  phase='OPEN';return Object.freeze({status:phase,host});\n }});\n return admission;"
+    },
+    {
+      "append": "\n// Compatibility path: callers must retain recovery handle on failure. Prefer begin API.\nexport function openMigratedGameplayCandidate(db,options){const admission=beginMigratedGameplayAdmission(db,options);try{const result=admission.resume();if(result.status==='OPEN')return result.host;if(result.status==='REJECTED')throw result.error;throw Error('admission retry required');}catch(cause){const error=new Error('gameplay admission did not open',{cause});Object.defineProperty(error,'admission',{value:admission});throw error;}}\n"
+    }
+  ],
+  "verification": {
+    "environment": "V8, actual fetched host after exact combined recipe, simulated journal/gateway/session/DB ports",
+    "results": [
+      {
+        "mode": "legacy",
+        "name": "handle before writes; ordinary open/close",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "claim repeated loss retained",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "claim retryable stays nonplayable",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "admission cleanup retains release",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "close repeated loss gates seven operations",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "close retryable retains same release",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "busy session not closed",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "authority loss blocks resume",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "compatibility error retains handle",
+        "pass": true
+      },
+      {
+        "mode": "legacy",
+        "name": "conflict no session publication",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "handle before writes; ordinary open/close",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "claim repeated loss retained",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "claim retryable stays nonplayable",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "admission cleanup retains release",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "close repeated loss gates seven operations",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "close retryable retains same release",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "busy session not closed",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "authority loss blocks resume",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "compatibility error retains handle",
+        "pass": true
+      },
+      {
+        "mode": "clock",
+        "name": "conflict no session publication",
+        "pass": true
+      }
+    ],
+    "limitations": [
+      "No actual journal code or native SQL executed; no proof of durable recovery, real lock or adapter failure policy",
+      "Existing compatibility wrapper requires callers to retain error.admission; actual app callers must migrate to begin API and preserve handle/connection",
+      "Deterministic pre-CAS refusal disposal and unique non-reused attempt authority unresolved, coordinated separately",
+      "Actual full host combined native acceptance and independent review required"
+    ]
+  }
+}

@@ -1,0 +1,393 @@
+{
+  "status": "inactive_review_only",
+  "parent": "P01-HOST-ADOPTION",
+  "child": "P01-LEASE-RECOVERY",
+  "base": "15335418435f9ea04ed11d2eebeb831974beb658",
+  "requires": [
+    {
+      "blob": "f66ce2410bbe17f2d418c27e11c90711e61437ec",
+      "path": "docs/qa/p01_combined_recovery_adoption.review.json"
+    },
+    {
+      "blob": "0c5114ada461db42dfb2221936781223db20f533",
+      "path": "docs/qa/p01_host_lease_lifecycle.review.json"
+    }
+  ],
+  "requiredJournalContract": {
+    "typed": "ff009c4230228c1dcfb68c637ff03fc68904ee16",
+    "status": "proposed, not executed",
+    "required": "beginClaim/beginRelease status including terminal REJECTED/CONFLICT; shared sticky exclusive callback, journal must independently check before/after transactions and on exceptional exits"
+  },
+  "path": "mobile/migrated_gameplay_candidate.mjs",
+  "edits": [
+    {
+      "old": " const active=()=>check(!closed&&typeof assertExclusive==='function'&&assertExclusive()===true,'exclusive gameplay host unavailable');",
+      "replacement": " let authorityLost=false;\n const exclusive=()=>{if(authorityLost)return false;try{if(typeof assertExclusive==='function'&&assertExclusive()===true)return true;}catch{}authorityLost=true;return false;};\n const active=()=>check(!closed&&exclusive(),'exclusive gameplay host unavailable');"
+    },
+    {
+      "old": "try{const r=fn();active();db.exec('COMMIT');return r;}\n  catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}",
+      "replacement": "try{const r=fn();active();db.exec('COMMIT');active();return r;}\n  catch(e){try{if(db.inTransaction())db.exec('ROLLBACK');}finally{exclusive();}throw e;}"
+    },
+    {
+      "old": "format:TERMINAL_VERSION,assertExclusive});",
+      "replacement": "format:TERMINAL_VERSION,assertExclusive:exclusive});"
+    },
+    {
+      "old": " function advanceRelease(){\n  active();\n  if(!releaseAttempt)releaseAttempt=journal.beginRelease(lease);\n  const outcome=releaseAttempt.resume();",
+      "replacement": " let advancing=false,invoking=0,inFlight=0;\n const guardedLifecycle=fn=>{check(!advancing&&!invoking&&!inFlight,'lease lifecycle busy');advancing=true;try{return fn();}finally{advancing=false;}};\n function resumeLease(attempt,kind){\n  try{const result=attempt.resume();active();return result;}\n  catch(e){exclusive();const status=attempt.status();if(status==='CONFLICT'||(kind==='release'&&status==='REJECTED'))phase='CONFLICT';else if(kind==='claim'&&status==='REJECTED')phase='REJECTED';throw e;}\n }\n function advanceRelease(){\n  active();\n  if(!releaseAttempt)releaseAttempt=journal.beginRelease(lease);\n  const outcome=resumeLease(releaseAttempt,'release');"
+    },
+    {
+      "old": " const invoke=(method,...args)=>{check(phase==='OPEN','gameplay host is not open');active();return session[method](...args);};",
+      "replacement": " const invoke=(method,...args)=>{\n  check(phase==='OPEN'&&!authorityLost,'gameplay host is not open');\n  check(!advancing&&!invoking&&(method==='state'||inFlight===0),'lease lifecycle busy');\n  invoking++;\n  try{\n   active();const result=session[method](...args);\n   if(result&&typeof result.then==='function'){\n    inFlight++;\n    return Promise.resolve(result).then(value=>{active();return value;},error=>{exclusive();throw error;}).finally(()=>{inFlight--;});\n   }\n   active();return result;\n  }catch(e){exclusive();throw e;}finally{invoking--;}\n };"
+    },
+    {
+      "old": "  close(){\n   active();",
+      "replacement": "  close(){return guardedLifecycle(()=>{\n   active();"
+    },
+    {
+      "old": "   const result=advanceRelease();check(result.status==='CLOSED','lease release retry required');\n  }",
+      "replacement": "   const result=advanceRelease();check(result.status==='CLOSED','lease release retry required');\n  });}"
+    },
+    {
+      "old": " const admission=Object.freeze({status:()=>phase,resume(){",
+      "replacement": " const admission=Object.freeze({status:()=>authorityLost?'QUARANTINED':phase,resume(){return guardedLifecycle(()=>{"
+    },
+    {
+      "old": "  const outcome=claimAttempt.resume();",
+      "replacement": "  const outcome=resumeLease(claimAttempt,'claim');"
+    },
+    {
+      "old": "  try{active();initializeSession();}",
+      "replacement": "  try{active();initializeSession();active();}"
+    },
+    {
+      "old": "  phase='OPEN';return Object.freeze({status:phase,host});\n }});",
+      "replacement": "  phase='OPEN';return Object.freeze({status:phase,host});\n });}});"
+    },
+    {
+      "old": "new Error('gameplay admission did not open',{cause})",
+      "replacement": "new Error(cause?.message??String(cause),{cause})"
+    }
+  ],
+  "verification": {
+    "environment": "V8 actual host and player session, simulated DB/journal/flow/projection ports",
+    "sourcePins": [
+      "c541b1f1e8131a701608024e547fb2662a78b767",
+      "a536fbd1ba126c84c3fdfffedf669aa8372db2ef",
+      "f66ce2410bbe17f2d418c27e11c90711e61437ec",
+      "0c5114ada461db42dfb2221936781223db20f533"
+    ],
+    "results": [
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "preserve original admission refusal",
+        "pass": false,
+        "error": "Error: diagnostic lost"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "terminal claim refusal",
+        "pass": false,
+        "error": "Error: disposed handle not terminal"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "terminal claim conflict",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "terminal release conflict",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "observed authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "sync render cannot close",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "async final projection cannot close or refresh",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "state polling during deferred refresh",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "render failure releases invocation guard",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "close projection reentrancy blocked",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "admission cleanup retained",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "legacy",
+        "name": "ordinary claim and close",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "preserve original admission refusal",
+        "pass": false,
+        "error": "Error: diagnostic lost"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "terminal claim refusal",
+        "pass": false,
+        "error": "Error: disposed handle not terminal"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "terminal claim conflict",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "terminal release conflict",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "observed authority loss cannot revive",
+        "pass": false,
+        "error": "Error: expected throw"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "sync render cannot close",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "async final projection cannot close or refresh",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "state polling during deferred refresh",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "render failure releases invocation guard",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "close projection reentrancy blocked",
+        "pass": false,
+        "error": "Error: assertion"
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "admission cleanup retained",
+        "pass": true
+      },
+      {
+        "variant": "prior",
+        "mode": "clock",
+        "name": "ordinary claim and close",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "preserve original admission refusal",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "terminal claim refusal",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "terminal claim conflict",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "terminal release conflict",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "observed authority loss cannot revive",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "sync render cannot close",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "async final projection cannot close or refresh",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "state polling during deferred refresh",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "render failure releases invocation guard",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "close projection reentrancy blocked",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "admission cleanup retained",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "legacy",
+        "name": "ordinary claim and close",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "preserve original admission refusal",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "terminal claim refusal",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "terminal claim conflict",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "terminal release conflict",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "observed authority loss cannot revive",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "sync render cannot close",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "async final projection cannot close or refresh",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "state polling during deferred refresh",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "render failure releases invocation guard",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "close projection reentrancy blocked",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "admission cleanup retained",
+        "pass": true
+      },
+      {
+        "variant": "refined",
+        "mode": "clock",
+        "name": "ordinary claim and close",
+        "pass": true
+      }
+    ]
+  },
+  "limitations": [
+    "No actual journal, world gateway, SQLite or Android execution; peer native evidence on earlier variants not certification.",
+    "Sticky observed loss requires explicit recovery/quarantine policy; no revival or crash takeover. Actual lock/unique owner token, adapter policy and P02 consumer remain open.",
+    "New async mutation guard changes previous busy no-op behavior; actual consumer review required.",
+    "No formal approval or runtime admission."
+  ]
+}

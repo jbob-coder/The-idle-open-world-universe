@@ -1,0 +1,243 @@
+{
+  "status": "inactive_review_only",
+  "parent": "P01-HOST-ADOPTION / P03",
+  "base": "1425aab5fb8c8288334e0ff4122ed7aeff78bb70",
+  "contract": "Trusted expectedEpoch provided by existing host admission; never derive authority from untrusted DB or UI. Historical E1 default only; fresh initializer requires non-E1. Allocator/registry and platform caller not provided.",
+  "edits": [
+    {
+      "path": "mobile/fresh_clock_initialization_candidate.mjs",
+      "source_blob": "e6622ba284eef33d57785797749bc7a0b63e5a0a",
+      "edits": [
+        {
+          "old": "}},fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED});",
+          "replacement": "}},fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch});"
+        },
+        {
+          "old": " const opts={worldMode,digest,fixture,routeCatalog};",
+          "replacement": " const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};"
+        }
+      ]
+    },
+    {
+      "path": "mobile/atomic_profile_migration_candidate.mjs",
+      "source_blob": "bcc5e80c8a19ec1fa99244a5cf37f7a18130499e",
+      "edits": [
+        {
+          "old": " const {worldMode,digest,fixture,routeCatalog}=opts,id=previewIdentity(worldMode);",
+          "replacement": " const {worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}=opts,id=previewIdentity(worldMode);\n check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid migration epoch');"
+        },
+        {
+          "old": " check(canon(root)===record.bytes&&record.revision===root.revision,'invalid migration checkpoint bytes');",
+          "replacement": " check(canon(root)===record.bytes&&record.revision===root.revision,'invalid migration checkpoint bytes');\n check(root.world?.epoch_id===expectedEpoch,'foreign migration epoch');"
+        },
+        {
+          "old": "}},fixture,routeCatalog,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});",
+          "replacement": "}},fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});"
+        },
+        {
+          "old": " const {worldMode,digest,fixture,routeCatalog,assertExclusive}=opts;",
+          "replacement": " const {worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch='E1'}=opts;"
+        },
+        {
+          "old": " const scope={worldMode,digest,fixture,routeCatalog,assertExclusive};",
+          "replacement": " const scope={worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch};"
+        }
+      ]
+    },
+    {
+      "path": "mobile/migrated_v4_slot_inspection_candidate.mjs",
+      "source_blob": "dec9d3cabbbcc9886e499529251d869a7136be1e",
+      "edits": [
+        {
+          "old": "{worldMode,digest,fixture,routeCatalog}={})",
+          "replacement": "{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}={})"
+        },
+        {
+          "old": "  const opts={worldMode,digest,fixture,routeCatalog};",
+          "replacement": "  const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};"
+        },
+        {
+          "old": "   },{worldMode,identity}).read();",
+          "replacement": "   },{worldMode,identity,expectedEpoch}).read();"
+        }
+      ]
+    },
+    {
+      "path": "mobile/fenced_pending_journal_candidate.mjs",
+      "source_blob": "2e4b12c80b9e7f9d369084ea5c45bbc2f996ab6e",
+      "edits": [
+        {
+          "old": "{worldMode,format=FORMAT,assertExclusive=null}",
+          "replacement": "{worldMode,format=FORMAT,assertExclusive=null,expectedEpoch='E1'}"
+        },
+        {
+          "old": " const identity=previewIdentity(worldMode);",
+          "replacement": " const identity=previewIdentity(worldMode);\n check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid journal epoch');"
+        },
+        {
+          "old": "  },{worldMode,identity});",
+          "replacement": "  },{worldMode,identity,expectedEpoch});"
+        }
+      ]
+    },
+    {
+      "path": "mobile/migrated_gameplay_candidate.mjs",
+      "source_blob": "b013541839a62d3ff9c532c35189011b975d39cc",
+      "edits": [
+        {
+          "old": "assertExclusive,renderPassage=null})",
+          "replacement": "assertExclusive,renderPassage=null,expectedEpoch='E1'})"
+        },
+        {
+          "old": " const opts={worldMode,digest,fixture,routeCatalog},identity=previewIdentity(worldMode);",
+          "replacement": " check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid gameplay epoch');\n const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch},identity=previewIdentity(worldMode);"
+        },
+        {
+          "old": "createM1aDemoGateway({store,fixture,routeCatalog,...worldMode",
+          "replacement": "createM1aDemoGateway({store,fixture,routeCatalog,expectedEpoch,...worldMode"
+        },
+        {
+          "old": "{worldMode,identity}).read();",
+          "replacement": "{worldMode,identity,expectedEpoch}).read();"
+        },
+        {
+          "old": "format:TERMINAL_VERSION,assertExclusive:exclusive});",
+          "replacement": "format:TERMINAL_VERSION,assertExclusive:exclusive,expectedEpoch});"
+        },
+        {
+          "old": "{worldMode,identity}).write(snapshot);",
+          "replacement": "{worldMode,identity,expectedEpoch}).write(snapshot);"
+        }
+      ]
+    },
+    {
+      "path": "mobile/unified_preview_host_candidate.mjs",
+      "source_blob": "66886dad527c9b649f36d57fdc5e75a26835163e",
+      "edits": [
+        {
+          "old": "renderPassage=null,retryUncommitted=false})",
+          "replacement": "renderPassage=null,retryUncommitted=false,expectedEpoch='E1'})"
+        },
+        {
+          "old": " const modeIdentity=previewIdentity(worldMode);",
+          "replacement": " check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');\n const modeIdentity=previewIdentity(worldMode);"
+        },
+        {
+          "old": " const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:exclusive};",
+          "replacement": " const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,assertExclusive:exclusive};"
+        },
+        {
+          "old": "  if(version===2){",
+          "replacement": "  if(version===2){\n   check(expectedEpoch==='E1','legacy migration requires historical epoch');"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "environment": "V8 actual journal and codec with simulated SQL; actual row audit with synthetic record/gateway; initializer gateway argument probe stops before genesis; all six modified module bodies parsed",
+    "codecPin": "441d29bf211abff03f29c15ba8fd927fa11ffcd5",
+    "results": [
+      {
+        "variant": "baseline",
+        "name": "fresh clock journal roundtrip and exact retry",
+        "pass": false,
+        "error": "Error: foreign pending actor scope"
+      },
+      {
+        "variant": "baseline",
+        "name": "cross epoch refusal preserves pending row",
+        "pass": false,
+        "error": "Error: foreign pending actor scope"
+      },
+      {
+        "variant": "baseline",
+        "name": "historical clock journal retained",
+        "pass": true
+      },
+      {
+        "variant": "baseline",
+        "name": "legacy historical journal retained",
+        "pass": true
+      },
+      {
+        "variant": "baseline",
+        "name": "legacy refuses nonhistoric epoch before lease",
+        "pass": false,
+        "error": "Error: undefined"
+      },
+      {
+        "variant": "baseline",
+        "name": "row audit passes explicit epoch",
+        "pass": false,
+        "error": "Error: gateway epoch mismatch"
+      },
+      {
+        "variant": "baseline",
+        "name": "row audit refuses wrong trusted epoch",
+        "pass": false,
+        "error": "Error: Error: gateway epoch mismatch"
+      },
+      {
+        "variant": "baseline",
+        "name": "historical row audit preserved",
+        "pass": true
+      },
+      {
+        "variant": "baseline",
+        "name": "fresh initializer passes explicit epoch before write",
+        "pass": false,
+        "error": "Error: initializer lost epoch"
+      },
+      {
+        "variant": "candidate",
+        "name": "fresh clock journal roundtrip and exact retry",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "cross epoch refusal preserves pending row",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "historical clock journal retained",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "legacy historical journal retained",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "legacy refuses nonhistoric epoch before lease",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "row audit passes explicit epoch",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "row audit refuses wrong trusted epoch",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "historical row audit preserved",
+        "pass": true
+      },
+      {
+        "variant": "candidate",
+        "name": "fresh initializer passes explicit epoch before write",
+        "pass": true
+      }
+    ]
+  },
+  "limitations": [
+    "Actual gateway/genesis/inspector/host full behavior and native SQLite not executed; host/inspector option propagation structurally checked only.",
+    "No trusted epoch allocation or persistent registry, no platform/UI wiring, no legacy migration of fresh epoch, no production activation.",
+    "Existing lock recovery and adapter lifecycle remain separate. Independent affected review required."
+  ]
+}
