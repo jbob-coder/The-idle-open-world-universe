@@ -102,6 +102,28 @@ for(const mode of ['clock','legacy']){
   assert.ok(before.journal.bytes);
   assert.deepEqual(f.inspect(),{state:'pending',name:profile.name,profileMissing:false});
   assert.deepEqual(f.snapshot(),before,'inspect cannot settle an uncertain command');
+  // Alter only disposable pending bytes; each malformed view is codec-valid,
+  // but the actual restore controller rejects it. Restore exact original bytes
+  // before allowing the real host to recover the original action.
+  const mutate=[
+   v=>{for(const k of Object.keys(v))if(!['world_id','epoch_id','actor_id','actor_visible_revision'].includes(k))delete v[k];},
+   v=>{v.choices=[];},
+   v=>{const c=v.choices.find(c=>c.choice_id===choice.id);c.prepared_ms--;},
+   v=>{v.own_status.private_fact='secret';},
+   v=>{v.choices.push({...v.choices[0]});}
+  ];
+  const setBytes=f.db.prepare('UPDATE preview_pending_v3 SET bytes=? WHERE singleton=1');
+  try{
+   for(const change of mutate){
+    const envelope=JSON.parse(before.journal.bytes);change(envelope.snapshot.view);
+    setBytes.run(JSON.stringify(envelope));
+    const corrupt=f.snapshot();
+    assert.equal(f.inspect().state,'unavailable','malformed presentation must not appear recoverable');
+    assert.deepEqual(f.snapshot(),corrupt);
+    assert.equal(f.db.isTransaction,false);
+   }
+  }finally{setBytes.run(before.journal.bytes);}
+  assert.deepEqual(f.snapshot(),before);
   f.db.exec('DROP TRIGGER fail_world');
   const recovered=await f.host.refresh();
   assert.equal(recovered.pending,false);
