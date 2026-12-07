@@ -37,6 +37,12 @@ def find(root, label):
     return nodes[0]
 
 
+def find_button(root, label):
+    nodes = [n for n in root.iter('node') if (n.get('content-desc') == label or n.get('text') == label) and n.get('package') == PACKAGE and n.get('class') == 'android.widget.Button' and n.get('clickable') == 'true' and n.get('enabled') == 'true']
+    require(len(nodes) == 1, f'Expected exactly one enabled native button {label}, got {len(nodes)}')
+    return nodes[0]
+
+
 def verify(reference, screenshot, root, density):
     require(reference.size == (1024, 1536), 'Wrong reference dimensions')
     require(screenshot.size == (1080, 2340), 'Wrong device profile')
@@ -150,7 +156,27 @@ def synthetic(reference):
         except AssertionError:
             continue
         raise AssertionError('Validator accepted '+name)
-    print(json.dumps({'positive':1,'negative_rejected':len(cases),'cases':[c[0] for c in cases]}))
+    # Reproduce the actual Android Settings accessibility hierarchy from run 47760103156:
+    # the enabled native button and its non-clickable text child share one label.
+    route_tree = ET.Element('hierarchy')
+    back = node(route_tree, 'Back', (66,1910,1014,2042), **{'class':'android.widget.Button','enabled':'true','clickable':'true'})
+    ET.SubElement(back,'node', {'text':'Back','class':'android.widget.TextView','package':PACKAGE,'enabled':'true','clickable':'false','bounds':'[491,1946][589,2005]'})
+    require(find_button(route_tree,'Back') is back,'Wrong actionable Back node')
+    for mutation in ('duplicate','disabled','foreign'):
+        fixture = ET.fromstring(ET.tostring(route_tree))
+        button = find_button(fixture,'Back')
+        if mutation == 'duplicate':
+            fixture.append(ET.fromstring(ET.tostring(button)))
+        elif mutation == 'disabled':
+            button.set('enabled','false')
+        else:
+            button.set('package','other.app')
+        try:
+            find_button(fixture,'Back')
+        except AssertionError:
+            continue
+        raise AssertionError('Button selector accepted '+mutation)
+    print(json.dumps({'positive':1,'negative_rejected':len(cases),'cases':[c[0] for c in cases],'route_selector_cases':4}))
 
 
 def adb(*args, binary=False):
@@ -189,6 +215,8 @@ def live(reference, out):
         return wait_for(out,name,lambda tree,image:verify(reference,image,tree,2.75))
     def locate(name,label):
         return wait_for(out,name,lambda tree,image:bounds(find(tree,label)))
+    def locate_button(name,label):
+        return wait_for(out,name,lambda tree,image:bounds(find_button(tree,label)))
     first = menu('01-main-menu')
     # A native touch-down must darken only the selected control; cancel outside the
     # hit target and require the identical resting appearance before testing routes.
@@ -222,11 +250,11 @@ def live(reference, out):
     menu('01b-settings-released')
     tap(first['controls']['CONTINUE']); menu('02-disabled-continue')
     tap(first['controls']['SETTINGS']); locate('03-settings','Story text size')
-    tap(locate('03-settings-back','Back')); menu('04-return-menu')
-    tap(first['controls']['NEW GAME']); locate('05-new-game','Back')
+    tap(locate_button('03-settings-back','Back')); menu('04-return-menu')
+    tap(first['controls']['NEW GAME']); locate_button('05-new-game','Back')
     # Require a creation-specific marker, not just a generic Back button.
     locate('05-new-game-name','Name')
-    tap(locate('05-new-game-back','Back')); menu('06-return-menu')
+    tap(locate_button('05-new-game-back','Back')); menu('06-return-menu')
     tap(first['controls']['EXIT'])
     for _ in range(10):
         resumed = adb('shell','dumpsys','activity','activities')
