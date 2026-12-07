@@ -32,7 +32,8 @@ export function prepareHostLockCandidate(db){
   identity(db);db.exec('COMMIT');
  }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false}){
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch='E1'}){
+ check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
  const modeIdentity=previewIdentity(worldMode);
  lockFile(lockDb);check(db!==lockDb&&file(db)!==file(lockDb),'host requires distinct world and lock files');
  check(parentDir(file(db))===parentDir(file(lockDb)),'host world and lock must share verified directory');
@@ -48,13 +49,14 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
  const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};
  const active=()=>check(exclusive(),'exclusive unified host unavailable');
  const release=()=>{if(held){check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');held=false;}closed=true;};
- const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:exclusive};
+ const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,assertExclusive:exclusive};
  try{
   identity(lockDb);active();
   check(db.get('PRAGMA application_id')?.application_id===modeIdentity.appId,'foreign host world identity');
   const version=db.get('PRAGMA user_version')?.user_version;
   let recovery='none';
   if(version===2){
+   check(expectedEpoch==='E1','legacy migration requires historical epoch');
    const result=await migrateBoundPreviewProfileCandidate(db,{...opts,journal,retryUncommitted});
    if(result.status!=='migrated'){release();return result;}
    recovery=result.recovered;

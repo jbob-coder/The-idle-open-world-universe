@@ -12,13 +12,13 @@ const journalCounter=n=>safeCounter(n)&&n<Number.MAX_SAFE_INTEGER;
 const safeOwner=o=>typeof o==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(o);
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 
-export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog}={}){
+export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}={}){
  if(!db||['exec','get','inTransaction'].some(k=>typeof db[k]!=='function'))return unavailable();
  if(db.inTransaction())return unavailable(); // Never join, finish or roll back another owner's transaction.
  let begun=false;
  try{
   db.exec('BEGIN');begun=true;
-  const opts={worldMode,digest,fixture,routeCatalog};
+  const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};
   // The validated reader checks DB identity, schema V4, profile, hash,
   // checkpoint and deterministic history. Terminal receipts are verified too.
   const rows=readMigratedWorldRows(db,opts,TERMINAL_VERSION);
@@ -38,7 +38,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
     getItemSync:()=>j.bytes,
     setItemSync:()=>{throw Error('read-only slot inspection');},
     removeItemSync:()=>{throw Error('read-only slot inspection');}
-   },{worldMode,identity}).read();
+   },{worldMode,identity,expectedEpoch}).read();
    // Reuse the actual restore constructor's saved-presentation validation.
    // No transport, recovery or command allocation is permitted during inspection.
    const deny=()=>{throw Error('read-only slot inspection');};

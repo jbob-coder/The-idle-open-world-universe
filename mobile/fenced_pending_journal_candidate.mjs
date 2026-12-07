@@ -17,8 +17,9 @@ export const PENDING_JOURNAL_SCHEMA=`CREATE TABLE preview_pending_v3(
  bytes TEXT
  ) STRICT;
  INSERT INTO preview_pending_v3 VALUES(1,0,0,NULL,NULL);`;
-export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclusive=null}){
+export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclusive=null,expectedEpoch='E1'}){
  check(format===FORMAT||format===4,'invalid journal format');
+ check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(expectedEpoch==='E1'||(worldMode==='clock'&&format===4)),'invalid journal epoch');
  const identity=previewIdentity(worldMode);
  check(db&&['exec','get','run','inTransaction'].every(k=>typeof db[k]==='function'),'invalid journal database');
  let authorityLost=false;
@@ -41,7 +42,7 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclu
   let bytes=raw;
   const journal=createPendingActionJournal({
    getItemSync:()=>bytes,setItemSync:(_,v)=>{bytes=v;},removeItemSync:()=>{bytes=null;}
-  },{worldMode,identity});
+  },{worldMode,identity,expectedEpoch});
   return {read:()=>journal.read(),encode(snapshot){journal.write(snapshot);return bytes;}};
  }
  function state(){
@@ -111,7 +112,10 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclu
   }
   const handle=Object.freeze({status:()=>phase,resume});retained=handle;return handle;
  }
- function owns(r,lease){return exact(lease,['owner','generation','worldMode','appId','seed'])&&lease.worldMode===worldMode&&lease.appId===identity.appId&&lease.seed===identity.seed&&r.owner!==null&&lease.owner===r.owner&&lease.generation===r.generation;}
+ // E1 retains the existing lease shape; fresh epochs require an explicit scope.
+ const epochFields=expectedEpoch==='E1'?[]:['epoch'];
+ function leaseFor(owner,generation){return Object.freeze({owner,generation,worldMode,appId:identity.appId,seed:identity.seed,...expectedEpoch==='E1'?{}:{epoch:expectedEpoch}});}
+ function owns(r,lease){return exact(lease,['owner','generation','worldMode','appId','seed',...epochFields])&&(expectedEpoch==='E1'||lease.epoch===expectedEpoch)&&lease.worldMode===worldMode&&lease.appId===identity.appId&&lease.seed===identity.seed&&r.owner!==null&&lease.owner===r.owner&&lease.generation===r.generation;}
  function expected(r,e){return exact(e,['revision','bytes'])&&e.revision===r.revision&&e.bytes===r.bytes;}
  function read(lease){return tx(false,()=>{const r=state();check(owns(r,lease),'stale journal owner');return Object.freeze({revision:r.revision,bytes:r.bytes,snapshot:codec(r.bytes).read()});});}
  function change(lease,e,snapshot){
@@ -133,7 +137,7 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclu
     refuse(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');
     refuse(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');
     const next={...r,generation:r.generation+1,revision:r.revision+1,owner};
-    return {next,result:Object.freeze({owner,generation:next.generation,worldMode,appId:identity.appId,seed:identity.seed})};
+    return {next,result:leaseFor(owner,next.generation)};
    });
   },
   beginRelease(lease){
@@ -149,7 +153,7 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT,assertExclu
    check(token(owner)&&counter(expectedGeneration),'invalid journal claim');
    const r=state();check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');
    check(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');
-   const n={...r,generation:r.generation+1,revision:r.revision+1,owner};put(r,n);return Object.freeze({owner,generation:n.generation,worldMode,appId:identity.appId,seed:identity.seed});
+   const n={...r,generation:r.generation+1,revision:r.revision+1,owner};put(r,n);return leaseFor(owner,n.generation);
   });},
   read(lease){ordinary();return read(lease);},
   append(lease,e,snapshot){ordinary();check(snapshot!==null&&snapshot!==undefined,'missing pending snapshot');return change(lease,e,snapshot);},

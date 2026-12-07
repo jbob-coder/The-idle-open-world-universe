@@ -17,7 +17,8 @@ function tx(db,write,fn){
  catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
 function read(db,opts,version){
- const {worldMode,digest,fixture,routeCatalog}=opts,id=previewIdentity(worldMode);
+ const {worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}=opts,id=previewIdentity(worldMode);
+ check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid migration epoch');
  check(db.get('PRAGMA application_id')?.application_id===id.appId&&db.get('PRAGMA user_version')?.user_version===version,'incompatible profile migration version or identity');
  check(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported migration journal mode');
  const manifest=db.get('SELECT * FROM preview_manifest WHERE singleton=1');
@@ -28,9 +29,10 @@ function read(db,opts,version){
  const profile=JSON.parse(p.bytes),root=JSON.parse(record.bytes);
  check(canon(profile)===p.bytes&&(profile===null||(version===2?validatePreviewProfile(profile):validateAgeFreeProfile(profile))),'invalid migration profile');
  check(canon(root)===record.bytes&&record.revision===root.revision,'invalid migration checkpoint bytes');
+ check(root.world?.epoch_id===expectedEpoch,'foreign migration epoch');
  // Actual gateway constructor validates full legacy root and causal receipt chain.
  // Read-only port deliberately cannot initialize or commit.
- createM1aDemoGateway({store:{read:()=>record.bytes,compareAndSwap:()=>{throw Error('migration audit attempted world mutation');}},fixture,routeCatalog,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+ createM1aDemoGateway({store:{read:()=>record.bytes,compareAndSwap:()=>{throw Error('migration audit attempted world mutation');}},fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
  return {manifest,record,p,profile};
 }
 function same(a,b){return canon(a)===canon(b);}
@@ -104,8 +106,8 @@ export function completeMigratedProfileCandidate(db,opts){
 
 // A review-only host callback: the panel supplies profile data, not a DB/checkpoint.
 export function bindMigratedProfileCompletionCandidate(db,opts){
- const {worldMode,digest,fixture,routeCatalog,assertExclusive}=opts;
- const scope={worldMode,digest,fixture,routeCatalog,assertExclusive};
+ const {worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch='E1'}=opts;
+ const scope={worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch};
  check(typeof assertExclusive==='function'&&assertExclusive()===true,'profile completion exclusivity unavailable');
  const admitted=inspectMigratedProfile(db,scope);
  check(admitted.profile===null,'profile already completed');

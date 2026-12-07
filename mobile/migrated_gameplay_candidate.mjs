@@ -12,8 +12,9 @@ import {validateM1aScopedReceipt} from '../tools/narrative_player_flow.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const deny=()=>{throw Error('read-only audit');};
-export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,routeCatalog,owner,newCommandId,assertExclusive,renderPassage=null}){
- const opts={worldMode,digest,fixture,routeCatalog},identity=previewIdentity(worldMode);
+export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,routeCatalog,owner,newCommandId,assertExclusive,renderPassage=null,expectedEpoch='E1'}){
+ check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid gameplay epoch');
+ const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch},identity=previewIdentity(worldMode);
  let closed=false,lease=null,expectedJournal=null,expectedBinding=null,session=null,appendAttempt=null,cleanupAttempt=null;
  let authorityLost=false;
  const exclusive=()=>{if(authorityLost)return false;try{if(typeof assertExclusive==='function'&&assertExclusive()===true)return true;}catch{}authorityLost=true;return false;};
@@ -23,16 +24,16 @@ export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,rout
   try{const r=fn();active();db.exec('COMMIT');active();return r;}
   catch(e){try{if(db.inTransaction())db.exec('ROLLBACK');}finally{exclusive();}throw e;}
  };
- const gatewayFor=store=>createM1aDemoGateway({store,fixture,routeCatalog,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+ const gatewayFor=store=>createM1aDemoGateway({store,fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
  const rows=()=>readMigratedWorldRows(db,opts,TERMINAL_VERSION);
  const terminal=worldRows=>readTerminalIndex(db,opts,worldRows);
  function ownedRow(){
   check(db.get('PRAGMA user_version')?.user_version===TERMINAL_VERSION,'incompatible gameplay database');
   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
-  check(j&&lease&&j.owner===lease.owner&&j.generation===lease.generation&&lease.worldMode===worldMode&&lease.appId===identity.appId&&lease.seed===identity.seed&&Number.isSafeInteger(j.revision)&&j.revision>=0,'stale gameplay lease');
+  check(j&&lease&&j.owner===lease.owner&&j.generation===lease.generation&&lease.worldMode===worldMode&&lease.appId===identity.appId&&lease.seed===identity.seed&&(expectedEpoch==='E1'?!Object.hasOwn(lease,'epoch'):lease.epoch===expectedEpoch)&&Number.isSafeInteger(j.revision)&&j.revision>=0,'stale gameplay lease');
   return j;
  }
- function decode(raw){return createPendingActionJournal({getItemSync:()=>raw,setItemSync:deny,removeItemSync:deny},{worldMode,identity}).read();}
+ function decode(raw){return createPendingActionJournal({getItemSync:()=>raw,setItemSync:deny,removeItemSync:deny},{worldMode,identity,expectedEpoch}).read();}
  function exactPending(j){
   check(expectedJournal&&j.revision===expectedJournal.revision&&j.bytes===expectedJournal.bytes&&j.bytes!==null,'pending journal binding changed');
   const saved=decode(j.bytes);check(saved?.pending,'missing pending command');return saved.pending;
@@ -87,7 +88,7 @@ export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,rout
   }else terminal(s);
  });
 
-  journal=openFencedPendingJournal(db,{worldMode,format:TERMINAL_VERSION,assertExclusive:exclusive});
+  journal=openFencedPendingJournal(db,{worldMode,format:TERMINAL_VERSION,assertExclusive:exclusive,expectedEpoch});
   const info=journal.inspect();
   check(!info.occupied&&!info.hasPending,'migrated host requires recovery before admission');
   claimAttempt=journal.beginClaim(owner,info.generation);phase='CLAIMING';
@@ -111,7 +112,7 @@ export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,rout
      check(j.revision<=Number.MAX_SAFE_INTEGER-4,'journal action counter headroom exhausted');
      assertTerminalHeadroom(index);
      let bytes=null;
-     createPendingActionJournal({getItemSync:()=>bytes,setItemSync:(_,v)=>{bytes=v;},removeItemSync:()=>{bytes=null;}},{worldMode,identity}).write(snapshot);
+     createPendingActionJournal({getItemSync:()=>bytes,setItemSync:(_,v)=>{bytes=v;},removeItemSync:()=>{bytes=null;}},{worldMode,identity,expectedEpoch}).write(snapshot);
      check(j.revision<Number.MAX_SAFE_INTEGER-1,'journal counter exhausted');
      appendAttempt=Object.freeze({prior:Object.freeze({revision:j.revision,bytes:j.bytes}),next:Object.freeze({revision:j.revision+1,bytes}),binding:Object.freeze(decode(bytes).pending)});
      const updated=db.run('UPDATE preview_pending_v3 SET revision=?,bytes=? WHERE singleton=1 AND owner=? AND generation=? AND revision=? AND bytes IS NULL',j.revision+1,bytes,j.owner,j.generation,j.revision);
@@ -201,7 +202,7 @@ export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,rout
    return result;
   };
   const gateway={...raw,submit:c=>guarded('submit',c),reconcile:c=>guarded('reconcile',c),reconcilePrepared:b=>guarded('reconcilePrepared',{command_id:b.command_id,choice_id:b.choice_id},b)};
-  session=createM1aPlayerSession({gateway,newCommandId:safeId,renderPassage,pendingStore,clockObjectives:worldMode==='clock'});
+  session=createM1aPlayerSession({gateway,newCommandId:safeId,renderPassage,pendingStore,clockObjectives:worldMode==='clock',expectedEpoch});
 
  }
  let advancing=false,invoking=0,inFlight=0;
