@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
-import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {AccessibilityInfo,ActivityIndicator,Alert,Animated,AppState,BackHandler,Easing,FlatList,Image,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
+import {frontLayout} from './front_layout.mjs';
+import {storyActionRows,scenePanelHeight} from './story_reference_layout.mjs';
 import {randomUUID} from 'expo-crypto';
 import Storage from 'expo-sqlite/kv-store';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
@@ -72,14 +74,31 @@ function Fragments({menu=false,motion=true}){
     })}
   </View>;
 }
-function Control({label,onPress,disabled=false,selected=false,primary=false,compact=false}){
- return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} style={({pressed})=>[styles.control,compact&&styles.compact,primary&&styles.primary,selected&&styles.selected,pressed&&!disabled&&styles.pressed,disabled&&styles.disabled]}>
-  <Text style={[styles.controlText,primary&&styles.primaryText]}>{label}</Text>
+function Control({label,onPress,disabled=false,selected=false,primary=false,compact=false,story=false}){
+ return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:primary?'#ffffff30':'#b38be733',borderless:false}} style={({pressed})=>[styles.control,compact&&styles.compact,story&&styles.storyControl,primary&&styles.primary,story&&primary&&styles.storyPrimary,selected&&styles.selected,pressed&&!disabled&&styles.pressed,disabled&&styles.disabled]}>
+  <Text style={[styles.controlText,story&&styles.storyControlText,primary&&styles.primaryText]}>{label}</Text>
  </Pressable>;
 }
+function FrontScreen({children,menu=false,motion=true}){
+ const window=useWindowDimensions(),insets=useSafeAreaInsets();
+ const [bounds,setBounds]=useState(null);
+ const width=bounds?.width||window.width,height=bounds?.height||window.height;
+ const art=frontLayout(Math.max(1,width-insets.left-insets.right),Math.max(1,height-insets.top-insets.bottom));
+ return <View style={styles.frontShell} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
+  <StatusBar barStyle="light-content" translucent backgroundColor="transparent"/>
+  <Image source={require('./assets/ui/menu-body-approved.webp')} pointerEvents="none" accessible={false} importantForAccessibility="no" resizeMode="cover" style={StyleSheet.absoluteFillObject}/>
+  {menu&&<View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:.22}]}><Fragments menu motion={motion}/></View>}
+  <SafeAreaView style={styles.frontSafe} edges={['top','bottom','left','right']}>
+   <ScrollView style={styles.frontSafe} contentContainerStyle={styles.frontContent} keyboardShouldPersistTaps="handled">
+    <Image source={require('./assets/ui/menu-header-approved.webp')} accessibilityLabel="GODSEED" accessible resizeMode="contain" style={{width:art.headerWidth,height:art.headerHeight,alignSelf:'center'}}/>
+    <View style={menu?styles.menu:styles.titleScreen}>{children}</View>
+   </ScrollView>
+  </SafeAreaView>
+ </View>;
+}
 function MenuOption({label,onPress,disabled=false,kind='secondary'}){
- return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[styles.menuOption,disabled&&styles.disabled,pressed&&!disabled&&styles.pressed]}>
-   <Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn]}>{label}</Text>
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
+  {({pressed})=><Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn,pressed&&!disabled&&styles.menuPressedText]}>{label.toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase())}</Text>}
  </Pressable>;
 }
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
@@ -105,7 +124,7 @@ function App(){
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
  const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
  useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
- const {width}=useWindowDimensions();
+ const {width,height,fontScale}=useWindowDimensions();
  async function act(method,arg){
   if(lock.current||!sessionRef.current)return;
   lock.current=true;setBusy(true);
@@ -175,22 +194,19 @@ function App(){
  const introPage=introductionPages(profile?.background)[introIndex]??null;
  const isGame=screen==='game'||(screen==='intro'&&!introPage);
  const openingText=storyOpening(introPresented);
+ const referenceActions=storyActionRows(model?.view);
+ const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
  function advanceIntro(expected){
   if(busy||lock.current||screen!=='intro'||!introPage)return;
   setIntroIndex(current=>nextIntroduction(current,expected,profile?.background));
  }
  useEffect(()=>{if(screen==='intro'&&introIndex===null)setScreen('game');},[screen,introIndex]);
  useEffect(()=>{if(screen!=='intro')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen]);
- return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
-  <StatusBar barStyle="light-content"/>
-  {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'} motion={prefs.motion}/>}
-  {screen==='title'&&<View style={styles.titleScreen}><Brand/><View style={styles.enterWrap}><Control label="ENTER" primary onPress={()=>setScreen('menu')}/></View></View>}
-  {screen==='menu'&&<View style={styles.menu}>
-    <Brand/><View style={styles.menuItems}>
-     <View style={styles.menuRule}/>
+ if(screen==='title')return <FrontScreen><MenuOption label="ENTER" kind="enter" onPress={()=>setScreen('menu')}/></FrontScreen>;
+ if(screen==='menu')return <FrontScreen menu motion={prefs.motion}>
+    <View style={styles.menuItems}>
      <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
      <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>
-     <View style={styles.menuRule}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>
      <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>
      <MenuOption label="TEST WORLDS" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
@@ -198,7 +214,9 @@ function App(){
     <Text style={styles.note}>New Game opens the NPC-enabled preview. Legacy saves remain available in Test Worlds.</Text>
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
-  </View>}
+  </FrontScreen>;
+ return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
+  <StatusBar barStyle="light-content"/>
   {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Test worlds</Text><Text style={styles.paragraph}>NPC-enabled world</Text><Text style={styles.note}>Conversations, contacts, fictional time and optional objectives.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume NPC-enabled world" disabled={busy||hasClockSave!==true||!!model?.pending&&activeMode.current!=='clock'} onPress={()=>openPreview('open',false,'clock')}/><Text style={styles.heading}>Legacy B2 preview</Text><Text style={styles.note}>Separate earlier movement fixture; existing saves are not converted.</Text><Control label="Create legacy test" disabled={!canStart('legacy')} onPress={()=>{if(!canStart('legacy'))return;setCreationOperation('create');setCreationMode('legacy');setDraft(newDraft());setStep(0);setScreen('preview');}}/><Control label="Resume legacy test" disabled={busy||hasSave!==true||!!model?.pending&&activeMode.current!=='legacy'} onPress={()=>openPreview('open',false,'legacy')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
   {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Control label={'Menu animation: '+(prefs.motion?'On':'Off')} onPress={()=>updatePrefs({motion:!prefs.motion})}/><Text style={styles.note}>System reduced-motion settings always take priority. These preferences do not affect game time or saves.</Text>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
   {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text>
@@ -215,22 +233,28 @@ function App(){
   </View>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
-    <View style={styles.header}>
-      <View style={styles.headerCol}><Text style={styles.small}>{model?.view?.date?.split(' ')[0]??'—'}</Text><Text style={styles.small}>{model?.view?.date?.split(' ')[1]??'—'}</Text></View>
-      <View style={[styles.headerCol,{alignItems:'center'}]}><Text style={styles.small}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text><Text style={styles.small}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
-      <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.small}>{model?.view?.location??'Refresh required'}</Text></View>
+    <Image source={require('./assets/ui/story-wordmark.webp')} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={styles.storyWordmark}/>
+    <View style={[styles.header,styles.storyHeader]}>
+      <View style={styles.headerCol}><Text style={styles.storyMeta}>DATE & TIME</Text><Text style={styles.storyValue}>{model?.view?.date??'—'}</Text></View>
+      <View style={[styles.headerCol,styles.storyHeaderCenter]}><Text style={styles.storyValue}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text><Text style={styles.storyMeta}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
+      <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.storyMeta}>LOCATION</Text><Text style={[styles.storyValue,{textAlign:'right'}]}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
-    <View style={styles.toolbar}>
-      <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel="Open character status" onPress={()=>dispatchPhone('direct-status')} style={styles.bubble}><Text style={{color:C.ink,fontSize:20,letterSpacing:1}}>•••</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open phone" onPress={()=>dispatchPhone('open')} style={styles.bubble}><View style={{width:16,height:25,borderRadius:3,borderColor:C.ink,borderWidth:1.5,alignItems:'center',justifyContent:'flex-end',paddingBottom:3}}><View style={{width:5,height:1,backgroundColor:C.ink}}/></View></Pressable>
-      </View>
-      <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
-      <Control label="Menu" compact disabled={busy} onPress={showMenu}/>
+    <View style={[styles.toolbar,styles.storyToolbar]}>
+      <Control label="Status" story compact onPress={()=>dispatchPhone('direct-status')}/>
+      <Control label="Phone" story compact onPress={()=>dispatchPhone('open')}/>
+      <View style={{flex:1}}/>
+      <Control label="Menu" story compact disabled={busy} onPress={showMenu}/>
+    </View>
+    <View style={[styles.sceneFrame,{height:sceneHeight,marginHorizontal:Math.max(16,(width-540)/2)}]}>
+      {model?.view?.location==='Apartment B2'?<Image source={require('./assets/ui/apartment-b2-reference.webp')} resizeMode="cover" accessibilityLabel="Apartment B2 reference illustration" accessible style={styles.sceneArt}/>:<Text style={styles.sceneUnavailable}>{model?.view?.location??'Location unavailable'}</Text>}
     </View>
     <View style={{flex:1}}><FlatList style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
-      ListHeaderComponent={<View>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}</View>}
-      ListFooterComponent={<View>
+      ListHeaderComponent={<View>
+        <Text style={styles.storySectionTitle}>Story</Text>
+        {openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
+      </View>}
+      ListFooterComponent={<View style={styles.storyActions}>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
@@ -238,11 +262,15 @@ function App(){
           <Control label="Skip tutorial" compact onPress={skipGuide}/>
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
-        {(model?.view?.choices??[]).map(c=><Control key={c.id} label={c.label} selected={model.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
+        {!!referenceActions.reference.length&&<Text style={styles.storySectionTitle}>Actions</Text>}
+        {referenceActions.reference.map(a=><Control key={a.key} label={a.label} story selected={a.kind==='choice'&&model?.selected===a.choiceId} disabled={a.kind==='choice'&&!!locked} onPress={()=>{if(a.kind==='phone'){dispatchPhone('open');return;}if(a.kind==='unavailable'){Alert.alert(a.label,a.message);return;}select(a.choiceId);}}/>)}
+        {!!referenceActions.additional.length&&<Text style={styles.storySectionTitle}>{referenceActions.reference.length?'Other available actions':'Available actions'}</Text>}
+        {referenceActions.additional.map(c=><Control key={c.id} label={c.label} story selected={model?.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
         {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
-        {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
+        {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} story primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
+        <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       </View>}/></View>
     </View>
     {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
@@ -251,7 +279,8 @@ function App(){
 }
 function Root(){return <SafeAreaProvider><App/></SafeAreaProvider>;}
 const styles=StyleSheet.create({
- safe:{flex:1,backgroundColor:C.bg},titleBg:{backgroundColor:C.title},titleScreen:{flex:1,justifyContent:'center',paddingHorizontal:24,gap:40},menu:{flex:1,paddingHorizontal:28,justifyContent:'space-evenly'},menuItems:{gap:8},enterWrap:{alignSelf:'center',width:154},menuRule:{height:StyleSheet.hairlineWidth,backgroundColor:C.violet,opacity:.5,marginHorizontal:26},menuOption:{minHeight:48,justifyContent:'center',alignItems:'center'},menuText:{color:C.muted,fontSize:17,letterSpacing:2,textAlign:'center'},menuNew:{color:C.amber,fontSize:33,fontWeight:'900',letterSpacing:1},menuContinue:{color:C.ink,fontSize:27,fontWeight:'700',letterSpacing:0},menuReturn:{fontFamily:'monospace',fontSize:10,letterSpacing:2},
+ storyWordmark:{width:'100%',height:32},storyHeader:{marginHorizontal:8,borderWidth:1,borderColor:'#9b805e',borderRadius:6,backgroundColor:'#1d1727',padding:9},storyHeaderCenter:{alignItems:'center',borderLeftWidth:StyleSheet.hairlineWidth,borderRightWidth:StyleSheet.hairlineWidth,borderColor:'#65546e',paddingHorizontal:6},storyMeta:{fontSize:10,letterSpacing:.4,color:'#d2b88d'},storyValue:{fontFamily:'serif',fontSize:14,color:'#f1e9db'},storyToolbar:{paddingHorizontal:12,gap:6,paddingVertical:4},storyControl:{borderWidth:1,borderBottomWidth:1,borderColor:'#8b729c',borderRadius:4,backgroundColor:'#21192d',minHeight:52,overflow:'hidden'},storyControlText:{fontFamily:'serif',fontSize:17},storyPrimary:{backgroundColor:'#d4a05b',borderColor:'#f2d3a0',borderBottomWidth:1,minHeight:56,marginTop:12},sceneFrame:{marginTop:6,overflow:'hidden',borderWidth:1,borderColor:'#b49a70',borderRadius:8,backgroundColor:'#1d1727',justifyContent:'center',alignItems:'center'},sceneArt:{width:'100%',height:'100%'},sceneUnavailable:{fontFamily:'serif',fontSize:14,color:C.muted,textAlign:'center',padding:8},storySectionTitle:{color:'#e1c294',fontFamily:'serif',fontSize:19,marginTop:12,paddingBottom:7,borderBottomWidth:1,borderColor:'#65546e'},storyActions:{paddingTop:6,paddingBottom:8},
+ safe:{flex:1,backgroundColor:C.bg},frontShell:{flex:1,backgroundColor:C.title,overflow:'hidden'},frontSafe:{flex:1},frontContent:{flexGrow:1,paddingBottom:18},titleScreen:{alignItems:'center',marginTop:8,paddingHorizontal:16,paddingBottom:20},menu:{gap:8,alignSelf:'center',width:'84%',maxWidth:360,marginTop:8,paddingBottom:12},menuItems:{gap:8},enterWrap:{width:'86%',maxWidth:340,borderColor:'#d2b88d',backgroundColor:'#34253e'},menuOption:{position:'relative',minHeight:56,justifyContent:'center',alignItems:'center',paddingHorizontal:14,paddingVertical:12,backgroundColor:'#21192d',borderWidth:1,borderColor:'#8b729c',borderRadius:4,overflow:'hidden'},menuPrimary:{borderColor:'#d2b88d',backgroundColor:'#34253e'},menuPressed:{backgroundColor:'#513866',borderColor:'#f0d4a2'},menuPressedText:{color:'#fff2cf'},menuText:{color:'#f1e9db',fontFamily:'serif',fontSize:18,letterSpacing:.5,textAlign:'center'},menuNew:{color:'#f1dec1',fontWeight:'700'},menuContinue:{color:'#f1e9db'},menuReturn:{fontSize:16},
  brand:{alignItems:'center'},wordmark:{fontSize:46,fontWeight:'900',letterSpacing:-2,color:C.ink},underline:{height:2,width:'88%',backgroundColor:C.violet},control:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.line,marginVertical:3},compact:{paddingHorizontal:8,paddingVertical:4},primary:{backgroundColor:C.amber,borderRadius:3,borderBottomWidth:0},selected:{backgroundColor:'#30233d',borderColor:C.violet,borderWidth:1,borderRadius:4},pressed:{opacity:.75},disabled:{opacity:.38},controlText:{color:C.ink,fontSize:16,fontWeight:'600',textAlign:'center'},primaryText:{color:'#151017',fontWeight:'800'},note:{color:C.muted,fontSize:12,textAlign:'center',padding:6},heading:{color:C.ink,fontWeight:'700',fontSize:20},preview:{flex:1,padding:24,justifyContent:'center',gap:15},game:{flex:1},header:{flexDirection:'row',gap:8,padding:12,borderBottomWidth:1,borderColor:C.line},headerCol:{flex:1},small:{fontSize:12,color:C.muted},toolbar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12},bubble:{width:48,height:48,borderWidth:1,borderColor:C.line,borderRadius:24,alignItems:'center',justifyContent:'center'},status:{padding:16,borderBottomWidth:1,borderColor:C.line},list:{flex:1},paragraph:{fontFamily:'serif',fontSize:18,lineHeight:29,textAlign:'justify',color:C.ink,marginVertical:14}
 });
 registerRootComponent(Root);

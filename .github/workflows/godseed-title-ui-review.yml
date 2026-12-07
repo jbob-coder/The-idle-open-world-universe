@@ -1,0 +1,79 @@
+name: Godseed title UI isolated APK review
+on:
+  push:
+    branches: [work/godseed-ui-reference-v03]
+    paths:
+      - 'mobile/index.js'
+      - 'mobile/story_reference_layout.mjs'
+      - 'mobile/check_story_reference_layout.mjs'
+      - 'mobile/check_story_skin.mjs'
+      - 'mobile/assets/ui/story-wordmark.webp'
+      - 'mobile/assets/ui/apartment-b2-reference.webp'
+      - 'mobile/PhonePanel.js'
+      - 'mobile/check_phone_icon_assets.mjs'
+      - 'mobile/assets/ui/phone/**'
+      - 'mobile/assets/ui/menu-header-approved.webp'
+      - 'mobile/assets/ui/menu-body-approved.webp'
+      - 'mobile/front_layout.mjs'
+      - 'mobile/check_front_layout.mjs'
+      - '.github/workflows/godseed-title-ui-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: godseed-title-ui-review
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify source and select Node and Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object mobile/assets/ui/menu-header-approved.webp)" = e5429c9c8fb6f6486dcd55ca1bf3836ca0c3a9e8
+          test "$(git hash-object mobile/assets/ui/menu-body-approved.webp)" = f7fc58d603cf23bfffb8eb60f81be4bc0afd2d2a
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Targeted native regression checks
+        run: node --experimental-sqlite --test mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+      - name: Restore verified lock and export Android
+        run: |
+          bash mobile/prepare-preview-lock.sh
+          npm ci --no-audit --no-fund
+          npm run bundle:android
+      - name: Build isolated review APK
+        run: |
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-actions";a.expo.android.versionCode=24;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          bash mobile/build-preview-apk.sh
+      - name: Verify exact image inside APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, hashlib, pathlib
+          root=pathlib.Path('godseed-preview-output')
+          apk=root/'Godseed-preview-arm64.apk'
+          evidence=[]
+          with zipfile.ZipFile(apk) as z:
+              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','menu-header-approved.webp','menu-body-approved.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp'):
+                  expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
+                  found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
+                  assert found, 'Exact asset absent from APK: '+asset
+                  evidence.append(asset+' '+expected+' '+', '.join(found))
+          (root/'TITLE-ASSET.txt').write_text('\n'.join(evidence)+'\nDevice acceptance pending. Not a release.\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-ui-actions-review-arm64
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14
