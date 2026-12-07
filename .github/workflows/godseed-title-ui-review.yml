@@ -4,6 +4,8 @@ on:
     branches: [work/godseed-ui-reference-v03]
     paths:
       - 'mobile/index.js'
+      - 'mobile/story_reference_layout.mjs'
+      - 'mobile/check_story_reference_layout.mjs'
       - 'mobile/check_story_skin.mjs'
       - 'mobile/assets/ui/story-wordmark.webp'
       - 'mobile/assets/ui/apartment-b2-reference.webp'
@@ -44,7 +46,7 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Targeted native regression checks
-        run: node --experimental-sqlite --test mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+        run: node --experimental-sqlite --test mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
         run: |
           bash mobile/prepare-preview-lock.sh
@@ -52,7 +54,7 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-story";a.expo.android.versionCode=23;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-actions";a.expo.android.versionCode=24;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           bash mobile/build-preview-apk.sh
       - name: Verify exact image inside APK
         run: |
@@ -71,7 +73,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui-story-review-arm64
+          name: godseed-ui-actions-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
