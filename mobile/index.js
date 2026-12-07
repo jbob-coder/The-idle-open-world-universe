@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {registerRootComponent} from 'expo';
-import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Animated,AppState,BackHandler,Easing,FlatList,Image,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {randomUUID} from 'expo-crypto';
 import Storage from 'expo-sqlite/kv-store';
@@ -183,8 +183,8 @@ function App(){
  useEffect(()=>{if(screen!=='intro')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen]);
  return <SafeAreaView style={[styles.safe,(screen==='title'||screen==='menu')&&styles.titleBg]} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
-  {(screen==='title'||screen==='menu')&&<Fragments menu={screen==='menu'} motion={prefs.motion}/>}
-  {screen==='title'&&<View style={styles.titleScreen}><Brand/><View style={styles.enterWrap}><Control label="ENTER" primary onPress={()=>setScreen('menu')}/></View></View>}
+  {screen==='menu'&&<Fragments menu motion={prefs.motion}/>}
+  {screen==='title'&&<View style={styles.titleScreen}><Image source={require('./assets/ui/title-v03.webp')} style={{width:'100%',flex:1,minHeight:0}} resizeMode="contain" accessible accessibilityLabel="GODSEED"/><View style={styles.enterWrap}><Control label="ENTER" primary onPress={()=>setScreen('menu')}/></View></View>}
   {screen==='menu'&&<View style={styles.menu}>
     <Brand/><View style={styles.menuItems}>
      <View style={styles.menuRule}/>
@@ -251,7 +251,7 @@ function App(){
 }
 function Root(){return <SafeAreaProvider><App/></SafeAreaProvider>;}
 const styles=StyleSheet.create({
- safe:{flex:1,backgroundColor:C.bg},titleBg:{backgroundColor:C.title},titleScreen:{flex:1,justifyContent:'center',paddingHorizontal:24,gap:40},menu:{flex:1,paddingHorizontal:28,justifyContent:'space-evenly'},menuItems:{gap:8},enterWrap:{alignSelf:'center',width:154},menuRule:{height:StyleSheet.hairlineWidth,backgroundColor:C.violet,opacity:.5,marginHorizontal:26},menuOption:{minHeight:48,justifyContent:'center',alignItems:'center'},menuText:{color:C.muted,fontSize:17,letterSpacing:2,textAlign:'center'},menuNew:{color:C.amber,fontSize:33,fontWeight:'900',letterSpacing:1},menuContinue:{color:C.ink,fontSize:27,fontWeight:'700',letterSpacing:0},menuReturn:{fontFamily:'monospace',fontSize:10,letterSpacing:2},
+ safe:{flex:1,backgroundColor:C.bg},titleBg:{backgroundColor:C.title},titleScreen:{flex:1,justifyContent:'center',paddingHorizontal:12,paddingVertical:24,gap:20},menu:{flex:1,paddingHorizontal:28,justifyContent:'space-evenly'},menuItems:{gap:8},enterWrap:{alignSelf:'center',width:154},menuRule:{height:StyleSheet.hairlineWidth,backgroundColor:C.violet,opacity:.5,marginHorizontal:26},menuOption:{minHeight:48,justifyContent:'center',alignItems:'center'},menuText:{color:C.muted,fontSize:17,letterSpacing:2,textAlign:'center'},menuNew:{color:C.amber,fontSize:33,fontWeight:'900',letterSpacing:1},menuContinue:{color:C.ink,fontSize:27,fontWeight:'700',letterSpacing:0},menuReturn:{fontFamily:'monospace',fontSize:10,letterSpacing:2},
  brand:{alignItems:'center'},wordmark:{fontSize:46,fontWeight:'900',letterSpacing:-2,color:C.ink},underline:{height:2,width:'88%',backgroundColor:C.violet},control:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.line,marginVertical:3},compact:{paddingHorizontal:8,paddingVertical:4},primary:{backgroundColor:C.amber,borderRadius:3,borderBottomWidth:0},selected:{backgroundColor:'#30233d',borderColor:C.violet,borderWidth:1,borderRadius:4},pressed:{opacity:.75},disabled:{opacity:.38},controlText:{color:C.ink,fontSize:16,fontWeight:'600',textAlign:'center'},primaryText:{color:'#151017',fontWeight:'800'},note:{color:C.muted,fontSize:12,textAlign:'center',padding:6},heading:{color:C.ink,fontWeight:'700',fontSize:20},preview:{flex:1,padding:24,justifyContent:'center',gap:15},game:{flex:1},header:{flexDirection:'row',gap:8,padding:12,borderBottomWidth:1,borderColor:C.line},headerCol:{flex:1},small:{fontSize:12,color:C.muted},toolbar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12},bubble:{width:48,height:48,borderWidth:1,borderColor:C.line,borderRadius:24,alignItems:'center',justifyContent:'center'},status:{padding:16,borderBottomWidth:1,borderColor:C.line},list:{flex:1},paragraph:{fontFamily:'serif',fontSize:18,lineHeight:29,textAlign:'justify',color:C.ink,marginVertical:14}
 });
 registerRootComponent(Root);

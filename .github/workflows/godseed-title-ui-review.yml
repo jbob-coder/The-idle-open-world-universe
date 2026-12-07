@@ -1,0 +1,66 @@
+name: Godseed title UI isolated APK review
+on:
+  push:
+    branches: [work/godseed-ui-reference-v03]
+    paths:
+      - 'mobile/index.js'
+      - 'mobile/assets/ui/title-v03.webp'
+      - '.github/workflows/godseed-title-ui-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: godseed-title-ui-review
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify source and select Node and Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object mobile/assets/ui/title-v03.webp)" = 31f6877e0fba6feefb3616e28a041a804bbc8728
+          grep -F "require('./assets/ui/title-v03.webp')" mobile/index.js
+          grep -F 'label="ENTER" primary' mobile/index.js
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Targeted native regression checks
+        run: node --experimental-sqlite --test mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+      - name: Restore verified lock and export Android
+        run: |
+          bash mobile/prepare-preview-lock.sh
+          npm ci --no-audit --no-fund
+          npm run bundle:android
+      - name: Build isolated review APK
+        run: |
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-title";a.expo.android.versionCode=18;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          bash mobile/build-preview-apk.sh
+      - name: Verify exact image inside APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, hashlib, pathlib
+          root=pathlib.Path('godseed-preview-output')
+          expected=hashlib.sha256(pathlib.Path('mobile/assets/ui/title-v03.webp').read_bytes()).hexdigest()
+          apk=root/'Godseed-preview-arm64.apk'
+          with zipfile.ZipFile(apk) as z:
+              found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
+          assert found, 'Exact title asset absent from APK'
+          (root/'TITLE-ASSET.txt').write_text(expected+'\n'+'\n'.join(found)+'\nDevice acceptance pending. Not a release.\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-title-ui-review-arm64
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 14
