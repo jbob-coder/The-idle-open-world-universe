@@ -140,7 +140,9 @@ def synthetic(reference):
     box = bounds(find(root,'NEW GAME'))
     shadow.paste(Image.blend(shadow.crop(box),Image.new('RGB',(box[2]-box[0],box[3]-box[1]),'#100b18'),89/255),box[:2])
     cases.append(('stale pressed shadow',shadow,root))
-    clear = screenshot.copy(); clear.paste(art.crop((234,center-66-360,846,center+66-360)),(234,center-66))
+    clear = screenshot.copy()
+    dx,dy,dr,db = disabled_rect
+    clear.paste(art.crop((dx,dy-360,dr,db-360)),(dx,dy))
     cases.append(('missing disabled shadow',clear,root))
     for name, image, tree in cases:
         try:
