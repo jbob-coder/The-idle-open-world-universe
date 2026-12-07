@@ -57,6 +57,13 @@ export function appendTerminalRejection(db,opts,rows,binding,j,kind){
  check(after.row.bytes===bytes&&after.row.digest===digest,'terminal index readback mismatch');
  return proof;
 }
+// Review proposal: reserve a worst-case rejection before a fresh command ID is returned.
+const maxToken='X'.repeat(64),maxCounter=Number.MAX_SAFE_INTEGER;
+const maxProofChars=canon({sequence:MAX_ENTRIES,binding:{world_id:maxToken,epoch_id:maxToken,actor_id:maxToken,choice_id:maxToken,row_id:maxToken,command_id:maxToken,actor_visible_revision:maxCounter,prepared_ms:maxCounter},kind:'same_head_gateway_denial',decision_revision:maxCounter,decision_ms:maxCounter,decision_digest:maxToken,pending_digest:maxToken,generation:maxCounter,journal_revision:maxCounter,owner:maxToken}).length;
+export function assertTerminalHeadroom(index){
+ check(index.row.count<MAX_ENTRIES&&index.row.bytes.length+maxProofChars+1<MAX_BYTES,'terminal capacity exhausted before action');
+}
+
 export function matchesTerminalProof(opts,proof,binding,previousBytes){
  return !!proof&&canon(proof.binding)===canon(binding)&&(previousBytes===null||proof.pending_digest===hash(opts,previousBytes));
 }
