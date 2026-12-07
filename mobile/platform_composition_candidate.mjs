@@ -31,7 +31,11 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
   try{const value=fn();if(value&&typeof value.then==='function')return Promise.resolve(value).then(v=>{active();return v;},e=>failed(e)).finally(()=>{busy=false;});active();busy=false;return value;}
   catch(e){busy=false;failed(e);}
  }
- function gameplayHandle(session){return Object.freeze(Object.fromEntries(['state','refresh','select','cancel','continue','move','send'].map(method=>[method,(...args)=>{check(game===session,'stale gameplay handle');return recoverableCall(()=>session[method](...args));}])));}
+ // Allow synchronous read-only state while an action is outstanding, without
+ // permitting nested projection, mutation, close or publication after authority loss.
+ let polling=false;
+ function poll(fn){active();check(!polling,'platform state projection in progress');const wasBusy=busy;busy=true;polling=true;try{const result=fn();check(!result||typeof result.then!=='function','asynchronous state projection');active();return result;}catch(e){failed(e);}finally{polling=false;busy=wasBusy;}}
+ function gameplayHandle(session){return Object.freeze(Object.fromEntries(['state','refresh','select','cancel','continue','move','send'].map(method=>[method,(...args)=>{check(game===session,'stale gameplay handle');return (method==='state'?poll:recoverableCall)(()=>session[method](...args));}])));}
  return Object.freeze({state:()=>phase,
   async open(worldMode,{retryUncommitted=false}={}){
    check(phase==='idle','platform admission already retained');check(typeof retryUncommitted==='boolean','invalid recovery request');phase='opening';let attempted=false;
@@ -56,7 +60,7 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     try{cleanup();}catch(c){throw new AggregateError([e,c],'platform admission cleanup failed');}throw e;
    }
   },
-  hostState:()=>recoverableCall(()=>host.state()),
+  hostState:()=>poll(()=>host.state()),
   completeProfile:profile=>recoverableCall(()=>host.completeProfile(profile)),
   startGameplay:()=>recoverableCall(()=>{check(game===null,'gameplay already started');const result=host.startGameplay();check(result&&['state','refresh','select','cancel','continue','move','send'].every(k=>typeof result[k]==='function'),'invalid gameplay handle');game=result;return gameplayHandle(result);}),
   close(){active();check(!busy,'platform operation in progress');busy=true;
