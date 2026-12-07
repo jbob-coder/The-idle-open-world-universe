@@ -17,3 +17,6 @@ Owner reported upper-left zoom/crop on the previous correction. Direct inspectio
 
 ## Dec 7 preventive engineering gate
 The owner requires systematic prevention of UI mistakes. [UI visual acceptance](../../docs/UI_VISUAL_ACCEPTANCE.md) supersedes build-only delivery. The isolated UI-01 workflow now builds a multi-ABI candidate and requires actual emulator screenshot/geometry/interaction evidence before publishing that same signed file. Failure preserves diagnostic evidence only. No new menu layout or artwork change in this task. Device acceptance remains pending; the gate must itself pass on the runner before a verified APK can be delivered.
+
+## Dec 7 owner pressed shadow
+Owner requests visible shadows on button press and authorizes a test APK. Scope: UI-01 native controls only. Normal transparent, pressed #100b1859, disabled #100b1899; no geometry, asset or route changes. See visual gate policy. Prior actual screenshot shows full original reference but New Game unexpectedly dimmed; do not infer cause from source alone. Candidate explicitly resets normal background and eliminates competing ripple. Validate exact APK resting/pressed/released/disabled appearance, real routes and A54 profile before delivery.

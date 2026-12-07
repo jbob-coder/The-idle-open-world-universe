@@ -81,6 +81,17 @@ jobs:
           test -x "$sdk/platform-tools/adb" || { echo "::error::ADB installation failed"; exit 1; }
           test -x "$sdk/emulator/emulator" || { echo "::error::Emulator installation failed"; exit 1; }
           printf 'no\n' | "$avdmanager" create avd --name godseed-ui01-review --package "system-images;android-35;google_apis;x86_64"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path(os.environ['ANDROID_AVD_HOME'])
+          cfg=root/'godseed-ui01-review.avd'/'config.ini'
+          assert cfg.is_file(), cfg
+          updates={'hw.lcd.width':'1080','hw.lcd.height':'2340','hw.lcd.density':'440','skin.name':'1080x2340','skin.path':'_no_skin','showDeviceFrame':'no'}
+          lines=[line for line in cfg.read_text().splitlines() if line.partition('=')[0].strip() not in updates]
+          cfg.write_text('\n'.join(lines+[f'{k}={value}' for k,value in updates.items()])+'\n')
+          Path('godseed-visual-evidence/avd-display.txt').write_text('\n'.join(f'{k}={value}' for k,value in updates.items())+'\n')
+          PY
           "$sdk/emulator/emulator" -list-avds | tee godseed-visual-evidence/avds.txt
           grep -Fx godseed-ui01-review godseed-visual-evidence/avds.txt
           "$sdk/emulator/emulator" -accel-check | tee godseed-visual-evidence/acceleration.txt
@@ -94,7 +105,7 @@ jobs:
       - name: Build isolated review APK
         run: |
           # Review package must not be able to replace the owner's installed app.
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.11-ui01-visual-gate";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=4;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.12-ui01-press-shadow";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=5;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           python3 - <<'PY'
           from pathlib import Path
           p=Path('mobile/build-preview-apk.sh')
@@ -145,6 +156,8 @@ jobs:
           test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
           adb shell wm size 1080x2340
           adb shell wm density 440
+          adb shell wm size | tee godseed-visual-evidence/window-size.txt
+          adb shell wm density | tee godseed-visual-evidence/window-density.txt
           adb shell settings put system font_scale 1.0
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard

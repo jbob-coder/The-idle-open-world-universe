@@ -30,3 +30,12 @@ test('actual menu Image overrides intrinsic asset dimensions at every viewport',
   assert.equal(nativeStyle.width,art.artWidth);assert.equal(nativeStyle.height,art.artHeight);assert.ok(nativeStyle.width<=w);assert.ok(nativeStyle.height<=h+1e-8);assert.ok(Math.abs(nativeStyle.height/nativeStyle.width-1.5)<1e-10);assert.equal(nativeStyle.position,undefined);
  }
 });
+
+
+test('art button resting, pressed and disabled shadows are mutually exclusive',()=>{
+ const line=s.split('\n').find(l=>l.includes('if(artRect)return <Pressable'));
+ assert.ok(line);assert.doesNotMatch(line,/android_ripple/);
+ const match=line.match(/backgroundColor:(disabled\?[^}]+)\}/);assert.ok(match);
+ const shade=new Function('disabled','pressed','return '+match[1]);
+ for(const [disabled,pressed,expected] of [[false,false,'transparent'],[false,true,'#100b1859'],[true,false,'#100b1899'],[true,true,'#100b1899'],[false,false,'transparent']])assert.equal(shade(disabled,pressed),expected);
+});

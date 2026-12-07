@@ -72,6 +72,17 @@ def verify(reference, screenshot, root, density):
             require(node.get('clickable') == 'true', f'{label}: not clickable')
         controls[label] = box
         previous = box
+    # Test enabled buttons independently; global tile averages can hide stale shadows.
+    for label, cy in zip(LABELS, ROWS):
+        box = (round(ax+280*scale), round(ay+(cy-35)*scale), round(ax+744*scale), round(ay+(cy+35)*scale))
+        actual_button = screenshot.crop(box).convert('RGB').resize((116, 18), Image.Resampling.LANCZOS)
+        expected_button = reference.crop((280, cy-35, 744, cy+35)).convert('RGB')
+        if label == 'CONTINUE':
+            expected_button = Image.blend(expected_button, Image.new('RGB', expected_button.size, '#100b18'), 153/255)
+        expected_button = expected_button.resize((116, 18), Image.Resampling.LANCZOS)
+        delta = ImageChops.difference(expected_button, actual_button)
+        mean = sum(sum(pixel)/3 for pixel in delta.getdata())/(116*18)
+        require(mean <= 7, f'{label}: unexpected resting shadow/disabled shade (MAE {mean:.2f})')
     # Downsample both actual and expected, allowing platform interpolation differences.
     # Exclude only the known disabled Continue overlay, never the top/bottom/side edges.
     size = (128, 192)
@@ -103,6 +114,10 @@ def synthetic(reference):
     screenshot = Image.new('RGB', (1080, 2340), '#100b18')
     art = reference.convert('RGB').resize((1080, 1620), Image.Resampling.BILINEAR)
     screenshot.paste(art, rect[:2])
+    # Same native target coordinates as the synthetic Continue node below.
+    center = round(360+936*1080/1024)
+    disabled_rect = (234, center-66, 846, center+66)
+    screenshot.paste(Image.blend(screenshot.crop(disabled_rect), Image.new('RGB',(612,132),'#100b18'),153/255), disabled_rect[:2])
     root = ET.Element('hierarchy')
     def node(parent, label, box, **attrs):
         x,y,r,b = box
@@ -121,6 +136,12 @@ def synthetic(reference):
     broken = ET.fromstring(ET.tostring(root)); find(broken,'SETTINGS').set('bounds','[0,100][150,250]'); cases.append(('misaligned button',screenshot,broken))
     broken = ET.fromstring(ET.tostring(root)); find(broken,'CONTINUE').set('enabled','true'); cases.append(('wrong disabled state',screenshot,broken))
     broken = ET.fromstring(ET.tostring(root)); find(broken,'GODSEED').set('bounds','[0,360][1080,1200]'); cases.append(('clipped native bounds',screenshot,broken))
+    shadow = screenshot.copy()
+    box = bounds(find(root,'NEW GAME'))
+    shadow.paste(Image.blend(shadow.crop(box),Image.new('RGB',(box[2]-box[0],box[3]-box[1]),'#100b18'),89/255),box[:2])
+    cases.append(('stale pressed shadow',shadow,root))
+    clear = screenshot.copy(); clear.paste(art.crop((234,center-66-360,846,center+66-360)),(234,center-66))
+    cases.append(('missing disabled shadow',clear,root))
     for name, image, tree in cases:
         try:
             verify(reference,image,tree,density)
@@ -167,6 +188,36 @@ def live(reference, out):
     def locate(name,label):
         return wait_for(out,name,lambda tree,image:bounds(find(tree,label)))
     first = menu('01-main-menu')
+    # A native touch-down must darken only the selected control; cancel outside the
+    # hit target and require the identical resting appearance before testing routes.
+    box = first['controls']['SETTINGS']
+    x, y = (box[0]+box[2])//2, (box[1]+box[3])//2
+    baseline = Image.open(out/'01-main-menu.png').convert('RGB')
+    def save_screen(name):
+        data = adb('exec-out','screencap','-p',binary=True)
+        (out/(name+'.png')).write_bytes(data)
+        return Image.open(out/(name+'.png')).convert('RGB')
+    def channel_error(a,b):
+        diff = ImageChops.difference(a,b)
+        return sum(sum(p)/3 for p in diff.getdata())/(a.width*a.height)
+    # Hold touch at Settings, then move outside its retention region and release.
+    adb('shell','input','motionevent','DOWN',str(x),str(y))
+    try:
+        time.sleep(0.5)
+        pressed = save_screen('01a-settings-pressed')
+        inside = (x-80,y-28,x+80,y+28)
+        normal = baseline.crop(inside)
+        target = Image.blend(normal,Image.new('RGB',normal.size,'#100b18'),89/255)
+        require(channel_error(pressed.crop(inside),target)<=7, 'Pressed shadow does not match expected shade')
+        require(channel_error(pressed.crop(inside),normal)>=5, 'Pressed shadow not visible')
+        for other in ('NEW GAME','CONTINUE','EXIT'):
+            ox,oy,rx,by=first['controls'][other]
+            region=((ox+rx)//2-80,(oy+by)//2-28,(ox+rx)//2+80,(oy+by)//2+28)
+            require(channel_error(pressed.crop(region),baseline.crop(region))<=3, f'Pressed shadow altered {other}')
+    finally:
+        adb('shell','input','motionevent','MOVE','8',str(y))
+        adb('shell','input','motionevent','UP','8',str(y))
+    menu('01b-settings-released')
     tap(first['controls']['CONTINUE']); menu('02-disabled-continue')
     tap(first['controls']['SETTINGS']); locate('03-settings','Story text size')
     tap(locate('03-settings-back','Back')); menu('04-return-menu')
@@ -183,7 +234,7 @@ def live(reference, out):
         time.sleep(1)
     else:
         raise AssertionError('Exit did not leave game')
-    (out/'result.json').write_text(json.dumps({'result':'pass','device':'Android emulator 1080x2340 @440dpi','initial':first,'routes':['disabled Continue','Settings','New Game','Exit']},indent=2))
+    (out/'result.json').write_text(json.dumps({'result':'pass','device':'Android emulator 1080x2340 @440dpi','initial':first,'routes':['pressed Settings and canceled/released shadow','disabled Continue','Settings','New Game','Exit']},indent=2))
     print('Actual Android menu screenshot and native interaction checks passed')
 
 
