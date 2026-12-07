@@ -17,3 +17,16 @@ test('original owner PNG byte identity',()=>{const b=readFileSync(new URL('./ass
 
 test('launch presents the full four-button artwork, not a cropped title',()=>{const f=s.slice(s.indexOf('function FrontScreen('),s.indexOf('function MenuOption('));assert.ok(s.includes("[screen,setScreen]=useState('menu')"));assert.doesNotMatch(s,/screen==='title'|setScreen\('title'\)|label="ENTER"/);assert.doesNotMatch(f,/headerHeight|headerWidth|overflow:'hidden'|resizeMode="cover"/);assert.ok(f.includes('width:art.artWidth,height:art.artHeight'));assert.ok(f.includes('minHeight:art.viewportHeight'));assert.ok(f.includes('compactArt:!art.exact'));assert.ok(f.includes('{!art.exact&&<View style={styles.menu}>{primaryActions}</View>}'));assert.ok(s.includes("importantForAccessibility={compactArt?'no':'yes'}"));});
 test('Exit and Android Back use guarded native navigation',()=>{const body=s.match(/function exitMenu\(\)\{([^\n]+)\}/)?.[1];assert.ok(body);const invoke=new Function('lock','locked','BackHandler',body);for(const current of [false,true])for(const locked of [false,true]){let calls=0;assert.equal(invoke({current},locked,{exitApp(){calls++}}),true);assert.equal(calls,current||locked?0:1);}assert.ok(s.includes("if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',exitMenu);return ()=>sub.remove();"));});
+
+// RN 0.81.5 Android Image prepends source.width/height before custom style.
+// absoluteFillObject alone does not override those intrinsic dimensions.
+test('actual menu Image overrides intrinsic asset dimensions at every viewport',()=>{
+ const line=s.split('\n').find(l=>l.includes('<Image source={OWNER_MENU_ART}'));
+ assert.ok(line);assert.ok(line.includes('resizeMode="contain"'));assert.doesNotMatch(line,/absoluteFill|resizeMode="cover"/);
+ const expression=line.match(/style=\{(\{[^}]+\})\}/)?.[1];assert.ok(expression);
+ const resolve=new Function('art','return ('+expression+');');
+ for(const [w,h,f] of [[384,800,1],[393,873,1],[320,568,1],[840,384,1],[393,873,2]]){
+  const art=frontLayout(w,h,f),nativeStyle={width:FRONT_ART.width,height:FRONT_ART.height,...resolve(art)};
+  assert.equal(nativeStyle.width,art.artWidth);assert.equal(nativeStyle.height,art.artHeight);assert.ok(nativeStyle.width<=w);assert.ok(nativeStyle.height<=h+1e-8);assert.ok(Math.abs(nativeStyle.height/nativeStyle.width-1.5)<1e-10);assert.equal(nativeStyle.position,undefined);
+ }
+});

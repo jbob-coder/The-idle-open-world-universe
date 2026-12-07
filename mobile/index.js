@@ -92,7 +92,7 @@ function FrontScreen({children,motion=true,primaryActions=[]}){
    <ScrollView style={styles.frontSafe} contentContainerStyle={styles.frontContent} keyboardShouldPersistTaps="handled">
     <View style={{minHeight:art.viewportHeight,justifyContent:'center',alignItems:'center'}}>
      <View style={{width:art.artWidth,height:art.artHeight,position:'relative'}}>
-      <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={StyleSheet.absoluteFillObject}/>
+      <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={{width:art.artWidth,height:art.artHeight}}/>
       {primaryActions.map((action,i)=>React.cloneElement(action,{key:action.props.label,artRect:art.rows[i],compactArt:!art.exact}))}
      </View>
     </View>
