@@ -32,7 +32,8 @@ function validState(state) {
 
 // Called within 01's once-only new-world admission and account endowment stage.
 export function openM1aNpc(fixture, admission) {
-  requireThat(fixture?.version === 'npc-m1a-synthetic-v0.2' && fixture.status === 'review_only' &&
+  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
+  requireThat((fresh||fixture?.version === 'npc-m1a-synthetic-v0.2') && fixture.status === 'review_only' &&
     fixture.calendar_version === 'gregorian-ms-v1', 'unsupported fixture');
   requireThat(exact(admission, ['world_id', 'epoch_id', 'region_id', 'reservation_id',
     'generation_version', 'opening_key', 'opening_ms', 'opening_event_id']) &&
@@ -63,7 +64,8 @@ export function openM1aNpc(fixture, admission) {
   requireThat(openingLot.id === 'FIX-LOT-ORG-OPEN' && openingLot.class === 'clean' &&
     openingLot.amount_minor === 100 && openingLot.origin_kind === 'once_only_initial_endowment' &&
     openingLot.origin_event_id === admission.opening_event_id, 'incoherent opening lot');
-  requireThat(fixture.actor.history.length >= 4 && new Set(fixture.actor.history.map(x => x.id)).size === fixture.actor.history.length &&
+  if(fresh){const expected=[['FIX-H-TRAIN','basic_maintenance_training_completed'],['FIX-H-HOME','residence_access_granted'],['FIX-H-AGREE','work_agreement_accepted']];requireThat(admission.generation_version==='g2-review'&&!Object.hasOwn(fixture.actor,'birth_civil')&&fixture.actor.history.length===3&&expected.every(([id,kind],i)=>fixture.actor.history[i]?.id===id&&fixture.actor.history[i]?.kind===kind),'invalid age-free opening history');}
+  requireThat((fresh||fixture.actor.history.length >= 4) && new Set(fixture.actor.history.map(x => x.id)).size === fixture.actor.history.length &&
     fixture.actor.knowledge.every(x => x.recipient_id === fixture.actor.id &&
       fixture.actor.history.some(h => h.id === x.basis_event_id)), 'incoherent authored history or self knowledge');
   const state = {
@@ -94,7 +96,7 @@ function scope(state, fact) {
   requireThat(fact.world_id === state.world_id && fact.epoch_id === state.epoch_id &&
     fact.actor_id === state.actor_id && id(fact.causal_event_id) &&
     !['__proto__', 'constructor', 'prototype'].includes(fact.causal_event_id) &&
-    fact.causal_event_id !== state.opening_event_id &&
+    fact.causal_event_id !== state.opening_event_id && fact.causal_event_id !== 'FIX-H-BIRTH' &&
     !state.history.some(h => h.id === fact.causal_event_id), 'foreign or reserved causal fact');
 }
 function result(state, replayed, earned_minor = 0) {

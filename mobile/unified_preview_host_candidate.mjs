@@ -4,7 +4,7 @@
 // Legacy binaries do not participate: verified old-host retirement is mandatory.
 import {migrateBoundPreviewProfileCandidate} from './bound_profile_migration_candidate.mjs';
 import {inspectMigratedProfile,bindMigratedProfileCompletionCandidate} from './atomic_profile_migration_candidate.mjs';
-import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';
+import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
@@ -43,8 +43,9 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
  // Real SQLite RESERVED lock across the entire admitted host lifetime.
  // Competing cooperating connections fail immediately; no timeout takeover.
  lockDb.exec('BEGIN IMMEDIATE');
- let held=true,completion=null,gameplay=null,closed=false;
- const exclusive=()=>held&&!closed&&lockDb.inTransaction()&&assertLegacyRetired()===true;
+ let held=true,completion=null,gameplay=null,admission=null,closed=false;
+ let authorityLost=false;
+ const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};
  const active=()=>check(exclusive(),'exclusive unified host unavailable');
  const release=()=>{if(held){check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');held=false;}closed=true;};
  const opts={worldMode,digest,fixture,routeCatalog,assertExclusive:exclusive};
@@ -71,14 +72,14 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
   const row=db.get('SELECT owner,bytes FROM preview_pending_v3 WHERE singleton=1');
   check(row&&row.owner===null&&row.bytes===null,'previous gameplay host requires recovery');
   if(inspected.profile===null)completion=bindMigratedProfileCompletionCandidate(db,opts);
-  const state=()=>{active();return Object.freeze({status:gameplay?'playing':inspected.profile===null?'needs-profile':'ready',profile:structuredClone(inspected.profile),recovered:recovery});};
+  const state=()=>{active();return Object.freeze({status:gameplay?'playing':admission?'admission-unresolved':inspected.profile===null?'needs-profile':'ready',profile:structuredClone(inspected.profile),recovered:recovery});};
   return Object.freeze({
    state,
-   completeProfile(profile){active();check(!gameplay&&completion,'profile completion unavailable');const saved=completion.submit(profile);completion=null;inspected=inspectMigratedProfile(db,opts);return saved;},
-   startGameplay(){active();check(inspected.profile!==null&&!completion,'complete profile before gameplay');check(!gameplay,'gameplay already started');gameplay=openMigratedGameplayCandidate(db,{...opts,owner,newCommandId,renderPassage});return Object.freeze({
+   completeProfile(profile){active();check(!gameplay&&!admission&&completion,'profile completion unavailable');const saved=completion.submit(profile);completion=null;inspected=inspectMigratedProfile(db,opts);return saved;},
+   startGameplay(){active();check(inspected.profile!==null&&!completion,'complete profile before gameplay');check(!gameplay,'gameplay already started');if(!admission)admission=beginMigratedGameplayAdmission(db,{...opts,owner,newCommandId,renderPassage});let result;try{result=admission.resume();}catch(error){if(admission.status()==='REJECTED')admission=null;throw error;}if(result.status==='REJECTED'){admission=null;throw result.error;}check(result.status==='OPEN','gameplay admission retry required');gameplay=result.host;admission=null;return Object.freeze({
      state:()=>{active();return gameplay.state();},refresh:()=>{active();return gameplay.refresh();},select:id=>{active();return gameplay.select(id);},cancel:()=>{active();return gameplay.cancel();},continue:()=>{active();return gameplay.continue();},move:id=>{active();return gameplay.move(id);},send:id=>{active();return gameplay.send(id);}
    });},
-   close(){active();if(gameplay)gameplay.close();completion?.close();release();}
+   close(){active();check(!admission,'gameplay admission unresolved');if(gameplay)gameplay.close();completion?.close();release();}
   });
  }catch(e){release();throw e;}
 }
