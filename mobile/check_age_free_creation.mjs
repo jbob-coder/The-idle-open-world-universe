@@ -42,9 +42,10 @@ test('invalid and legacy drafts fail closed; legacy creation remains unchanged',
 // host callbacks are synthetic and do not establish admission or persistence.
 async function submission(){
  const m=await load(),draft=completed(m.newAgeFreeDraft),profile=m.ageFreeProfileFromDraft(draft),calls=[];
- const host={state:()=>({status:'needs-profile'})};
- const args={profile,draft,operation:'create',mode:'clock',screen:'preview',busy:false,pending:false,activeMode:null,host:null,canCreate:mode=>mode==='clock',openFresh:p=>{calls.push(['fresh',p]);return 'fresh';},completeExisting:(h,p)=>{calls.push(['attach',h,p]);return 'attach';}};
- return {m,args,host,calls};
+ const platform={state:()=> 'open',hostState:()=>({status:'needs-profile',profile:null}),completeProfile:p=>{calls.push(['attach',p]);return 'attach';}};
+ const activeRef={current:{mode:'clock',session:null,initialRefreshPending:true}};
+ const args={profile,draft,operation:'create',mode:'clock',screen:'preview',busy:false,pending:false,activeRef,platform,canCreate:mode=>mode==='clock',openFresh:p=>{calls.push(['fresh',p]);return 'fresh';}};
+ return {m,args,platform,activeRef,calls};
 }
 test('fresh Clock submits a validated detached V2 profile exactly once',async()=>{
  const {m,args,calls}=await submission();const before=JSON.stringify(args.draft);
@@ -52,7 +53,7 @@ test('fresh Clock submits a validated detached V2 profile exactly once',async()=
  assert.notEqual(calls[0][1],args.profile);assert.notEqual(calls[0][1].allocation,args.draft.allocation);assert.equal(JSON.stringify(args.draft),before);
 });
 test('missing-profile completion selects the same admitted host in either existing mode',async()=>{
- for(const mode of ['clock','legacy']){const {m,args,host,calls}=await submission();assert.equal(m.submitAgeFreeCreation({...args,operation:'attach',mode,activeMode:mode,host}),'attach');assert.deepEqual(calls,[['attach',host,args.profile]]);}
+ for(const mode of ['clock','legacy']){const {m,args,activeRef,calls}=await submission();activeRef.current.mode=mode;assert.equal(m.submitAgeFreeCreation({...args,operation:'attach',mode}),'attach');assert.deepEqual(calls,[['attach',args.profile]]);}
 });
 test('unavailable creation and stale or tampered profiles never call a host',async()=>{
  const {m,args,calls}=await submission();
@@ -61,8 +62,8 @@ test('unavailable creation and stale or tampered profiles never call a host',asy
  }
 });
 test('completion rejects wrong mode, absent host, completed profile and unresolved admission',async()=>{
- const {m,args,host,calls}=await submission();const attach={...args,operation:'attach',activeMode:'clock',host};
- for(const change of [{activeMode:'legacy'},{mode:'other'},{host:null},{host:{state:()=>({status:'ready'})}},{host:{state:()=>({status:'admission-unresolved'})}},{host:{state:()=>{throw Error('authority lost')}}}]){
+ const {m,args,platform,calls}=await submission();const attach={...args,operation:'attach'};
+ for(const change of [{activeRef:{current:{mode:'legacy',session:null,initialRefreshPending:true}}},{mode:'other'},{platform:null},{platform:{...platform,hostState:()=>({status:'ready',profile:{name:'Rowan'}})}},{platform:{...platform,hostState:()=>({status:'admission-unresolved',profile:null})}},{platform:{...platform,hostState:()=>{throw Error('authority lost')}}}]){
   assert.throws(()=>m.submitAgeFreeCreation({...attach,...change}));assert.equal(calls.length,0);
  }
 });
@@ -70,4 +71,22 @@ test('uncertain storage callback failure is propagated without retry or alternat
  const {m,args,calls}=await submission();const before=JSON.stringify(args.draft);let attempts=0;
  await assert.rejects(async()=>m.submitAgeFreeCreation({...args,openFresh:async()=>{attempts++;throw Error('uncertain commit')}}),/uncertain commit/);
  assert.equal(attempts,1);assert.equal(calls.length,0);assert.equal(JSON.stringify(args.draft),before);
+});
+
+test('profile completion refuses stale or lost retained platform admission',async()=>{
+ const {m,args,platform,activeRef,calls}=await submission();const attach={...args,operation:'attach'};
+ for(const change of [
+  {activeRef:{current:null}},
+  {activeRef:{current:{mode:'clock',session:{},initialRefreshPending:true}}},
+  {activeRef:{current:{mode:'clock',session:null,initialRefreshPending:false}}},
+  {platform:{...platform,state:()=> 'quarantined'}},
+  {platform:{...platform,hostState:()=>({status:'needs-profile',profile:{name:'Rowan'}})}},
+  {platform:{...platform,hostState:()=>{activeRef.current={mode:'clock',session:null,initialRefreshPending:true};return {status:'needs-profile',profile:null};}}},
+  {platform:{...platform,state:(()=>{let count=0;return ()=>++count===1?'open':'quarantined';})()}}
+ ]){assert.throws(()=>m.submitAgeFreeCreation({...attach,...change}));assert.equal(calls.length,0);}
+});
+test('uncertain completion is not retried or sent to an alternate writer',async()=>{
+ const {m,args,platform,calls}=await submission();let attempts=0;
+ await assert.rejects(async()=>m.submitAgeFreeCreation({...args,operation:'attach',platform:{...platform,completeProfile:async()=>{attempts++;throw Error('completion acknowledgement lost')}}}),/completion acknowledgement lost/);
+ assert.equal(attempts,1);assert.equal(calls.length,0);
 });

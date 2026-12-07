@@ -27,7 +27,7 @@ export function ageFreeProfileFromDraft(d){
 
 // UI submission boundary only. The caller must synchronously fence the current
 // operation and retain admitted host authority until its result is acknowledged.
-export function submitAgeFreeCreation({profile,draft,operation,mode,screen,busy,pending,activeMode,host,canCreate,openFresh,completeExisting}){
+export function submitAgeFreeCreation({profile,draft,operation,mode,screen,busy,pending,activeRef,platform,canCreate,openFresh}){
  if(screen!=='preview'||busy||pending)throw Error('creation unavailable');
  const expected=ageFreeProfileFromDraft(draft);
  if(!validateAgeFreeProfile(profile)||profile.name!==expected.name||profile.alias!==expected.alias||profile.background!==expected.background||profile.custom!==expected.custom||profile.alignment!==expected.alignment||Object.keys(expected.allocation).some(k=>profile.allocation[k]!==expected.allocation[k])||Object.keys(profile.allocation).length!==Object.keys(expected.allocation).length)throw Error('creation profile changed');
@@ -36,8 +36,13 @@ export function submitAgeFreeCreation({profile,draft,operation,mode,screen,busy,
   return openFresh(expected);
  }
  if(operation==='attach'){
-  if(!['clock','legacy'].includes(mode)||activeMode!==mode||!host||host.state().status!=='needs-profile')throw Error('profile completion unavailable');
-  return completeExisting(host,expected);
+  const current=activeRef?.current;
+  if(!['clock','legacy'].includes(mode)||current?.mode!==mode||current.session!==null||current.initialRefreshPending!==true||
+     typeof platform?.state!=='function'||typeof platform.hostState!=='function'||typeof platform.completeProfile!=='function'||platform.state()!=='open')throw Error('profile completion unavailable');
+  const admitted=platform.hostState(); // Existing platform polls the retained lock/authority.
+  if(admitted?.status!=='needs-profile'||admitted.profile!==null||platform.state()!=='open'||
+     activeRef.current!==current||current.mode!==mode||current.session!==null||current.initialRefreshPending!==true)throw Error('profile completion unavailable');
+  return platform.completeProfile(expected);
  }
  throw Error('invalid creation operation');
 }
