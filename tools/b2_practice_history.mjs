@@ -4,16 +4,16 @@
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
 import {validTrainingReceipt,isTrainingPractice,isBalancePractice,advanceFoundation,FOUNDATION_REQUIRED} from './b2_training.mjs';
 const DAY=86400000;
-const scope=r=>r?.world_id==='M1A-FIX'&&r.epoch_id==='E1'&&r.actor_id==='FIX-P';
+const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
 const tick=v=>Number.isSafeInteger(v)&&v>=0&&v<=MAX_TICK;
 const date=v=>{const c=fromTick(v);return String(c.year).padStart(4,'0')+'-'+String(c.month).padStart(2,'0')+'-'+String(c.day).padStart(2,'0');};
-export function projectB2PracticeHistory(view,segments,exploration){
- if(!scope(view)||!tick(view.now_ms)||!Array.isArray(segments)||view.actor_visible_revision!==segments.length||!exploration?.activity)return null;
+export function projectB2PracticeHistory(view,segments,exploration,expectedEpoch='E1'){
+ if(!scope(view,expectedEpoch)||!tick(view.now_ms)||!Array.isArray(segments)||view.actor_visible_revision!==segments.length||!exploration?.activity)return null;
  const today=Math.floor(view.now_ms/DAY),first=Math.max(0,today-6);
  let total=0,sessions=0,foundation=0,control=0,last=null,priorEnd=null;const daily=new Map(),seen=new Set();
  for(let i=0;i<segments.length;i++){
   let r;try{r=JSON.parse(segments[i].receipt_bytes);}catch{return null;}
-  if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r,expectedEpoch)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
    typeof r.receipt_id!=='string'||!r.receipt_id||seen.has(r.receipt_id)||!tick(r.start_ms)||!tick(r.end_ms)||r.start_ms>=r.end_ms||
    r.end_ms>view.now_ms||(priorEnd!==null&&priorEnd!==r.start_ms)||r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);priorEnd=r.end_ms;

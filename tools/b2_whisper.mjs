@@ -7,8 +7,8 @@ export const messageRows=Object.freeze(Object.keys(templates));
 export const isB2Message=row=>Object.hasOwn(templates,row);
 export const b2MessageText=row=>isB2Message(row)?templates[row]:null;
 // Only a validated scoped frame and admitted receipts may reach this projection.
-export function projectB2Whisper(view,segments,contacts){
- if(!Array.isArray(contacts)||view?.world_id!=='M1A-FIX'||view.epoch_id!=='E1'||view.actor_id!=='FIX-P'||!Array.isArray(segments)||!Array.isArray(view.choices)||segments.length!==view.actor_visible_revision)return null;
+export function projectB2Whisper(view,segments,contacts,expectedEpoch='E1'){
+ if(!Array.isArray(contacts)||view?.world_id!=='M1A-FIX'||(typeof expectedEpoch!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)||view.epoch_id!==expectedEpoch)||view.actor_id!=='FIX-P'||!Array.isArray(segments)||!Array.isArray(view.choices)||segments.length!==view.actor_visible_revision)return null;
  const history=[],used=new Set();let active=false,grantId=null;
  for(const segment of segments){
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}

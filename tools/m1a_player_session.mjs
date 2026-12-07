@@ -5,7 +5,8 @@ import {projectB2PracticeHistory} from './b2_practice_history.mjs';
 import {isB2Message,projectB2Whisper} from './b2_whisper.mjs';
 import {projectB2Contacts} from './b2_contacts.mjs';
 import {projectB2ObservationObjective} from './b2_observation_objective.mjs';
-export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null,clockObjectives=false}){
+export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null,clockObjectives=false,expectedEpoch='E1'}){
+  if(typeof expectedEpoch!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch))throw Error('invalid session epoch');
   if(pendingStore!==null&&(typeof pendingStore.read!=='function'||typeof pendingStore.write!=='function'))throw Error('invalid pending store');
   const saved=pendingStore?.read()??null;
   if(saved!==null&&!saved.pending)throw Error('invalid pending journal');
@@ -18,12 +19,12 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
   const flow=createNarrativePlayerFlow({gateway:boundGateway,newCommandId,saved});
   let busy=false,notice=null;
   function state(){
-    const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments),contacts=projectB2Contacts(v,exploration);
+    const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments,expectedEpoch),contacts=projectB2Contacts(v,exploration,expectedEpoch);
     return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
-        revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration)}:null,
-      journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts),
+        revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration,expectedEpoch)}:null,
+      journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts,expectedEpoch),
       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
   }
   async function run(action){
