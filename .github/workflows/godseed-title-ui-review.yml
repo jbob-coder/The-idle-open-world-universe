@@ -58,8 +58,21 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/visual-venv"
           "$RUNNER_TEMP/visual-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0
           "$RUNNER_TEMP/visual-venv/bin/python" tools/check_menu_render.py mobile/assets/ui/menu-owner-10.png --self-test | tee godseed-visual-evidence/validator-self-test.json
-          sdkmanager --install "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd --name godseed-ui01-review --package "system-images;android-35;google_apis;x86_64"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk" && test -d "$sdk"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          avdmanager="$(dirname "$sdkmanager")/avdmanager"
+          test -x "$avdmanager"
+          test -x "$sdk/platform-tools/adb"
+          test -x "$sdk/emulator/emulator"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          "$sdkmanager" --sdk_root="$sdk" --install "system-images;android-35;google_apis;x86_64"
+          echo no | "$avdmanager" create avd --name godseed-ui01-review --package "system-images;android-35;google_apis;x86_64"
       - name: Targeted native regression checks
         run: node --experimental-sqlite --test mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
