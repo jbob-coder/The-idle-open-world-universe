@@ -5,14 +5,14 @@ import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt} from './b2_wait.mjs
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
-const scope=r=>r?.world_id==='M1A-FIX'&&r.epoch_id==='E1'&&r.actor_id==='FIX-P';
+const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
 const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby']);
 const date=t=>{
  const d=fromTick(t),pad=n=>String(n).padStart(2,'0');
  return String(d.year).padStart(4,'0')+'-'+pad(d.month)+'-'+pad(d.day)+' '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);
 };
-export function projectB2Exploration(view,segments){
- if(!scope(view)||!Array.isArray(view.choices)||!Array.isArray(segments)||
+export function projectB2Exploration(view,segments,expectedEpoch='E1'){
+ if(!scope(view,expectedEpoch)||!Array.isArray(view.choices)||!Array.isArray(segments)||
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
@@ -22,7 +22,7 @@ export function projectB2Exploration(view,segments){
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
-  if(!scope(r)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r,expectedEpoch)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
      !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows].includes(r.source_row_id)||
@@ -120,5 +120,5 @@ export function projectB2Exploration(view,segments){
  activity.control_spacing_remaining_ms=controlSpacingRemaining(lastControlEnd,view.now_ms);
  return {journal,map,activity:Object.freeze(activity)};
 }
-export function projectB2Chronicle(view,segments){return projectB2Exploration(view,segments)?.journal??null;}
+export function projectB2Chronicle(view,segments,expectedEpoch='E1'){return projectB2Exploration(view,segments,expectedEpoch)?.journal??null;}
 
