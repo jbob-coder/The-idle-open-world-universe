@@ -3,7 +3,7 @@
 // Do not wire this module into the live renderer; no new receipt version.
 export const DRILL_EDITORIAL_VERSION='contact-drill-editorial-v1-review';
 const passages=Object.freeze({
- completed_observed:'You complete the minute of practice, holding the change in traction for short intervals before releasing contact. The changes you sustain give you something to compare across the exercise. The session ends there; the surface has not been permanently altered.',
+ completed_observed:'You complete the minute of practice, sustaining changes in traction for short intervals. The changes you sustain give you something to compare across the exercise. The practice records temporary changes in traction, not a permanent alteration to the surface.',
  completed_partial:'You finish the exercise. Some of the attempts provide useful observations, though the results are incomplete. You have a record of what occurred during the practice, rather than a guarantee that you can reproduce every part of it.',
  completed_failed_observed:'You finish the exercise after attempts in which your control gives way before the change takes hold. Those attempts provide information about the limits of your control. They do not establish a successful change in grip for the attempts that failed.',
  completed_no_qualifying_evidence:'You finish the exercise. Nothing from this session qualifies toward mastery.',

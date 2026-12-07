@@ -45,6 +45,7 @@ test('all seven real staged outcome labels have distinct original passages',()=>
   assert.ok(Object.isFrozen(p)&&Object.isFrozen(p.notices));assert.doesNotMatch(p.text,/AB-00001|[0-9]+ms|rank increased|damage|XP/i);
  }
  assert.equal(seen.size,7);
+ assert.equal(previewContactDrillNarrative(results[0]).text,'You complete the minute of practice, sustaining changes in traction for short intervals. The changes you sustain give you something to compare across the exercise. The practice records temporary changes in traction, not a permanent alteration to the surface.');
 });
 test('meaningful failure plus nonmeaningful effect does not assert all effects failed',()=>{
  const f=fixture(),r=f.run([f.fail(0),f.pulse(1,false)]);
@@ -107,7 +108,7 @@ test('actual midnight split resumes credit without inventing a second unlock',()
 // Use the existing durable store; replay the actual stage before presentation.
 const storePath=join(dirname(calendarPath),'durable_world_store.mjs');
 pin(storePath,'0e1d09c8ecc9a293725544f16abeccc58c1c1389');
-pin(new URL('./contact_drill_narrative_review.mjs',import.meta.url),'500688b4bfbe7f1ab4be56ac5c5c27a20adffcbe');
+pin(new URL('./contact_drill_narrative_review.mjs',import.meta.url),'2657ec28bc075934d83fb1c2392df874e284be7c');
 const {openDurableWorldStore}=await import(pathToFileURL(storePath).href);
 const identity={world_id:'W',seed:'narrative-publication-fixture'};
 const initial=()=>({format:'world-reference-v1',...identity,epoch_id:'E',actor_id:'A',revision:0,nowMs:START,history:[],receipts:[]});

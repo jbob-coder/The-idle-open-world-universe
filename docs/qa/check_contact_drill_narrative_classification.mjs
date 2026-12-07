@@ -29,3 +29,10 @@ for(const [i,row] of rows.entries())test(`classification ${i+1}: ${row[0]}`,()=>
 test('zero qualifying practice cannot announce mastery gain',()=>{
  for(const row of rows.filter(r=>r[2]+r[3]===0))assert.equal(preview({...fixture(row),masteryDelta:1}),null);
 });
+test('completed observation does not invent physical release or material change',()=>{
+ const stage=fixture(rows[0]);
+ const passage=preview(stage);
+ assert.equal(passage.variant_id,'contact-drill.completed_observed');
+ assert.equal(passage.text,'You complete the minute of practice, sustaining changes in traction for short intervals. The changes you sustain give you something to compare across the exercise. The practice records temporary changes in traction, not a permanent alteration to the surface.');
+ assert.deepEqual(passage.notices,[]);
+});
