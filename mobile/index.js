@@ -109,10 +109,11 @@ function App(){
  useEffect(()=>{refreshSaves();return ()=>{storeRef.current?.close();storeRef.current=null;};},[]);
  const {width}=useWindowDimensions();
  function requireRecovery(){recoveryRef.current=true;setRecoveryRequired(true);setError('Unable to recover the session. Retry without submitting a new action.');}
+ function publishSessionState(next){setModel(next);if(next.recoveryRequired===true){requireRecovery();return false;}return true;}
  async function act(method,arg){
   if(lock.current||!sessionRef.current||(recoveryRef.current&&method!=='refresh'))return;
   lock.current=true;setBusy(true);
-  try{const next=await sessionRef.current[method](arg);setModel(next);if(!recoveryRef.current||(method==='refresh'&&next.view&&!next.busy&&!next.pending&&!next.notice)){recoveryRef.current=false;setRecoveryRequired(false);setError(null);}if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
+  try{const next=await sessionRef.current[method](arg);if(publishSessionState(next)&&(!recoveryRef.current||(method==='refresh'&&next.view&&!next.busy&&!next.pending&&(next.recoveryRequired===false||!next.notice)))){recoveryRef.current=false;setRecoveryRequired(false);setError(null);}if(next.view&&activeMode.current)updateSaveSummary(activeMode.current,readySummary(profile,!!next.pending));}
   catch{requireRecovery();}
   finally{lock.current=false;setBusy(false);}
  }
@@ -143,7 +144,7 @@ function App(){
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     updateSaveSummary(targetMode,readySummary(nextProfile,!!first.pending));
     const intro=startIntroduction(targetMode,nextProfile,first);setIntroIndex(intro);setIntroPresented(intro!==null);
-    setModel(first);setScreen(intro===null?'game':'intro');
+    publishSessionState(first);setScreen(intro===null?'game':'intro');
   }catch{store?.close();updateSaveSummary(targetMode,inspectMode(targetMode));setError('Unable to open the selected preview safely. Existing data was not reset.');}
   finally{lock.current=false;setBusy(false);}
  }
@@ -163,18 +164,18 @@ function App(){
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
  const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
- const select=id=>{if(lock.current||recoveryRef.current||!sessionRef.current)return;try{setModel(sessionRef.current.select(id));}catch{requireRecovery();}};
+ const select=id=>{if(lock.current||recoveryRef.current||!sessionRef.current)return;try{publishSessionState(sessionRef.current.select(id));}catch{requireRecovery();}};
  function chooseContact(id){
   if(lock.current||recoveryRef.current||phoneScreen!=='threadline'||!sessionRef.current)return;
   try{const next=stageContactAction(sessionRef.current,id);
-  if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());}catch{requireRecovery();}
+  if(next){if(publishSessionState(next))dispatchPhone('close');}
+  else publishSessionState(sessionRef.current.state());}catch{requireRecovery();}
  }
  function chooseObjective(kind,id){
   if(lock.current||recoveryRef.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
   try{const next=stageChronicleAction(sessionRef.current,kind,id);
-  if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());}catch{requireRecovery();}
+  if(next){if(publishSessionState(next))dispatchPhone('close');}
+  else publishSessionState(sessionRef.current.state());}catch{requireRecovery();}
  }
  const introPage=introductionPages(profile?.background)[introIndex]??null;
  const isGame=screen==='game'||(screen==='intro'&&!introPage);

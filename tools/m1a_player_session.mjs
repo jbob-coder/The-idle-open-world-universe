@@ -17,35 +17,38 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     return gateway.submit(command);
   }}:gateway;
   const flow=createNarrativePlayerFlow({gateway:boundGateway,newCommandId,saved});
-  let busy=false,notice=null;
-  function state(){
+  let busy=false,notice=null,recoveryRequired=false;
+  function state(){try{
     const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments,expectedEpoch),contacts=projectB2Contacts(v,exploration,expectedEpoch);
-    return {busy,pending:!!s.pending||cleanupBlocked,notice,selected:s.selected?.choice_id??null,
+    return {busy,pending:!!s.pending||cleanupBlocked,recoveryRequired,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
         revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration,expectedEpoch)}:null,
       journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts,expectedEpoch),
       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
-  }
-  async function run(action){
-    if(busy)return state();
-    busy=true;notice=null;
-    try{await action();}catch{notice='Unable to complete the request safely. Recover or refresh before continuing.';}
+  }catch(e){recoveryRequired=true;throw e;}}
+  async function run(action,recovery=false){
+    if(busy||(recoveryRequired&&!recovery))return state();
+    busy=true;notice=null;let failed=false;
+    try{await action();}catch{failed=true;recoveryRequired=true;notice='Unable to complete the request safely. Recover or refresh before continuing.';}
     finally{
-      if(pendingStore&&journalPresent&&!flow.state().pending){
-        try{pendingStore.write(null);journalPresent=false;cleanupBlocked=false;}
-        catch{cleanupBlocked=true;notice='Unable to clear local action recovery. Recover before continuing.';}
-      }
-      busy=false;
+      try{
+        if(pendingStore&&journalPresent&&!flow.state().pending){
+          try{pendingStore.write(null);journalPresent=false;cleanupBlocked=false;}
+          catch{cleanupBlocked=true;recoveryRequired=true;notice='Unable to clear local action recovery. Recover before continuing.';}
+        }
+        if(recovery&&!failed&&!cleanupBlocked){const s=flow.state();if(s.view&&!s.pending)recoveryRequired=false;}
+      }catch(e){recoveryRequired=true;throw e;}
+      finally{busy=false;}
     }
     return state();
   }
   function select(id){
-    if(!busy&&!cleanupBlocked&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{flow.clearSelection();notice='Choice is no longer available. Select an available action.';}}
+    if(!busy&&!cleanupBlocked&&!recoveryRequired&&!flow.state().pending){try{if(flow.state().view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id)))throw Error('Use Send');flow.select(id);notice=null;}catch{flow.clearSelection();notice='Choice is no longer available. Select an available action.';}}
     return state();
   }
   function cancel(){
-    if(!busy&&!cleanupBlocked&&!flow.state().pending){flow.clearSelection();notice=null;}
+    if(!busy&&!cleanupBlocked&&!recoveryRequired&&!flow.state().pending){flow.clearSelection();notice=null;}
     return state();
   }
   async function recover(){
@@ -60,7 +63,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
     await flow.refresh();
     if(prior.selected&&!prior.pending&&!flow.state().selected)notice='The selected action is no longer available. Select a new action.';
   }
-  return Object.freeze({state,select,cancel,refresh:()=>run(recover),
+  return Object.freeze({state,select,cancel,refresh:()=>run(recover,true),
     send:id=>run(async()=>{
       const s=flow.state();
       if(s.pending||cleanupBlocked||!s.view?.choices.some(c=>c.choice_id===id&&isB2Message(c.row_id))){notice='Message unavailable. Recover or refresh before sending.';return;}
