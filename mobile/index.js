@@ -80,40 +80,37 @@ function Control({label,onPress,disabled=false,selected=false,primary=false,comp
  </Pressable>;
 }
 const OWNER_MENU_ART=require('./assets/ui/menu-owner-10.png');
-function FrontScreen({children,menu=false,motion=true,primaryActions=[]}){
+function FrontScreen({children,motion=true,primaryActions=[]}){
  const window=useWindowDimensions(),insets=useSafeAreaInsets();
  const [bounds,setBounds]=useState(null);
  const width=bounds?.width||window.width,height=bounds?.height||window.height;
  const art=frontLayout(Math.max(1,width-insets.left-insets.right),Math.max(1,height-insets.top-insets.bottom),window.fontScale||1);
- const exact=menu&&art.exact;
  return <View style={styles.frontShell} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
   <StatusBar barStyle="light-content" translucent backgroundColor="transparent"/>
-  {menu&&<View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:.22}]}><Fragments menu motion={motion}/></View>}
+  <View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:.22}]}><Fragments menu motion={motion}/></View>
   <SafeAreaView style={styles.frontSafe} edges={['top','bottom','left','right']}>
    <ScrollView style={styles.frontSafe} contentContainerStyle={styles.frontContent} keyboardShouldPersistTaps="handled">
-    {exact?<View style={{width:art.artWidth,height:art.artHeight,alignSelf:'center',position:'relative'}}>
+    <View style={{minHeight:art.viewportHeight,justifyContent:'center',alignItems:'center'}}>
+     <View style={{width:art.artWidth,height:art.artHeight,position:'relative'}}>
       <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={StyleSheet.absoluteFillObject}/>
-      {primaryActions.map((action,i)=>React.cloneElement(action,{key:action.props.label,artRect:art.rows[i]}))}
-    </View>:<>
-      <View style={{width:art.headerWidth,height:art.headerHeight,alignSelf:'center',overflow:'hidden'}}>
-       <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={{width:art.headerWidth,height:art.headerWidth*1.5}}/>
-      </View>
-      {menu&&<View style={styles.menu}>{primaryActions}</View>}
-    </>}
-    <View style={menu?styles.menu:styles.titleScreen}>{children}</View>
+      {primaryActions.map((action,i)=>React.cloneElement(action,{key:action.props.label,artRect:art.rows[i],compactArt:!art.exact}))}
+     </View>
+    </View>
+    {!art.exact&&<View style={styles.menu}>{primaryActions}</View>}
+    <View style={styles.menu}>{children}</View>
    </ScrollView>
   </SafeAreaView>
  </View>;
 }
-function MenuOption({label,onPress,disabled=false,kind='secondary',artRect=null}){
- if(artRect)return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Return to title':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[{position:'absolute',left:artRect.left,top:artRect.top,width:artRect.width,height:artRect.height,borderRadius:4,overflow:'hidden'},disabled&&{backgroundColor:'#100b1899'},pressed&&!disabled&&{backgroundColor:'#d7b9ff40'}]}/>;
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Return to title':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
+function MenuOption({label,onPress,disabled=false,kind='secondary',artRect=null,compactArt=false}){
+ if(artRect)return <Pressable accessible={!compactArt} importantForAccessibility={compactArt?'no':'yes'} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Leave the app':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[{position:'absolute',left:artRect.left,top:artRect.top,width:artRect.width,height:artRect.height,borderRadius:4,overflow:'hidden'},disabled&&{backgroundColor:'#100b1899'},pressed&&!disabled&&{backgroundColor:'#d7b9ff40'}]}/>;
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Leave the app':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
   {({pressed})=><Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn,pressed&&!disabled&&styles.menuPressedText]}>{label.toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase())}</Text>}
  </Pressable>;
 }
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
- const [screen,setScreen]=useState('title'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
+ const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
  const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
@@ -212,12 +209,13 @@ function App(){
  }
  useEffect(()=>{if(screen==='intro'&&introIndex===null)setScreen('game');},[screen,introIndex]);
  useEffect(()=>{if(screen!=='intro')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen]);
- if(screen==='title')return <FrontScreen><MenuOption label="ENTER" kind="enter" onPress={()=>setScreen('menu')}/></FrontScreen>;
- if(screen==='menu')return <FrontScreen menu motion={prefs.motion} primaryActions={[
+ function exitMenu(){if(!lock.current&&!locked)BackHandler.exitApp();return true;}
+ useEffect(()=>{if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',exitMenu);return ()=>sub.remove();},[screen,locked]);
+ if(screen==='menu')return <FrontScreen motion={prefs.motion} primaryActions={[
     <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>,
     <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>,
     <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>,
-    <MenuOption label="EXIT" kind="return" onPress={()=>setScreen('title')}/>
+    <MenuOption label="EXIT" kind="return" disabled={!!locked} onPress={exitMenu}/>
   ]}>
     <View style={styles.menuItems}>
      <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>

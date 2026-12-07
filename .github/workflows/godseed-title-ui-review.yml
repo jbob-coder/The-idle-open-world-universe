@@ -58,7 +58,7 @@ jobs:
       - name: Build isolated review APK
         run: |
           # Review package must not be able to replace the owner's installed app.
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.8-ui01";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=1;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.9-ui01-full";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=2;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           python3 - <<'PY'
           from pathlib import Path
           p=Path('mobile/build-preview-apk.sh')
