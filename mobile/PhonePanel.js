@@ -41,16 +41,29 @@ function StreetHopPanel({movement,busy,pending,notice,onReturn,onRecover}){
   <Text style={s.small}>Walking information only. Choose and confirm movement in the story. Vehicle transport, bookings and fares are not connected.</Text>
  </View>;
 }
+// Whisper and StreetHop already own their recovery controls. All other routes
+// use one shared surface, including the direct status overlay.
+const usesSharedRecovery=route=>route!=='whisper'&&route!=='streethop';
+function PhoneRecovery({pending,busy,notice,onRecover}){
+ if(!pending&&!notice)return null;
+ const disabled=!!busy||typeof onRecover!=='function';
+ return <View style={{gap:4}}>
+  {pending&&<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onRecover} style={[s.button,disabled&&{opacity:.45}]}><Text style={s.action}>Recover pending action</Text></Pressable>}
+  {!!notice&&<Text accessibilityRole="alert" style={s.small}>{notice}</Text>}
+ </View>;
+}
 export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whisper,busy,pending,notice,onSend,onRecover,onCompleteProfile,onChooseObjective,onChooseContact}){
  const permissionAction=contactAction({view,contacts,busy,pending});
  const objectiveState={view,journal,busy,pending},explorationAction=chronicleAction(objectiveState,'exploration'),observationAction=chronicleAction(objectiveState,'observation');
  const facts=phoneFacts(view), calendar=projectDayframe(view), movement=projectStreetHop(view,map), app=PHONE_APPS.find(a=>a.id===route);
  if(route==='status'||route==='direct-status')return <View style={s.overlay} accessibilityViewIsModal>
   {route==='status'&&<Button label="Back to phone" onPress={()=>dispatch('back')}/>}
-  <CharacterStatus view={view} profile={profile} onCompleteProfile={onCompleteProfile} onClose={()=>dispatch('close')}/>
+  <PhoneRecovery pending={pending} busy={busy} notice={notice} onRecover={onRecover}/>
+  <CharacterStatus view={view} profile={profile} onCompleteProfile={busy||pending?null:onCompleteProfile} onClose={()=>dispatch('close')}/>
  </View>;
  return <View style={s.overlay} accessibilityViewIsModal>
   <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='home'?'Phone':app?.name??'Phone'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>
+  {usesSharedRecovery(route)&&<PhoneRecovery pending={pending} busy={busy} notice={notice} onRecover={onRecover}/>}
   <ScrollView contentContainerStyle={s.body}>
    {route==='home'?<><View style={s.grid}>{PHONE_APPS.map(a=><Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.name+', '+a.label+', '+phoneAvailabilityLabel(a.availability,a.id,!!journal,!!map,!!calendar,Array.isArray(contacts),!!whisper,!!movement)} onPress={()=>dispatch('app',a.id)} style={s.tile}><View style={s.symbol}><Text style={s.symbolText}>{symbols[a.id]}</Text></View><Text style={s.name}>{a.name}</Text><Text style={s.small}>{a.label}</Text>{a.availability!=='ready'&&<Text style={s.pending}>{phoneAvailabilityLabel(a.availability,a.id,!!journal,!!map,!!calendar,Array.isArray(contacts),!!whisper,!!movement)}</Text>}</Pressable>)}</View><Text style={s.small}>Development preview · no real device services</Text></>:<>
     <Text style={s.heading}>{app?.label}</Text>

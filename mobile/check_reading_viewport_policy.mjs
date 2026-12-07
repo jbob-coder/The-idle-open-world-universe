@@ -8,5 +8,6 @@ test('the active Android story does not imperatively scroll after selection or C
 });
 test('the story still renders append-only history using stable passage keys',()=>{
  assert.match(entry,/<FlatList[\s\S]*data=\{model\?\.passages\?\?\[\]\}\s+keyExtractor=\{item=>item\.key\}/);
- assert.match(entry,/await sessionRef\.current\[method\]\(arg\);[^\n]*setModel\(next\)/);
+ assert.match(entry,/await sessionRef\.current\[method\]\(arg\);[^\n]*publishSessionState\(next\)/);
+ assert.match(entry,/function publishSessionState\(next\)\{setModel\(next\);/);
 });
