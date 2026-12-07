@@ -8,6 +8,7 @@ import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs'
 import {previewIdentity} from './preview_store.mjs';
 import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';
 import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
+import {initializeFreshClockPreviewCandidate} from './fresh_clock_initialization_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 export const HOST_LOCK_FILENAME='godseed-host-lock.db';
 const APP=0x47534c4b;
@@ -33,19 +34,24 @@ export function prepareHostLockCandidate(db){
   identity(db);db.exec('COMMIT');
  }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null}){
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null,freshAdmission=null}){
  check(expectedEpoch===undefined||typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
  check(worldMode==='clock'||expectedReservation===null,'legacy cannot use Clock reservation');
  const modeIdentity=previewIdentity(worldMode);
  lockFile(lockDb);check(db!==lockDb&&file(db)!==file(lockDb),'host requires distinct world and lock files');
  check(parentDir(file(db))===parentDir(file(lockDb)),'host world and lock must share verified directory');
- check(!lockDb.inTransaction()&&!db.inTransaction(),'borrowed connection already in transaction');
+ const creating=freshAdmission!==null;
+ check(!db.inTransaction(),'borrowed world connection already in transaction');
+ if(creating){
+  check(worldMode==='clock'&&expectedReservation!==null&&typeof freshAdmission?.assertPrepared==='function','invalid fresh host handoff');
+  check(file(db)===parentDir(file(lockDb))+'/'+modeIdentity.name,'wrong fresh world path');
+  check(lockDb.inTransaction()&&freshAdmission.assertPrepared(db,lockDb,expectedReservation)===true,'prepared fresh lock required');
+ }else check(!lockDb.inTransaction(),'borrowed connection already in transaction');
  check(typeof assertLegacyRetired==='function'&&assertLegacyRetired()===true,'legacy host retirement not established');
  check(journal&&typeof journal.readRaw==='function'&&typeof journal.compareAndClear==='function','legacy journal port required');
- lockDb.exec('PRAGMA busy_timeout=0');
- // Real SQLite RESERVED lock across the entire admitted host lifetime.
- // Competing cooperating connections fail immediately; no timeout takeover.
- lockDb.exec('BEGIN IMMEDIATE');
+ // Fresh creation already owns the canonical BEGIN IMMEDIATE through the
+ // trusted private connection binding; do not release/reacquire that lock.
+ if(!creating){lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');}
  let held=true,completion=null,gameplay=null,admission=null,closed=false;
  let authorityLost=false;
  const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};
@@ -58,6 +64,12 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
   check(worldMode!=='clock'||admittedFixture?.version===(admittedEpoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong admitted Clock fixture');
   const opts={worldMode,digest,fixture:admittedFixture,routeCatalog,expectedEpoch:admittedEpoch,assertExclusive:exclusive};
   active();
+  if(creating){
+   check(admittedEpoch!=='E1','fresh reservation required');
+   const initialized=initializeFreshClockPreviewCandidate(db,{...opts,worldMode,profile:freshAdmission.profile,journal});
+   check(initialized?.status==='initialized'&&initialized.revision===0&&!db.inTransaction()&&db.get('PRAGMA user_version')?.user_version===4,'fresh initialization unconfirmed');
+   active();
+  }
   check(db.get('PRAGMA application_id')?.application_id===modeIdentity.appId,'foreign host world identity');
   const version=db.get('PRAGMA user_version')?.user_version;
   let recovery='none';
@@ -89,5 +101,9 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
    });},
    close(){active();check(!admission,'gameplay admission unresolved');if(gameplay)gameplay.close();completion?.close();release();}
   });
- }catch(e){if(exclusive()&&!db.inTransaction())release();throw e;}
+ }catch(e){
+  // A fresh reservation and possibly created file need explicit reconciliation
+  // on any failed admission. Never release/retry based on an exception alone.
+  if(!creating&&exclusive()&&!db.inTransaction())release();throw e;
+ }
 }
