@@ -4,7 +4,8 @@ const FORMAT='godseed-pending-action-v1', MAX=262144;
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const ok=(v,m)=>{if(!v)throw Error(m)};
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(v);
-export function createPendingActionJournal(storage,{worldMode,identity}){
+export function createPendingActionJournal(storage,{worldMode,identity,expectedEpoch='E1'}){
+ ok(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid journal epoch');
  ok(['legacy','clock'].includes(worldMode)&&exact(identity,['name','appId','seed'])&&typeof identity.name==='string'&&/^[a-z0-9-]+\.db$/.test(identity.name)&&Number.isSafeInteger(identity.appId)&&identity.appId>0&&id(identity.seed),'invalid journal identity');
  ok(storage&&['getItemSync','setItemSync','removeItemSync'].every(k=>typeof storage[k]==='function'),'invalid journal storage');
  const scope={worldMode,name:identity.name,appId:identity.appId,seed:identity.seed};
@@ -19,7 +20,7 @@ export function createPendingActionJournal(storage,{worldMode,identity}){
   for(const field of ['world_id','epoch_id','actor_id','actor_visible_revision'])ok(s.view[field]===s.pending[field]&&s.selected[field]===s.pending[field],'invalid pending scope');
   // Both developer previews have a fixed actor/world/epoch. Envelope
   // identity alone does not establish the scope of a restored snapshot.
-  ok(s.pending.world_id==='M1A-FIX'&&s.pending.epoch_id==='E1'&&s.pending.actor_id==='FIX-P','foreign pending actor scope');
+  ok(s.pending.world_id==='M1A-FIX'&&s.pending.epoch_id===expectedEpoch&&s.pending.actor_id==='FIX-P','foreign pending actor scope');
   for(const field of ['choice_id','row_id','prepared_ms'])ok(s.selected[field]===s.pending[field],'invalid pending binding');
   return s;
  }

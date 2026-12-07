@@ -24,7 +24,7 @@ export function saveExists(summary){
 }
 export function continueTarget(saves,activeMode=null,pending=false){
  if(pending)return PREVIEW_MODES.includes(activeMode)?activeMode:null;
- if(PREVIEW_MODES.some(mode=>saves[mode]?.state==='checking'))return null;
+ if(PREVIEW_MODES.some(mode=>['checking','occupied','pending','profile-required'].includes(saves[mode]?.state)))return null;
  const ready=PREVIEW_MODES.filter(mode=>saves[mode]?.state==='ready');
  if(ready.length===0)return null;
  const recovery=ready.filter(mode=>saves[mode].recovery===true);
@@ -35,7 +35,10 @@ export function continueTarget(saves,activeMode=null,pending=false){
 }
 export function savedPreviewLabel(summary){
  switch(summary?.state){
- case 'ready':return summary.profile?.name??'Unnamed test character';
+ case 'ready':return summary.name??summary.profile?.name??'Unnamed test character';
+ case 'occupied':return 'Save is owned by a gameplay session.';
+ case 'pending':return 'Pending action requires verified recovery.';
+ case 'profile-required':return 'Profile completion is not available for this save. Existing data preserved.';
  case 'absent':return 'No saved preview';
  case 'unavailable':return 'Storage could not be verified; existing data preserved.';
  default:return 'Checking local storage…';
@@ -55,4 +58,26 @@ export function inspectPreviewSaves(access){
 export function inspectCreationAdmission(access,mode,activePending){
  const saves=inspectPreviewSaves(access);
  return {saves,allowed:canCreatePreview(saves,mode,activePending)};
+}
+
+// Translate only the validated, read-only V4 inspector contract.
+// A menu summary is never a lease, recovery token or full profile.
+export function projectMigratedSlotSummary(slot){
+ const unavailable=()=>({state:'unavailable',profile:null});
+ if(!slot||typeof slot!=='object'||Array.isArray(slot)||Object.keys(slot).length!==3||
+    !['state','name','profileMissing'].every(k=>Object.hasOwn(slot,k)))return unavailable();
+ const {state,name,profileMissing}=slot;
+ if(!['ready','occupied','pending'].includes(state))return unavailable();
+ if(typeof profileMissing!=='boolean'||(profileMissing?name!==null:
+    typeof name!=='string'||name.length===0||name.length>128))return unavailable();
+ if(state!=='ready')return {state,profile:null,name};
+ if(profileMissing)return {state:'profile-required',profile:null};
+ return {state:'ready',profile:null,name,recovery:false};
+}
+// Cold admission only: a verified active handle must use its existing
+// resume/recovery path, never acquire a replacement lease from this menu.
+export function canOpenMigratedPreview(saves,mode){
+ return PREVIEW_MODES.includes(mode)&&saves?.[mode]?.state==='ready'&&
+   saves[mode].recovery===false&&PREVIEW_MODES.every(m=>
+     saves[m]?.state==='absent'||(saves[m]?.state==='ready'&&saves[m].recovery===false));
 }
