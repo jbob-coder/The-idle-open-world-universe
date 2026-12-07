@@ -1,10 +1,9 @@
-// UI-01 geometry only. Never owns navigation, saves or gameplay.
-// Original top illustration (including wordmark) ends at source y=714.
-// Cover viewport; top-align to avoid cropping the wordmark on short screens.
-export const FRONT_ART=Object.freeze({width:1024,height:2240,headerBottom:714});
+// UI-01 geometry. No navigation, save or world authority.
+export const FRONT_ART=Object.freeze({width:1024,headerHeight:740,bodyHeight:1500});
 export function frontLayout(width,height,insetTop=0){
  if(![width,height,insetTop].every(Number.isFinite)||width<=0||height<=0||insetTop<0)throw new Error('Invalid front viewport');
- const scale=Math.max(width/FRONT_ART.width,height/FRONT_ART.height);
- const artWidth=FRONT_ART.width*scale,artHeight=FRONT_ART.height*scale;
- return {width:artWidth,height:artHeight,left:(width-artWidth)/2,top:0,headerSpace:Math.max(0,Math.ceil(FRONT_ART.headerBottom*scale-insetTop+16))};
+ // Keep the wordmark completely visible, including on wider or shorter screens.
+ const headerWidth=Math.min(width,height*.46*FRONT_ART.width/FRONT_ART.headerHeight);
+ const headerHeight=headerWidth*FRONT_ART.headerHeight/FRONT_ART.width;
+ return {headerWidth,headerHeight,headerLeft:(width-headerWidth)/2,bodyTop:headerHeight,bodyHeight:height-headerHeight,headerSpace:Math.max(0,Math.ceil(headerHeight-insetTop+8))};
 }

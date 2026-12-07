@@ -4,8 +4,8 @@ on:
     branches: [work/godseed-ui-reference-v03]
     paths:
       - 'mobile/index.js'
-      - 'mobile/assets/ui/menu-background.webp'
-      - 'mobile/assets/ui/menu-button.webp'
+      - 'mobile/assets/ui/menu-header-approved.webp'
+      - 'mobile/assets/ui/menu-body-approved.webp'
       - 'mobile/front_layout.mjs'
       - 'mobile/check_front_layout.mjs'
       - '.github/workflows/godseed-title-ui-review.yml'
@@ -29,8 +29,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object mobile/assets/ui/menu-background.webp)" = fc24481e7b1ea59574f1381b15095ffd8a052799
-          test "$(git hash-object mobile/assets/ui/menu-button.webp)" = 9107470fec4192544d58af9b1a3c4135ca70b75f
+          test "$(git hash-object mobile/assets/ui/menu-header-approved.webp)" = e5429c9c8fb6f6486dcd55ca1bf3836ca0c3a9e8
+          test "$(git hash-object mobile/assets/ui/menu-body-approved.webp)" = f7fc58d603cf23bfffb8eb60f81be4bc0afd2d2a
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
@@ -46,7 +46,7 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-layout";a.expo.android.versionCode=19;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-approved";a.expo.android.versionCode=20;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           bash mobile/build-preview-apk.sh
       - name: Verify exact image inside APK
         run: |
@@ -56,7 +56,7 @@ jobs:
           apk=root/'Godseed-preview-arm64.apk'
           evidence=[]
           with zipfile.ZipFile(apk) as z:
-              for asset in ('menu-background.webp','menu-button.webp'):
+              for asset in ('menu-header-approved.webp','menu-body-approved.webp'):
                   expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
                   found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
                   assert found, 'Exact asset absent from APK: '+asset
@@ -65,7 +65,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui-layout-review-arm64
+          name: godseed-ui-approved-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
