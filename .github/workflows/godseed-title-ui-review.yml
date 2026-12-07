@@ -4,6 +4,9 @@ on:
     branches: [work/godseed-ui-reference-v03]
     paths:
       - 'mobile/index.js'
+      - 'mobile/PhonePanel.js'
+      - 'mobile/check_phone_icon_assets.mjs'
+      - 'mobile/assets/ui/phone/**'
       - 'mobile/assets/ui/menu-header-approved.webp'
       - 'mobile/assets/ui/menu-body-approved.webp'
       - 'mobile/front_layout.mjs'
@@ -38,7 +41,7 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Targeted native regression checks
-        run: node --experimental-sqlite --test mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+        run: node --experimental-sqlite --test mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
         run: |
           bash mobile/prepare-preview-lock.sh
@@ -46,7 +49,7 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-approved";a.expo.android.versionCode=20;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-phone";a.expo.android.versionCode=21;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           bash mobile/build-preview-apk.sh
       - name: Verify exact image inside APK
         run: |
@@ -56,7 +59,7 @@ jobs:
           apk=root/'Godseed-preview-arm64.apk'
           evidence=[]
           with zipfile.ZipFile(apk) as z:
-              for asset in ('menu-header-approved.webp','menu-body-approved.webp'):
+              for asset in ('menu-header-approved.webp','menu-body-approved.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp'):
                   expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
                   found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
                   assert found, 'Exact asset absent from APK: '+asset
@@ -65,7 +68,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui-approved-review-arm64
+          name: godseed-ui-phone-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
