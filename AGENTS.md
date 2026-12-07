@@ -17,3 +17,7 @@ The [latest owner decision](docs/OWNER_DECISIONS.md#owner-decision--no-runtime-a
 Read the latest [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), even when working on an older branch. Follow [agent coordination](docs/AGENT_COORDINATION.md), [readiness issue #103](https://github.com/jbob-coder/The-idle-open-world-universe/issues/103) and [coordination PR #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Permanent YES authorizes project-wide ordinary development without repeated owner permission; technical review, branch ownership and safety constraints remain. Do not modify unrelated projects.
 
 This file makes the existing owner requirements discoverable to development agents. It does not establish a new gameplay interface, claim runtime compliance, or replace peer review.
+
+## Mandatory UI delivery gate
+
+Follow [UI visual acceptance](docs/UI_VISUAL_ACCEPTANCE.md) for UI changes. Preserve approved references and measured layout; source and asset tests never substitute for a real Android screenshot and interactions. No APK publication as verified until the actual candidate passes applicable visual and functional gates. If capability or evidence is missing, block delivery and report it. Do not weaken the gate or ask the owner to discover basic rendering defects. Independent review and physical device acceptance remain separate.

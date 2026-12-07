@@ -16,6 +16,7 @@ on:
       - 'mobile/front_layout.mjs'
       - 'mobile/check_front_layout.mjs'
       - 'tools/VerifyMenuPixels.java'
+      - 'tools/check_menu_render.py'
       - '.github/workflows/godseed-title-ui-review.yml'
 permissions:
   contents: read
@@ -48,6 +49,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/menu-verifier"
           javac --release 17 -d "$RUNNER_TEMP/menu-verifier" tools/VerifyMenuPixels.java
+      - name: Preflight Android visual gate and validator
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          python3 -m venv "$RUNNER_TEMP/visual-venv"
+          "$RUNNER_TEMP/visual-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/visual-venv/bin/python" tools/check_menu_render.py mobile/assets/ui/menu-owner-10.png --self-test
+          mkdir -p godseed-visual-evidence
+          sdkmanager --install "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --name godseed-ui01-review --package "system-images;android-35;google_apis;x86_64"
       - name: Targeted native regression checks
         run: node --experimental-sqlite --test mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
@@ -58,13 +70,14 @@ jobs:
       - name: Build isolated review APK
         run: |
           # Review package must not be able to replace the owner's installed app.
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.10-ui01-bounds";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=3;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-01 Review";a.expo.version="0.2.11-ui01-visual-gate";a.expo.android.package="com.godseed.ui01review";a.expo.android.versionCode=4;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           python3 - <<'PY'
           from pathlib import Path
           p=Path('mobile/build-preview-apk.sh')
           s=p.read_text()
           assert s.count("com.godseed.preview")==1
-          p.write_text(s.replace("com.godseed.preview","com.godseed.ui01review"))
+          assert s.count("-PreactNativeArchitectures=arm64-v8a")==1
+          p.write_text(s.replace("com.godseed.preview","com.godseed.ui01review").replace("-PreactNativeArchitectures=arm64-v8a","-PreactNativeArchitectures=arm64-v8a,x86_64"))
           PY
           bash mobile/build-preview-apk.sh
           grep -F "package: name='com.godseed.ui01review'" godseed-preview-output/apk-info.txt
@@ -90,9 +103,52 @@ jobs:
                   evidence.append(asset+' '+expected+' '+', '.join(found))
           (root/'TITLE-ASSET.txt').write_text('\n'.join(evidence)+'\nDevice acceptance pending. Not a release.\n')
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Install and verify the exact APK on Android
+        run: |
+          set -euo pipefail
+          mkdir -p godseed-visual-evidence
+          apk=godseed-preview-output/Godseed-preview-arm64.apk
+          grep -Eq '^lib/x86_64/[^/]+\.so
+ godseed-preview-output/apk-entries.txt
+          sha256sum "$apk" > godseed-visual-evidence/tested-apk.sha256
+          git rev-parse HEAD > godseed-visual-evidence/source-commit.txt
+          "$ANDROID_HOME/emulator/emulator" -avd godseed-ui01-review -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none -memory 2048 > godseed-visual-evidence/emulator.log 2>&1 &
+          ready=0
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          adb shell wm size 1080x2340
+          adb shell wm density 440
+          adb shell settings put system font_scale 1.0
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install "$apk"
+          adb shell am start -W -n com.godseed.ui01review/.MainActivity
+          "$RUNNER_TEMP/visual-venv/bin/python" tools/check_menu_render.py mobile/assets/ui/menu-owner-10.png --output godseed-visual-evidence
+          sha256sum -c godseed-visual-evidence/tested-apk.sha256
+          test -s godseed-visual-evidence/result.json
+          mv "$apk" godseed-preview-output/Godseed-review-universal.apk
+          (cd godseed-preview-output && sha256sum Godseed-review-universal.apk package-lock.json > SHA256SUMS)
+          cp godseed-visual-evidence/result.json godseed-preview-output/VISUAL-ACCEPTANCE.json
+      - name: Preserve visual diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui01-exact-review-arm64
+          name: godseed-ui01-visual-evidence
+          path: godseed-visual-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Publish only the verified APK
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-ui01-visual-review-universal
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
