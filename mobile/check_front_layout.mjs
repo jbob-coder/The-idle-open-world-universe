@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {frontLayout,FRONT_ART} from './front_layout.mjs';
+for(const [w,h,t] of [[320,568,24],[360,640,24],[360,800,24],[393,873,30],[412,915,24],[480,1040,32],[600,960,32],[360,480,0]])test('top-aligned full viewport '+w+'x'+h,()=>{
+ const g=frontLayout(w,h,t);assert.ok(g.width>=w-1e-8);assert.ok(g.height>=h-1e-8);assert.equal(g.top,0);assert.ok(g.left<=1e-8);assert.ok(g.left+g.width>=w-1e-8);assert.ok(g.headerSpace+t>=FRONT_ART.headerBottom*g.width/FRONT_ART.width);assert.equal(g.left,(w-g.width)/2);
+});
+test('invalid geometry rejected',()=>{for(const p of [[0,800,0],[360,NaN,0],[360,800,-1]])assert.throws(()=>frontLayout(...p));});
+test('native overlay and no contained front image',()=>{
+ const s=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.match(s,/require\('\.\/assets\/ui\/menu-background\.webp'\)/);assert.match(s,/require\('\.\/assets\/ui\/menu-button\.webp'\)/);assert.match(s,/if\(screen==='title'\)return <FrontScreen><MenuOption label="ENTER" kind="enter" onPress=\{\(\)=>setScreen\('menu'\)\}/);assert.match(s,/accessibilityState=\{\{disabled\}\} disabled=\{disabled\} onPress=\{onPress\}/);assert.match(s,/keyboardShouldPersistTaps="handled"/);assert.doesNotMatch(s,/title-v03\.webp/);for(const l of ['NEW GAME','CONTINUE','SAVED CHARACTERS','SETTINGS','TEST WORLDS','RETURN TO TITLE'])assert.ok(s.includes('label="'+l+'"'));});

@@ -4,7 +4,10 @@ on:
     branches: [work/godseed-ui-reference-v03]
     paths:
       - 'mobile/index.js'
-      - 'mobile/assets/ui/title-v03.webp'
+      - 'mobile/assets/ui/menu-background.webp'
+      - 'mobile/assets/ui/menu-button.webp'
+      - 'mobile/front_layout.mjs'
+      - 'mobile/check_front_layout.mjs'
       - '.github/workflows/godseed-title-ui-review.yml'
 permissions:
   contents: read
@@ -26,9 +29,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object mobile/assets/ui/title-v03.webp)" = 31f6877e0fba6feefb3616e28a041a804bbc8728
-          grep -F "require('./assets/ui/title-v03.webp')" mobile/index.js
-          grep -F 'label="ENTER" primary' mobile/index.js
+          test "$(git hash-object mobile/assets/ui/menu-background.webp)" = fc24481e7b1ea59574f1381b15095ffd8a052799
+          test "$(git hash-object mobile/assets/ui/menu-button.webp)" = 9107470fec4192544d58af9b1a3c4135ca70b75f
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
@@ -36,7 +38,7 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Targeted native regression checks
-        run: node --experimental-sqlite --test mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+        run: node --experimental-sqlite --test mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
         run: |
           bash mobile/prepare-preview-lock.sh
@@ -44,23 +46,26 @@ jobs:
           npm run bundle:android
       - name: Build isolated review APK
         run: |
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-title";a.expo.android.versionCode=18;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI Review";a.expo.version="0.2.7-ui-layout";a.expo.android.versionCode=19;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           bash mobile/build-preview-apk.sh
       - name: Verify exact image inside APK
         run: |
           python3 - <<'PY'
           import zipfile, hashlib, pathlib
           root=pathlib.Path('godseed-preview-output')
-          expected=hashlib.sha256(pathlib.Path('mobile/assets/ui/title-v03.webp').read_bytes()).hexdigest()
           apk=root/'Godseed-preview-arm64.apk'
+          evidence=[]
           with zipfile.ZipFile(apk) as z:
-              found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
-          assert found, 'Exact title asset absent from APK'
-          (root/'TITLE-ASSET.txt').write_text(expected+'\n'+'\n'.join(found)+'\nDevice acceptance pending. Not a release.\n')
+              for asset in ('menu-background.webp','menu-button.webp'):
+                  expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
+                  found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
+                  assert found, 'Exact asset absent from APK: '+asset
+                  evidence.append(asset+' '+expected+' '+', '.join(found))
+          (root/'TITLE-ASSET.txt').write_text('\n'.join(evidence)+'\nDevice acceptance pending. Not a release.\n')
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-title-ui-review-arm64
+          name: godseed-ui-layout-review-arm64
           path: godseed-preview-output/
           if-no-files-found: error
           retention-days: 14
