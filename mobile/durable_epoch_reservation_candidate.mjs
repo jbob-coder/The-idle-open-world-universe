@@ -1,5 +1,6 @@
 // Review only. For the canonical, privately owned host lock database.
-// A schema migration and its installation are NOT authorized by this module.
+// Registry installation is opt-in for a never-created Clock world only.
+// Production authorization remains the responsibility of the reviewed platform caller.
 export const EPOCH_RESERVATION_SCHEMA=`CREATE TABLE clock_epoch_reservation(singleton INTEGER PRIMARY KEY CHECK(singleton=1),epoch TEXT NOT NULL UNIQUE CHECK(length(epoch)=34)) STRICT`;
 const ok=(v,m)=>{if(!v)throw Error(m);};
 const valid=e=>typeof e==='string'&&/^E-[a-f0-9]{32}$/.test(e);
@@ -19,14 +20,20 @@ function identity(db){lockIdentity(db);ok(registrySchema(db),'reviewed epoch sch
 function row(db){const r=db.get('SELECT singleton,epoch FROM clock_epoch_reservation');if(r===undefined||r===null)return null;ok(r.singleton===1&&valid(r.epoch),'invalid reserved epoch');return r.epoch;}
 // Only for a never-created Clock target. Call before opening its world file.
 // If BEGIN/COMMIT outcome is uncertain, retain the connection and do not retry.
-export function reserveFreshClockEpoch(db,{assertRetired,targetAbsent,makeEpoch}){
+export function reserveFreshClockEpoch(db,{assertRetired,targetAbsent,makeEpoch,installRegistry=false}){
  const active=()=>ok(typeof assertRetired==='function'&&assertRetired()===true,'retirement authority unavailable');
  const absent=()=>ok(typeof targetAbsent==='function'&&targetAbsent()===true,'target or sidecars already exist');
- active();ok(!db.inTransaction(),'caller transaction preserved');identity(db);absent();
+ active();ok(!db.inTransaction(),'caller transaction preserved');
+ ok(typeof installRegistry==='boolean','invalid registry installation policy');
+ lockIdentity(db);ok(registrySchema(db)||installRegistry,'reviewed epoch schema not installed');absent();
  const epoch=makeEpoch();ok(valid(epoch),'invalid fresh epoch');
  let begun=false,commitAttempted=false;
  try{
-  begun=true;db.exec('BEGIN IMMEDIATE');active();identity(db);absent();ok(row(db)===null,'existing reservation preserved');
+  begun=true;db.exec('BEGIN IMMEDIATE');active();lockIdentity(db);absent();
+ // Commit the exact additive schema and first reservation together, never
+ // install separately or replace an existing table.
+ if(!registrySchema(db)){ok(installRegistry,'reviewed epoch schema not installed');db.exec(EPOCH_RESERVATION_SCHEMA);}
+ active();identity(db);absent();ok(row(db)===null,'existing reservation preserved');
   db.run('INSERT INTO clock_epoch_reservation VALUES(1,?)',epoch);ok(row(db)===epoch,'reservation readback mismatch');
   active();absent();active();commitAttempted=true;db.exec('COMMIT');
   ok(!db.inTransaction(),'reservation commit unconfirmed');active();return Object.freeze({epoch});
