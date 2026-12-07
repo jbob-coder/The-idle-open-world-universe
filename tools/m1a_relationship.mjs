@@ -5,8 +5,8 @@ import {MAX_TICK} from './world_calendar.mjs';
 const SOCIAL=new Set(['GREET','GREET_AGAIN','TALK']);
 const DAY=86400000;
 const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
-export function openB2Relationship(npc){
- if(npc?.world_id!=='M1A-FIX'||npc.epoch_id!=='E1'||npc.actor_id!=='FIX-W'||!tick(npc.opening_ms))throw Error('invalid relationship scope');
+export function openB2Relationship(npc,expectedEpoch='E1'){
+ if(typeof expectedEpoch!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)||npc?.world_id!=='M1A-FIX'||npc.epoch_id!==expectedEpoch||npc.actor_id!=='FIX-W'||!tick(npc.opening_ms))throw Error('invalid relationship scope');
  return Object.freeze({policy:'b2-relationship-review-v1',world_id:npc.world_id,epoch_id:npc.epoch_id,recipient_id:npc.actor_id,
    visitor:'LOBBY-VISITOR',familiarity:0,rapport:0,familiarity_evidence:null,last_rapport_evidence:null,last_rapport_day:null,last_rapport_ms:null,
    last_end_ms:npc.opening_ms,last_receipt_id:null});

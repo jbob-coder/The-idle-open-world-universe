@@ -40,9 +40,12 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
- ok(fixture?.status==='review_only'&&fixture.version==='npc-m1a-synthetic-v0.2','not M1-A fixture');
+ const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
+ ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
+ ok(id(expectedEpoch)&&(fresh?expectedEpoch!=='E1':expectedEpoch==='E1'),'incompatible fixture epoch');
+ if(fresh){const raw=canonicalWorldJson(fixture);ok(raw==="{\"accounts\":[{\"id\":\"FIX-EMPLOYER\",\"opening_lot\":{\"amount_minor\":100,\"class\":\"clean\",\"id\":\"FIX-LOT-ORG-OPEN\",\"origin_event_id\":\"FIX-OPEN-ENDOW\",\"origin_kind\":\"once_only_initial_endowment\"},\"owner_id\":\"FIX-ORG\"},{\"id\":\"FIX-WORKER\",\"opening_lot\":null,\"owner_id\":\"FIX-W\"}],\"actor\":{\"ability\":{\"acquired\":null,\"basis\":\"pre_phenomenon_fixture\",\"intended\":null},\"access\":{\"locations\":[\"LOC-0015\",\"LOC-0003\"],\"routes\":[],\"worksite_task\":\"FIX-TASK-MAINTENANCE\"},\"condition\":{\"authority\":\"synthetic_initial_condition_only\",\"basic_maintenance_eligible\":true,\"illnesses\":[],\"injuries\":[],\"life_status\":\"living\",\"walking_eligible\":true},\"control\":\"autonomous\",\"goals\":[\"maintain_building\",\"preserve_privacy\",\"rest_when_chosen\"],\"history\":[{\"at_civil\":{\"day\":1,\"hour\":12,\"millisecond\":0,\"minute\":0,\"month\":6,\"second\":0,\"year\":2010},\"id\":\"FIX-H-TRAIN\",\"kind\":\"basic_maintenance_training_completed\",\"provenance\":\"synthetic_authored_initialization\"},{\"at_civil\":{\"day\":1,\"hour\":12,\"millisecond\":0,\"minute\":0,\"month\":9,\"second\":0,\"year\":2026},\"id\":\"FIX-H-HOME\",\"kind\":\"residence_access_granted\",\"location_id\":\"LOC-0015\",\"provenance\":\"synthetic_authored_initialization\"},{\"agreement_id\":\"FIX-AGREEMENT\",\"at_civil\":{\"day\":6,\"hour\":12,\"millisecond\":0,\"minute\":0,\"month\":9,\"second\":0,\"year\":2026},\"id\":\"FIX-H-AGREE\",\"kind\":\"work_agreement_accepted\",\"provenance\":\"synthetic_authored_initialization\"}],\"home_id\":\"LOC-0015\",\"household_id\":\"FIX-HH-W\",\"id\":\"FIX-W\",\"initial_location_id\":\"LOC-0003\",\"knowledge\":[{\"basis_event_id\":\"FIX-H-HOME\",\"claim\":\"own residence access LOC-0015\",\"id\":\"FIX-E-SELF-HOME\",\"recipient_id\":\"FIX-W\",\"scope\":\"self_record\"},{\"basis_event_id\":\"FIX-H-AGREE\",\"claim\":\"own accepted agreement FIX-AGREEMENT at LOC-0003\",\"id\":\"FIX-E-SELF-AGREE\",\"recipient_id\":\"FIX-W\",\"scope\":\"self_record\"}],\"opening_activity\":null,\"optional_npc_needs\":{\"fatigue\":false,\"hunger\":false,\"hygiene\":false,\"mental_health\":false,\"sleep\":false,\"thirst\":false},\"origin\":\"synthetic_local_fixture\",\"origin_region_id\":\"FIX-REGION\",\"region_reservation\":\"required_from_world_authority_bound_to_FIX-REGION\",\"species\":\"human\",\"worksite_id\":\"LOC-0003\"},\"agreement\":{\"accepted_event_id\":\"FIX-H-AGREE\",\"carry_numerator\":0,\"currency\":\"CR\",\"employer_account_id\":\"FIX-EMPLOYER\",\"employer_entity_id\":\"FIX-ORG\",\"id\":\"FIX-AGREEMENT\",\"paid_minor\":0,\"payable_minor\":0,\"rate_minor_per_hour\":1800,\"status\":\"accepted_active\",\"task_id\":\"FIX-TASK-MAINTENANCE\",\"version\":1,\"worker_account_id\":\"FIX-WORKER\",\"worker_id\":\"FIX-W\",\"worksite_id\":\"LOC-0003\"},\"calendar_version\":\"gregorian-ms-v1\",\"employer\":{\"account_id\":\"FIX-EMPLOYER\",\"authority\":\"synthetic_authored_initialization\",\"entity_id\":\"FIX-ORG\",\"task_id\":\"FIX-TASK-MAINTENANCE\",\"task_status\":\"available_at_opening_fixture_only\",\"worksite_id\":\"LOC-0003\"},\"opening_civil\":{\"day\":7,\"hour\":8,\"millisecond\":0,\"minute\":5,\"month\":9,\"second\":0,\"year\":2026},\"opening_key\":\"FIX-W-OPEN-1\",\"sample_paths\":[{\"carry_numerator\":1800000,\"decision\":\"work\",\"earned_minor\":4,\"eligible_ms\":9000},{\"carry_numerator\":0,\"decision\":\"rest_or_refuse\",\"earned_minor\":0,\"eligible_ms\":0},{\"carry_numerator\":0,\"decision\":\"work\",\"earned_minor\":30,\"eligible_ms\":60000}],\"source\":{\"authority\":\"synthetic_authored_initialization\",\"npc_reference\":\"NPC-0001 in POPULATION_AND_EMPLOYMENT.md and LOCAL_LIFE.md\",\"qa_candidates\":[\"#101 m1a_initialization_review.json\",\"#96 m1a_finance_review.json\"]},\"status\":\"review_only\",\"unit\":{\"minor_per_cr\":100,\"ms_per_hour\":3600000},\"version\":\"npc-m1a-synthetic-v0.3\"}",'unreviewed fresh fixture');fixture=JSON.parse(raw);}
  ok(id(playerId)&&playerId==='FIX-P'&&typeof npcPolicy==='function'&&typeof canTraverse==='function',
     'unsupported demo actor or trusted policy');
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
@@ -51,8 +54,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
- const admission={world_id:'M1A-FIX',epoch_id:'E1',region_id:'FIX-REGION',
-    reservation_id:'FIX-RESERVATION',generation_version:'g1',opening_key:fixture.opening_key,
+ const admission={world_id:'M1A-FIX',epoch_id:expectedEpoch,region_id:'FIX-REGION',
+    reservation_id:'FIX-RESERVATION',generation_version:fresh?'g2-review':'g1',opening_key:fixture.opening_key,
     opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'};
  const initial={version:worldVersion,calendar_version:CALENDAR_VERSION,
     world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
@@ -118,7 +121,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    if(r.source_row_id==='ASK_CONTACT'){
      ok(observed&&memory&&relationship?.rapport>0&&knownName&&!knownContact&&canObserve(player,npc),'fixture contact request not authorized');
-     const contact=replayB2Contact(npc,start,end,relationship,knownName);outcome=contact.outcome;response=contact.response;
+     const contact=replayB2Contact(npc,start,end,relationship,knownName,admission.epoch_id);outcome=contact.outcome;response=contact.response;
    }
    if(isMinuteWait(r.source_row_id))ok(canWaitMinute(player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(r.source_row_id))ok(canPracticeTraining(player,npcClock,r.source_row_id,foundation),'fixture training not authorized');
@@ -145,7 +148,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
-   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
+   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
@@ -289,9 +292,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        const {begin}=conversationWindow(opening,start);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:begin});
        const workReserved=decideM1aNpcIntent(snapshot.npc,{start_ms:begin,end_ms:until})==='work';
-       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
+       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved,admission.epoch_id):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:begin,end_ms:until});
-       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
+       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;

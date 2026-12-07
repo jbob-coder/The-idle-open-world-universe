@@ -3,9 +3,9 @@ import {conversationWindow} from './m1a_conversation.mjs';
 import {decideNpcReference} from './npc_cognition_reference.mjs';
 const dims=()=>({safety:0,resources:0,growth:0,connection:0,duty:0,rest:0});
 export const CONTACT_REPLY='You can contact me through Whisper.';
-export function resolveB2Contact(npc,start,end,relationship,name,workReserved){
+export function resolveB2Contact(npc,start,end,relationship,name,workReserved,expectedEpoch='E1'){
  const w=conversationWindow(npc?.opening_ms,start);
- if(end!==w.end||npc.world_id!=='M1A-FIX'||npc.epoch_id!=='E1'||npc.actor_id!=='FIX-W'||
+ if(typeof expectedEpoch!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)||end!==w.end||npc.world_id!=='M1A-FIX'||npc.epoch_id!==expectedEpoch||npc.actor_id!=='FIX-W'||
     npc.location_id!=='LOC-0003'||npc.condition?.life_status!=='living'||typeof workReserved!=='boolean'||
     relationship?.policy!=='b2-relationship-review-v1'||relationship.world_id!==npc.world_id||
     relationship.epoch_id!==npc.epoch_id||relationship.recipient_id!==npc.actor_id||
@@ -27,7 +27,7 @@ export function resolveB2Contact(npc,start,end,relationship,name,workReserved){
  if(workReserved||intent.kind==='intent')return {outcome:'refused',response:{source_id:'LOBBY-PERSON',text:'I would rather not exchange contacts right now.'},occupied:null};
  return {outcome:'failed_actual',response:null,occupied:null};
 }
-export function replayB2Contact(npc,start,end,relationship,name){
+export function replayB2Contact(npc,start,end,relationship,name,expectedEpoch='E1'){
  const {begin}=conversationWindow(npc.opening_ms,start);
- return resolveB2Contact(npc,start,end,relationship,name,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms));
+ return resolveB2Contact(npc,start,end,relationship,name,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms),expectedEpoch);
 }
