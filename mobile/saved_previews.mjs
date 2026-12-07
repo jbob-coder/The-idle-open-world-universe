@@ -81,3 +81,62 @@ export function canOpenMigratedPreview(saves,mode){
    saves[mode].recovery===false&&PREVIEW_MODES.every(m=>
      saves[m]?.state==='absent'||(saves[m]?.state==='ready'&&saves[m].recovery===false));
 }
+
+// Existing-save application caller for the exclusive platform candidate.
+// The UI must hold its synchronous operation fence for this entire call.
+// activeRef is UI-owned retained admission state, not storage authority.
+// Inspection ports must be reviewed non-writers. No creation, migration
+// retry, lease repair or profile completion is authorized by this caller.
+export async function openExistingMigratedPreview({platform,activeRef,targetMode,inspectTarget,inspectAll,retryInitialRefresh=false}){
+ const check=(ok,message)=>{if(!ok)throw Error(message);};
+ check(PREVIEW_MODES.includes(targetMode)&&typeof retryInitialRefresh==='boolean','invalid target or retry');
+ let current=activeRef.current;
+ if(retryInitialRefresh)check(current?.mode===targetMode&&current.initialRefreshPending===true,'no matching retained initialization to retry');
+ const phase=platform.state();
+ check((phase==='idle'&&current===null)||(phase==='open'&&current&&PREVIEW_MODES.includes(current.mode)),'unresolved platform admission');
+ const readSession=session=>{
+  check(session&&typeof session.state==='function','active session unavailable');
+  const model=session.state();
+  check(platform.state()==='open'&&model&&typeof model.pending==='boolean'&&typeof model.busy==='boolean'&&typeof model.recoveryRequired==='boolean','unverified gameplay state');
+  return model;
+ };
+ if(current&&current.mode!==targetMode){
+  const model=readSession(current.session);
+  check(current.initialRefreshPending===false&&!model.pending&&!model.busy&&!model.recoveryRequired&&model.view,'active world needs recovery');
+  const target=inspectTarget(targetMode);
+  check(target?.state==='ready'&&target.recovery===false,'target not verified ready');
+  platform.close();
+  check(platform.state()==='idle','platform disposal not confirmed');
+  activeRef.current=null;current=null;
+ }
+ if(!current){
+  check(!retryInitialRefresh,'no retained initialization to retry');
+  check(canOpenMigratedPreview(inspectAll(),targetMode),'cold admission denied');
+  const admitted=await platform.open(targetMode);
+  if(admitted?.status==='blocked'){
+   check(platform.state()==='idle','blocked admission not disposed');
+   return admitted;
+  }
+  check(admitted?.status==='open'&&platform.state()==='open','unresolved target admission');
+  // Retain before reading profile, starting gameplay or refreshing.
+  current={mode:targetMode,session:null,initialRefreshPending:true};
+  activeRef.current=current;
+ }
+ const resumed=current.session!==null;
+ const host=platform.hostState();
+ check(platform.state()==='open'&&host&&host.profile&&typeof host.profile.name==='string'&&host.profile.name.length>0,'admitted profile unavailable');
+ if(!resumed){
+  check(host.status==='ready'||host.status==='admission-unresolved','gameplay admission unavailable');
+  current.session=platform.startGameplay();
+ }else check(host.status==='playing','retained gameplay host mismatch');
+ // After an interrupted first refresh, only explicit same-world retry can
+ // complete initialization. An ordinary resume never resubmits anything.
+ if(!resumed||retryInitialRefresh&&current.initialRefreshPending){
+  await current.session.refresh();
+  const model=readSession(current.session);
+  if(!model.busy&&!model.pending&&!model.recoveryRequired&&model.view)current.initialRefreshPending=false;
+ }
+ const model=readSession(current.session);
+ if(current.initialRefreshPending||model.pending||model.busy||model.recoveryRequired||!model.view)return {status:'recovery',mode:targetMode,profile:host.profile,model};
+ return {status:resumed?'resume':'open',mode:targetMode,profile:host.profile,model};
+}

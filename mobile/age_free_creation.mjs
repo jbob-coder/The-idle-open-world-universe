@@ -24,3 +24,20 @@ export function ageFreeProfileFromDraft(d){
  if(!validAgeFreeStage(d,'review'))throw Error('Incomplete age-free creation profile');
  return buildProfile(d);
 }
+
+// UI submission boundary only. The caller must synchronously fence the current
+// operation and retain admitted host authority until its result is acknowledged.
+export function submitAgeFreeCreation({profile,draft,operation,mode,screen,busy,pending,activeMode,host,canCreate,openFresh,completeExisting}){
+ if(screen!=='preview'||busy||pending)throw Error('creation unavailable');
+ const expected=ageFreeProfileFromDraft(draft);
+ if(!validateAgeFreeProfile(profile)||profile.name!==expected.name||profile.alias!==expected.alias||profile.background!==expected.background||profile.custom!==expected.custom||profile.alignment!==expected.alignment||Object.keys(expected.allocation).some(k=>profile.allocation[k]!==expected.allocation[k])||Object.keys(profile.allocation).length!==Object.keys(expected.allocation).length)throw Error('creation profile changed');
+ if(operation==='create'){
+  if(mode!=='clock'||typeof canCreate!=='function'||canCreate('clock')!==true)throw Error('fresh Clock admission denied');
+  return openFresh(expected);
+ }
+ if(operation==='attach'){
+  if(!['clock','legacy'].includes(mode)||activeMode!==mode||!host||host.state().status!=='needs-profile')throw Error('profile completion unavailable');
+  return completeExisting(host,expected);
+ }
+ throw Error('invalid creation operation');
+}
