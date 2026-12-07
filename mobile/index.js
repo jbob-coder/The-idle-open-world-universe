@@ -79,25 +79,35 @@ function Control({label,onPress,disabled=false,selected=false,primary=false,comp
   <Text style={[styles.controlText,story&&styles.storyControlText,primary&&styles.primaryText]}>{label}</Text>
  </Pressable>;
 }
-function FrontScreen({children,menu=false,motion=true}){
+const OWNER_MENU_ART=require('./assets/ui/menu-owner-10.png');
+function FrontScreen({children,menu=false,motion=true,primaryActions=[]}){
  const window=useWindowDimensions(),insets=useSafeAreaInsets();
  const [bounds,setBounds]=useState(null);
  const width=bounds?.width||window.width,height=bounds?.height||window.height;
- const art=frontLayout(Math.max(1,width-insets.left-insets.right),Math.max(1,height-insets.top-insets.bottom));
+ const art=frontLayout(Math.max(1,width-insets.left-insets.right),Math.max(1,height-insets.top-insets.bottom),window.fontScale||1);
+ const exact=menu&&art.exact;
  return <View style={styles.frontShell} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setBounds(old=>old?.width===width&&old?.height===height?old:{width,height});}}>
   <StatusBar barStyle="light-content" translucent backgroundColor="transparent"/>
-  <Image source={require('./assets/ui/menu-body-approved.webp')} pointerEvents="none" accessible={false} importantForAccessibility="no" resizeMode="cover" style={StyleSheet.absoluteFillObject}/>
   {menu&&<View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{opacity:.22}]}><Fragments menu motion={motion}/></View>}
   <SafeAreaView style={styles.frontSafe} edges={['top','bottom','left','right']}>
    <ScrollView style={styles.frontSafe} contentContainerStyle={styles.frontContent} keyboardShouldPersistTaps="handled">
-    <Image source={require('./assets/ui/menu-header-approved.webp')} accessibilityLabel="GODSEED" accessible resizeMode="contain" style={{width:art.headerWidth,height:art.headerHeight,alignSelf:'center'}}/>
+    {exact?<View style={{width:art.artWidth,height:art.artHeight,alignSelf:'center',position:'relative'}}>
+      <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={StyleSheet.absoluteFillObject}/>
+      {primaryActions.map((action,i)=>React.cloneElement(action,{key:action.props.label,artRect:art.rows[i]}))}
+    </View>:<>
+      <View style={{width:art.headerWidth,height:art.headerHeight,alignSelf:'center',overflow:'hidden'}}>
+       <Image source={OWNER_MENU_ART} accessible accessibilityLabel="GODSEED" resizeMode="contain" style={{width:art.headerWidth,height:art.headerWidth*1.5}}/>
+      </View>
+      {menu&&<View style={styles.menu}>{primaryActions}</View>}
+    </>}
     <View style={menu?styles.menu:styles.titleScreen}>{children}</View>
    </ScrollView>
   </SafeAreaView>
  </View>;
 }
-function MenuOption({label,onPress,disabled=false,kind='secondary'}){
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
+function MenuOption({label,onPress,disabled=false,kind='secondary',artRect=null}){
+ if(artRect)return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Return to title':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[{position:'absolute',left:artRect.left,top:artRect.top,width:artRect.width,height:artRect.height,borderRadius:4,overflow:'hidden'},disabled&&{backgroundColor:'#100b1899'},pressed&&!disabled&&{backgroundColor:'#d7b9ff40'}]}/>;
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={kind==='return'?'Return to title':undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:'#c5a7e33d',borderless:false}} style={({pressed})=>[styles.menuOption,kind==='enter'&&styles.enterWrap,kind==='new'&&styles.menuPrimary,disabled&&styles.disabled,pressed&&!disabled&&styles.menuPressed]}>
   {({pressed})=><Text style={[styles.menuText,kind==='new'&&styles.menuNew,kind==='continue'&&styles.menuContinue,kind==='return'&&styles.menuReturn,pressed&&!disabled&&styles.menuPressedText]}>{label.toLowerCase().replace(/(^| )\w/g,c=>c.toUpperCase())}</Text>}
  </Pressable>;
 }
@@ -203,17 +213,18 @@ function App(){
  useEffect(()=>{if(screen==='intro'&&introIndex===null)setScreen('game');},[screen,introIndex]);
  useEffect(()=>{if(screen!=='intro')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen]);
  if(screen==='title')return <FrontScreen><MenuOption label="ENTER" kind="enter" onPress={()=>setScreen('menu')}/></FrontScreen>;
- if(screen==='menu')return <FrontScreen menu motion={prefs.motion}>
+ if(screen==='menu')return <FrontScreen menu motion={prefs.motion} primaryActions={[
+    <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>,
+    <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>,
+    <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>,
+    <MenuOption label="EXIT" kind="return" onPress={()=>setScreen('title')}/>
+  ]}>
     <View style={styles.menuItems}>
-     <MenuOption label="NEW GAME" kind="new" disabled={!canStart('clock')} onPress={()=>{if(!canStart('clock'))return;setCreationOperation('create');setCreationMode('clock');setDraft(newDraft());setStep(0);setScreen('preview');}}/>
-     <MenuOption label="CONTINUE" kind="continue" disabled={busy||!resumeTarget} onPress={()=>resumeTarget==='choose'?setScreen('saves'):openPreview('open',false,resumeTarget)}/>
      <MenuOption label="SAVED CHARACTERS" disabled={busy} onPress={()=>setScreen('saves')}/>
-     <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>
      <MenuOption label="TEST WORLDS" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
     </View>
     <Text style={styles.note}>New Game opens the NPC-enabled preview. Legacy saves remain available in Test Worlds.</Text>
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
-    <MenuOption label="RETURN TO TITLE" kind="return" onPress={()=>setScreen('title')}/>
   </FrontScreen>;
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
