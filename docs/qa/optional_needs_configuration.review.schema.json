@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GODSEED optional biological needs configuration (review only)",
+  "description": "Proposed immutable world-opening configuration, not a live save schema. Explicit independent settings for the player and NPC population. No implicit defaults, numerical need values, recovery rates, or automatic activation of unfinished systems. Missing historical configuration is unknown and requires reviewed migration. False disables the optional subsystem, not ordinary actions, exclusive time, resource use, injury, or death. True requests the subsystem; the host must reject unsupported settings before new-world admission. Preserve the configuration on save and rewind; never infer it from display preferences.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "optional_player_needs", "optional_npc_needs"],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "optional_player_needs": {"$ref": "#/$defs/needs"},
+    "optional_npc_needs": {"$ref": "#/$defs/needs"}
+  },
+  "$defs": {
+    "needs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hunger", "thirst", "sleep", "fatigue", "hygiene", "mental_health"],
+      "properties": {
+        "hunger": {"type": "boolean", "title": "Hunger", "description": "Optional food-need tracking; not authority to create or consume food."},
+        "thirst": {"type": "boolean", "title": "Thirst", "description": "Optional hydration tracking; not authority to create or consume water."},
+        "sleep": {"type": "boolean", "title": "Sleep", "description": "Optional sleep-need tracking; sleep still requires actual time and access."},
+        "fatigue": {"type": "boolean", "title": "Fatigue", "description": "Optional fatigue tracking; not a stamina or mana resource."},
+        "hygiene": {"type": "boolean", "title": "Hygiene", "description": "Optional hygiene tracking; no free services or supplies."},
+        "mental_health": {"type": "boolean", "title": "Mental health", "description": "Optional fictional wellbeing tracking; no real medical diagnosis or mandatory injury rule change."}
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "optional_player_needs": {"hunger": false, "thirst": false, "sleep": false, "fatigue": false, "hygiene": false, "mental_health": false},
+      "optional_npc_needs": {"hunger": false, "thirst": false, "sleep": false, "fatigue": false, "hygiene": false, "mental_health": false}
+    },
+    {
+      "version": 1,
+      "optional_player_needs": {"hunger": true, "thirst": true, "sleep": true, "fatigue": false, "hygiene": false, "mental_health": false},
+      "optional_npc_needs": {"hunger": false, "thirst": false, "sleep": false, "fatigue": false, "hygiene": false, "mental_health": false}
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+name: Godseed P02 retained lease consumer review
+on:
+  pull_request:
+    branches: [work/godseed-v3-b2-consolidated-host]
+    paths:
+      - '.github/workflows/godseed-daily-life-review.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-m1-daily-activity-accounting'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 59a8b846ca603a11186ee3488e099bdc1af6b5a1
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f37e0d3b88c75da751cc07680722f83b00aed718
+          path: recipe-source
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d47e49f58e46f9b5ee3d1b3686c5549a1bb74f12
+          path: lease-source
+          persist-credentials: false
+      - name: Reconstruct exact provisional lease proposals and consumer fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 59a8b846ca603a11186ee3488e099bdc1af6b5a1
+          test "$(git -C recipe-source rev-parse HEAD)" = f37e0d3b88c75da751cc07680722f83b00aed718
+          test "$(git -C lease-source rev-parse HEAD)" = d47e49f58e46f9b5ee3d1b3686c5549a1bb74f12
+          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = 0f5c874dfe6c4c405057c830adeadde7c4d2ad21
+          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = dec9d3cabbbcc9886e499529251d869a7136be1e
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          def git_hash(data): return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          recipe_path=pathlib.Path('recipe-source/docs/qa/p01_combined_recovery_adoption.review.json')
+          assert git_hash(recipe_path.read_bytes())=='f66ce2410bbe17f2d418c27e11c90711e61437ec'
+          recipe=json.loads(recipe_path.read_bytes())
+          assert recipe['base']=='15335418435f9ea04ed11d2eebeb831974beb658'
+          expected={'mobile/terminal_rejection_candidate.mjs':'b3440083c9329a19b28b42be387d3fb543e045e2','mobile/fenced_pending_journal_candidate.mjs':'1969532c940114daca971997c85367f3cd8166d1','mobile/migrated_gameplay_candidate.mjs':'d0c4176db8f9dccddad822110725e1e566349cd0'}
+          assert {e['path'] for e in recipe['edits']}==set(expected)
+          for e in recipe['edits']:
+              p=pathlib.Path(e['path']); original=p.read_bytes(); assert git_hash(original)==e['source_blob']
+              s=original.decode()
+              for edit in e['edits']:
+                  assert s.count(edit['old'])==1; s=s.replace(edit['old'],edit['replacement'],1)
+              b=s.encode(); assert git_hash(b)==expected[e['path']]; p.write_bytes(b); print(e['path'],git_hash(b))
+          p=pathlib.Path('mobile/fenced_pending_journal_candidate.mjs')
+          assert git_hash(p.read_bytes())=='1969532c940114daca971997c85367f3cd8166d1'
+          s=p.read_text()
+          edits=json.loads("[{\"old\":\"{worldMode,format=FORMAT})\",\"replacement\":\"{worldMode,format=FORMAT,assertExclusive=null})\"},{\"old\":\" function owns(r,lease)\",\"replacement\":\" // Review-only live-process retained lease attempt. No crash takeover.\\n // Caller must supply a non-reused owner token bound to continuously retained\\n // exclusive authority. A boolean callback is not proof of platform exclusion.\\n let retained=null;\\n const authority=()=>check(typeof assertExclusive==='function'&&assertExclusive()===true,'exclusive lease unavailable');\\n const ordinary=()=>check(retained===null,'lease recovery unresolved');\\n const sameRow=(a,b)=>['generation','revision','owner','bytes'].every(k=>a[k]===b[k]);\\n function beginLeaseAttempt(prepare){\\n  ordinary();authority();\\n  let phase='READY',attempt=null,result;\\n  const fail=()=>{phase='CONFLICT';throw Error('lease attempt row changed');};\\n  const finish=()=>{authority();phase='COMMITTED';retained=null;return Object.freeze({status:phase,result});};\\n  function resume(){\\n   check(retained===handle,'inactive lease attempt');authority();\\n   check(!db.inTransaction(),'unresolved database transaction');\\n   if(phase==='CONFLICT')throw Error('lease attempt row changed');\\n   if(phase==='UNCERTAIN'){\\n    // A successful verification transaction, not just a SELECT, is required.\\n    let observed;\\n    try{\\n     db.exec('BEGIN');observed=state();authority();db.exec('COMMIT');authority();\\n    }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}\\n    if(sameRow(observed,attempt.next))return finish();\\n    if(!sameRow(observed,attempt.prior))return fail();\\n    phase='RETRYABLE';return Object.freeze({status:phase});\\n   }\\n   let commitStarted=false;\\n   try{\\n    db.exec('BEGIN IMMEDIATE');const prior=state();\\n    if(attempt===null){\\n     const prepared=prepare(prior);\\n     attempt=Object.freeze({prior:Object.freeze({...prior}),next:Object.freeze({...prepared.next})});result=prepared.result;\\n    }else if(!sameRow(prior,attempt.prior))return fail();\\n    put(attempt.prior,attempt.next);authority();commitStarted=true;\\n    db.exec('COMMIT');phase='UNCERTAIN';return finish();\\n   }catch(e){\\n    if(phase!=='CONFLICT')phase=commitStarted?'UNCERTAIN':'RETRYABLE';\\n    if(db.inTransaction()){\\n     // Never adopt an identical row after an observed explicit rollback.\\n     phase=phase==='CONFLICT'?'CONFLICT':'RETRYABLE';db.exec('ROLLBACK');\\n    }\\n    throw e;\\n   }\\n  }\\n  const handle=Object.freeze({status:()=>phase,resume});retained=handle;return handle;\\n }\\n function owns(r,lease)\"},{\"old\":\"  inspect:()=>tx(false,()=>{const r=state();return Object.freeze({generation:r.generation,revision:r.revision,occupied:r.owner!==null,hasPending:r.bytes!==null});}),\",\"replacement\":\"  beginClaim(owner,expectedGeneration){\\n   check(token(owner)&&counter(expectedGeneration),'invalid journal claim');\\n   return beginLeaseAttempt(r=>{\\n    check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');\\n    check(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');\\n    const next={...r,generation:r.generation+1,revision:r.revision+1,owner};\\n    return {next,result:Object.freeze({owner,generation:next.generation,worldMode,appId:identity.appId,seed:identity.seed})};\\n   });\\n  },\\n  beginRelease(lease){\\n   const captured=Object.freeze({...lease});\\n   return beginLeaseAttempt(r=>{\\n    check(owns(r,captured),'stale journal owner');check(r.bytes===null,'pending action must be recovered before release');\\n    return {next:{...r,revision:r.revision+1,owner:null},result:undefined};\\n   });\\n  },\\n  inspect:()=>{ordinary();return tx(false,()=>{const r=state();return Object.freeze({generation:r.generation,revision:r.revision,occupied:r.owner!==null,hasPending:r.bytes!==null});});},\"},{\"old\":\"  claim(owner,expectedGeneration){return\",\"replacement\":\"  claim(owner,expectedGeneration){ordinary();return\"},{\"old\":\"  read,\\n\",\"replacement\":\"  read(lease){ordinary();return read(lease);},\\n\"},{\"old\":\"  append(lease,e,snapshot){check\",\"replacement\":\"  append(lease,e,snapshot){ordinary();check\"},{\"old\":\"  clear(lease,e,commandId){return\",\"replacement\":\"  clear(lease,e,commandId){ordinary();return\"},{\"old\":\"  release(lease){return\",\"replacement\":\"  release(lease){ordinary();return\"}]")
+          for e in edits:
+              assert s.count(e['old'])==1; s=s.replace(e['old'],e['replacement'],1)
+          assert git_hash(s.encode())=='34f5939282d6024d339c69032e9df5faf914de11'; p.write_bytes(s.encode()); print('retained journal',git_hash(p.read_bytes()))
+          q=pathlib.Path('lease-source/docs/qa/p01_host_lease_lifecycle.review.json'); assert git_hash(q.read_bytes())=='0c5114ada461db42dfb2221936781223db20f533'
+          r=json.loads(q.read_bytes()); p=pathlib.Path(r['path']); assert r['path']=='mobile/migrated_gameplay_candidate.mjs'; assert git_hash(p.read_bytes())==r['combinedRecipe']['requiredPatchedHostBlob']
+          s=p.read_text()
+          for e in r['edits']:
+              if 'append' in e: s+=e['append']
+              else:
+                  assert s.count(e['old'])==1; s=s.replace(e['old'],e['replacement'],1)
+          p.write_bytes(s.encode()); print('retained host',git_hash(p.read_bytes()))
+          p=pathlib.Path('mobile/check_unified_preview_host_candidate.mjs'); original=p.read_bytes(); assert git_hash(original)=='49345927d9eb31e784c52870288531f7fa876bee'
+          s=original.decode()+"\n // Review characterization only, exact provisional retained journal and host\n // proposals; real P02 consumer, real controller/gateway and file SQLite.\n const corrected=process.env.GODSEED_RETAIN_ADMISSION==='1';\n const pendingRow=f=>f.other.prepare('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1').get();\n function faultPort(f){\n  let kind=null,armed=[],failInitRead=false,injectInit=false;\n  const hits=[];\n  const port={...wrap(f.db),run(q,...p){\n    const r=f.db.prepare(q).run(...p);\n    if(r.changes===1&&q.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?'))kind=p[2]===null?'release':'claim';\n    return r;\n   },get(q,...p){if(failInitRead){failInitRead=false;hits.push('init');throw Error('fixture initialization read fault');}return f.db.prepare(q).get(...p);},\n   exec(q){\n    if(q.startsWith('BEGIN'))kind=null;\n    f.db.exec(q);\n    if(q==='COMMIT'){\n     if(kind==='claim'&&injectInit){injectInit=false;failInitRead=true;}\n     const phase=kind??'verify';\n     if(armed[0]===phase){armed.shift();hits.push(phase);throw Error('fixture lost '+phase+' acknowledgement');}\n    }\n   }};\n  return {port,hits,arm:(...phases)=>{armed=phases;},failInit:()=>{injectInit=true;}};\n }\n function capture(fn){try{fn();}catch(e){return e;}assert.fail('expected fault');}\n for(const mode of ['legacy','clock']){\n  test(mode+' P02 retained lease consumer claim and verification loss',()=>use(mode,async f=>{\n    const fault=faultPort(f),h=await f.open({db:fault.port}),before=f.rows();\n    fault.arm('claim');\n    const e=capture(()=>h.startGameplay());\n    assert.deepEqual(fault.hits,['claim']);\n    const claimed=pendingRow(f);assert.equal(claimed.owner,'UNIFIED-HOST');assert.equal(claimed.bytes,null);\n    assert.deepEqual(f.rows().record,before.record);assert.equal(f.lock.isTransaction,true);\n    if(!corrected){\n      assert.equal(e.admission.status(),'CLAIMING');assert.equal(h.state().status,'ready');\n      h.close();assert.equal(f.lock.isTransaction,false);assert.deepEqual(pendingRow(f),claimed);\n      assert.throws(()=>e.admission.resume(),/exclusive/);\n      await assert.rejects(f.competing(),/slot unavailable|previous gameplay/);assert.equal(f.lock2.isTransaction,false);\n    }else{\n      assert.equal(h.state().status,'admission-unresolved');\n      assert.throws(()=>h.close(),/admission unresolved/);assert.equal(f.lock.isTransaction,true);\n      await assert.rejects(f.competing(),/locked|busy/i);\n      fault.arm('verify');capture(()=>h.startGameplay());\n      assert.deepEqual(fault.hits,['claim','verify']);assert.deepEqual(pendingRow(f),claimed);\n      assert.equal(h.state().status,'admission-unresolved');assert.throws(()=>h.close(),/admission unresolved/);\n      const g=h.startGameplay();assert.equal(h.state().status,'playing');assert.deepEqual(pendingRow(f),claimed);\n      let s=await g.refresh();assert.equal(s.view.revision,1);g.select(s.view.choices.find(x=>x.id.startsWith('WAIT-')).id);s=await g.continue();\n      assert.equal(s.pending,false);assert.equal(s.view.revision,2);\n      assert.equal(JSON.parse(f.rows().record.bytes).receipts.filter(x=>x.command_id==='UNIFIED-COMMAND').length,1);\n      h.close();assert.equal(f.lock.isTransaction,false);assert.equal(pendingRow(f).owner,null);\n      const next=await f.competing();assert.equal((await next.startGameplay().refresh()).view.revision,2);next.close();\n    }\n  }));\n  test(mode+' P02 retained lease consumer initialization cleanup loss',()=>use(mode,async f=>{\n    const fault=faultPort(f),h=await f.open({db:fault.port}),before=f.rows();\n    fault.failInit();fault.arm('release');const e=capture(()=>h.startGameplay());\n    assert.deepEqual(fault.hits,['init','release']);const idle=pendingRow(f);\n    assert.equal(idle.owner,null);assert.equal(idle.bytes,null);assert.deepEqual(f.rows().record,before.record);assert.equal(f.lock.isTransaction,true);\n    if(!corrected){\n      assert.equal(e.admission.status(),'ADMISSION_CLEANUP');assert.equal(h.state().status,'ready');h.close();assert.equal(f.lock.isTransaction,false);\n      assert.throws(()=>e.admission.resume(),/exclusive/);\n      const next=await f.competing();assert.equal(next.state().status,'ready');next.close();\n    }else{\n      assert.equal(h.state().status,'admission-unresolved');assert.throws(()=>h.close(),/admission unresolved/);\n      await assert.rejects(f.competing(),/locked|busy/i);assert.equal(f.lock.isTransaction,true);\n      assert.throws(()=>h.startGameplay(),/fixture initialization read fault/);assert.equal(h.state().status,'ready');\n      assert.deepEqual(pendingRow(f),idle);h.close();assert.equal(f.lock.isTransaction,false);\n      const next=await f.competing();assert.equal(next.state().status,'ready');next.close();\n    }\n  }));\n  test(mode+' P02 retained lease consumer close acknowledgement loss',()=>use(mode,async f=>{\n    const fault=faultPort(f),h=await f.open({db:fault.port}),g=h.startGameplay();\n    let s=await g.refresh();g.select(s.view.choices.find(x=>x.id.startsWith('WAIT-')).id);s=await g.continue();assert.equal(s.pending,false);\n    const committed=f.rows();fault.arm('release');assert.throws(()=>h.close(),/lost release acknowledgement/);\n    assert.deepEqual(fault.hits,['release']);const idle=pendingRow(f);assert.equal(idle.owner,null);\n    assert.equal(f.lock.isTransaction,true);assert.throws(()=>g.state(),/not open/);\n    await assert.rejects(f.competing(),/locked|busy/i);\n    h.close();assert.equal(f.lock.isTransaction,false);assert.deepEqual(pendingRow(f),idle);assert.deepEqual(f.rows(),committed);\n    const next=await f.competing();assert.equal((await next.startGameplay().refresh()).view.revision,2);next.close();\n  }));\n }\n"
+          p=pathlib.Path('mobile/check_p02_retained_consumer_review.mjs'); assert not p.exists(); p.write_bytes(s.encode()); print('consumer runner',git_hash(p.read_bytes()))
+          PY
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Characterize existing consumer lock lifetime
+        run: |
+          node --version
+          node --experimental-sqlite --test --test-name-pattern="P02 retained lease consumer" mobile/check_p02_retained_consumer_review.mjs
+      - name: Apply review-only consumer retention guard
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, json
+          p=pathlib.Path('mobile/unified_preview_host_candidate.mjs')
+          def git_hash(b): return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          original=p.read_bytes()
+          assert git_hash(original)=='0f5c874dfe6c4c405057c830adeadde7c4d2ad21'
+          s=original.decode()
+          edits=json.loads("[{\"old\":\"import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';\",\"replacement\":\"import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs';\"},{\"old\":\"let held=true,completion=null,gameplay=null,closed=false;\",\"replacement\":\"let held=true,completion=null,gameplay=null,admission=null,closed=false;\"},{\"old\":\"status:gameplay?'playing':inspected.profile===null?'needs-profile':'ready'\",\"replacement\":\"status:gameplay?'playing':admission?'admission-unresolved':inspected.profile===null?'needs-profile':'ready'\"},{\"old\":\"check(!gameplay&&completion,'profile completion unavailable')\",\"replacement\":\"check(!gameplay&&!admission&&completion,'profile completion unavailable')\"},{\"old\":\"gameplay=openMigratedGameplayCandidate(db,{...opts,owner,newCommandId,renderPassage});return Object.freeze({\",\"replacement\":\"if(!admission)admission=beginMigratedGameplayAdmission(db,{...opts,owner,newCommandId,renderPassage});const result=admission.resume();if(result.status==='REJECTED'){admission=null;throw result.error;}check(result.status==='OPEN','gameplay admission retry required');gameplay=result.host;admission=null;return Object.freeze({\"},{\"old\":\"close(){active();if(gameplay)gameplay.close();completion?.close();release();}\",\"replacement\":\"close(){active();check(!admission,'gameplay admission unresolved');if(gameplay)gameplay.close();completion?.close();release();}\"}]")
+          for e in edits:
+              assert s.count(e['old'])==1; s=s.replace(e['old'],e['replacement'],1)
+          p.write_bytes(s.encode()); print('corrected consumer',git_hash(p.read_bytes()))
+          PY
+      - name: Verify retained admission and close with actual host
+        env:
+          GODSEED_RETAIN_ADMISSION: '1'
+        run: node --experimental-sqlite --test --test-name-pattern="P02 retained lease consumer" mobile/check_p02_retained_consumer_review.mjs
