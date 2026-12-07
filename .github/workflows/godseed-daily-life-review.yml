@@ -1,4 +1,4 @@
-name: Godseed M1 actual host capacity boundary review
+name: Godseed P02 capacity parity review
 on:
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
@@ -13,28 +13,24 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 15335418435f9ea04ed11d2eebeb831974beb658
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ae049b05786a65d5fecc841bf7262f91bce04d65
-          path: p01-review-source
+          ref: 59a8b846ca603a11186ee3488e099bdc1af6b5a1
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: f37e0d3b88c75da751cc07680722f83b00aed718
           path: recipe-source
           persist-credentials: false
-      - name: Verify exact sources and apply reviewed recipe in disposable checkout
+      - name: Pin sources and derive disposable combined host and parity runner
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 15335418435f9ea04ed11d2eebeb831974beb658
-          test "$(git -C p01-review-source rev-parse HEAD)" = ae049b05786a65d5fecc841bf7262f91bce04d65
+          test "$(git rev-parse HEAD)" = 59a8b846ca603a11186ee3488e099bdc1af6b5a1
           test "$(git -C recipe-source rev-parse HEAD)" = f37e0d3b88c75da751cc07680722f83b00aed718
-          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = 766c8021a767bcd93782e0b79b87f258848a453d
-          test "$(git hash-object tools/narrative_player_flow.mjs)" = 4f2b6ada1ab2db819e7b281db1deb0cca8e01635
-          test "$(git hash-object tools/m1a_player_session.mjs)" = a536fbd1ba126c84c3fdfffedf669aa8372db2ef
+          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = dec9d3cabbbcc9886e499529251d869a7136be1e
+          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = 0f5c874dfe6c4c405057c830adeadde7c4d2ad21
+          test "$(git hash-object mobile/check_v4_slot_inspection_candidate.mjs)" = 4df88a11cf5aded48045f65f93714dde6517ec5b
+          test "$(git hash-object mobile/check_v4_slot_identity_regression.mjs)" = 9211137a801ac7d406298f7322560e2fe3eaa252
+          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 49345927d9eb31e784c52870288531f7fa876bee
           python3 - <<'PY'
           import hashlib, json, pathlib
           def git_hash(data): return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
@@ -50,17 +46,37 @@ jobs:
               for edit in e['edits']:
                   assert s.count(edit['old'])==1; s=s.replace(edit['old'],edit['replacement'],1)
               b=s.encode(); assert git_hash(b)==expected[e['path']]; p.write_bytes(b); print(e['path'],git_hash(b))
-          p=pathlib.Path('p01-review-source/mobile/check_v3_definitive_rejection_review.mjs'); source=p.read_bytes(); assert git_hash(source)=='30fcf11ff7dd495644f30194870fca5a488bd5a1'
-          original=source.decode()
-          edits=json.loads("[{\"old\":\" const loss={armed:false,hits:0,observed:null};\",\"replacement\":\" const loss={armed:false,hits:0,observed:null,queue:[],phases:[],writeKind:null};\"},{\"old\":\" const port=()=>({...wrap(db),exec:s=>{\\n  const inject=\",\"replacement\":\" const port=()=>({...wrap(db),run:(s,...p)=>{const r=db.prepare(s).run(...p);if(r.changes===1){if(s.startsWith('UPDATE preview_pending_v3 SET revision=?,bytes=?'))loss.writeKind='append';else if(s.startsWith('UPDATE preview_record SET revision='))loss.writeKind='world';else if(s.startsWith('UPDATE preview_terminal_index SET count='))loss.writeKind='terminal';else if(s.startsWith('UPDATE preview_pending_v3 SET revision=?,bytes=NULL')&&loss.writeKind!=='terminal')loss.writeKind='clear';}return r;},exec:s=>{\\n  if(s.startsWith('BEGIN'))loss.writeKind=null;\\n  const fault= s==='COMMIT'&&loss.queue[0]?.phase===loss.writeKind?loss.queue.shift():null;\\n  if(fault?.before){loss.phases.push({phase:fault.phase,before:true});throw Error('P01 combined precommit fault');}\\n  const inject=\"},{\"old\":\"  db.exec(s);\\n  if(inject){loss.armed=\",\"replacement\":\"  db.exec(s);\\n  if(fault){loss.phases.push({phase:fault.phase,before:false,journal:other.prepare('SELECT * FROM preview_pending_v3 WHERE singleton=1').get(),record:other.prepare('SELECT * FROM preview_record WHERE singleton=1').get()});throw Error('P01 combined lost acknowledgement '+fault.phase);}\\n  if(inject){loss.armed=\"},{\"old\":\"import {createHash} from 'node:crypto';\",\"replacement\":\"import {createHash} from 'node:crypto';\\nimport {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';\"},{\"old\":\"async function withFixture(worldMode,fn){\",\"replacement\":\"async function withFixture(worldMode,fn,boundary=null){\"},{\"old\":\"  other=new DatabaseSync(path);host=open();\",\"replacement\":\"  other=new DatabaseSync(path);host=open();\\n  // Explicitly seed only disposable, valid boundary rows AFTER normal migration\\n  // and normal release. The real host/controller/gateway performs every action.\\n  if(boundary){\\n    host.close();host=null;\\n    const current=journal();\\n    db.prepare('UPDATE preview_pending_v3 SET generation=?,revision=? WHERE singleton=1 AND owner IS NULL AND bytes IS NULL').run(boundary.gen??current.generation,boundary.rev??current.revision);\\n    if(boundary.count){\\n      const record=row(),root=JSON.parse(record.bytes);\\n      const t=JSON.parse(db.prepare('SELECT bytes FROM preview_terminal_index WHERE singleton=1').get().bytes);\\n      assert.equal(t.entries.length,0);\\n      for(let i=0;i<boundary.count;i++)t.entries.push({sequence:i+1,binding:{world_id:root.world_id,epoch_id:root.world.epoch_id,actor_id:root.world.player.actor_id,actor_visible_revision:root.revision,choice_id:'WAIT-'+root.revision,row_id:'WAIT',prepared_ms:root.world.now_ms,command_id:'CAPACITY-OLD-'+i},kind:'same_head_gateway_denial',decision_revision:root.revision,decision_ms:root.world.now_ms,decision_digest:record.digest,pending_digest:'a'.repeat(64),generation:1,journal_revision:1,owner:'CAPACITY-FIXTURE'});\\n      const bytes=canon(t);assert.ok(bytes.length<3000000);\\n      db.prepare('UPDATE preview_terminal_index SET count=?,bytes=?,digest=? WHERE singleton=1').run(boundary.count,bytes,digest(Buffer.from(bytes,'utf8')));\\n    }\\n    if(!boundary.refuseClaim)host=open();\\n  }\"},{\"old\":\"  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,loss,\",\"replacement\":\"  await fn({get host(){return host;},get db(){return db;},other,probe,row,journal,invariant,loss,openBoundary:()=>{assert.equal(host,null);host=open();return host;},closeBoundary:()=>{host.close();host=null;},terminal:()=>db.prepare('SELECT count,bytes,digest FROM preview_terminal_index WHERE singleton=1').get(),\"},{\"old\":\"test.after(()=>{delete globalThis[policyKey];delete globalThis[probeKey];});\",\"replacement\":\"\\n // Full actual host boundary matrix. Historical terminal proofs and extreme\\n // counters are explicitly seeded synthetic data; not 4096 played actions.\\n const M=Number.MAX_SAFE_INTEGER;\\n for(const mode of ['legacy','clock']){\\n  for(const [name,setup] of [['full terminal',{count:4096}],['insufficient action counter',{rev:M-4}]]){\\n   test(mode+' capacity actual host '+name,()=>withFixture(mode,async f=>{\\n    const ready=await f.host.refresh(),before=f.invariant(),journal=f.journal(),proof=f.terminal(),calls=f.probe.gateway.length;\\n    f.host.select(choice(ready,'WAIT'));\\n    const rejected=await f.host.continue();\\n    assert.equal(rejected.pending,false);assert.ok(rejected.notice);\\n    assert.equal(f.probe.gateway.length,calls);assert.deepEqual(f.journal(),journal);\\n    assert.deepEqual(f.terminal(),proof);assert.deepEqual(f.invariant(),before);\\n    f.host.cancel();f.closeBoundary();\\n    assert.equal(f.journal().owner,null);assert.equal(f.journal().revision,journal.revision+1);\\n   },setup));\\n  }\\n  for(const row of ['WAIT','TRAVEL']){\\n   test(mode+' capacity actual host last safe action '+row,()=>withFixture(mode,async f=>{\\n    await prepare(f,row);const before=f.invariant(),calls=f.probe.gateway.length;\\n    if(row==='TRAVEL')globalThis[policyKey]=()=>false;\\n    f.loss.queue.push({phase:'append'},{phase:row==='TRAVEL'?'terminal':'clear'});\\n    let state=await f.host.continue();assert.equal(state.pending,true);\\n    const original='P01-CMD-'+f.sequence();assert.deepEqual(f.invariant(),before);\\n    assert.notEqual(f.journal().bytes,null);assert.equal(f.probe.gateway.length,calls);\\n    for(let i=0;i<4&&state.pending;i++)state=await f.host.refresh();\\n    assert.equal(f.loss.queue.length,0);assert.deepEqual(f.loss.phases.map(x=>x.phase),['append',row==='TRAVEL'?'terminal':'clear']);\\n    assert.equal(state.pending,false);assert.equal(f.journal().bytes,null);assert.equal(f.journal().revision,M-2);assert.equal(f.probe.gateway.length,calls+1);\\n    const after=f.invariant(),entries=JSON.parse(after.record.bytes).receipts.filter(x=>x.command_id===original);\\n    if(row==='TRAVEL'){\\n      assert.deepEqual(after,before);assert.equal(entries.length,0);assert.equal(f.terminal().count,4096);\\n      assert.equal(JSON.parse(f.terminal().bytes).entries.at(-1).binding.command_id,original);\\n    }else{\\n      assert.equal(after.record.revision,before.record.revision+1);assert.equal(entries.length,1);\\n      assert.deepEqual(after.profile,before.profile);assert.deepEqual(after.manifest,before.manifest);assert.equal(f.terminal().count,4095);\\n    }\\n    f.closeBoundary();assert.equal(f.journal().owner,null);assert.equal(f.journal().revision,M-1);\\n    const closed=f.journal();assert.throws(()=>f.openBoundary(),/headroom|counter/);assert.deepEqual(f.journal(),closed);\\n   },{rev:M-5,count:4095}));\\n  }\\n  for(const [name,setup] of [['revision exhausted',{rev:M-2,refuseClaim:true}],['generation exhausted',{gen:M-1,refuseClaim:true}]]){\\n   test(mode+' capacity actual host '+name,()=>withFixture(mode,async f=>{\\n    const before=f.invariant(),journal=f.journal(),proof=f.terminal();\\n    assert.equal(journal.owner,null);assert.throws(()=>f.openBoundary(),/headroom|counter/);\\n    assert.deepEqual(f.journal(),journal);assert.deepEqual(f.terminal(),proof);assert.deepEqual(f.invariant(),before);assert.equal(f.probe.gateway.length,0);\\n   },setup));\\n  }\\n  test(mode+' capacity actual host final generation',()=>withFixture(mode,async f=>{\\n    const ready=await f.host.refresh();assert.equal(f.journal().generation,M-1);\\n    const before=f.row();f.host.select(choice(ready,'WAIT'));const committed=await f.host.continue();assert.equal(committed.pending,false);assert.equal(f.row().revision,before.revision+1);\\n    f.closeBoundary();const closed=f.journal();assert.equal(closed.owner,null);assert.throws(()=>f.openBoundary(),/headroom|counter/);assert.deepEqual(f.journal(),closed);\\n  },{gen:M-2}));\\n }\\n\\ntest.after(()=>{delete globalThis[policyKey];delete globalThis[probeKey];});\"}]")
+          p=pathlib.Path('mobile/check_v4_slot_inspection_end_to_end.mjs'); original=p.read_bytes(); assert git_hash(original)=='1349e2343aa0155f84f750f4a71ed69f097d2ef7'
+          source=original.decode()
+          edits=json.loads("[{\"old\":\"import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';\",\"replacement\":\"import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';\\nimport {openUnifiedPreviewHostCandidate,prepareHostLockCandidate,HOST_LOCK_FILENAME} from './unified_preview_host_candidate.mjs';\"},{\"old\":\"await fn({db,inspect,snapshot,\",\"replacement\":\"await fn({db,dir,inspect,snapshot,\"}]")
           for e in edits:
-              assert original.count(e['old'])==1; original=original.replace(e['old'],e['replacement'],1)
-          p=pathlib.Path('mobile/check_p01_capacity_actual_review.mjs'); assert not p.exists(); p.write_bytes(original.encode()); print('combined actual runner',git_hash(p.read_bytes()))
+              assert source.count(e['old'])==1; source=source.replace(e['old'],e['replacement'],1)
+          source+="\n // Compare the actual read-only inspector with actual cooperative-lock\n // host admission, using only disposable synthetic boundary counters.\n const M=Number.MAX_SAFE_INTEGER;\n const corrected=process.env.GODSEED_CORRECTED_INSPECTOR==='1';\n for(const mode of ['legacy','clock']){\n  for(const [label,fields,safe] of [\n    ['exhausted revision',{revision:M-2},false],\n    ['exhausted generation',{generation:M-1},false],\n    ['final admissible revision',{revision:M-3},true],\n    ['final admissible generation',{generation:M-2},true]\n  ]){\n   test(mode+' P02 capacity parity '+label,()=>useFixture(mode,async f=>{\n    f.closeHost();const j=f.snapshot().journal;\n    f.db.prepare('UPDATE preview_pending_v3 SET generation=?,revision=? WHERE singleton=1 AND owner IS NULL AND bytes IS NULL').run(fields.generation??j.generation,fields.revision??j.revision);\n    const before=f.snapshot();\n    const inspected=f.inspect();\n    assert.equal(inspected.state,!safe&&corrected?'unavailable':'ready');\n    assert.deepEqual(f.snapshot(),before,'inspector must not mutate the slot');\n    const lock=new DatabaseSync(join(f.dir,HOST_LOCK_FILENAME));\n    try{\n     prepareHostLockCandidate(wrap(lock));\n     const open=()=>openUnifiedPreviewHostCandidate({db:wrap(f.db),lockDb:wrap(lock),worldMode:mode,digest,fixture,routeCatalog,journal:{readRaw:()=>null,compareAndClear:()=>false},assertLegacyRetired:()=>true,owner:'CAPACITY-P02',newCommandId:()=> 'CAPACITY-P02-COMMAND'});\n     if(!safe&&corrected){\n      await assert.rejects(open(),/slot unavailable/);\n      assert.equal(lock.isTransaction,false,'refused admission releases cooperative lock');\n      assert.deepEqual(f.snapshot(),before);\n     }else{\n      const h=await open();\n      assert.equal(lock.isTransaction,true);\n      if(!safe){\n       assert.throws(()=>h.startGameplay(),/headroom|counter/);\n       assert.deepEqual(f.snapshot(),before);\n       h.close();assert.equal(lock.isTransaction,false);\n      }else{\n       const g=h.startGameplay();assert.equal(f.inspect().state,'occupied');\n       const ready=await g.refresh();assert.ok(ready.view);assert.equal(ready.pending,false);\n       h.close();assert.equal(lock.isTransaction,false);\n       const after=f.snapshot();assert.equal(after.journal.owner,null);\n       assert.equal(after.journal.revision,before.journal.revision+2);\n       assert.equal(after.journal.generation,before.journal.generation+1);\n       assert.deepEqual(after.record,before.record);assert.deepEqual(after.terminal,before.terminal);assert.deepEqual(after.profile,before.profile);\n       assert.equal(f.inspect().state,corrected?'unavailable':'ready');\n      }\n     }\n    }finally{lock.close();}\n   }));\n  }\n }\n"
+          p=pathlib.Path('mobile/check_p02_capacity_parity_review.mjs'); assert not p.exists(); p.write_bytes(source.encode()); print('P02 capacity runner',git_hash(p.read_bytes()))
           PY
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
-      - name: Actual host capacity boundaries only
+      - name: Characterize original inspector mismatches
         run: |
           node --version
-          node --experimental-sqlite --test --test-name-pattern="capacity actual host" mobile/check_p01_capacity_actual_review.mjs
+          node --experimental-sqlite --test --test-name-pattern="P02 capacity parity" mobile/check_p02_capacity_parity_review.mjs
+      - name: Apply minimal read-only inspector parity correction
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, json
+          p=pathlib.Path('mobile/migrated_v4_slot_inspection_candidate.mjs')
+          data=p.read_bytes()
+          def git_hash(b): return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          assert git_hash(data)=='dec9d3cabbbcc9886e499529251d869a7136be1e'
+          e=json.loads("{\"old\":\"  let status=j.owner===null?'ready':'occupied';\",\"replacement\":\"  // An idle slot must retain enough headroom to claim and release once.\\n  if(j.owner===null)check(j.revision<=Number.MAX_SAFE_INTEGER-3&&j.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');\\n  let status=j.owner===null?'ready':'occupied';\"}")
+          s=data.decode(); assert s.count(e['old'])==1
+          p.write_bytes(s.replace(e['old'],e['replacement'],1).encode())
+          print('corrected inspector',git_hash(p.read_bytes()))
+          PY
+      - name: Actual corrected parity and V4 established regressions
+        env:
+          GODSEED_CORRECTED_INSPECTOR: '1'
+        run: |
+          node --experimental-sqlite --test mobile/check_p02_capacity_parity_review.mjs mobile/check_v4_slot_inspection_candidate.mjs mobile/check_v4_slot_identity_regression.mjs mobile/check_unified_preview_host_candidate.mjs
