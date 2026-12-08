@@ -237,6 +237,7 @@ def main(out):
         if group!="Physical":
             for _ in range(8): swipe(False)
             press(out,"27-tab-"+group,group+" ("+str(len(names))+")")
+        for _ in range(8): swipe(False)
         seen[group]=visit_all(out,"28-"+group,[x+", attribute unavailable" for x in names])
     for _ in range(8): swipe(False)
     press(out,"29-physical","Physical (10)")
@@ -271,6 +272,7 @@ def main(out):
         "result":"structural-interactions-passed",
         "home_entries":seen_home, "home_density":home_metrics, "attributes":seen,
         "allocation":"disabled: authoritative state unavailable",
+        "category_retention":"passed",
         "reference_visual_acceptance":"pending independent comparison",
         "device":"Android emulator 1080x2340 @440dpi",
         "release":"not approved"

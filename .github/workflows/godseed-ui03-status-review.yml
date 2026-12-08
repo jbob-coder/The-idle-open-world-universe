@@ -5,6 +5,8 @@ on:
     paths:
       - 'mobile/**'
       - 'tools/check_status_render.py'
+      - 'tools/verify_ui03_evidence.py'
+      - 'tools/check_ui03_evidence.py'
       - '.github/workflows/godseed-ui03-status-review.yml'
 permissions:
   contents: read
@@ -83,6 +85,8 @@ jobs:
           "$sdk/emulator/emulator" -list-avds | tee godseed-visual-evidence/avds.txt
           grep -Fx godseed-ui01-review godseed-visual-evidence/avds.txt
           "$sdk/emulator/emulator" -accel-check | tee godseed-visual-evidence/acceleration.txt
+      - name: Test review evidence validator
+        run: python3 tools/check_ui03_evidence.py
       - name: Targeted native regression checks
         run: node --experimental-sqlite --test mobile/check_approved_status.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
@@ -119,8 +123,10 @@ jobs:
               hits=(root/'menu-pixels.txt').read_text().strip()
               assert hits, 'Original menu PNG pixels absent from APK'
               evidence.append('menu-owner-10.png '+expected+' exact decoded pixels '+hits)
-              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp','status-icons-review.webp'):
+              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp','status-icons-64-review.webp'):
                   expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
+                  if asset=='status-icons-64-review.webp':
+                      assert expected=='8a5e72c6ee5e270c0c6e69be82627a9663395482f2abc6821a3c044a2ffe60aa', 'Wrong active Status atlas'
                   found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
                   assert found, 'Exact asset absent from APK: '+asset
                   evidence.append(asset+' '+expected+' '+', '.join(found))
@@ -158,10 +164,10 @@ jobs:
           "$RUNNER_TEMP/visual-venv/bin/python" "$RUNNER_TEMP/check_menu_render_ui03.py" mobile/assets/ui/menu-owner-10.png --output godseed-visual-evidence
           "$RUNNER_TEMP/visual-venv/bin/python" tools/check_status_render.py --output godseed-visual-evidence/status
           sha256sum -c godseed-visual-evidence/tested-apk.sha256
-          test -s godseed-visual-evidence/result.json
+          python3 tools/verify_ui03_evidence.py --root godseed-visual-evidence --apk "$apk" --commit "$GITHUB_SHA" --output godseed-visual-evidence/review-diagnostics.json
           mv "$apk" godseed-preview-output/Godseed-review-universal.apk
           (cd godseed-preview-output && sha256sum Godseed-review-universal.apk package-lock.json > SHA256SUMS)
-          cp godseed-visual-evidence/result.json godseed-preview-output/VISUAL-ACCEPTANCE.json
+          cp godseed-visual-evidence/review-diagnostics.json godseed-preview-output/REVIEW-DIAGNOSTICS.json
       - name: Preserve visual diagnostics even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
