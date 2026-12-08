@@ -15,3 +15,19 @@ test('zero HP remains zero; no death inference; malformed health unavailable',()
 test('actual age-free creation identity; no age dependency or stat derivation',()=>{const {age,...rest}=profile;const p={...rest,version:2};const d=projectApprovedStatus({ownStatus:{}},p);assert.equal(d.name,'Review Character');assert.ok(d.attributes.every(a=>a.value===null));assert.equal(Object.hasOwn(d,'age'),false);});
 test('approved-home icon crop asset matches local verified artifact',()=>{const b=readFileSync(new URL('./assets/ui/status-icons-review.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),'34f4f942173ac6e88628e0f3d2f2d48d9e97ff3fb04ba57dac830d4390a54cd2');});
 test('actual App route consumes new component and retains story host',()=>{const phone=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.ok(phone.includes('<ApprovedStatusPanel'));assert.ok(phone.includes('statusRouteParts(route)'));assert.ok(app.includes('onMenu={!locked?showMenu:null}'));assert.ok(app.includes("pointerEvents={phoneScreen==='story'?'auto':'none'}"));assert.ok(app.includes('transitionPhone(old,\'back\')'));});
+
+test('approved detail HUD is distinct from the compact home HUD',()=>{
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ assert.match(ui,/detail=\{page!=='home'\}/);
+ assert.match(ui,/if\(detail\)return[\s\S]*?<View style=\{s.detailFacts\}>[\s\S]*?<View style=\{s.detailHealth\}><Health data=\{data\}/);
+ assert.match(ui,/<View style=\{s.detailNav\}>\{buttons\}<\/View>/);
+ assert.match(ui,/compact=\{!detail\}/);
+ assert.match(ui,/detailNavButton:\{flex:1,minWidth:80/);
+ assert.match(ui,/compact:\{width:48,height:48/);
+});
+test('return treatment follows home or detail without changing the back action',()=>{
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ assert.match(ui,/label="RETURN" onPress=\{\(\)=>dispatch\('back'\)\} style=\{page==='home'\?s.homeReturn:s.detailReturn\}/);
+ assert.match(ui,/homeReturn:\{alignSelf:'center',width:'50%'[\s\S]*?backgroundColor:C.panel/);
+ assert.match(ui,/detailReturn:\{alignSelf:'center',width:'94%'[\s\S]*?backgroundColor:C.purple/);
+});

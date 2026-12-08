@@ -99,6 +99,22 @@ def require_button_geometry(tree, labels):
     return boxes
 
 
+def require_status_hud(tree, detail):
+    boxes = require_button_geometry(tree, ["Status home", "Phone", "Menu"])
+    widths = [b[2]-b[0] for b in boxes]
+    menu.require(max(b[1] for b in boxes)-min(b[1] for b in boxes) <= 4,
+                 "HUD controls not aligned in one row")
+    if detail:
+        menu.require(min(widths) >= 80*DENSITY-3, "Detail HUD incorrectly uses compact controls")
+        menu.require(max(widths)-min(widths) <= 4, "Detail HUD buttons not equal width")
+        menu.require(boxes[-1][2]-boxes[0][0] >= 0.75*1080,
+                     "Detail HUD controls do not occupy the reference row")
+    else:
+        menu.require(all(abs(w-48*DENSITY)<=4 for w in widths),
+                     "Home HUD should use compact controls")
+    return boxes
+
+
 def visit_all(out, prefix, labels):
     found = set()
     for attempt in range(15):
@@ -153,6 +169,7 @@ def main(out):
     menu.require(bool(matching(tree,"CHARACTER STATUS")), "Wrong Status page")
     menu.require(bool(matching(tree,"Review Character")), "Saved identity not shown")
     require_button_geometry(tree,["Status home","Phone","Menu","Character","Attributes"])
+    require_status_hud(tree, False)
     # Review all seven visible/reachable home entries, then return to top.
     seen_home=visit_all(out,"20-status-home-scroll",HOME)
     for _ in range(8): swipe(False)
@@ -160,6 +177,7 @@ def main(out):
     tree,_=capture(out,"22-character-top")
     menu.require(bool(matching(tree,"CHARACTER")) and bool(matching(tree,"Review Character")),
                  "Wrong Character detail or identity")
+    require_status_hud(tree, True)
     visit_all(out,"23-character-scroll",["Alias","Species","Background","Occupation","Affiliation","Title","Declared path","Alignment","INJURIES","STATUS EFFECTS","RETURN"])
     menu.adb("shell","input","keyevent","KEYCODE_BACK")
     locate(out,"24-character-back","CHARACTER STATUS",kind="text")
@@ -167,6 +185,7 @@ def main(out):
     press(out,"25-attributes","Attributes")
     tree,_=capture(out,"26-attributes-top")
     menu.require(bool(matching(tree,"ATTRIBUTES")), "Wrong Attributes detail")
+    require_status_hud(tree, True)
     allocate=matching(tree,"Allocate")
     menu.require(bool(allocate) and any(n.get("enabled")=="false" for n in allocate),
                  "Unconnected allocation must not be enabled")

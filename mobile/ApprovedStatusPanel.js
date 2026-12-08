@@ -18,7 +18,18 @@ function Paper({children,style}){return <View style={[s.paper,style]}>{children}
 function Row({label,value}){return <View style={s.row}><Text style={s.rowLabel}>{label}</Text><Text style={s.rowValue}>{display(value)}</Text></View>;}
 function Bar({value,max,label}){const valid=Number.isFinite(value)&&Number.isFinite(max)&&max>0&&value>=0&&value<=max;if(!valid)return <Text style={s.unavailable}>Not available</Text>;return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{min:0,max,now:value}} style={s.track}><View style={[s.fill,{width:String(100*value/max)+'%'}]}/></View>;}
 function Health({data,light=false}){return <View style={s.health}><View style={s.healthLine}><Text style={light?s.paperHeading:s.hudText}>HP</Text><Text style={light?s.paperHeading:s.hudText}>{data.health?data.health.current+' / '+data.health.max:'— / —'}</Text></View><Bar value={data.health?.current} max={data.health?.max} label="Health"/></View>;}
-function Hud({data,dispatch,onMenu}){return <View style={s.hud}><View style={s.hudLine}><Text style={[s.hudText,{flex:1}]}>{display(data.date)}</Text><Text style={[s.hudText,{flex:1,textAlign:'right'}]}>{display(data.location)}</Text></View><View style={s.hudLine}><View style={{flex:1,minWidth:92}}><Health data={data}/></View><View style={s.hudButtons}><Button label="Status home" icon={0} onPress={()=>dispatch('status-home')} compact/><Button label="Phone" icon={1} onPress={()=>dispatch('status-phone')} compact/><Button label="Menu" icon={2} disabled={!onMenu} onPress={onMenu} compact/></View></View></View>;}
+function Hud({data,dispatch,onMenu,detail}){
+ const controls=[['Status home',0,()=>dispatch('status-home'),false],['Phone',1,()=>dispatch('status-phone'),false],['Menu',2,onMenu,!onMenu]];
+ const buttons=controls.map(([label,icon,onPress,disabled])=><Button key={label} label={label} icon={icon} onPress={onPress} disabled={disabled} compact={!detail} style={detail?s.detailNavButton:null}/>);
+ if(detail)return <View style={s.hud}>
+  <View style={s.detailFacts}><Text style={[s.hudText,s.detailDate]}>{display(data.date)}</Text><Text style={[s.hudText,s.detailLocation]}>{display(data.location)}</Text><View style={s.detailHealth}><Health data={data}/></View></View>
+  <View style={s.detailNav}>{buttons}</View>
+ </View>;
+ return <View style={s.hud}>
+  <View style={s.hudLine}><Text style={[s.hudText,{flex:1}]}>{display(data.date)}</Text><Text style={[s.hudText,{flex:1,textAlign:'right'}]}>{display(data.location)}</Text></View>
+  <View style={s.hudLine}><View style={{flex:1,minWidth:92}}><Health data={data}/></View><View style={s.hudButtons}>{buttons}</View></View>
+ </View>;
+}
 function Home({data,dispatch,onCompleteProfile}){return <><Paper><View style={s.summary}><View style={{flex:1,minWidth:120,gap:3}}><Text accessibilityRole="header" style={s.name}>{display(data.name)}</Text><Text style={s.paperText}>Background: {display(data.background)}</Text><Text style={s.paperText}>Occupation: {display(data.occupation)}</Text></View><View style={{flex:1,minWidth:105,gap:4}}><Text style={s.paperHeading}>Level {data.level??'—'}</Text><Text style={s.paperText}>Alignment: {display(data.alignment)}</Text><Text style={s.paperText}>Condition: {display(data.condition)}</Text></View></View><Health data={data} light/></Paper>{STATUS_PAGES.map((p,i)=><Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.label} onPress={()=>dispatch('status-detail',p.id)} style={({pressed})=>[s.homeRow,pressed&&s.pressed]}><Icon index={i+3} size={38}/><View style={s.homeCopy}><Text style={s.homeTitle}>{p.label.toUpperCase()}</Text><Text style={s.homeSubtitle}>{p.description}</Text></View><Text style={s.arrow}>›</Text></Pressable>)}{onCompleteProfile&&<Button label="Complete missing creation profile" onPress={onCompleteProfile}/>}</>;}
 function Character({data}){return <><Paper><Text accessibilityRole="header" style={s.name}>{display(data.name)}</Text>{[['Alias',data.alias],['Species',data.species],['Background',data.background],['Occupation',data.occupation],['Affiliation',data.affiliation],['Title',data.title],['Declared path',data.declaredPath],['Alignment',data.alignment]].map(([label,value])=><Row key={label} label={label} value={value}/>)}<Health data={data} light/><Text style={s.paperText}>Condition: {display(data.condition)}</Text></Paper><View style={s.darkPanel}><Text style={s.homeTitle}>INJURIES</Text><Text style={s.homeSubtitle}>Injury information unavailable.</Text></View><View style={s.darkPanel}><Text style={s.homeTitle}>STATUS EFFECTS</Text><Text style={s.homeSubtitle}>Status effect information unavailable.</Text></View></>;}
 function Attributes({data,group,setGroup,expanded,setExpanded}){return <><Paper><View style={s.points}><View style={{flex:1}}><Text style={s.paperText}>Available attribute points</Text><Text style={s.name}>—</Text></View><Button label="Allocate" disabled/></View><Text style={s.paperNote}>Live allocation is not connected.</Text></Paper><View style={s.tabs}>{['Physical','Mental','Social'].map(g=><Button key={g} label={g+' ('+data.attributes.filter(a=>a.group===g).length+')'} selected={group===g} onPress={()=>{setGroup(g);setExpanded(null);}} style={{flex:1,minWidth:0}}/>)}</View><Paper><Text style={s.paperNote}>0–20 · 4 = Ordinary · 20 = Maximum</Text><Text style={s.paperNote}>Training toward next increase</Text>{data.attributes.filter(a=>a.group===group).map(a=><View key={a.id} style={s.attributeRow}><Pressable accessibilityRole="button" accessibilityLabel={a.name+', attribute unavailable'} accessibilityState={{expanded:expanded===a.id}} onPress={()=>setExpanded(expanded===a.id?null:a.id)} style={s.attributeHeader}><Text style={s.attributeName}>{a.name} {expanded===a.id?'⌃':'⌄'}</Text><Text style={s.paperHeading}>—</Text></Pressable><Text style={s.paperNote}>Training unavailable</Text>{expanded===a.id&&<Text style={s.paperText}>{a.description}</Text>}</View>)}</Paper></>;}
@@ -31,7 +42,7 @@ export function ApprovedStatusPanel({route,dispatch,view,profile,onMenu,onComple
  // Keep the actual narrative view mounted; restore only this panel's local scroll.
  useEffect(()=>{const offset=positions.current[positionKey]??0;scroll.current?.scrollTo({y:offset,animated:false});},[positionKey]);
  const heading=page==='home'?'CHARACTER STATUS':(STATUS_PAGES.find(x=>x.id===page)?.label??'Status').toUpperCase();
- return <View style={s.root}><Hud data={data} dispatch={dispatch} onMenu={onMenu}/><ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} onScroll={e=>{positions.current[positionKey]=Math.max(0,e.nativeEvent.contentOffset.y);}} scrollEventThrottle={16}><View style={s.titleBand}><Text accessibilityRole="header" style={s.title}>{heading}</Text></View>{page==='home'?<Home data={data} dispatch={dispatch} onCompleteProfile={onCompleteProfile}/>:page==='character'?<Character data={data}/>:page==='attributes'?<Attributes data={data} group={group} setGroup={setGroup} expanded={expanded} setExpanded={setExpanded}/>:<Interim page={page} data={data} view={view} profile={profile}/>}<Button label="RETURN" onPress={()=>dispatch('back')} style={s.return}/></ScrollView></View>;
+ return <View style={s.root}><Hud data={data} dispatch={dispatch} onMenu={onMenu} detail={page!=='home'}/><ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} onScroll={e=>{positions.current[positionKey]=Math.max(0,e.nativeEvent.contentOffset.y);}} scrollEventThrottle={16}><View style={s.titleBand}><Text accessibilityRole="header" style={s.title}>{heading}</Text></View>{page==='home'?<Home data={data} dispatch={dispatch} onCompleteProfile={onCompleteProfile}/>:page==='character'?<Character data={data}/>:page==='attributes'?<Attributes data={data} group={group} setGroup={setGroup} expanded={expanded} setExpanded={setExpanded}/>:<Interim page={page} data={data} view={view} profile={profile}/>}<Button label="RETURN" onPress={()=>dispatch('back')} style={page==='home'?s.homeReturn:s.detailReturn}/></ScrollView></View>;
 }
 const s=StyleSheet.create({
  root:{flex:1,backgroundColor:C.black,borderColor:C.gold,borderWidth:1,borderRadius:7,margin:5,overflow:'hidden'},
@@ -39,6 +50,12 @@ const s=StyleSheet.create({
  hudLine:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
  hudText:{fontFamily:'serif',color:C.cream,fontSize:15},
  hudButtons:{flexDirection:'row',gap:4,flexWrap:'wrap'},
+ detailFacts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,borderColor:C.gold,borderWidth:1,borderRadius:3,padding:5},
+ detailDate:{flex:1,minWidth:85,textAlign:'center'},
+ detailLocation:{flex:1,minWidth:85,textAlign:'center',borderLeftWidth:1,borderColor:C.gold,paddingLeft:4},
+ detailHealth:{flex:1,minWidth:90,borderLeftWidth:1,borderColor:C.gold,paddingLeft:4},
+ detailNav:{flexDirection:'row',flexWrap:'wrap',gap:8},
+ detailNavButton:{flex:1,minWidth:80,backgroundColor:C.purple},
  health:{gap:3,paddingVertical:3},healthLine:{flexDirection:'row',justifyContent:'space-between',gap:5,flexWrap:'wrap'},
  track:{height:10,borderColor:C.gold,borderWidth:1,backgroundColor:C.track,borderRadius:3,overflow:'hidden'},
  fill:{height:'100%',backgroundColor:C.violet},
@@ -70,5 +87,6 @@ const s=StyleSheet.create({
  attributeRow:{paddingVertical:5,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',gap:2},
  attributeHeader:{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,justifyContent:'space-between'},
  attributeName:{fontFamily:'serif',fontSize:17,fontWeight:'600',color:C.ink,flex:1},
- return:{alignSelf:'center',width:'68%',marginTop:5}
+ homeReturn:{alignSelf:'center',width:'50%',marginTop:5,backgroundColor:C.panel},
+ detailReturn:{alignSelf:'center',width:'94%',marginTop:5,backgroundColor:C.purple}
 });
