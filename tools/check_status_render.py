@@ -99,7 +99,21 @@ def require_button_geometry(tree, labels):
     return boxes
 
 
+def require_modal_isolation(tree):
+    # Keep the uniqueness gate: the original real XML contained both the
+    # Story and Status Phone/Menu buttons, not merely non-clickable labels.
+    for label in ("Status home", "Phone", "Menu"):
+        button(tree, label)
+    for label in ("Status", "Prepare for work", "Check your phone",
+                  "Practice an ability", "Skip tutorial", "Continue"):
+        active = [n for n in matching(tree, label)
+                  if n.get("class") == "android.widget.Button"
+                  and n.get("enabled") == "true" and n.get("clickable") == "true"]
+        menu.require(not active, "Underlying story action exposed: "+label)
+
+
 def require_status_hud(tree, detail):
+    require_modal_isolation(tree)
     boxes = require_button_geometry(tree, ["Status home", "Phone", "Menu"])
     widths = [b[2]-b[0] for b in boxes]
     menu.require(max(b[1] for b in boxes)-min(b[1] for b in boxes) <= 4,
@@ -205,6 +219,9 @@ def main(out):
     story_after,_=capture(out,"33-story-return")
     menu.require(bool(matching(story_after,"Apartment B2")) and bool(matching(story_after,"Status")),
                  "Story caller not restored")
+    button(story_after, "Status")
+    button(story_after, "Phone")
+    menu.require(not matching(story_after, "CHARACTER STATUS"), "Modal remains exposed after Back")
     # Store actual screenshots and accessibility trees. UI03 exact pixel fidelity
     # is NOT asserted from these interaction checks.
     (out/"result.json").write_text(json.dumps({

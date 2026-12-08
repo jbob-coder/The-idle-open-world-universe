@@ -14,7 +14,7 @@ test('no valid identity is not fabricated and legacy baseline never used',()=>{c
 test('zero HP remains zero; no death inference; malformed health unavailable',()=>{const v={ownStatus:{health:{current:0,max:100},credits:{clean_minor:0,dirty_minor:50},display_name:'Player',alignment:'Undefined'}};let d=projectApprovedStatus(v,null);assert.deepEqual(d.health,{current:0,max:100});assert.equal(d.condition,null);assert.equal(d.clean,'0');assert.equal(d.dirty,'0.50');assert.equal(d.name,'Player');for(const h of [null,{current:101,max:100},{current:1,max:0},{current:-1,max:100},{current:1,max:100,extra:true}])assert.equal(projectApprovedStatus({ownStatus:{health:h}},null).health,null);});
 test('actual age-free creation identity; no age dependency or stat derivation',()=>{const {age,...rest}=profile;const p={...rest,version:2};const d=projectApprovedStatus({ownStatus:{}},p);assert.equal(d.name,'Review Character');assert.ok(d.attributes.every(a=>a.value===null));assert.equal(Object.hasOwn(d,'age'),false);});
 test('approved-home icon crop asset matches local verified artifact',()=>{const b=readFileSync(new URL('./assets/ui/status-icons-review.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),'34f4f942173ac6e88628e0f3d2f2d48d9e97ff3fb04ba57dac830d4390a54cd2');});
-test('actual App route consumes new component and retains story host',()=>{const phone=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.ok(phone.includes('<ApprovedStatusPanel'));assert.ok(phone.includes('statusRouteParts(route)'));assert.ok(app.includes('onMenu={!locked?showMenu:null}'));assert.ok(app.includes("pointerEvents={phoneScreen==='story'?'auto':'none'}"));assert.ok(app.includes('transitionPhone(old,\'back\')'));});
+test('actual App route consumes new component and retains story host',()=>{const phone=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.ok(phone.includes('<ApprovedStatusPanel'));assert.ok(phone.includes('statusRouteParts(route)'));assert.ok(app.includes('onMenu={!locked?showMenu:null}'));assert.ok(app.includes("pointerEvents={phoneScreen==='story'?'auto':'none'}"));assert.ok(app.includes("onRequestClose={()=>dispatchPhone('back')}"));});
 
 test('approved detail HUD is distinct from the compact home HUD',()=>{
  const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
@@ -30,4 +30,17 @@ test('return treatment follows home or detail without changing the back action',
  assert.match(ui,/label="RETURN" onPress=\{\(\)=>dispatch\('back'\)\} style=\{page==='home'\?s.homeReturn:s.detailReturn\}/);
  assert.match(ui,/homeReturn:\{alignSelf:'center',width:'50%'[\s\S]*?backgroundColor:C.panel/);
  assert.match(ui,/detailReturn:\{alignSelf:'center',width:'94%'[\s\S]*?backgroundColor:C.purple/);
+});
+
+test('native modal isolates the underlying mounted story and owns Android Back',()=>{
+ const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+ assert.match(app,/<Modal visible animationType="none" transparent=\{false\}[\s\S]*?onRequestClose=\{\(\)=>dispatchPhone\('back'\)\}/);
+ assert.match(app,/pointerEvents=\{phoneScreen==='story'\?'auto':'none'\}/);
+ assert.match(app,/<FlatList scrollEnabled=\{!storyOverlay\}/);
+ assert.match(app,/const select=id=>\{if\(!storyOverlay&&!lock.current\)/);
+ for(const label of ['Status','Phone'])assert.ok(app.includes('label="'+label+'" story compact disabled={storyOverlay}'));
+ assert.ok(app.includes('label="Menu" story compact disabled={storyOverlay||busy}'));
+ assert.ok(app.includes("disabled={storyOverlay||(a.kind==='choice'&&!!locked)}"));
+ assert.ok(app.includes('disabled={storyOverlay||!!locked||!model?.selected}'));
+ assert.doesNotMatch(app,/setPhoneScreen\(old=>transitionPhone\(old,'back'\)\)/);
 });
