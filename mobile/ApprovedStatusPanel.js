@@ -119,7 +119,7 @@ const s=StyleSheet.create({
  title:{fontFamily:'serif',fontSize:21,fontWeight:'700',color:C.goldLight,textAlign:'center'},
  paper:{backgroundColor:C.paper,borderColor:C.gold,borderWidth:2,borderRadius:6,padding:12,gap:6},
  name:{color:C.ink,fontSize:24,fontWeight:'700',fontFamily:'serif',flexShrink:1},
- homePaper:{padding:10,gap:5},
+ homePaper:{padding:8,gap:4},
  summaryHeading:{flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',justifyContent:'space-between',gap:6},
  summaryName:{flex:1,minWidth:140,fontSize:20,includeFontPadding:false},
  summaryLevel:{fontFamily:'serif',fontSize:16,color:C.ink,fontWeight:'700',includeFontPadding:false},

@@ -176,5 +176,41 @@ jobs:
           path: godseed-visual-evidence/
           if-no-files-found: warn
           retention-days: 14
-      # Deliberately no APK upload: UI-03 reference fidelity and independent review
-      # are not yet accepted. Screenshots and XML are diagnostics, not release evidence.
+      - name: Prepare isolated physical-device review package
+        if: success()
+        run: |
+          set -euo pipefail
+          cd godseed-preview-output
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          report=json.loads(pathlib.Path('REVIEW-DIAGNOSTICS.json').read_text())
+          apk=pathlib.Path('Godseed-review-universal.apk')
+          with apk.open('rb') as f:
+              actual=hashlib.file_digest(f,'sha256').hexdigest()
+          assert report['tested_apk_sha256']==actual
+          assert report['release']=='not approved'
+          assert report['result']=='review-diagnostics-passed'
+          pathlib.Path('REVIEW-README.txt').write_text(
+              'GODSEED UI-03 — isolated physical-device review only\n'
+              'Android package: com.godseed.ui03review\n'
+              'This is not a release or the integrated production host.\n'
+              'The emulator suite passed, but visual reference and physical-device approval remain pending.\n'
+              'Legacy fixture creation remains age-bearing; live attributes and allocation are not connected.\n'
+              'Do not migrate or import owner saves into this review app.\n'
+              'Use a separate fresh review world to inspect UI and report problems.\n'
+              'Source: '+report['source_commit']+'\nSHA256: '+actual+'\n')
+          PY
+      - name: Upload tested isolated APK for owner review
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-ui03-device-review-not-release
+          path: |
+            godseed-preview-output/Godseed-review-universal.apk
+            godseed-preview-output/package-lock.json
+            godseed-preview-output/SHA256SUMS
+            godseed-preview-output/REVIEW-DIAGNOSTICS.json
+            godseed-preview-output/REVIEW-README.txt
+          if-no-files-found: error
+          retention-days: 7

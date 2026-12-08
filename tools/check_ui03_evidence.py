@@ -18,7 +18,7 @@ class Checks(unittest.TestCase):
         s=copy.deepcopy(STATUS);s['attributes']['Mental'][-1]=s['attributes']['Mental'][0]
         with self.assertRaises(ValueError):combine(MENU,s,C,H)
     def test_bad_density(self):
-        for gap in [264, -1, float('nan'), True]:
+        for gap in [264, 181.0909090909091, -1, float('nan'), True]:
             s=copy.deepcopy(STATUS);s['home_density']['heading_to_first_target_dp']=gap
             with self.assertRaises(ValueError):combine(MENU,s,C,H)
     def test_duplicate_visible(self):
