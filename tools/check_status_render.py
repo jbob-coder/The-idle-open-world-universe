@@ -129,6 +129,34 @@ def require_status_hud(tree, detail):
     return boxes
 
 
+def home_density_metrics(tree):
+    # Compare real native bounds at the default 1080x2340 / 440 dpi profile.
+    # An offscreen/clipped node is not a complete reachable touch target.
+    heading = menu.bounds(menu.find(tree, "CHARACTER STATUS"))
+    character = menu.bounds(button(tree, "Character"))
+    complete = []
+    for label in HOME:
+        nodes = [n for n in matching(tree, label)
+                 if n.get("class") == "android.widget.Button"
+                 and n.get("enabled") == "true" and n.get("clickable") == "true"]
+        menu.require(len(nodes) <= 1, "Duplicate home target: "+label)
+        if nodes:
+            rect = menu.bounds(nodes[0])
+            if menu.contains((0, 0, 1080, 2340), rect) and rect[3]-rect[1] >= 48*DENSITY-3:
+                complete.append(label)
+    return {"heading_to_first_target_dp": (character[1]-heading[3])/DENSITY,
+            "complete_visible_entries": complete}
+
+
+def require_home_density(tree):
+    metrics = home_density_metrics(tree)
+    menu.require(metrics["heading_to_first_target_dp"] <= 180,
+                 "Home identity summary consumes excessive vertical space: "+str(metrics))
+    menu.require(len(metrics["complete_visible_entries"]) >= 6,
+                 "Fewer than six complete home targets at the default profile: "+str(metrics))
+    return metrics
+
+
 def visit_all(out, prefix, labels):
     found = set()
     for attempt in range(15):
@@ -184,6 +212,7 @@ def main(out):
     menu.require(bool(matching(tree,"Review Character")), "Saved identity not shown")
     require_button_geometry(tree,["Status home","Phone","Menu","Character","Attributes"])
     require_status_hud(tree, False)
+    home_metrics = require_home_density(tree)
     # Review all seven visible/reachable home entries, then return to top.
     seen_home=visit_all(out,"20-status-home-scroll",HOME)
     for _ in range(8): swipe(False)
@@ -226,7 +255,7 @@ def main(out):
     # is NOT asserted from these interaction checks.
     (out/"result.json").write_text(json.dumps({
         "result":"structural-interactions-passed",
-        "home_entries":seen_home, "attributes":seen,
+        "home_entries":seen_home, "home_density":home_metrics, "attributes":seen,
         "allocation":"disabled: authoritative state unavailable",
         "reference_visual_acceptance":"pending independent comparison",
         "device":"Android emulator 1080x2340 @440dpi",

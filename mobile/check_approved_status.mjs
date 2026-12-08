@@ -44,3 +44,27 @@ test('native modal isolates the underlying mounted story and owns Android Back',
  assert.ok(app.includes('disabled={storyOverlay||!!locked||!model?.selected}'));
  assert.doesNotMatch(app,/setPhoneScreen\(old=>transitionPhone\(old,'back'\)\)/);
 });
+
+test('home summary has a separate identity heading, compact unknown values and accessible labels',()=>{
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ assert.match(ui,/<View style=\{s.summaryHeading\}>/);
+ assert.match(ui,/accessibilityLabel=\{label\+': '\+display\(value\)\}/);
+ assert.match(ui,/unavailable\?'—':String\(value\)/);
+ assert.ok(ui.includes('— = Unavailable'));
+ assert.match(ui,/<Health data=\{data\} light inline\/>/);
+ assert.ok(ui.includes('summaryText:{fontFamily:\'serif\',fontSize:14,lineHeight:18'));
+});
+test('home row retains native targets, readable descriptions and font scaling',()=>{
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ assert.match(ui,/homeRow:\{minHeight:48,/);
+ assert.match(ui,/homeSubtitle:\{fontFamily:'serif',fontSize:14,/);
+ assert.doesNotMatch(ui,/allowFontScaling=\{false\}|maxFontSizeMultiplier=\{1\}|numberOfLines=/);
+ assert.match(ui,/pointerEvents="none" accessible=\{false\} importantForAccessibility="no-hide-descendants" style=\{s.homeRowInset\}/);
+});
+test('64px icon atlas matches verified source crop bytes and active require',()=>{
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ const b=readFileSync(new URL('./assets/ui/status-icons-64-review.webp',import.meta.url));
+ assert.equal(createHash('sha256').update(b).digest('hex'),'8a5e72c6ee5e270c0c6e69be82627a9663395482f2abc6821a3c044a2ffe60aa');
+ assert.ok(ui.includes("require('./assets/ui/status-icons-64-review.webp')"));
+ assert.ok(ui.includes('width:size*4,height:size*3'));
+});
