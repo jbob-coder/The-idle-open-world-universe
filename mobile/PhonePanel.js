@@ -59,7 +59,7 @@ export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whi
  const objectiveState={view,journal,busy,pending},explorationAction=chronicleAction(objectiveState,'exploration'),observationAction=chronicleAction(objectiveState,'observation');
  const facts=phoneFacts(view), calendar=projectDayframe(view), movement=projectStreetHop(view,map), app=PHONE_APPS.find(a=>a.id===route);
  if(statusRouteParts(route))return <View style={[s.overlay,{padding:0,backgroundColor:'#090809'}]} accessibilityViewIsModal>
-  <ApprovedStatusPanel busy={busy} pending={pending} statusMemory={statusMemory} route={route} dispatch={dispatch} view={view} profile={profile} onCompleteProfile={onCompleteProfile} onMenu={onMenu}/>
+  <ApprovedStatusPanel statusMemory={statusMemory} busy={busy} pending={pending} route={route} dispatch={dispatch} view={view} profile={profile} onCompleteProfile={onCompleteProfile} onMenu={onMenu}/>
  </View>;
  return <View style={s.overlay} accessibilityViewIsModal>
   <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='home'?'Phone':app?.name??'Phone'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>

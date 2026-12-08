@@ -15,7 +15,7 @@ test('actual Clock gameplay: receipt-backed Balance evidence and nonmutating Sta
  assert.equal(inspect().sessions,0);
  for(let i=1;i<=3;i++){
   const choice=s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-'));assert.ok(choice);
-  const before=store.read();session.select(choice.id);assert.equal(store.read(),before);
+  const before=store.read();s=session.select(choice.id);assert.equal(store.read(),before);
   assert.equal(inspect().sessions,i-1);
   s=await session.continue();assert.equal(s.pending,false);assert.equal(inspect().sessions,i);
  }
