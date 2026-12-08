@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {createStatusUiMemory} from './status_ui_memory.mjs';
 import {registerRootComponent} from 'expo';
 import {AccessibilityInfo,ActivityIndicator,Alert,Animated,AppState,BackHandler,Easing,FlatList,Image,Modal,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -113,6 +114,7 @@ function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
  const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
+ const statusUiMemory=useRef(null);if(statusUiMemory.current===null)statusUiMemory.current=createStatusUiMemory();
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
  const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
@@ -162,6 +164,7 @@ function App(){
     // Do not discard the old host until the new world is validated.
     storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
+    statusUiMemory.current=createStatusUiMemory();
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     updateSaveSummary(targetMode,readySummary(nextProfile,!!first.pending));
     const intro=startIntroduction(targetMode,nextProfile,first);setIntroIndex(intro);setIntroPresented(intro!==null);
@@ -283,7 +286,7 @@ function App(){
         <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       </View>}/></View>
     </View>
-    {storyOverlay&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null} onMenu={!locked?showMenu:null}/></SafeAreaView></SafeAreaProvider></Modal>}
+    {storyOverlay&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel statusMemory={statusUiMemory.current} route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null} onMenu={!locked?showMenu:null}/></SafeAreaView></SafeAreaProvider></Modal>}
   </View>}
  </SafeAreaView>;
 }

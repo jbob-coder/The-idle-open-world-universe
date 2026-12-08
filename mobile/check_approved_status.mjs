@@ -68,3 +68,45 @@ test('64px icon atlas matches verified source crop bytes and active require',()=
  assert.ok(ui.includes("require('./assets/ui/status-icons-64-review.webp')"));
  assert.ok(ui.includes('width:size*4,height:size*3'));
 });
+
+test('status presentation memory survives detail remount without mixing worlds or categories',async()=>{
+ const {createStatusUiMemory,statusScrollKey,rememberStatusGroup,readStatusGroup,rememberStatusOffset,readStatusOffset,restoredStatusOffset}=await import('./status_ui_memory.mjs');
+ const a=createStatusUiMemory(),b=createStatusUiMemory();
+ assert.equal(readStatusGroup(a),'Physical');
+ assert.equal(rememberStatusGroup(a,'Mental'),true);
+ assert.equal(readStatusGroup(a),'Mental');
+ assert.equal(rememberStatusGroup(a,'invalid'),false);
+ assert.equal(readStatusGroup(a),'Mental');
+ const mental=statusScrollKey('attributes','Mental'),physical=statusScrollKey('attributes','Physical');
+ assert.equal(mental,'attributes:Mental');
+ assert.equal(statusScrollKey('attributes','wrong'),null);
+ assert.equal(statusScrollKey('character','Mental'),'character');
+ assert.equal(rememberStatusOffset(a,mental,180),true);
+ assert.equal(rememberStatusOffset(a,physical,25),true);
+ assert.equal(readStatusOffset(a,mental),180);
+ assert.equal(readStatusOffset(a,physical),25);
+ assert.equal(readStatusOffset(b,mental),0);
+ assert.equal(readStatusGroup(b),'Physical');
+ assert.equal(rememberStatusOffset(a,mental,NaN),false);
+ assert.equal(rememberStatusOffset(a,'__proto__',90),false);
+ assert.equal(readStatusOffset(a,mental),180);
+ assert.equal(rememberStatusOffset(a,mental,-8),true);
+ assert.equal(readStatusOffset(a,mental),0);
+ assert.equal(restoredStatusOffset(400,500,200),300);
+ assert.equal(restoredStatusOffset(200,100,300),0);
+ assert.equal(restoredStatusOffset(50,500,200),50);
+ assert.equal(restoredStatusOffset(50,500,0),null);
+ assert.equal(restoredStatusOffset(50,NaN,200),null);
+});
+test('session memory is passed to status and resets only after successful host open',()=>{
+ const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+ const phone=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');
+ const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
+ assert.ok(app.includes('<PhonePanel statusMemory={statusUiMemory.current}'));
+ assert.ok(phone.includes('<ApprovedStatusPanel statusMemory={statusMemory}'));
+ assert.ok(app.includes("statusUiMemory.current=createStatusUiMemory();\n    setProfile(nextProfile)"));
+ assert.ok(ui.includes('<StatusScroll key={positionKey} memory={memory} positionKey={positionKey}>'));
+ assert.ok(ui.includes('useState(()=>readStatusGroup(memory))'));
+ assert.ok(ui.includes('rememberStatusGroup(memory,g)'));
+ assert.ok(ui.includes('if(l.ready||l.viewport===null||l.content===null)return'));
+});

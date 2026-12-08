@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useRef,useState} from 'react';
+import {createStatusUiMemory,statusScrollKey,rememberStatusGroup,readStatusGroup,rememberStatusOffset,readStatusOffset,restoredStatusOffset} from './status_ui_memory.mjs';
 import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {projectApprovedStatus} from './approved_status_model.mjs';
 import {statusRouteParts,STATUS_PAGES} from './approved_status_routes.mjs';
@@ -59,15 +60,34 @@ function Home({data,dispatch,onCompleteProfile}){
 function Character({data}){return <><Paper><Text accessibilityRole="header" style={s.name}>{display(data.name)}</Text>{[['Alias',data.alias],['Species',data.species],['Background',data.background],['Occupation',data.occupation],['Affiliation',data.affiliation],['Title',data.title],['Declared path',data.declaredPath],['Alignment',data.alignment]].map(([label,value])=><Row key={label} label={label} value={value}/>)}<Health data={data} light/><Text style={s.paperText}>Condition: {display(data.condition)}</Text></Paper><View style={s.darkPanel}><Text style={s.homeTitle}>INJURIES</Text><Text style={s.homeSubtitle}>Injury information unavailable.</Text></View><View style={s.darkPanel}><Text style={s.homeTitle}>STATUS EFFECTS</Text><Text style={s.homeSubtitle}>Status effect information unavailable.</Text></View></>;}
 function Attributes({data,group,setGroup,expanded,setExpanded}){return <><Paper><View style={s.points}><View style={{flex:1}}><Text style={s.paperText}>Available attribute points</Text><Text style={s.name}>—</Text></View><Button label="Allocate" disabled/></View><Text style={s.paperNote}>Live allocation is not connected.</Text></Paper><View style={s.tabs}>{['Physical','Mental','Social'].map(g=><Button key={g} label={g+' ('+data.attributes.filter(a=>a.group===g).length+')'} selected={group===g} onPress={()=>{setGroup(g);setExpanded(null);}} style={{flex:1,minWidth:0}}/>)}</View><Paper><Text style={s.paperNote}>0–20 · 4 = Ordinary · 20 = Maximum</Text><Text style={s.paperNote}>Training toward next increase</Text>{data.attributes.filter(a=>a.group===group).map(a=><View key={a.id} style={s.attributeRow}><Pressable accessibilityRole="button" accessibilityLabel={a.name+', attribute unavailable'} accessibilityState={{expanded:expanded===a.id}} onPress={()=>setExpanded(expanded===a.id?null:a.id)} style={s.attributeHeader}><Text style={s.attributeName}>{a.name} {expanded===a.id?'⌃':'⌄'}</Text><Text style={s.paperHeading}>—</Text></Pressable><Text style={s.paperNote}>Training unavailable</Text>{expanded===a.id&&<Text style={s.paperText}>{a.description}</Text>}</View>)}</Paper></>;}
 function Interim({page,data,view,profile}){const p=validateAgeFreeProfile(profile)||validatePreviewProfile(profile)?profile:null;const a=view?.activity,practice=view?.practice;return <Paper><Text style={s.paperHeading}>Design pending</Text><Text style={s.paperNote}>Existing read-only preview data. This is not an approved detail layout.</Text>{page==='development'?<><Row label="Level" value={data.level}/><Row label="General experience" value={null}/><Row label="Available attribute points" value={data.availablePoints}/>{a&&<><Text style={s.paperHeading}>Recorded player activity</Text>{[['Committed actions',number(a.actions)],['Recorded world time',seconds(a.elapsed_ms)],['Walking action time',seconds(a.movement_ms)],['Distance walked',Number.isSafeInteger(a.walked_mm)&&a.walked_mm>=0?String(a.walked_mm/1000)+' m':unknown],['Waiting time',seconds(a.wait_ms)],['Other action time',seconds(a.other_ms)],['Completed walking legs',number(a.arrivals)],['Observations',number(a.observations)],['Accepted conversations',number(a.accepted_conversations)],['Outgoing messages',number(a.messages_sent)],['Balance practice sessions',number(a.balance_sessions)],['Foundation milestone',Number.isSafeInteger(a.balance_foundation_sessions)?String(a.balance_foundation_sessions)+' / 3':unknown],['Controlled practice sessions',number(a.balance_control_sessions)],['Time until repeat controlled practice',seconds(a.control_spacing_remaining_ms)],['Balance practice time',seconds(a.balance_practice_ms)]].map(([label,value])=><Row key={label} label={label} value={value}/>)}</>}{practice&&<><Text style={s.paperHeading}>Balance practice history</Text><Row label="Today" value={seconds(practice.today_ms)}/><Row label="Last seven fictional days" value={seconds(practice.last_seven_days_ms)}/><Row label="Days with recorded practice" value={number(practice.distinct_days)}/><Row label="Last practice date" value={practice.last_practice_date??null}/></>}</>:page==='field-mastery'?<><Text style={s.paperText}>Learned skills unavailable. Saved creation choices are not earned proficiency.</Text>{p&&disciplines.flatMap(([title,attrs],i)=>attrs.flatMap((label,j)=>p.allocation[i+':'+j]?[<Row key={i+':'+j} label={label+' (creation selection)'} value={p.allocation[i+':'+j]}/>]:[]))}</>:page==='finances'?<><Row label="Clean credits" value={data.clean}/><Row label="Dirty credits" value={data.dirty}/><Row label="Employment" value={data.occupation}/></>:page==='public-standing'?<><Row label="Alignment" value={data.alignment}/><Row label="Hero rank" value={null}/><Row label="Public reputation" value={null}/></>:<Text style={s.paperText}>Owned ability and technique information unavailable. No awakening state is assumed.</Text>}</Paper>;}
-export function ApprovedStatusPanel({route,dispatch,view,profile,onMenu,onCompleteProfile}){
+function StatusScroll({memory,positionKey,children}){
+ const scroll=useRef(null),layout=useRef({viewport:null,content:null,ready:false});
+ const initial=useRef(readStatusOffset(memory,positionKey)).current;
+ function restore(){
+  const l=layout.current;
+  if(l.ready||l.viewport===null||l.content===null)return;
+  const y=restoredStatusOffset(initial,l.content,l.viewport);
+  if(y===null)return;
+  l.ready=true;
+  if(y>0)scroll.current?.scrollTo({y,animated:false});
+  rememberStatusOffset(memory,positionKey,y);
+ }
+ return <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content}
+  onLayout={e=>{layout.current.viewport=e.nativeEvent.layout.height;restore();}}
+  onContentSizeChange={(_,h)=>{layout.current.content=h;restore();}}
+  onScroll={e=>{if(layout.current.ready)rememberStatusOffset(memory,positionKey,e.nativeEvent.contentOffset.y);}}
+  scrollEventThrottle={16}>{children}</ScrollView>;
+}
+export function ApprovedStatusPanel({route,dispatch,view,profile,onMenu,onCompleteProfile,statusMemory}){
  const part=statusRouteParts(route),page=part?.page??'home';
  const data=projectApprovedStatus(view,profile);
- const [group,setGroup]=useState('Physical'),[expanded,setExpanded]=useState(null);
- const scroll=useRef(null),positions=useRef({});const positionKey=page==='attributes'?page+':'+group:page;
- // Keep the actual narrative view mounted; restore only this panel's local scroll.
- useEffect(()=>{const offset=positions.current[positionKey]??0;scroll.current?.scrollTo({y:offset,animated:false});},[positionKey]);
+ const local=useRef(null);if(local.current===null)local.current=createStatusUiMemory();
+ const memory=statusMemory??local.current;
+ const [group,changeGroup]=useState(()=>readStatusGroup(memory)),[expanded,setExpanded]=useState(null);
+ const setGroup=g=>{if(rememberStatusGroup(memory,g))changeGroup(g);};
+ const positionKey=statusScrollKey(page,group);
  const heading=page==='home'?'CHARACTER STATUS':(STATUS_PAGES.find(x=>x.id===page)?.label??'Status').toUpperCase();
- return <View style={s.root}><Hud data={data} dispatch={dispatch} onMenu={onMenu} detail={page!=='home'}/><ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} onScroll={e=>{positions.current[positionKey]=Math.max(0,e.nativeEvent.contentOffset.y);}} scrollEventThrottle={16}><View style={[s.titleBand,page==='home'&&s.homeTitleBand]}><Text accessibilityRole="header" style={[s.title,page==='home'&&s.homeScreenTitle]}>{heading}</Text></View>{page==='home'?<Home data={data} dispatch={dispatch} onCompleteProfile={onCompleteProfile}/>:page==='character'?<Character data={data}/>:page==='attributes'?<Attributes data={data} group={group} setGroup={setGroup} expanded={expanded} setExpanded={setExpanded}/>:<Interim page={page} data={data} view={view} profile={profile}/>}<Button label="RETURN" onPress={()=>dispatch('back')} style={page==='home'?s.homeReturn:s.detailReturn}/></ScrollView></View>;
+ return <View style={s.root}><Hud data={data} dispatch={dispatch} onMenu={onMenu} detail={page!=='home'}/><StatusScroll key={positionKey} memory={memory} positionKey={positionKey}><View style={[s.titleBand,page==='home'&&s.homeTitleBand]}><Text accessibilityRole="header" style={[s.title,page==='home'&&s.homeScreenTitle]}>{heading}</Text></View>{page==='home'?<Home data={data} dispatch={dispatch} onCompleteProfile={onCompleteProfile}/>:page==='character'?<Character data={data}/>:page==='attributes'?<Attributes data={data} group={group} setGroup={setGroup} expanded={expanded} setExpanded={setExpanded}/>:<Interim page={page} data={data} view={view} profile={profile}/>}<Button label="RETURN" onPress={()=>dispatch('back')} style={page==='home'?s.homeReturn:s.detailReturn}/></StatusScroll></View>;
 }
 const s=StyleSheet.create({
  root:{flex:1,backgroundColor:C.black,borderColor:C.gold,borderWidth:1,borderRadius:7,margin:5,overflow:'hidden'},
