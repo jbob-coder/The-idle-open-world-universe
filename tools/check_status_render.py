@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Exercise actual approved Status routes on the disposable UI-03 Android APK.
+
+No injected UI, save writes outside the app, or simulated world values. This is
+a structural/interaction diagnostic gate; exact art comparison remains separate.
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+
+import check_menu_render as menu
+
+PACKAGE = "com.godseed.ui03review"
+menu.PACKAGE = PACKAGE
+DENSITY = 2.75
+GROUPS = {
+    "Physical": ["Strength", "Agility", "Endurance", "Movement speed", "Durability",
+                 "Dexterity", "Flexibility", "Coordination", "Balance", "Recovery"],
+    "Mental": ["Intelligence", "Perception", "Willpower", "Awareness", "Composure",
+               "Memory", "Concentration", "Reasoning", "Creativity", "Adaptability"],
+    "Social": ["Charisma", "Persuasion", "Empathy", "Leadership", "Deception",
+               "Intimidation", "Negotiation", "Social awareness"],
+}
+HOME = ["Character", "Attributes", "Abilities", "Development", "Field Mastery",
+        "Public Standing", "Finances & Employment"]
+
+
+def matching(tree, label):
+    return [n for n in tree.iter("node") if n.get("package") == PACKAGE and
+            (n.get("text") == label or n.get("content-desc") == label)]
+
+
+def button(tree, label):
+    return menu.find_button(tree, label)
+
+
+def capture(out, name):
+    tree, screen = menu.capture(out, name)
+    menu.require(screen.size == (1080, 2340), "Unexpected Android display geometry")
+    menu.require(any(n.get("package") == PACKAGE for n in tree.iter("node")),
+                 "Review app is not foreground")
+    return tree, screen
+
+
+def swipe(up=True):
+    menu.adb("shell", "input", "swipe", "540", "1880" if up else "700",
+             "540", "700" if up else "1880", "350")
+    time.sleep(0.25)
+
+
+def locate(out, name, label, kind="button", scrolling=False):
+    last = None
+    for attempt in range(12):
+        try:
+            tree, screen = capture(out, name)
+            if kind == "button":
+                node = button(tree, label)
+            elif kind == "edit":
+                nodes = [n for n in matching(tree, label) if n.get("class") == "android.widget.EditText"]
+                menu.require(len(nodes) == 1, "Expected one native input: "+label)
+                node = nodes[0]
+            else:
+                nodes = matching(tree, label)
+                menu.require(bool(nodes), "Missing "+label)
+                node = nodes[0]
+            return menu.bounds(node)
+        except AssertionError as exc:
+            last = exc
+            if scrolling and attempt >= 1:
+                swipe()
+            else:
+                time.sleep(0.6)
+    raise AssertionError(name+": "+str(last))
+
+
+def press(out, name, label, scrolling=False):
+    menu.tap(locate(out, name, label, scrolling=scrolling))
+
+
+def enter(out, name, label, value):
+    menu.tap(locate(out, name, label, kind="edit"))
+    menu.adb("shell", "input", "text", value)
+    menu.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.3)
+
+
+def require_button_geometry(tree, labels):
+    boxes = []
+    for label in labels:
+        rect = menu.bounds(button(tree, label))
+        menu.require(menu.contains((0, 0, 1080, 2340), rect), label+" outside screen")
+        menu.require(rect[3]-rect[1] >= 48*DENSITY-3, label+" too short")
+        boxes.append(rect)
+    for i, a in enumerate(boxes):
+        for b in boxes[i+1:]:
+            menu.require(min(a[2],b[2]) <= max(a[0],b[0]) or
+                         min(a[3],b[3]) <= max(a[1],b[1]), "Overlapping controls")
+    return boxes
+
+
+def visit_all(out, prefix, labels):
+    found = set()
+    for attempt in range(15):
+        tree, screen = capture(out, prefix+"-"+str(attempt))
+        visible = [label for label in labels if matching(tree,label)]
+        found.update(visible)
+        if len(found) == len(labels):
+            return sorted(found)
+        swipe()
+    raise AssertionError(prefix+" missing: "+str(sorted(set(labels)-found)))
+
+
+def main(out):
+    out.mkdir(parents=True, exist_ok=True)
+    menu.adb("shell", "am", "start", "-W", "-n", PACKAGE+"/.MainActivity")
+    # Actual primary New Game, using the pinned legacy creation workflow on a fresh
+    # disposable install. Its age requirement is an existing host blocker, not a
+    # new UI-03 design choice. Do not change or touch an owner's save.
+    press(out,"01-new-game","NEW GAME")
+    enter(out,"02-name","Name","Review%sCharacter")
+    press(out,"03-name-next","CONTINUE →",True)
+    enter(out,"04-legacy-age","Age","18")
+    press(out,"05-age-next","CONTINUE →",True)
+    press(out,"06-no-alias","No alias")
+    press(out,"07-background","Raised around machinery")
+    press(out,"08-choose-background","Choose this background",True)
+    press(out,"09-background-next","CONTINUE →",True)
+    press(out,"10-mastery","Science and research · 0")
+    for i in range(6):
+        press(out,"11-mastery-add-"+str(i),"Add Scientific knowledge",True)
+    press(out,"12-mastery-next","CONTINUE →",True)
+    press(out,"13-alignment","Hero",True)
+    press(out,"14-alignment-next","CONTINUE →",True)
+    press(out,"15-start-preview","Start preview",True)
+
+    # The intro has authored pages; never select a story action in place of an intro.
+    for i in range(20):
+        tree, _ = capture(out,"16-intro-"+str(i))
+        if matching(tree,"Status"):
+            button(tree,"Status")
+            break
+        if matching(tree,"Introduction"):
+            press(out,"16-intro-continue-"+str(i),"Continue",True)
+        else:
+            time.sleep(1)
+    else:
+        raise AssertionError("Actual story did not open")
+    story, _ = capture(out,"17-story-before")
+    menu.require(bool(matching(story,"Apartment B2")), "Actual world location missing")
+    press(out,"18-open-status","Status")
+    tree,_ = capture(out,"19-status-home")
+    menu.require(bool(matching(tree,"CHARACTER STATUS")), "Wrong Status page")
+    menu.require(bool(matching(tree,"Review Character")), "Saved identity not shown")
+    require_button_geometry(tree,["Status home","Phone","Menu","Character","Attributes"])
+    # Review all seven visible/reachable home entries, then return to top.
+    seen_home=visit_all(out,"20-status-home-scroll",HOME)
+    for _ in range(8): swipe(False)
+    press(out,"21-character","Character")
+    tree,_=capture(out,"22-character-top")
+    menu.require(bool(matching(tree,"CHARACTER")) and bool(matching(tree,"Review Character")),
+                 "Wrong Character detail or identity")
+    visit_all(out,"23-character-scroll",["Alias","Species","Background","Occupation","Affiliation","Title","Declared path","Alignment","INJURIES","STATUS EFFECTS","RETURN"])
+    menu.adb("shell","input","keyevent","KEYCODE_BACK")
+    locate(out,"24-character-back","CHARACTER STATUS",kind="text")
+    for _ in range(8): swipe(False)
+    press(out,"25-attributes","Attributes")
+    tree,_=capture(out,"26-attributes-top")
+    menu.require(bool(matching(tree,"ATTRIBUTES")), "Wrong Attributes detail")
+    allocate=matching(tree,"Allocate")
+    menu.require(bool(allocate) and any(n.get("enabled")=="false" for n in allocate),
+                 "Unconnected allocation must not be enabled")
+    seen={}
+    for group,names in GROUPS.items():
+        if group!="Physical":
+            for _ in range(8): swipe(False)
+            press(out,"27-tab-"+group,group+" ("+str(len(names))+")")
+        seen[group]=visit_all(out,"28-"+group,[x+", attribute unavailable" for x in names])
+    for _ in range(8): swipe(False)
+    press(out,"29-physical","Physical (10)")
+    press(out,"30-expand","Strength, attribute unavailable",True)
+    locate(out,"31-strength-description","Physical force; lifting, carrying, pushing and pulling.",kind="text",scrolling=True)
+    menu.adb("shell","input","keyevent","KEYCODE_BACK")
+    locate(out,"32-attributes-back","CHARACTER STATUS",kind="text")
+    menu.adb("shell","input","keyevent","KEYCODE_BACK")
+    story_after,_=capture(out,"33-story-return")
+    menu.require(bool(matching(story_after,"Apartment B2")) and bool(matching(story_after,"Status")),
+                 "Story caller not restored")
+    # Store actual screenshots and accessibility trees. UI03 exact pixel fidelity
+    # is NOT asserted from these interaction checks.
+    (out/"result.json").write_text(json.dumps({
+        "result":"structural-interactions-passed",
+        "home_entries":seen_home, "attributes":seen,
+        "allocation":"disabled: authoritative state unavailable",
+        "reference_visual_acceptance":"pending independent comparison",
+        "device":"Android emulator 1080x2340 @440dpi",
+        "release":"not approved"
+    },indent=2))
+    print("Actual UI-03 structural interactions passed; visual acceptance remains pending.")
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--output",required=True,type=Path)
+    main(p.parse_args().output)
