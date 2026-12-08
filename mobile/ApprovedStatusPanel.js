@@ -1,0 +1,74 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {projectApprovedStatus} from './approved_status_model.mjs';
+import {statusRouteParts,STATUS_PAGES} from './approved_status_routes.mjs';
+import {disciplines} from './character_draft.mjs';
+import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
+import {validatePreviewProfile} from './character_draft.mjs';
+
+const C={black:'#090809',panel:'#161416',purple:'#321841',gold:'#BDA16B',goldLight:'#E3C895',paper:'#DFCFAD',ink:'#30271C',muted:'#65523A',cream:'#F0E4CC',violet:'#A44AC6',track:'#342239'};
+const unknown='Unavailable';
+const display=v=>v===null||v===undefined?unknown:String(v);
+const number=v=>Number.isSafeInteger(v)&&v>=0?String(v):unknown;
+const seconds=v=>Number.isSafeInteger(v)&&v>=0?String(v/1000)+' s':unknown;
+const ICONS=require('./assets/ui/status-icons-review.webp');
+function Icon({index,size=32}){return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{width:size,height:size,overflow:'hidden'}}><Image accessible={false} source={ICONS} resizeMode="stretch" style={{position:'absolute',width:size*4,height:size*3,left:-(index%4)*size,top:-Math.floor(index/4)*size}}/></View>;}
+function Button({label,onPress,disabled=false,selected=false,icon=null,style=null,compact=false}){return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.button,compact&&s.compact,selected&&s.selected,style,disabled&&s.disabled,pressed&&!disabled&&s.pressed]}>{icon===null?<Text style={s.buttonText}>{label}</Text>:<Icon index={icon}/>}</Pressable>;}
+function Paper({children,style}){return <View style={[s.paper,style]}>{children}</View>;}
+function Row({label,value}){return <View style={s.row}><Text style={s.rowLabel}>{label}</Text><Text style={s.rowValue}>{display(value)}</Text></View>;}
+function Bar({value,max,label}){const valid=Number.isFinite(value)&&Number.isFinite(max)&&max>0&&value>=0&&value<=max;if(!valid)return <Text style={s.unavailable}>Not available</Text>;return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{min:0,max,now:value}} style={s.track}><View style={[s.fill,{width:String(100*value/max)+'%'}]}/></View>;}
+function Health({data,light=false}){return <View style={s.health}><View style={s.healthLine}><Text style={light?s.paperHeading:s.hudText}>HP</Text><Text style={light?s.paperHeading:s.hudText}>{data.health?data.health.current+' / '+data.health.max:'— / —'}</Text></View><Bar value={data.health?.current} max={data.health?.max} label="Health"/></View>;}
+function Hud({data,dispatch,onMenu}){return <View style={s.hud}><View style={s.hudLine}><Text style={[s.hudText,{flex:1}]}>{display(data.date)}</Text><Text style={[s.hudText,{flex:1,textAlign:'right'}]}>{display(data.location)}</Text></View><View style={s.hudLine}><View style={{flex:1,minWidth:92}}><Health data={data}/></View><View style={s.hudButtons}><Button label="Status home" icon={0} onPress={()=>dispatch('status-home')} compact/><Button label="Phone" icon={1} onPress={()=>dispatch('status-phone')} compact/><Button label="Menu" icon={2} disabled={!onMenu} onPress={onMenu} compact/></View></View></View>;}
+function Home({data,dispatch,onCompleteProfile}){return <><Paper><View style={s.summary}><View style={{flex:1,minWidth:120,gap:3}}><Text accessibilityRole="header" style={s.name}>{display(data.name)}</Text><Text style={s.paperText}>Background: {display(data.background)}</Text><Text style={s.paperText}>Occupation: {display(data.occupation)}</Text></View><View style={{flex:1,minWidth:105,gap:4}}><Text style={s.paperHeading}>Level {data.level??'—'}</Text><Text style={s.paperText}>Alignment: {display(data.alignment)}</Text><Text style={s.paperText}>Condition: {display(data.condition)}</Text></View></View><Health data={data} light/></Paper>{STATUS_PAGES.map((p,i)=><Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.label} onPress={()=>dispatch('status-detail',p.id)} style={({pressed})=>[s.homeRow,pressed&&s.pressed]}><Icon index={i+3} size={38}/><View style={s.homeCopy}><Text style={s.homeTitle}>{p.label.toUpperCase()}</Text><Text style={s.homeSubtitle}>{p.description}</Text></View><Text style={s.arrow}>›</Text></Pressable>)}{onCompleteProfile&&<Button label="Complete missing creation profile" onPress={onCompleteProfile}/>}</>;}
+function Character({data}){return <><Paper><Text accessibilityRole="header" style={s.name}>{display(data.name)}</Text>{[['Alias',data.alias],['Species',data.species],['Background',data.background],['Occupation',data.occupation],['Affiliation',data.affiliation],['Title',data.title],['Declared path',data.declaredPath],['Alignment',data.alignment]].map(([label,value])=><Row key={label} label={label} value={value}/>)}<Health data={data} light/><Text style={s.paperText}>Condition: {display(data.condition)}</Text></Paper><View style={s.darkPanel}><Text style={s.homeTitle}>INJURIES</Text><Text style={s.homeSubtitle}>Injury information unavailable.</Text></View><View style={s.darkPanel}><Text style={s.homeTitle}>STATUS EFFECTS</Text><Text style={s.homeSubtitle}>Status effect information unavailable.</Text></View></>;}
+function Attributes({data,group,setGroup,expanded,setExpanded}){return <><Paper><View style={s.points}><View style={{flex:1}}><Text style={s.paperText}>Available attribute points</Text><Text style={s.name}>—</Text></View><Button label="Allocate" disabled/></View><Text style={s.paperNote}>Live allocation is not connected.</Text></Paper><View style={s.tabs}>{['Physical','Mental','Social'].map(g=><Button key={g} label={g+' ('+data.attributes.filter(a=>a.group===g).length+')'} selected={group===g} onPress={()=>{setGroup(g);setExpanded(null);}} style={{flex:1,minWidth:0}}/>)}</View><Paper><Text style={s.paperNote}>0–20 · 4 = Ordinary · 20 = Maximum</Text><Text style={s.paperNote}>Training toward next increase</Text>{data.attributes.filter(a=>a.group===group).map(a=><View key={a.id} style={s.attributeRow}><Pressable accessibilityRole="button" accessibilityLabel={a.name+', attribute unavailable'} accessibilityState={{expanded:expanded===a.id}} onPress={()=>setExpanded(expanded===a.id?null:a.id)} style={s.attributeHeader}><Text style={s.attributeName}>{a.name} {expanded===a.id?'⌃':'⌄'}</Text><Text style={s.paperHeading}>—</Text></Pressable><Text style={s.paperNote}>Training unavailable</Text>{expanded===a.id&&<Text style={s.paperText}>{a.description}</Text>}</View>)}</Paper></>;}
+function Interim({page,data,view,profile}){const p=validateAgeFreeProfile(profile)||validatePreviewProfile(profile)?profile:null;const a=view?.activity,practice=view?.practice;return <Paper><Text style={s.paperHeading}>Design pending</Text><Text style={s.paperNote}>Existing read-only preview data. This is not an approved detail layout.</Text>{page==='development'?<><Row label="Level" value={data.level}/><Row label="General experience" value={null}/><Row label="Available attribute points" value={data.availablePoints}/>{a&&<><Text style={s.paperHeading}>Recorded player activity</Text>{[['Committed actions',number(a.actions)],['Recorded world time',seconds(a.elapsed_ms)],['Walking action time',seconds(a.movement_ms)],['Distance walked',Number.isSafeInteger(a.walked_mm)&&a.walked_mm>=0?String(a.walked_mm/1000)+' m':unknown],['Waiting time',seconds(a.wait_ms)],['Other action time',seconds(a.other_ms)],['Completed walking legs',number(a.arrivals)],['Observations',number(a.observations)],['Accepted conversations',number(a.accepted_conversations)],['Outgoing messages',number(a.messages_sent)],['Balance practice sessions',number(a.balance_sessions)],['Foundation milestone',Number.isSafeInteger(a.balance_foundation_sessions)?String(a.balance_foundation_sessions)+' / 3':unknown],['Controlled practice sessions',number(a.balance_control_sessions)],['Time until repeat controlled practice',seconds(a.control_spacing_remaining_ms)],['Balance practice time',seconds(a.balance_practice_ms)]].map(([label,value])=><Row key={label} label={label} value={value}/>)}</>}{practice&&<><Text style={s.paperHeading}>Balance practice history</Text><Row label="Today" value={seconds(practice.today_ms)}/><Row label="Last seven fictional days" value={seconds(practice.last_seven_days_ms)}/><Row label="Days with recorded practice" value={number(practice.distinct_days)}/><Row label="Last practice date" value={practice.last_practice_date??null}/></>}</>:page==='field-mastery'?<><Text style={s.paperText}>Learned skills unavailable. Saved creation choices are not earned proficiency.</Text>{p&&disciplines.flatMap(([title,attrs],i)=>attrs.flatMap((label,j)=>p.allocation[i+':'+j]?[<Row key={i+':'+j} label={label+' (creation selection)'} value={p.allocation[i+':'+j]}/>]:[]))}</>:page==='finances'?<><Row label="Clean credits" value={data.clean}/><Row label="Dirty credits" value={data.dirty}/><Row label="Employment" value={data.occupation}/></>:page==='public-standing'?<><Row label="Alignment" value={data.alignment}/><Row label="Hero rank" value={null}/><Row label="Public reputation" value={null}/></>:<Text style={s.paperText}>Owned ability and technique information unavailable. No awakening state is assumed.</Text>}</Paper>;}
+export function ApprovedStatusPanel({route,dispatch,view,profile,onMenu,onCompleteProfile}){
+ const part=statusRouteParts(route),page=part?.page??'home';
+ const data=projectApprovedStatus(view,profile);
+ const [group,setGroup]=useState('Physical'),[expanded,setExpanded]=useState(null);
+ const scroll=useRef(null),positions=useRef({});const positionKey=page==='attributes'?page+':'+group:page;
+ // Keep the actual narrative view mounted; restore only this panel's local scroll.
+ useEffect(()=>{const offset=positions.current[positionKey]??0;scroll.current?.scrollTo({y:offset,animated:false});},[positionKey]);
+ const heading=page==='home'?'CHARACTER STATUS':(STATUS_PAGES.find(x=>x.id===page)?.label??'Status').toUpperCase();
+ return <View style={s.root}><Hud data={data} dispatch={dispatch} onMenu={onMenu}/><ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} onScroll={e=>{positions.current[positionKey]=Math.max(0,e.nativeEvent.contentOffset.y);}} scrollEventThrottle={16}><View style={s.titleBand}><Text accessibilityRole="header" style={s.title}>{heading}</Text></View>{page==='home'?<Home data={data} dispatch={dispatch} onCompleteProfile={onCompleteProfile}/>:page==='character'?<Character data={data}/>:page==='attributes'?<Attributes data={data} group={group} setGroup={setGroup} expanded={expanded} setExpanded={setExpanded}/>:<Interim page={page} data={data} view={view} profile={profile}/>}<Button label="RETURN" onPress={()=>dispatch('back')} style={s.return}/></ScrollView></View>;
+}
+const s=StyleSheet.create({
+ root:{flex:1,backgroundColor:C.black,borderColor:C.gold,borderWidth:1,borderRadius:7,margin:5,overflow:'hidden'},
+ hud:{borderBottomWidth:1,borderColor:C.gold,paddingHorizontal:9,paddingVertical:6,gap:5},
+ hudLine:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
+ hudText:{fontFamily:'serif',color:C.cream,fontSize:15},
+ hudButtons:{flexDirection:'row',gap:4,flexWrap:'wrap'},
+ health:{gap:3,paddingVertical:3},healthLine:{flexDirection:'row',justifyContent:'space-between',gap:5,flexWrap:'wrap'},
+ track:{height:10,borderColor:C.gold,borderWidth:1,backgroundColor:C.track,borderRadius:3,overflow:'hidden'},
+ fill:{height:'100%',backgroundColor:C.violet},
+ unavailable:{fontFamily:'serif',fontSize:12,color:'#AA8A6A'},
+ button:{borderWidth:1.4,borderColor:C.gold,borderRadius:6,backgroundColor:C.purple,minHeight:48,paddingHorizontal:9,paddingVertical:7,justifyContent:'center',alignItems:'center'},
+ compact:{width:48,height:48,padding:3,backgroundColor:C.panel},
+ buttonText:{color:C.cream,fontFamily:'serif',fontSize:16,textAlign:'center',flexShrink:1},
+ selected:{backgroundColor:'#542865',borderColor:C.goldLight,borderWidth:2},
+ disabled:{opacity:.48},pressed:{opacity:.75},
+ content:{width:'100%',maxWidth:540,alignSelf:'center',padding:9,paddingBottom:18,gap:9},
+ titleBand:{borderWidth:1,borderColor:C.gold,borderRadius:5,backgroundColor:'#24142D',paddingHorizontal:6,paddingVertical:7},
+ title:{fontFamily:'serif',fontSize:21,fontWeight:'700',color:C.goldLight,textAlign:'center'},
+ paper:{backgroundColor:C.paper,borderColor:C.gold,borderWidth:2,borderRadius:6,padding:12,gap:6},
+ name:{color:C.ink,fontSize:24,fontWeight:'700',fontFamily:'serif',flexShrink:1},
+ summary:{flexDirection:'row',flexWrap:'wrap',gap:8},paperHeading:{color:C.ink,fontFamily:'serif',fontSize:17,fontWeight:'700'},
+ paperText:{fontFamily:'serif',fontSize:16,color:C.ink,flexShrink:1,lineHeight:22},
+ paperNote:{fontFamily:'serif',fontSize:13,color:C.muted,lineHeight:18},
+ homeRow:{minHeight:60,flexDirection:'row',alignItems:'center',gap:9,padding:9,borderWidth:1.4,borderColor:C.gold,borderRadius:6,backgroundColor:C.panel},
+ homeCopy:{flex:1,minWidth:0,borderLeftWidth:1,borderColor:C.gold,paddingLeft:9,gap:2},
+ homeTitle:{fontFamily:'serif',fontSize:17,fontWeight:'700',color:C.cream},
+ homeSubtitle:{fontFamily:'serif',fontSize:14,color:C.cream,lineHeight:19},
+ arrow:{color:C.goldLight,fontSize:28},
+ row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',gap:6,paddingVertical:6},
+ rowLabel:{flex:1,minWidth:96,backgroundColor:'#412B48',color:C.cream,fontFamily:'serif',fontSize:15,paddingHorizontal:6,paddingVertical:3},
+ rowValue:{flex:1,minWidth:110,color:C.ink,fontFamily:'serif',fontSize:16,paddingHorizontal:2},
+ darkPanel:{backgroundColor:C.panel,borderWidth:1.4,borderColor:C.gold,borderRadius:6,padding:12,gap:6},
+ points:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},
+ tabs:{flexDirection:'row',flexWrap:'wrap',gap:4},
+ attributeRow:{paddingVertical:5,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',gap:2},
+ attributeHeader:{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,justifyContent:'space-between'},
+ attributeName:{fontFamily:'serif',fontSize:17,fontWeight:'600',color:C.ink,flex:1},
+ return:{alignSelf:'center',width:'68%',marginTop:5}
+});
