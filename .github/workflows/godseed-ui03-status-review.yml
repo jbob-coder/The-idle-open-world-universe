@@ -1,0 +1,216 @@
+name: Godseed UI-03 isolated Android review
+on:
+  push:
+    branches: [review/godseed-ui03-approved-status]
+    paths:
+      - 'mobile/**'
+      - 'tools/check_status_render.py'
+      - 'tools/verify_ui03_evidence.py'
+      - 'tools/check_ui03_evidence.py'
+      - '.github/workflows/godseed-ui03-status-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: godseed-ui03-approved-review
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify source and select Node and Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object mobile/assets/ui/menu-owner-10.png)" = d6f5b7ef813f6588ce7d4ffb6b80e01685d64722
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Compile JDK image verifier
+        run: |
+          mkdir -p "$RUNNER_TEMP/menu-verifier"
+          javac --release 17 -d "$RUNNER_TEMP/menu-verifier" tools/VerifyMenuPixels.java
+      - name: Preflight Android visual gate and validator
+        run: |
+          set -euo pipefail
+          mkdir -p godseed-visual-evidence
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          python3 -m venv "$RUNNER_TEMP/visual-venv"
+          "$RUNNER_TEMP/visual-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/visual-venv/bin/python" tools/check_menu_render.py mobile/assets/ui/menu-owner-10.png --self-test | tee godseed-visual-evidence/validator-self-test.json
+          # Report the failing capability explicitly; install missing runtime packages before checking them.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK root: $sdk"
+          test -d "$sdk" || { echo "::error::Android SDK root not found: $sdk"; exit 1; }
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ] && [ -d "$sdk/cmdline-tools" ]; then
+            sdkmanager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager" || { echo "::error::SDK command-line tools missing"; exit 1; }
+          avdmanager="$(dirname "$sdkmanager")/avdmanager"
+          test -x "$avdmanager" || { echo "::error::AVD manager missing"; exit 1; }
+          echo "SDK manager: $sdkmanager"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/godseed-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          "$sdkmanager" --sdk_root="$sdk" --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          test -x "$sdk/platform-tools/adb" || { echo "::error::ADB installation failed"; exit 1; }
+          test -x "$sdk/emulator/emulator" || { echo "::error::Emulator installation failed"; exit 1; }
+          printf 'no\n' | "$avdmanager" create avd --name godseed-ui01-review --package "system-images;android-35;google_apis;x86_64"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path(os.environ['ANDROID_AVD_HOME'])
+          cfg=root/'godseed-ui01-review.avd'/'config.ini'
+          assert cfg.is_file(), cfg
+          updates={'hw.lcd.width':'1080','hw.lcd.height':'2340','hw.lcd.density':'440','skin.name':'1080x2340','skin.path':'_no_skin','showDeviceFrame':'no'}
+          lines=[line for line in cfg.read_text().splitlines() if line.partition('=')[0].strip() not in updates]
+          cfg.write_text('\n'.join(lines+[f'{k}={value}' for k,value in updates.items()])+'\n')
+          Path('godseed-visual-evidence/avd-display.txt').write_text('\n'.join(f'{k}={value}' for k,value in updates.items())+'\n')
+          PY
+          "$sdk/emulator/emulator" -list-avds | tee godseed-visual-evidence/avds.txt
+          grep -Fx godseed-ui01-review godseed-visual-evidence/avds.txt
+          "$sdk/emulator/emulator" -accel-check | tee godseed-visual-evidence/acceleration.txt
+      - name: Test review evidence validator
+        run: python3 tools/check_ui03_evidence.py
+      - name: Targeted native regression checks
+        run: node --experimental-sqlite --test mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_balance_status_session.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+      - name: Restore verified lock and export Android
+        run: |
+          bash mobile/prepare-preview-lock.sh
+          npm ci --no-audit --no-fund
+          npm run bundle:android
+      - name: Build isolated review APK
+        run: |
+          # Review package must not be able to replace the owner's installed app.
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-03 Review";a.expo.version="0.2.13-ui03-review";a.expo.android.package="com.godseed.ui03review";a.expo.android.versionCode=5;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('mobile/build-preview-apk.sh')
+          s=p.read_text()
+          assert s.count("com.godseed.preview")==1
+          assert s.count("-PreactNativeArchitectures=arm64-v8a")==1
+          p.write_text(s.replace("com.godseed.preview","com.godseed.ui03review").replace("-PreactNativeArchitectures=arm64-v8a","-PreactNativeArchitectures=arm64-v8a,x86_64"))
+          PY
+          bash mobile/build-preview-apk.sh
+          grep -F "package: name='com.godseed.ui03review'" godseed-preview-output/apk-info.txt
+      - name: Verify exact image inside APK
+        run: |
+          java -Djava.awt.headless=true -cp "$RUNNER_TEMP/menu-verifier" VerifyMenuPixels mobile/assets/ui/menu-owner-10.png godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/menu-pixels.txt
+          python3 - <<'PY'
+          import zipfile, hashlib, pathlib
+          root=pathlib.Path('godseed-preview-output')
+          apk=root/'Godseed-preview-arm64.apk'
+          evidence=[]
+          with zipfile.ZipFile(apk) as z:
+              original=pathlib.Path('mobile/assets/ui/menu-owner-10.png').read_bytes()
+              expected=hashlib.sha256(original).hexdigest()
+              assert expected=='19a95500b04039f18c0e89df66dfa1ec16c5dbde0b20099a323fa4a863cef068'
+              hits=(root/'menu-pixels.txt').read_text().strip()
+              assert hits, 'Original menu PNG pixels absent from APK'
+              evidence.append('menu-owner-10.png '+expected+' exact decoded pixels '+hits)
+              for asset in ('story-wordmark.webp','apartment-b2-reference.webp','phone/status.webp','phone/maps.webp','phone/whisper.webp','phone/threadline.webp','phone/streethop.webp','phone/dayframe.webp','phone/pulsewire.webp','phone/chronicle.webp','status-icons-64-review.webp'):
+                  expected=hashlib.sha256((pathlib.Path('mobile/assets/ui')/asset).read_bytes()).hexdigest()
+                  if asset=='status-icons-64-review.webp':
+                      assert expected=='8a5e72c6ee5e270c0c6e69be82627a9663395482f2abc6821a3c044a2ffe60aa', 'Wrong active Status atlas'
+                  found=[n for n in z.namelist() if n.lower().endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()==expected]
+                  assert found, 'Exact asset absent from APK: '+asset
+                  evidence.append(asset+' '+expected+' '+', '.join(found))
+          (root/'TITLE-ASSET.txt').write_text('\n'.join(evidence)+'\nDevice acceptance pending. Not a release.\n')
+          PY
+      - name: Install and verify the exact APK on Android
+        run: |
+          set -euo pipefail
+          mkdir -p godseed-visual-evidence
+          apk=godseed-preview-output/Godseed-preview-arm64.apk
+          grep -Eq '^lib/x86_64/[^/]+[.]so$' godseed-preview-output/apk-entries.txt
+          sha256sum "$apk" > godseed-visual-evidence/tested-apk.sha256
+          git rev-parse HEAD > godseed-visual-evidence/source-commit.txt
+          "$ANDROID_HOME/emulator/emulator" -avd godseed-ui01-review -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none -memory 2048 > godseed-visual-evidence/emulator.log 2>&1 &
+          ready=0
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          adb shell wm size 1080x2340
+          adb shell wm density 440
+          adb shell wm size | tee godseed-visual-evidence/window-size.txt
+          adb shell wm density | tee godseed-visual-evidence/window-density.txt
+          adb shell settings put system font_scale 1.0
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install "$apk"
+          adb shell am start -W -n com.godseed.ui03review/.MainActivity
+          sed "s/com.godseed.ui01review/com.godseed.ui03review/g" tools/check_menu_render.py > "$RUNNER_TEMP/check_menu_render_ui03.py"
+          "$RUNNER_TEMP/visual-venv/bin/python" "$RUNNER_TEMP/check_menu_render_ui03.py" mobile/assets/ui/menu-owner-10.png --output godseed-visual-evidence
+          "$RUNNER_TEMP/visual-venv/bin/python" tools/check_status_render.py --output godseed-visual-evidence/status
+          sha256sum -c godseed-visual-evidence/tested-apk.sha256
+          python3 tools/verify_ui03_evidence.py --root godseed-visual-evidence --apk "$apk" --commit "$GITHUB_SHA" --output godseed-visual-evidence/review-diagnostics.json
+          mv "$apk" godseed-preview-output/Godseed-review-universal.apk
+          (cd godseed-preview-output && sha256sum Godseed-review-universal.apk package-lock.json > SHA256SUMS)
+          cp godseed-visual-evidence/review-diagnostics.json godseed-preview-output/REVIEW-DIAGNOSTICS.json
+      - name: Preserve visual diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-ui03-visual-evidence
+          path: godseed-visual-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Prepare isolated physical-device review package
+        if: success()
+        run: |
+          set -euo pipefail
+          cd godseed-preview-output
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          report=json.loads(pathlib.Path('REVIEW-DIAGNOSTICS.json').read_text())
+          apk=pathlib.Path('Godseed-review-universal.apk')
+          with apk.open('rb') as f:
+              actual=hashlib.file_digest(f,'sha256').hexdigest()
+          assert report['tested_apk_sha256']==actual
+          assert report['release']=='not approved'
+          assert report['result']=='review-diagnostics-passed'
+          pathlib.Path('REVIEW-README.txt').write_text(
+              'GODSEED UI-03 — isolated physical-device review only\n'
+              'Android package: com.godseed.ui03review\n'
+              'This is not a release or the integrated production host.\n'
+              'The emulator suite passed, but visual reference and physical-device approval remain pending.\n'
+              'Legacy fixture creation remains age-bearing; live attributes and allocation are not connected.\n'
+              'Do not migrate or import owner saves into this review app.\n'
+              'Use a separate fresh review world to inspect UI and report problems.\n'
+              'Source: '+report['source_commit']+'\nSHA256: '+actual+'\n')
+          PY
+      - name: Upload tested isolated APK for owner review
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: godseed-ui03-device-review-not-release
+          path: |
+            godseed-preview-output/Godseed-review-universal.apk
+            godseed-preview-output/package-lock.json
+            godseed-preview-output/SHA256SUMS
+            godseed-preview-output/REVIEW-DIAGNOSTICS.json
+            godseed-preview-output/REVIEW-README.txt
+          if-no-files-found: error
+          retention-days: 7

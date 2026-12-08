@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {createStatusUiMemory} from './status_ui_memory.mjs';
 import {registerRootComponent} from 'expo';
-import {AccessibilityInfo,ActivityIndicator,Alert,Animated,AppState,BackHandler,Easing,FlatList,Image,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,ActivityIndicator,Alert,Animated,AppState,BackHandler,Easing,FlatList,Image,Modal,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
 import {frontLayout} from './front_layout.mjs';
 import {storyActionRows,scenePanelHeight} from './story_reference_layout.mjs';
@@ -113,6 +114,7 @@ function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newDraft),[step,setStep]=useState(0),[creationMode,setCreationMode]=useState('legacy'),[creationOperation,setCreationOperation]=useState('create'),[canCompleteProfile,setCanCompleteProfile]=useState(false);
  const sessionRef=useRef(null),storeRef=useRef(null),activeMode=useRef(null),lock=useRef(false);
+ const statusUiMemory=useRef(null);if(statusUiMemory.current===null)statusUiMemory.current=createStatusUiMemory();
  const [saves,setSaves]=useState(()=>({legacy:pendingSummary(),clock:pendingSummary()})),[profile,setProfile]=useState(null),[worldMode,setWorldMode]=useState(null);
  const hasSave=saveExists(saves.legacy),hasClockSave=saveExists(saves.clock);
  const canStart=mode=>!busy&&canCreatePreview(saves,mode,!!model?.pending);
@@ -162,6 +164,7 @@ function App(){
     // Do not discard the old host until the new world is validated.
     storeRef.current?.close();
     storeRef.current=store;sessionRef.current=session;activeMode.current=targetMode;store=null;
+    statusUiMemory.current=createStatusUiMemory();
     setProfile(nextProfile);setCanCompleteProfile(canComplete);setWorldMode(targetMode);setPhoneScreen('story');
     updateSaveSummary(targetMode,readySummary(nextProfile,!!first.pending));
     const intro=startIntroduction(targetMode,nextProfile,first);setIntroIndex(intro);setIntroPresented(intro!==null);
@@ -170,6 +173,7 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending;
+ const storyOverlay=phoneScreen!=='story';
  function startProfileCompletion(){
   if(locked||lock.current||!canCompleteProfile||profile)return;
   setError(null);setCreationOperation('attach');setCreationMode(worldMode);setDraft(newDraft());setStep(0);setScreen('preview');
@@ -183,9 +187,9 @@ function App(){
  }
  function cancelCreation(){if(creationOperation==='attach'){setCreationOperation('create');setError(null);setScreen('game');setPhoneScreen('status');}else showMenu();}
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
- useEffect(()=>{if(screen!=='game'||phoneScreen==='story')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setPhoneScreen(old=>transitionPhone(old,'back'));return true;});return ()=>sub.remove();},[screen,phoneScreen]);
+ // Android Modal handles hardware Back through onRequestClose, not the background story handler.
  const showMenu=()=>{if(!lock.current){setPhoneScreen('story');setScreen('menu');}};
- const select=id=>{if(!lock.current)setModel(sessionRef.current.select(id));};
+ const select=id=>{if(!storyOverlay&&!lock.current)setModel(sessionRef.current.select(id));};
  function chooseContact(id){
   if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
   const next=stageContactAction(sessionRef.current,id);
@@ -249,15 +253,15 @@ function App(){
       <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.storyMeta}>LOCATION</Text><Text style={[styles.storyValue,{textAlign:'right'}]}>{model?.view?.location??'Refresh required'}</Text></View>
     </View>
     <View style={[styles.toolbar,styles.storyToolbar]}>
-      <Control label="Status" story compact onPress={()=>dispatchPhone('direct-status')}/>
-      <Control label="Phone" story compact onPress={()=>dispatchPhone('open')}/>
+      <Control label="Status" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('direct-status')}/>
+      <Control label="Phone" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('open')}/>
       <View style={{flex:1}}/>
-      <Control label="Menu" story compact disabled={busy} onPress={showMenu}/>
+      <Control label="Menu" story compact disabled={storyOverlay||busy} onPress={showMenu}/>
     </View>
     <View style={[styles.sceneFrame,{height:sceneHeight,marginHorizontal:Math.max(16,(width-540)/2)}]}>
       {model?.view?.location==='Apartment B2'?<Image source={require('./assets/ui/apartment-b2-reference.webp')} resizeMode="cover" accessibilityLabel="Apartment B2 reference illustration" accessible style={styles.sceneArt}/>:<Text style={styles.sceneUnavailable}>{model?.view?.location??'Location unavailable'}</Text>}
     </View>
-    <View style={{flex:1}}><FlatList style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+    <View style={{flex:1}}><FlatList scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<View>
         <Text style={styles.storySectionTitle}>Story</Text>
@@ -268,21 +272,21 @@ function App(){
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
           <Text style={styles.note}>{guide.instructions}</Text>
-          <Control label="Skip tutorial" compact onPress={skipGuide}/>
+          <Control label="Skip tutorial" compact disabled={storyOverlay} onPress={skipGuide}/>
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         {!!referenceActions.reference.length&&<Text style={styles.storySectionTitle}>Actions</Text>}
-        {referenceActions.reference.map(a=><Control key={a.key} label={a.label} story selected={a.kind==='choice'&&model?.selected===a.choiceId} disabled={a.kind==='choice'&&!!locked} onPress={()=>{if(a.kind==='phone'){dispatchPhone('open');return;}if(a.kind==='unavailable'){Alert.alert(a.label,a.message);return;}select(a.choiceId);}}/>)}
+        {referenceActions.reference.map(a=><Control key={a.key} label={a.label} story selected={a.kind==='choice'&&model?.selected===a.choiceId} disabled={storyOverlay||(a.kind==='choice'&&!!locked)} onPress={()=>{if(a.kind==='phone'){dispatchPhone('open');return;}if(a.kind==='unavailable'){Alert.alert(a.label,a.message);return;}select(a.choiceId);}}/>)}
         {!!referenceActions.additional.length&&<Text style={styles.storySectionTitle}>{referenceActions.reference.length?'Other available actions':'Available actions'}</Text>}
-        {referenceActions.additional.map(c=><Control key={c.id} label={c.label} story selected={model?.selected===c.id} disabled={!!locked} onPress={()=>select(c.id)}/>)}
+        {referenceActions.additional.map(c=><Control key={c.id} label={c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
         {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
-        {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} story primary disabled={busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={!!locked||!model?.selected} onPress={()=>act('continue')}/>}
+        {model?.pending||!model?.view?<Control label={model?.pending?'Recover pending action':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
         <Text style={styles.note}>{worldMode==='clock'?'NPC CLOCK TEST · LOCAL SAVE':'TEST FIXTURE · LOCAL SAVE'}</Text>
       </View>}/></View>
     </View>
-    {phoneScreen!=='story'&&<PhonePanel route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null}/>}
+    {storyOverlay&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel statusMemory={statusUiMemory.current} route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onMove={id=>act('move',id)} onRecover={()=>act('refresh')} onCompleteProfile={canCompleteProfile&&!locked&&!profile?startProfileCompletion:null} onMenu={!locked?showMenu:null}/></SafeAreaView></SafeAreaProvider></Modal>}
   </View>}
  </SafeAreaView>;
 }

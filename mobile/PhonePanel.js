@@ -7,7 +7,8 @@ import {chronicleAction} from './chronicle_actions.mjs';
 import {contactAction} from './contact_actions.mjs';
 import {projectStreetHop} from './streethop.mjs';
 import {ApprovedMapPanel} from './ApprovedMapPanel';
-import {CharacterStatus} from './CharacterPanels';
+import {ApprovedStatusPanel} from './ApprovedStatusPanel';
+import {statusRouteParts} from './approved_status_routes.mjs';
 import {PHONE_APPS,phoneFacts,phoneAvailabilityLabel} from './phone_navigation.mjs';
 const C={bg:'#100e15',ink:'#e6e4ea',muted:'#d4c7e2',violet:'#b38be7',amber:'#d4a05b',line:'#493751'};
 const icons=Object.freeze({
@@ -53,13 +54,12 @@ function StreetHopPanel({movement,busy,pending,notice,onMove,onRecover}){
   <Text style={s.small}>Selecting a walking option does not advance time. Continue executes the same world action as the story. Vehicle transport, bookings and fares are not connected.</Text>
  </View>;
 }
-export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whisper,busy,pending,notice,onSend,onMove,onRecover,onCompleteProfile,onChooseObjective,onChooseContact}){
+export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whisper,busy,pending,notice,onSend,onMove,onRecover,onCompleteProfile,onChooseObjective,onChooseContact,onMenu,statusMemory}){
  const permissionAction=contactAction({view,contacts,busy,pending});
  const objectiveState={view,journal,busy,pending},explorationAction=chronicleAction(objectiveState,'exploration'),observationAction=chronicleAction(objectiveState,'observation');
  const facts=phoneFacts(view), calendar=projectDayframe(view), movement=projectStreetHop(view,map), app=PHONE_APPS.find(a=>a.id===route);
- if(route==='status'||route==='direct-status')return <View style={s.overlay} accessibilityViewIsModal>
-  {route==='status'&&<Button label="Back to phone" onPress={()=>dispatch('back')}/>}
-  <CharacterStatus view={view} profile={profile} onCompleteProfile={onCompleteProfile} onClose={()=>dispatch('close')}/>
+ if(statusRouteParts(route))return <View style={[s.overlay,{padding:0,backgroundColor:'#090809'}]} accessibilityViewIsModal>
+  <ApprovedStatusPanel statusMemory={statusMemory} busy={busy} pending={pending} route={route} dispatch={dispatch} view={view} profile={profile} onCompleteProfile={onCompleteProfile} onMenu={onMenu}/>
  </View>;
  return <View style={s.overlay} accessibilityViewIsModal>
   <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='home'?'Phone':app?.name??'Phone'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>
