@@ -157,11 +157,49 @@ def require_home_density(tree):
     return metrics
 
 
+def visible_label(tree, label):
+    nodes = matching(tree, label)
+    controls = [n for n in nodes if n.get("class") == "android.widget.Button"]
+    candidates = controls or nodes
+    for n in candidates:
+        try:
+            rect = menu.bounds(n)
+        except AssertionError:
+            continue
+        if not menu.contains((0, 0, 1080, 2340), rect):
+            continue
+        if controls and (n.get("enabled") != "true" or n.get("clickable") != "true"
+                         or rect[3]-rect[1] < 48*DENSITY-3):
+            continue
+        return True
+    return False
+
+
+def character_anchor(tree):
+    # The page heading can be outside the viewport when a scroll offset is restored.
+    # Use visible Character-specific fields and the enabled Return control instead.
+    require_status_hud(tree, True)
+    anchors = {label: menu.bounds(menu.find(tree, label))
+               for label in ("Alias", "INJURIES", "STATUS EFFECTS")}
+    anchors["RETURN"] = menu.bounds(button(tree, "RETURN"))
+    menu.require(anchors["RETURN"][3]-anchors["RETURN"][1] >= 48*DENSITY-3,
+                 "Character Return is not fully visible")
+    return anchors
+
+
+def require_character_anchor(tree, expected):
+    actual = character_anchor(tree)
+    for label, box in expected.items():
+        menu.require(max(abs(i-j) for i, j in zip(box, actual[label])) <= 3,
+                     "Character reading position changed: " + label)
+    return actual["RETURN"]
+
+
 def visit_all(out, prefix, labels):
     found = set()
     for attempt in range(15):
         tree, screen = capture(out, prefix+"-"+str(attempt))
-        visible = [label for label in labels if matching(tree,label)]
+        visible = [label for label in labels if visible_label(tree,label)]
         found.update(visible)
         if len(found) == len(labels):
             return sorted(found)
@@ -256,6 +294,7 @@ def main(out):
                  "Wrong Character detail or identity")
     require_status_hud(tree, True)
     visit_all(out,"23-character-scroll",["Alias","Species","Background","Occupation","Affiliation","Title","Declared path","Alignment","INJURIES","STATUS EFFECTS","RETURN"])
+    expected_character_anchor = menu.wait_for(out, "23b-character-anchor", lambda tree, image: character_anchor(tree))
     menu.adb("shell","input","keyevent","KEYCODE_BACK")
     locate(out,"24-character-back","CHARACTER STATUS",kind="text")
     for _ in range(8): swipe(False)
@@ -307,8 +346,9 @@ def main(out):
     press(out,"40-phone-status","Status, Character status, Available",True)
     for _ in range(4): swipe(False)
     press(out,"41-phone-character","Character",True)
-    locate(out,"42-phone-character-title","CHARACTER",kind="text")
-    press(out,"43-character-return-button","RETURN",True)
+    restored_return = menu.wait_for(out, "42-phone-character-anchor",
+        lambda tree, image: require_character_anchor(tree, expected_character_anchor))
+    menu.tap(restored_return)
     locate(out,"44-status-from-character","CHARACTER STATUS",kind="text")
     press(out,"45-status-return-button","RETURN",True)
     locate(out,"46-phone-home-restored","Status, Character status, Available")
