@@ -51,6 +51,8 @@ def combine(menu, status, commit, apk_hash):
     require(status.get("allocation") == "disabled: authoritative state unavailable",
             "Unexpected allocation authority")
     require(status.get("category_retention") == "passed", "Category remount check missing")
+    require(status.get("story_anchor_and_state") == "passed", "Story anchor/state check missing")
+    require(status.get("phone_caller_return") == "passed", "Phone caller Return check missing")
     require(status.get("reference_visual_acceptance") == "pending independent comparison"
             and status.get("release") == "not approved", "Unsupported acceptance claim")
     return {"result": "review-diagnostics-passed", "source_commit": commit,

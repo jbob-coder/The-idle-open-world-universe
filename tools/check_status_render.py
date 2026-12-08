@@ -169,6 +169,32 @@ def visit_all(out, prefix, labels):
     raise AssertionError(prefix+" missing: "+str(sorted(set(labels)-found)))
 
 
+def story_signature(tree):
+    # Native visible text/button labels and bounds, including fictional clock,
+    # location, and actual reading viewport. No screenshot similarity guess.
+    # Use a sorted multiset rather than a label dictionary (child labels may repeat).
+    rows = []
+    for n in tree.iter("node"):
+        if n.get("package") != PACKAGE or n.get("class") not in (
+                "android.widget.TextView", "android.widget.Button"):
+            continue
+        label = n.get("content-desc") or n.get("text")
+        if not label:
+            continue
+        rect = menu.bounds(n)
+        rows.append((n.get("class"), label, n.get("enabled"), rect))
+    return sorted(rows)
+
+
+def require_story_unchanged(before, after):
+    a, b = story_signature(before), story_signature(after)
+    menu.require(bool(a) and len(a) == len(b), "Story visible node count changed")
+    for x, y in zip(a, b):
+        menu.require(x[:3] == y[:3], "Story content or action state changed")
+        menu.require(max(abs(i-j) for i, j in zip(x[3], y[3])) <= 3,
+                     "Story reading anchor moved: " + x[1][:100])
+
+
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
     menu.adb("shell", "am", "start", "-W", "-n", PACKAGE+"/.MainActivity")
@@ -206,6 +232,12 @@ def main(out):
         raise AssertionError("Actual story did not open")
     story, _ = capture(out,"17-story-before")
     menu.require(bool(matching(story,"Apartment B2")), "Actual world location missing")
+    # Exercise a real nonzero reading offset, not only the top of an empty list.
+    initial_story = story
+    swipe()
+    story, _ = capture(out,"17b-story-scrolled")
+    menu.require(story_signature(initial_story) != story_signature(story),
+                 "Story fixture did not actually scroll")
     press(out,"18-open-status","Status")
     tree,_ = capture(out,"19-status-home")
     menu.require(bool(matching(tree,"CHARACTER STATUS")), "Wrong Status page")
@@ -253,6 +285,7 @@ def main(out):
     menu.adb("shell","input","keyevent","KEYCODE_BACK")
     story_after,_=capture(out,"33-story-return")
     button(story_after,"Status")
+    require_story_unchanged(story, story_after)
     press(out,"34-status-reopen","Status")
     press(out,"35-attributes-reopen","Attributes",True)
     locate(out,"36-category-retained","Intelligence, attribute unavailable",scrolling=True)
@@ -266,6 +299,21 @@ def main(out):
     button(story_after, "Status")
     button(story_after, "Phone")
     menu.require(not matching(story_after, "CHARACTER STATUS"), "Modal remains exposed after Back")
+    require_story_unchanged(story, story_after)
+    # Second caller path: Phone -> Status -> Character -> explicit Return twice.
+    press(out,"39-phone-open","Phone")
+    press(out,"40-phone-status","Status, Character status, Available",True)
+    for _ in range(4): swipe(False)
+    press(out,"41-phone-character","Character",True)
+    locate(out,"42-phone-character-title","CHARACTER",kind="text")
+    press(out,"43-character-return-button","RETURN",True)
+    locate(out,"44-status-from-character","CHARACTER STATUS",kind="text")
+    press(out,"45-status-return-button","RETURN",True)
+    locate(out,"46-phone-home-restored","Status, Character status, Available")
+    press(out,"47-phone-back-to-story","Back to story")
+    final_story,_=capture(out,"48-story-final")
+    button(final_story,"Status")
+    require_story_unchanged(story, final_story)
     # Store actual screenshots and accessibility trees. UI03 exact pixel fidelity
     # is NOT asserted from these interaction checks.
     (out/"result.json").write_text(json.dumps({
@@ -273,6 +321,7 @@ def main(out):
         "home_entries":seen_home, "home_density":home_metrics, "attributes":seen,
         "allocation":"disabled: authoritative state unavailable",
         "category_retention":"passed",
+        "story_anchor_and_state":"passed", "phone_caller_return":"passed",
         "reference_visual_acceptance":"pending independent comparison",
         "device":"Android emulator 1080x2340 @440dpi",
         "release":"not approved"
