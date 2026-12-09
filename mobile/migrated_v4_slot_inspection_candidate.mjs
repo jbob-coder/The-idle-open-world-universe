@@ -4,6 +4,8 @@ import {readMigratedWorldRows} from './atomic_profile_migration_candidate.mjs';
 import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {previewIdentity} from './preview_store.mjs';
+import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
+import {projectMigratedSlotSummary} from './saved_previews.mjs';
 import {createNarrativePlayerFlow} from '../tools/narrative_player_flow.mjs';
 
 const unavailable=()=>Object.freeze({state:'unavailable',name:null,profileMissing:null});
@@ -69,4 +71,43 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
   if(begun&&db.inTransaction())try{db.exec('ROLLBACK');}catch{}
   return unavailable(); // Corruption, unsupported schema and access errors fail closed.
  }
+}
+
+// Menu inspection only. Caller owns canonical, privately retained host lock
+// and read-only world port. No acquisition, release, migration or repair.
+// Missing files, sidecars and registry reservations are independently checked.
+// Historical V2/V3 admission requires a different reviewed audit boundary.
+export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog}={}){
+ const unavailable=()=>({state:'unavailable',profile:null});
+ let lost=false;
+ const active=()=>{if(!lost){try{lost=typeof assertExclusive!=='function'||assertExclusive()!==true||!lockDb.inTransaction();}catch{lost=true;}}check(!lost,'inspection authority unavailable');return true;};
+ try{
+  active();
+  check(['legacy','clock'].includes(worldMode)&&typeof allowHistoricalClock==='boolean'&&typeof exists==='function'&&typeof readLegacyRaw==='function','invalid menu inspection ports');
+  const lockFile=lockDb.get('PRAGMA database_list')?.file;
+  check(typeof lockFile==='string'&&lockFile.startsWith('/')&&lockFile.endsWith('/godseed-host-lock.db')&&!lockFile.includes('\\')&&!lockFile.split('/').some(s=>s==='.'||s==='..'),'invalid canonical lock path');
+  const identity=previewIdentity(worldMode),worldFile=lockFile.slice(0,-'godseed-host-lock.db'.length)+identity.name;
+  const clockEpoch=resolveClockAdmissionEpoch(lockDb,{assertExclusive:active,allowHistoricalClock:true});
+  const epoch=worldMode==='clock'?clockEpoch:'E1';
+  const present=()=>{active();const p=exists(worldFile);check(typeof p==='boolean','unverified world presence');for(const suffix of ['-journal','-wal','-shm'])check(exists(worldFile+suffix)===false,'world sidecar present or unverified');active();return p;};
+  const cleanLegacy=()=>{active();check(readLegacyRaw(worldMode)===null,'legacy recovery unavailable');active();};
+  cleanLegacy();
+  if(!present()){
+   check(db===null&&!(worldMode==='clock'&&epoch!=='E1'),'reserved or open missing world');
+   cleanLegacy();check(!present(),'target changed during inspection');active();
+   return {state:'absent',profile:null};
+  }
+  check(db&&typeof db.inTransaction==='function'&&!db.inTransaction(),'world connection unavailable or busy');
+  check(db.get('PRAGMA query_only')?.query_only===1,'world inspection requires read-only query port');
+  const file=db.get('PRAGMA database_list');
+  check(file?.name==='main'&&file.file===worldFile,'foreign world inspection path');
+  check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===4,'unreviewed slot schema');
+  check(worldMode!=='clock'||epoch!=='E1'||allowHistoricalClock===true,'historical Clock inspection not established');
+  const selectedFixture=epoch==='E1'?fixture:freshFixture;
+  check(worldMode!=='clock'||selectedFixture?.version===(epoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong inspection fixture');
+  const slot=inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture:selectedFixture,routeCatalog,expectedEpoch:epoch});
+  active();check(!db.inTransaction()&&db.get('PRAGMA query_only')?.query_only===1,'world inspection cleanup unconfirmed');
+  cleanLegacy();check(present(),'target changed during inspection');active();
+  return projectMigratedSlotSummary(slot);
+ }catch{return unavailable();}
 }

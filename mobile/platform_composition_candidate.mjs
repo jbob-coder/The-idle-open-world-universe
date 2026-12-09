@@ -2,8 +2,10 @@
 // No new world, storage schema, gameplay engine or legacy retirement mechanism.
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
 import {createLegacyKvBinding} from './legacy_kv_binding_candidate.mjs';
+import {reserveFreshClockEpoch,readReservedClockEpoch} from './durable_epoch_reservation_candidate.mjs';
+import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
-export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,renderPassage=null}){
+export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,renderPassage=null,freshNative=null,makeEpoch=null}){
  check([assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId].every(f=>typeof f==='function'),'invalid host ports');
  let phase='idle',lost=false,connections=null,kv=null,host=null,game=null,ports=null,busy=false;
  const usedOwners=new Set();
@@ -37,6 +39,49 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
  function poll(fn){active();check(!polling,'platform state projection in progress');const wasBusy=busy;busy=true;polling=true;try{const result=fn();check(!result||typeof result.then!=='function','asynchronous state projection');active();return result;}catch(e){failed(e);}finally{polling=false;busy=wasBusy;}}
  function gameplayHandle(session){return Object.freeze(Object.fromEntries(['state','refresh','select','cancel','continue','move','send'].map(method=>[method,(...args)=>{check(game===session,'stale gameplay handle');return (method==='state'?poll:recoverableCall)(()=>session[method](...args));}])));}
  return Object.freeze({state:()=>phase,
+  // Trusted bootstrap factory only; never supplied by UI. openFreshLock()
+  // returns {lockDb}; createFreshClock() returns {db,lockDb} with the SAME
+  // lock port and uninterrupted caller-owned BEGIN IMMEDIATE. Opt-in only.
+  async createFreshClock(profile){
+   check(phase==='idle','platform admission already retained');
+   check(typeof freshNative==='function'&&typeof makeEpoch==='function','fresh native creation unavailable');
+   check(validateAgeFreeProfile(profile)&&freshFixture?.version==='npc-m1a-synthetic-v0.3','invalid fresh creation profile or fixture');
+   const detached=structuredClone(profile);check(validateAgeFreeProfile(detached),'invalid detached profile');
+   phase='opening';
+   try{
+    authority();const owner=makeOwner();check(typeof owner==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(owner)&&!usedOwners.has(owner),'invalid or reused owner token');usedOwners.add(owner);
+    const id=identityFor('clock');check(id?.name==='godseed-b2-clock-preview-v1.db','unexpected fresh world identity');
+    connections=freshNative({sqlite,documentUri,exists,identityFor,assertLegacyRetired:authority});
+    check(connections&&['openFreshLock','createFreshClock','state','closeAfterHost'].every(k=>typeof connections[k]==='function'),'fresh native contract unavailable');
+    const prepared=connections.openFreshLock();const lockDb=prepared?.lockDb;
+    check(lockDb&&['exec','get','run','inTransaction'].every(k=>typeof lockDb[k]==='function')&&!lockDb.inTransaction(),'fresh lock port unavailable');
+    const lockFile=lockDb.get('PRAGMA database_list');check(lockFile?.name==='main'&&typeof lockFile.file==='string'&&lockFile.file.endsWith('/godseed-host-lock.db'),'wrong fresh lock path');
+    const target=lockFile.file.slice(0,-'godseed-host-lock.db'.length)+id.name;
+    const absent=()=>{authority();for(const suffix of ['','-journal','-wal','-shm']){const present=exists(target+suffix);check(typeof present==='boolean','invalid fresh target probe');if(present)return false;}return true;};
+    check(absent(),'fresh target or sidecar exists');
+    prepareHostLock(lockDb);authority();
+    kv=createLegacyKvBinding({sqlite,exists,worldMode:'clock',identity:id,assertExclusive:authority});const raw=kv.open();
+    check(raw.readRaw()===null,'legacy pending record preserved');
+    const reservation=reserveFreshClockEpoch(lockDb,{assertRetired:authority,targetAbsent:absent,makeEpoch,installRegistry:true});
+    authority();check(!lockDb.inTransaction(),'reservation commit unconfirmed');
+    lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');
+    const exclusive=()=>{authority();check(lockDb.inTransaction(),'fresh lifetime lock not held');return true;};
+    const verify=()=>{exclusive();check(readReservedClockEpoch(lockDb,{assertExclusive:exclusive,expectedReservation:reservation})===reservation.epoch,'fresh reservation mismatch');return true;};
+    verify();check(absent(),'fresh target appeared');check(raw.readRaw()===null,'legacy pending record preserved');verify();
+    ports=connections.createFreshClock({expectedEpoch:reservation.epoch,verifyReservation:verify});
+    check(ports?.lockDb===lockDb&&ports.db&&ports.db!==lockDb&&!ports.db.inTransaction(),'fresh private ports mismatch');verify();
+    const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale fresh journal handle');verify();};
+    const journal=Object.freeze({readRaw(){journalLock();return raw.readRaw();},compareAndClear(){throw Error('fresh creation cannot clear legacy journal');}});
+    const freshAdmission=Object.freeze({profile:detached,assertPrepared(db,lock,res){check(ports===attemptPorts&&db===attemptPorts.db&&lock===lockDb&&res===reservation,'foreign prepared fresh ports');return verify();}});
+    const admitted=await openUnifiedHost({...ports,worldMode:'clock',digest,fixture,freshFixture,allowHistoricalClock:false,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,expectedReservation:reservation,freshAdmission});
+    verify();check(admitted&&['state','completeProfile','startGameplay','close'].every(k=>typeof admitted[k]==='function'),'fresh admission unresolved');
+    host=admitted;locked();phase='open';return Object.freeze({status:'open'});
+   }catch(e){
+    // A lock open, registry allocation or file creation may have succeeded
+    // despite a thrown acknowledgement. Retain all handles; never auto-retry.
+    phase='quarantined';throw e;
+   }
+  },
   async open(worldMode,{retryUncommitted=false}={}){
    check(phase==='idle','platform admission already retained');check(typeof retryUncommitted==='boolean','invalid recovery request');phase='opening';let attempted=false;
    try{
