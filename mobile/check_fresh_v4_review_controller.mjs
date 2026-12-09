@@ -51,6 +51,6 @@ test('unresolved existing journal owner refuses admission without takeover',asyn
  const before=readFileSync(join(dir,FRESH_REVIEW_FILENAME));assert.throws(()=>a.open('open'),/requires recovery/);assert.deepEqual(readFileSync(join(dir,FRESH_REVIEW_FILENAME)),before);assert.equal(a.state(),'idle');
 }));
 test('lost lease release acknowledgement retains lock and blocks another host',async()=>scope(({make,files})=>{
- let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.includes('SET owner=NULL'))throw Error('injected lease release');return r;}};}}),b=make();
+ let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);let releasing=false;return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&params[2]===null)releasing=true;return r;},exec(s){p.exec(s);if(releasing&&s==='COMMIT'){releasing=false;throw Error('injected lease release');}}};}}),b=make();
  a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
 }));
