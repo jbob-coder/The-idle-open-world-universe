@@ -26,4 +26,4 @@ jobs:
       - name: Native SQLite fresh V4 admission, actual session, Status and regressions
         run: |
           node --version
-          node --experimental-sqlite --test mobile/check_fresh_age_free_v4_admission.mjs mobile/check_preview_store.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_approved_status.mjs mobile/check_balance_status_session.mjs
+          node --experimental-sqlite --test mobile/check_fresh_v4_review_controller.mjs mobile/check_fresh_age_free_v4_admission.mjs mobile/check_preview_store.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_approved_status.mjs mobile/check_balance_status_session.mjs

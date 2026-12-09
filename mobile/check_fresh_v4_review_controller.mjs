@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync,readFileSync,existsSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {createFreshV4ReviewController,FRESH_REVIEW_FILENAME} from './fresh_v4_review_controller.mjs';
+import {HOST_LOCK_FILENAME} from './host_lock_candidate.mjs';
+import {newAgeFreeDraft,ageFreeProfileFromDraft} from './age_free_creation.mjs';
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+const profile=ageFreeProfileFromDraft({...newAgeFreeDraft(),name:'Rowan',background:'family',allocation:{'0:0':6},alignment:'Undefined'});
+const digest=b=>createHash('sha256').update(b).digest('hex');
+async function scope(fn){
+ const dir=mkdtempSync(join(tmpdir(),'gs-v4-review-'));const opened=[];let ids=0;
+ function conn(name,patch={}){
+  const db=new DatabaseSync(join(dir,name));let closed=false;opened.push(()=>{if(!closed){db.close();closed=true;}});
+  const port={exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p),run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,close:()=>{db.close();closed=true;}};
+  return {...port,...patch};
+ }
+ const files={exists:n=>existsSync(join(dir,n)),openLock:n=>conn(n),openWorld(n,mode){if(mode==='create')writeFileSync(join(dir,n),'',{flag:'wx'});else assert.ok(existsSync(join(dir,n)));return conn(n);}};
+ const make=(override={})=>createFreshV4ReviewController({files:{...files,...override},digest,fixture,routeCatalog,newOwner:()=> 'OWNER-'+(++ids),newCommandId:()=> 'CMD-'+(++ids)});
+ try{await fn({dir,make,files,conn});}finally{for(const close of opened.reverse())close();rmSync(dir,{recursive:true,force:true});}
+}
+test('fresh Clock gameplay and physical lock exclude competing controller until clean close',async()=>scope(async({make,dir})=>{
+ const a=make(),b=make();const {session,profile:p}=a.open('create',profile);assert.deepEqual(p,profile);assert.equal(a.state(),'active');
+ assert.throws(()=>b.open('open'),/locked/);assert.equal(b.state(),'idle');
+ assert.throws(()=>a.open('open'),/already active/);
+ let s=await session.refresh();assert.equal(s.view.revision,0);session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
+ s=await session.continue();assert.equal(s.view.revision,1);assert.equal(s.view.practice.sessions,1);
+ a.close();assert.equal(a.state(),'idle');assert.throws(()=>session.state());
+ const resumed=b.open('open');const next=await resumed.session.refresh();assert.equal(next.view.revision,1);assert.deepEqual(next.passages,s.passages);b.close();
+ assert.ok(existsSync(join(dir,FRESH_REVIEW_FILENAME)));
+ assert.equal(existsSync(join(dir,'godseed-b2-clock-preview-v1.db')),false);
+}));
+test('invalid profile and absent file do not allocate a review world',async()=>scope(({make,dir})=>{
+ const a=make();assert.throws(()=>a.open('create',{...profile,age:18}));assert.equal(existsSync(join(dir,HOST_LOCK_FILENAME)),false);
+ assert.throws(()=>a.open('open'),/admission denied/);assert.equal(a.state(),'idle');assert.equal(existsSync(join(dir,FRESH_REVIEW_FILENAME)),false);
+}));
+test('create refuses existing world and never rewrites its bytes',async()=>scope(({make,dir})=>{
+ const a=make();a.open('create',profile);a.close();const path=join(dir,FRESH_REVIEW_FILENAME),before=readFileSync(path);
+ assert.throws(()=>a.open('create',profile),/admission denied/);assert.equal(a.state(),'idle');assert.deepEqual(readFileSync(path),before);
+}));
+test('foreign review database is preserved and never migrated',async()=>scope(({make,dir})=>{
+ const path=join(dir,FRESH_REVIEW_FILENAME),db=new DatabaseSync(path);db.exec('CREATE TABLE foreign_data(v TEXT); INSERT INTO foreign_data VALUES(\'keep\')');db.close();const bytes=readFileSync(path),a=make();
+ assert.throws(()=>a.open('open'),/requires V4/);assert.equal(a.state(),'idle');assert.deepEqual(readFileSync(path),bytes);
+}));
+test('unresolved existing journal owner refuses admission without takeover',async()=>scope(({make,dir})=>{
+ const a=make();a.open('create',profile);a.close();const db=new DatabaseSync(join(dir,FRESH_REVIEW_FILENAME));db.exec("UPDATE preview_pending_v3 SET owner='OTHER',generation=9 WHERE singleton=1");db.close();
+ const before=readFileSync(join(dir,FRESH_REVIEW_FILENAME));assert.throws(()=>a.open('open'),/requires recovery/);assert.deepEqual(readFileSync(join(dir,FRESH_REVIEW_FILENAME)),before);assert.equal(a.state(),'idle');
+}));
+test('lost lease release acknowledgement retains lock and blocks another host',async()=>scope(({make,files})=>{
+ let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.includes('SET owner=NULL'))throw Error('injected lease release');return r;}};}}),b=make();
+ a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
+}));
