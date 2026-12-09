@@ -4,6 +4,10 @@ import {canonicalWorldJson} from '../tools/world_persistence_reference.mjs';
 import {validatePreviewProfile} from './character_draft.mjs';
 const VERSION=2, MAX_CHARS=2999999;
 const WORLD='M1A-FIX', FORMAT='m1a-demo-gateway-v1';
+// Shared exact checkpoint schema for legacy creation and fresh V4 admission.
+export const PREVIEW_CHECKPOINT_SCHEMA=`CREATE TABLE preview_manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),world_id TEXT NOT NULL,seed TEXT NOT NULL,initialized INTEGER NOT NULL CHECK(initialized IN(0,1))) STRICT;
+     CREATE TABLE preview_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1),revision INTEGER NOT NULL CHECK(revision>=0),bytes TEXT NOT NULL,digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT;
+     CREATE TABLE preview_profile(singleton INTEGER PRIMARY KEY CHECK(singleton=1),bytes TEXT NOT NULL,digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT;`;
 // Distinct development databases; never infer a mode from existing bytes.
 const modes=Object.freeze({
  legacy:Object.freeze({name:'godseed-b2-preview-v1.db',appId:0x47535031,seed:'M1A-FIXTURE-v1'}),
@@ -72,10 +76,7 @@ export function openPreviewStore(db,{mode,digest,profile=null,worldMode='legacy'
    ensure(db.get('PRAGMA application_id')?.application_id===0&&db.get('PRAGMA user_version')?.user_version===0&&db.get('SELECT count(*) AS n FROM sqlite_master')?.n===0,'refuse existing database');
    db.exec('PRAGMA journal_mode=DELETE');
    tx('BEGIN IMMEDIATE',()=>{
-    db.exec(`PRAGMA application_id=${APP_ID}; PRAGMA user_version=${VERSION};
-     CREATE TABLE preview_manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),world_id TEXT NOT NULL,seed TEXT NOT NULL,initialized INTEGER NOT NULL CHECK(initialized IN(0,1))) STRICT;
-     CREATE TABLE preview_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1),revision INTEGER NOT NULL CHECK(revision>=0),bytes TEXT NOT NULL,digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT;
-     CREATE TABLE preview_profile(singleton INTEGER PRIMARY KEY CHECK(singleton=1),bytes TEXT NOT NULL,digest TEXT NOT NULL CHECK(length(digest)=64)) STRICT;`);
+    db.exec(`PRAGMA application_id=${APP_ID}; PRAGMA user_version=${VERSION}; ${PREVIEW_CHECKPOINT_SCHEMA}`);
     db.run('INSERT INTO preview_manifest VALUES(1,?,?,0)',WORLD,SEED);
    });
   }
