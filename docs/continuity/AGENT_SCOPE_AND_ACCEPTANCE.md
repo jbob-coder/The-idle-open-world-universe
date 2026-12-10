@@ -1,5 +1,5 @@
 # GODSEED — Scope, assignment and execution verification
-Version 1.0 | 2026-12-10 AST | Coordinator work packet, not peer approval or new canon.
+Version 1.1 | 2026-12-10 AST | Coordinator work packet, not peer approval or new canon.
 Use this as a navigation/acceptance index for scheduled and manually activated agents. Authority remains owner decisions, AGENTS.md, GAS-01, #103, #108 and #297. Refresh actual source, PR ownership and runs before acting. Do not start another host or replace existing reservations.
 
 ## 1. Authority and current conflict resolution
@@ -10,8 +10,7 @@ Use this as a navigation/acceptance index for scheduled and manually activated a
 - One seed, one authoritative transaction/receipt path, no old-writer fallback. Clock normal New Game; Legacy compatibility/recovery only. No destructive operations, live saves, forced process termination, costs, unilateral merges or peer overwrites. No routine owner approval for authorized ordinary development; independent applicable technical review remains required.
 
 ## 2. Current executable dependency
-#297 M0–M5 is the authoritative delivery order. P02 diagnostic PR #318 merged into existing review lineage at 8ee34989c080652537f470bb38e7e2af080a8412 (not main). Run 48609325340, job 149377004366: exact checkout a97ef0f (short ID in log), affected native tests 29 passed, 4 first-denial retention fixture modes passed, signed build/static and emulator preparation passed, real offline UI step failed at 01-main-menu. Root cause not established by those facts. No accepted APK, no device playtest. https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48609325340
-Continuity STATE.json at blob 9cfd43c1685ca97af3a511f14ba93a7f6da9055b is older than this diagnostic run. Refresh rather than assuming its earlier next gate is current. First action: retrieve actual first-denial evidence from latest run; isolate failing guard; existing designated P02 editor applies smallest reviewed correction; independently test exact successor. Do not spend on repeated identical APK builds.
+#297 remains authoritative for M0–M5. Read [STATE.json](STATE.json) android_gate and its linked audit for dated current execution evidence. Run `node docs/continuity/check_state.mjs` from the repository root to detect divergent mirrored facts before using the state; a green consistency check does not prove live state. Refresh actual P02 HEAD and #108 reservations before execution. The confirmed immediate denial in run 48609325340 is lexical scope disagreement; actual native private-root identity is not established. The designated P02 editor must obtain native identity proof, propagate one canonical root through menu/host/settings, preserve all file/exclusion checks, then run the corrected isolated Android acceptance. Do not rerun the unchanged failed diagnostic. Physical A54 acceptance remains separate.
 M0 admission + age-free foundation -> M1 one coherent day -> M2 one eligible fragment and progression -> M3 encounter/recovery plus two multi-day paths -> M4 offline Android/A54 acceptance -> M5 deeper systems/full release. Contract preparation, authorized domain data and targeted independent tests can overlap without bypassing dependencies.
 
 ## 3. Domain scope and acceptance matrix
@@ -40,7 +39,7 @@ M0 admission + age-free foundation -> M1 one coherent day -> M2 one eligible fra
 
 ## 4. Existing roles and concrete work packets
 These are candidate assignments within existing authority, NOT fresh reservations or transfers. First inspect current #108, candidate PR, changed paths, and jobs. Avoid duplicate patches and tests.
-- 01 World: W03 first-denial diagnosis with designated editor; otherwise W02 exact rejected/retry/reopen case or W01 clock contract gap. Deliver failing test/evidence then smallest authorized correction; independent 04 review.
+- 01 World: W03 current native identity correction with designated editor; otherwise W02 exact rejected/retry/reopen case or W01 clock contract gap. Deliver failing test/evidence then smallest authorized correction; independent 04 review.
 - 02 NPC/life: N01 approved origin fields or N05 funded work/purchase, using existing #309/#311 candidate and reviewed D3/D4/D2 interfaces. Test insufficient funds, closed service, unavailable NPC, exact retry and conserved resources. No full planner prerequisite for M1. Independent 01 review.
 - 03 Ability/combat: A01/A02 reconcile #307/#308 before edits; implement/verify one existing reviewed eligible activation and locked-threshold sequence; check negative and exact-once receipt. A04 only on applicable shared contract; independent 02 review.
 - 04 Player: U03 delayed settings hydration, or U01 B2 receipt prose (#310), U02 Status/text location (#314/#315). Work with existing designated P02 editor, not competing entrypoint. Verify read-only actions, no scroll jump, no fabricated facts, real Android later. Independent 03 review.
