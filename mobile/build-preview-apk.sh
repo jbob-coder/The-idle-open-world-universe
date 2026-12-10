@@ -35,15 +35,10 @@ unzip -Z1 "$apk" > godseed-preview-output/apk-entries.txt
 grep -Fx 'assets/index.android.bundle' godseed-preview-output/apk-entries.txt
 grep -Eq '^lib/arm64-v8a/[^/]+\.so$' godseed-preview-output/apk-entries.txt
 if [[ "$abis" == arm64-v8a,x86_64 ]]; then
-  grep -Eq '^lib/x86_64/[^/]+\.so
-cp package-lock.json godseed-preview-output/package-lock.json
-{ git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt
-(cd godseed-preview-output && sha256sum Godseed-preview-arm64.apk package-lock.json > SHA256SUMS)
-printf '%s\n' 'APK assembled and static alignment, signature, package, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.'
- godseed-preview-output/apk-entries.txt
+  grep -Eq '^lib/x86_64/[^/]+\.so$' godseed-preview-output/apk-entries.txt
 fi
 cp "$apk" godseed-preview-output/Godseed-preview-arm64.apk
 cp package-lock.json godseed-preview-output/package-lock.json
 { git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt
 (cd godseed-preview-output && sha256sum Godseed-preview-arm64.apk package-lock.json > SHA256SUMS)
-printf '%s\n' 'APK assembled and static alignment, signature, package, embedded JavaScript and ARM64 checks passed. Device installation NOT tested.'
+printf '%s\n' 'APK assembled and static alignment, signature, package, manifest, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.'
