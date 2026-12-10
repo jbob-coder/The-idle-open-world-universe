@@ -12,7 +12,14 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
  function authority(){if(!lost){try{lost=assertLegacyRetired()!==true;}catch{lost=true;}}if(lost){phase='quarantined';throw Error('legacy retirement lost');}return true;}
  function active(){check(phase==='open','platform host unavailable');authority();try{locked();}catch(e){phase='quarantined';throw e;}}
  function idlePorts(){return ports!==null&&!ports.db.inTransaction()&&!ports.lockDb.inTransaction();}
- function locked(){authority();check(ports!==null&&ports.lockDb.inTransaction(),'unified lock not held');}
+ function locked(){authority();check(ports!==null&&ports.lockDb.inTransaction(),'unified lock not held');kv?.assertAbsentStable?.();}
+ function legacyWorldAbsent(lockDb){
+  authority();const lockFile=lockDb.get('PRAGMA database_list');
+  check(lockFile?.name==='main'&&typeof lockFile.file==='string'&&lockFile.file.endsWith('/godseed-host-lock.db'),'wrong legacy absence lock path');
+  const id=identityFor('legacy');check(id?.name==='godseed-b2-preview-v1.db','unexpected legacy world identity');
+  const path=lockFile.file.slice(0,-'godseed-host-lock.db'.length)+id.name;
+  for(const suffix of ['', '-journal','-wal','-shm']){const present=exists(path+suffix);check(typeof present==='boolean','invalid legacy target probe');if(present)return false;}return true;
+ }
  function reset(){connections=kv=host=game=ports=null;phase='idle';}
  // Only call when no host was attempted, or an exact terminal result/close
  // confirms the host is retired. Never interpret a thrown error as proof.
@@ -60,14 +67,16 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     const absent=()=>{authority();for(const suffix of ['','-journal','-wal','-shm']){const present=exists(target+suffix);check(typeof present==='boolean','invalid fresh target probe');if(present)return false;}return true;};
     check(absent(),'fresh target or sidecar exists');
     prepareHostLock(lockDb);authority();
-    kv=createLegacyKvBinding({sqlite,exists,worldMode:'clock',identity:id,assertExclusive:authority});const raw=kv.open();
+    let proveFreshAbsent=()=>absent()&&legacyWorldAbsent(lockDb);
+    kv=createLegacyKvBinding({sqlite,exists,worldMode:'clock',identity:id,assertExclusive:authority,proveAbsent:()=>proveFreshAbsent()});const raw=kv.open();
     check(raw.readRaw()===null,'legacy pending record preserved');
     const reservation=reserveFreshClockEpoch(lockDb,{assertRetired:authority,targetAbsent:absent,makeEpoch,installRegistry:true});
     authority();check(!lockDb.inTransaction(),'reservation commit unconfirmed');
     lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');
     const exclusive=()=>{authority();check(lockDb.inTransaction(),'fresh lifetime lock not held');return true;};
     const verify=()=>{exclusive();check(readReservedClockEpoch(lockDb,{assertExclusive:exclusive,expectedReservation:reservation})===reservation.epoch,'fresh reservation mismatch');return true;};
-    verify();check(absent(),'fresh target appeared');check(raw.readRaw()===null,'legacy pending record preserved');verify();
+    verify();check(absent(),'fresh target appeared');proveFreshAbsent=()=>verify()&&legacyWorldAbsent(lockDb);
+    check(raw.readRaw()===null,'legacy pending record preserved');verify();
     ports=connections.createFreshClock({expectedEpoch:reservation.epoch,verifyReservation:verify});
     check(ports?.lockDb===lockDb&&ports.db&&ports.db!==lockDb&&!ports.db.inTransaction(),'fresh private ports mismatch');verify();
     const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale fresh journal handle');verify();};
@@ -89,7 +98,13 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     const owner=makeOwner();check(typeof owner==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(owner)&&!usedOwners.has(owner),'invalid or reused owner token');usedOwners.add(owner);
     connections=createNativeHostConnections({sqlite,documentUri,exists,identityFor,assertLegacyRetired:authority});
     ports=connections.open(worldMode);
-    kv=createLegacyKvBinding({sqlite,exists,worldMode,identity:identityFor(worldMode),assertExclusive:authority});
+    // A missing legacy KV is only admissible for an authenticated fresh V4
+    // Clock world under the actual lifetime lock. Never use this for E1.
+    const proveAbsent=worldMode==='clock'?()=>{
+     const exclusive=()=>{authority();return ports.lockDb.inTransaction();};
+     return exclusive()&&ports.db.get('PRAGMA user_version')?.user_version===4&&legacyWorldAbsent(ports.lockDb)&&typeof readReservedClockEpoch(ports.lockDb,{assertExclusive:exclusive})==='string';
+    }:null;
+    kv=createLegacyKvBinding({sqlite,exists,worldMode,identity:identityFor(worldMode),assertExclusive:authority,proveAbsent});
     const raw=kv.open();
     prepareHostLock(ports.lockDb);
     const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale journal handle');locked();};

@@ -77,7 +77,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
 // and read-only world port. No acquisition, release, migration or repair.
 // Missing files, sidecars and registry reservations are independently checked.
 // Historical V2/V3 admission requires a different reviewed audit boundary.
-export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog}={}){
+export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,legacyKvPath=null}={}){
  const unavailable=()=>({state:'unavailable',profile:null});
  let lost=false;
  const active=()=>{if(!lost){try{lost=typeof assertExclusive!=='function'||assertExclusive()!==true||!lockDb.inTransaction();}catch{lost=true;}}check(!lost,'inspection authority unavailable');return true;};
@@ -86,11 +86,36 @@ export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLe
   check(['legacy','clock'].includes(worldMode)&&typeof allowHistoricalClock==='boolean'&&typeof exists==='function'&&typeof readLegacyRaw==='function','invalid menu inspection ports');
   const lockFile=lockDb.get('PRAGMA database_list')?.file;
   check(typeof lockFile==='string'&&lockFile.startsWith('/')&&lockFile.endsWith('/godseed-host-lock.db')&&!lockFile.includes('\\')&&!lockFile.split('/').some(s=>s==='.'||s==='..'),'invalid canonical lock path');
-  const identity=previewIdentity(worldMode),worldFile=lockFile.slice(0,-'godseed-host-lock.db'.length)+identity.name;
+  const directory=lockFile.slice(0,-'godseed-host-lock.db'.length);
+  check(legacyKvPath===null||legacyKvPath===directory+'SQLite/ExpoSQLiteStorage','invalid verified SDK KV path');
+  const identity=previewIdentity(worldMode),worldFile=directory+identity.name;
   const clockEpoch=resolveClockAdmissionEpoch(lockDb,{assertExclusive:active,allowHistoricalClock:true});
   const epoch=worldMode==='clock'?clockEpoch:'E1';
   const present=()=>{active();const p=exists(worldFile);check(typeof p==='boolean','unverified world presence');for(const suffix of ['-journal','-wal','-shm'])check(exists(worldFile+suffix)===false,'world sidecar present or unverified');active();return p;};
-  const cleanLegacy=()=>{active();check(readLegacyRaw(worldMode)===null,'legacy recovery unavailable');active();};
+  // Explicit, trusted SDK path opt-in. A missing legacy KV is not an empty
+  // journal unless both old-writer exclusion and the canonical file scope
+  // are proven. A fresh reservation with no target is unresolved, not empty.
+  let kvScope=null;
+  const probe=path=>{active();const p=exists(path);check(typeof p==='boolean','unverified file presence');active();return p;};
+  const noSidecars=path=>['-journal','-wal','-shm'].every(s=>!probe(path+s));
+  const cleanLegacy=()=>{
+   active();
+   if(legacyKvPath===null){check(readLegacyRaw(worldMode)===null,'legacy recovery unavailable');active();return;}
+   const absent=!probe(legacyKvPath);
+   check(kvScope===null||kvScope.absent===absent,'KV presence changed during inspection');
+   if(!absent){
+    check(readLegacyRaw(worldMode)===null,'legacy recovery unavailable');active();
+    check(probe(legacyKvPath),'KV disappeared during inspection');
+    kvScope={absent:false};return;
+   }
+   const legacyPath=directory+previewIdentity('legacy').name,clockPath=directory+previewIdentity('clock').name;
+   check(noSidecars(legacyKvPath)&&!probe(legacyPath)&&noSidecars(legacyPath),'missing KV cannot authorize legacy recovery');
+   const clockPresent=probe(clockPath);
+   check(noSidecars(clockPath)&&clockPresent===(clockEpoch!=='E1'),'missing KV cannot authorize historical or unresolved Clock recovery');
+   check(kvScope===null||kvScope.clockPresent===clockPresent,'Clock presence changed during inspection');
+   active();check(!probe(legacyKvPath)&&noSidecars(legacyKvPath)&&!probe(legacyPath)&&noSidecars(legacyPath)&&probe(clockPath)===clockPresent&&noSidecars(clockPath),'absence proof changed');
+   kvScope={absent:true,clockPresent};
+  };
   cleanLegacy();
   if(!present()){
    check(db===null&&!(worldMode==='clock'&&epoch!=='E1'),'reserved or open missing world');
