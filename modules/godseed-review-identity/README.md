@@ -1,0 +1,17 @@
+# P02 native identity proof — review candidate only
+
+Actual job 149377004366 on a97ef0f0: first and final denial scope, document=user-zero, sqlite=data-alias, agreement=no. This module supplies physical evidence without a SQLite open or mkdir. It does not change the P02 application or authorize gameplay on its own.
+
+Design: fixed package and user-zero path families only; application UID equals process UID; dataDir belongs to allowed package; native stat device/inode/UID equality for roots and app parents; canonicalPath agreement; SQLite child either absent under BOTH aliases or same owned real directory under both (lstat rejects symlink). Recheck parent/root and child observations. No supplied native path, no permission requests, no writes. A stat/canonical observation is not an atomic lease: keep all original lock/PRAGMA/file identity guards and reprove at authority boundaries. Strict dual-alias requirement can reject other valid Android layouts; fail closed and revise only from actual evidence. No owner data migration. Native code uses applicationInfo.dataDir rather than filesDir getter, which may create a directory.
+
+Local-module autolinking: pinned Expo SDK54 source 12d6ea8d413e5bc80e8808cca52f47b146d44a90 autolinkingOptions.ts 8a709679 defaults ./modules; findModules.ts 77c2779f scans that directory first; expo-application/android/build.gradle 36f85c00 shows current com.android.library + expo-module-gradle-plugin format. Actual Gradle registration, Kotlin Android wrapper compilation, native API behavior and Android execution NOT verified. No package-lock or app config changes intended; verify actual generated module provider includes this class. requireOptionalNativeModule from expo is the bridge; missing module must deny.
+
+Integration owner: import proveReviewDocumentUri from index.js in existing native_p02_review_app.js, pin returned URI for lifetime of composition (null -> blocked before any file/DB access); preserve raw diagnostic evidence and add distinct bounded proof status. Reproof must return same pinned URI on existing authority checks. Pass canonical URI explicitly to createAndroidPlatformComposition and createAndroidUiPreferences; retain current internal strict path checks. Do not modify peer-owned P02 paths here. Avoid early constructor throw on failed proof: keep existing blocked UI and no storage operations. Verify native bridge + package + UID, fresh absent SQLite child, actual lock PRAGMA and settings, then complete existing Android gate.
+
+Local reproducible test:
+    kotlinc android/src/main/java/expo/modules/godseedidentity/ReviewIdentity.kt tests/ReviewIdentityTest.kt -include-runtime -d /tmp/godseed-identity-test.jar
+    java -jar /tmp/godseed-identity-test.jar
+
+Executed Kotlin JVM 1.9.0/JRE21.0.12 Linux: 14/14. Real temporary directory/symlink and unix dev/inode/type; UID, path family translation, fault changes injected. Not Android Os/Expo proof. Expected core blob b3dd141592cc1be86596bc1fc80b9eba60bfdd13 and fixture fe4bb5b495be70b54adcf1245970a3b5fac33895. No compiled artifacts committed.
+
+Self-prompt: stop speculating about aliases. Prefer read-only native identity observation over a directory-creating canonicalizer. Review current actual source and prove both aliases at runtime; if proof unavailable, remain blocked. Do not duplicate the host or loosen guards. Integrate only after affected peer review, use existing Android acceptance, capture exact results; supersede this decision if verified device evidence shows a safer or simpler approach.
