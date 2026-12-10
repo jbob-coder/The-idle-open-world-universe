@@ -63,7 +63,7 @@
     }
   ],
   "next": {
-    "command": "Review and integrate isolated UI settings or verified safe startup fence with real retirement/native bootstrap in existing UI03/P02 successor; then exact Android acceptance",
+    "command": "Affected review and selective adoption of #317 preference migration, connect actual SDK/native authority and reviewed retained-close UI into existing P02/UI03 successor, then Android acceptance",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "c52349ab53f35ec81c7956d7642055942e13b522",
@@ -81,12 +81,22 @@
       "audit": "audits/AUD-20261209-03.md"
     },
     "settings_isolation": {
-      "status": "proposed; 4/4 native SQLite model tests; actual Expo and migration NOT RUN",
+      "status": "migration candidate implemented; 13/13 actual Node SQLite component tests; Expo/entrypoint adoption and real authority NOT RUN",
       "audit": "audits/AUD-20261209-04.md",
       "runner": "audits/check_ui_settings_isolation.mjs",
       "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
       "sdk_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/Storage.ts",
-      "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac"
+      "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac",
+      "migration_candidate": {
+        "pr": 317,
+        "source_sha": "c392a2963779c1ca3069f2d294c6b88825151eca",
+        "base": "c29cd4abdcf5ef2c461c791a607c0411f6e6d60a",
+        "source_blob": "9a272328f9f875534b3a55d13bd1062bbf7f0d65",
+        "test_blob": "b7f129ce7dfc4dc077d75e9da7129c9a788da10f",
+        "native": "13/13 on Node22.16.0 SQLite3.49.1, injected authority/absence and acknowledgement faults",
+        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/c392a2963779c1ca3069f2d294c6b88825151eca/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
+        "review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317"
+      }
     }
   },
   "blockers": [
@@ -122,6 +132,13 @@
     "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
     "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554",
     "fresh_epoch_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571053188",
-    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571708276"
+    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571708276",
+    "retained_close_ui": {
+      "review_source": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "run_id": 48451474759,
+      "reported": "69/69 Node/SQLite actual extracted UI callback with retained controller; no Android/production adoption",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7572141621"
+    },
+    "settings_migration_model": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/316#issuecomment-7572179020"
   }
 }
