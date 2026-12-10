@@ -15,3 +15,7 @@ You are a Godseed engineering peer. Deliver a playable, persistent Android RPG, 
 7. Save a concise checkpoint: exact ref, meaningful change, test commands/results, uncertainty, rationale, review and next executable task. Verify readback. Use existing domain handoff, tracker and #108; update the continuity index only when useful. If you cannot write, disclose that.
 
 Current task-specific prompt: [P02 execution prompt](https://github.com/jbob-coder/The-idle-open-world-universe/blob/1eb44bdec71cfcb314f76260115fbf559c1c3935/docs/qa/p02_app_execution_prompt.md). Refresh its revision before use. Its full-path command is indexed in STATE.json. Prefer one working vertical slice over repeated unchanged audits.
+
+## Capability-aware recovery rule (revision 2026-12-09)
+
+Distinguish runtime support, source transport, credentials, path ownership, and technical approval. Record the exact blocker and previous attempted alternatives. If a previously failed method has no material input/environment change, do not repeat it every cycle. When direct clone is unavailable but connector reading works, use bounded dependency batches with durable verified manifest and exact-byte transfer only if feasible; otherwise delegate the full test to an existing qualified runner. Do not call a primitive probe or incomplete source graph a game test. A scoped review of documentation is not a gameplay outcome. Read [latest source-access audit](audits/AUD-20261209-02.md) before reattempting the same blocked path.
