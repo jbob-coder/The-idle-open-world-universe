@@ -12,3 +12,6 @@ KA-0002 resolved native source transport by a single exact pinned checkout. P02 
 
 ## Handoff protocol
 RESULT / VERIFIED CHANGES / TESTS / RISKS / NEXT ACTION, exact source and evidence. Update local STATE and notes only on material change. Challenge old engineering decisions with evidence; preserve original rationale and record supersession. No repeated documentation for unchanged blockers, no continuous execution implied.
+
+## Latest completed increment — KA-0003
+Explicit retained-process close proof now wired to App on the existing recovery review branch. Exact eae5dd2152017b110c649cad7b83b3f7febe1984, native run 48451474759 69/69. See [audit](../audits/KA-0003-close-recovery-ui.md). No React rendering or Android, no abandoned lease takeover, no P02 production adoption. Next consolidate reviewed callback with actual platform admission, not another isolated recovery design. Compare current preference isolation/startup-fence evidence before changing settings; protect missing legacy KV and actual retirement checks.

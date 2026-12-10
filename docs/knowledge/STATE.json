@@ -2,7 +2,7 @@
   "schema": 1,
   "repository": "jbob-coder/The-idle-open-world-universe",
   "snapshot_note": "Branch-local dated evidence supplement, not the global current-state register. Use shared #316 navigation and #297 for project-wide gates; verify live refs and owner decisions.",
-  "snapshot_base": "8d19b69b7a946f96d95ee930bec4364af153600b",
+  "snapshot_base": "eae5dd2152017b110c649cad7b83b3f7febe1984",
   "branches": {
     "main": "60a4ce09fd063810c39957f5f9370d89124de16a",
     "apk": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
@@ -67,6 +67,24 @@
         "no actual Android startup/retirement proof",
         "not adopted into current APK or shared host",
         "not M0 closure"
+      ]
+    },
+    {
+      "id": "E-CLOSE-UI-069",
+      "scope": "native_verified_candidate",
+      "commit": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "run": 48451474759,
+      "checks": {
+        "node": {
+          "passed": 69,
+          "total": 69
+        }
+      },
+      "limitations": [
+        "actual extracted callback with injected React setters, no rendered React/Android",
+        "retained-process committed-close recovery only",
+        "not production P02 platform convergence",
+        "independent adoption review pending"
       ]
     }
   ],
@@ -166,6 +184,30 @@
       "path": "mobile/check_kv_preference_order.mjs",
       "blob": "1782645377f27dfd96b4cc086c310667200c90a1",
       "note": "Prior actual scoped preference-order tests, not full application"
+    },
+    {
+      "id": "S-CLOSE-UI",
+      "kind": "native_tested_callback_candidate",
+      "commit": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "path": "mobile/index.js",
+      "blob": "93a856977da7922f4bca9666985682e3a2819672",
+      "note": "Explicit retained-process committed-close verification view; actual extracted callback tested, React/Android rendering not run"
+    },
+    {
+      "id": "S-CLOSE-UI-TEST",
+      "kind": "native_test_runner",
+      "commit": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "path": "mobile/check_fresh_v4_review_controller.mjs",
+      "blob": "d583f66ab0856653438f681e4a508591e18c1ff2",
+      "note": "Actual SQLite controller plus extracted App callback, successful and refused close proofs and inspection failure"
+    },
+    {
+      "id": "S-CLOSE-CONTROLLER",
+      "kind": "native_verified_candidate",
+      "commit": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "path": "mobile/fresh_v4_review_controller.mjs",
+      "blob": "7251457a9118c495f93efa19fcd7f7599136a9b0",
+      "note": "Retained-process read-only exact committed-close proof, unchanged controller"
     }
   ],
   "records": [
@@ -224,6 +266,18 @@
         "S-SHARED-INDEX"
       ],
       "supersedes": []
+    },
+    {
+      "id": "KA-0003",
+      "kind": "audit",
+      "status": "verified_observations",
+      "path": "audits/KA-0003-close-recovery-ui.md",
+      "sources": [
+        "S-CLOSE-UI",
+        "S-CLOSE-UI-TEST",
+        "S-CLOSE-CONTROLLER"
+      ],
+      "supersedes": []
     }
   ],
   "work": [
@@ -236,9 +290,10 @@
         "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
         "https://github.com/jbob-coder/The-idle-open-world-universe/pull/291",
         "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297#issuecomment-7570648019",
-        "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967"
+        "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967",
+        "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48451474759"
       ],
-      "next": "Use exact successful native P02 evidence E-P02-FULL-002. Reverify current designated editor, converge verified platform with UI03 recovery/session/travel and actual startup fence or reviewed preference isolation. Preserve retirement and recovery gates; run combined native and Android acceptance on exact changed source. No duplicate unchanged P02 test.",
+      "next": "Review exact retained-close App integration E-CLOSE-UI-069, then converge it into designated P02/UI03 successor with typed recoveryRequired and map-free travel. Compare existing peer startup fence and settings isolation proposals; avoid manufacturing missing legacy KV. Prove real retirement and native SDK admission before Android gate.",
       "sources": [
         "S-P02-RUNNER"
       ]
