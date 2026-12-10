@@ -18,8 +18,8 @@
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "Affected review and actual one-app adoption, retirement/native authority, retained recovery/close and Android verification",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48463006959/job/148867845635"
+    "next_gate": "Correct delayed settings readiness regression; affected review; isolated APK and installed Android acceptance with actual writer exclusion",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413"
   },
   "refs": [
     {
@@ -31,9 +31,9 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "92c58394b0965076d7f86765fc8e016a46b5031a",
-      "evidence": "103/103 combined native suites including lock lifecycle; independently verified logs, live docs-only delta",
-      "tested_sha": "6f1e86b1e1e421c6cb6bbb4e6f0b361a84e29408"
+      "sha": "e55f06e850ccd39713c90a598c85f38729a328c7",
+      "evidence": "Consolidated entrypoint, 107/107 app/storage, 128/128 affected UI/settings/source; original logs verified, Android Hermes export; live docs-only delta",
+      "tested_sha": "e91ed62a055e28a4838f44e7d95f65989c1268fb"
     },
     {
       "role": "tested_ui_review",
@@ -63,25 +63,25 @@
     }
   ],
   "next": {
-    "command": "Designated application editor adopt existing P02 lock/menu and #317 paired settings/navigation, UI03 retained close/typed recovery, reviewed PhonePanel patch; verify actual native exclusion and Android acceptance",
+    "command": "Existing P02 editor address delayed settings readiness/read-before-write finding, review actual integrated source, then one isolated APK/device gate; stop detached component work",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "f3bb9f723bdf68a95a9746cf938a4744800bb3b0",
-    "run_status": "PASS 103/103 on 6f1e86b1; 20 full application cases, injected SDK/memory ports, not Android",
+    "run_status": "PASS 107/107 + 128/128 affected suites on e91ed62a; Expo Android bundle export successful, not installed APK",
     "owner": "existing P02/UI03 designated editors; refresh reservations",
     "acceptance": "real SDK canonical path and retirement proof, no unsafe late KV creation, New Game, exact committed action, close and cold Continue on consolidated Android source",
     "execution_capability": {
       "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
       "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
-      "full_test": "PASS 103/103 combined suites",
-      "tested_sha": "6f1e86b1e1e421c6cb6bbb4e6f0b361a84e29408",
-      "run_id": 48463006959,
-      "job_id": 148867845635,
-      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48463006959/job/148867845635",
+      "full_test": "PASS 107/107 + 128/128 affected suites on e91ed62a; Expo Android bundle export successful, not installed APK",
+      "tested_sha": "e91ed62a055e28a4838f44e7d95f65989c1268fb",
+      "run_id": 48464907974,
+      "job_id": 148874328413,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413",
       "audit": "audits/AUD-20261209-04.md"
     },
     "settings_isolation": {
-      "status": "paired navigation/guide adopted atomically on #317; actual 25/25 navigation + 40/40 affected settings tests; installed Expo and app adoption NOT RUN",
+      "status": "Adopted on actual P02 consolidated source; independently confirmed exact module blobs. Delayed readiness UI overwrite reproduced; proposed fix pending editor adoption and installed verification.",
       "audit": "audits/AUD-20261209-04.md",
       "runner": "audits/check_ui_settings_isolation.mjs",
       "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
@@ -123,6 +123,22 @@
           "mobile/check_streethop.mjs": "c02ba6b58758d049d5e4b7bd5e23603b08d51dde"
         },
         "tests": "25/25 navigation/tutorial and 40/40 settings on combined exact local source; actual React/PhonePanel/app NOT RUN"
+      },
+      "adopted": {
+        "source": "e91ed62a055e28a4838f44e7d95f65989c1268fb",
+        "entrypoint_blob": "3dbef7f85119de33c617b19ec7ac3f70ca40b2f4",
+        "importer": "027dddd6a6cf791c81e7837202a63cefcd8e069d",
+        "bootstrap": "aa57d5bd7c83ad07a02719386c0db8a5b5b04485",
+        "wrapper": "dfc9d8b267ac70fd0a518c8f4c028e0dd80e58cd",
+        "guide": "8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1",
+        "streethop": "22caabd788a15224ef71e7a2a0317028856e3924",
+        "regression": {
+          "finding": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
+          "baseline": "4/9",
+          "proposed": "9/9",
+          "environment": "V8 exact extracted callbacks; injected UI state and store; no actual React/SQLite/Android",
+          "status": "proposal, not adopted"
+        }
       }
     }
   },
@@ -130,15 +146,15 @@
     {
       "id": "B-01",
       "status": "resolved for scoped native gate",
-      "description": "Qualified runner verified combined 103/103 native foundation gate incl lock order; local full checkout unavailable",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48463006959/job/148867845635",
+      "description": "Consolidated app/storage and affected source gates passed; Android bundle exported; local full checkout unavailable",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413",
       "local_evidence": "audits/AUD-20261209-03.md"
     },
     {
       "id": "B-02",
       "status": "open",
-      "description": "Production entrypoint adoption, real installed writer exclusion/retirement, native closure recovery and Android verification; latest scoped lock order and settings/navigation tested separately",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535",
+      "description": "Consolidated source adopted; delayed UI readiness overwrite correction, actual installed authority/retirement and retained-close recovery review remain open",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
       "local_evidence": "audits/AUD-20261209-04.md"
     },
     {
@@ -169,6 +185,9 @@
     "settings_migration_model": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/316#issuecomment-7572179020",
     "completed_marker": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317#issuecomment-7573109527",
     "lock_order": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573754678",
-    "guide_dependency": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573198227"
+    "guide_dependency": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573198227",
+    "delayed_settings": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
+    "app_convergence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574041735",
+    "entrypoint_preflight": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/b4af7e735deef2fcca394fbea17209c2bc3198c5/docs/qa/check_consolidated_entrypoint_review.mjs"
   }
 }
