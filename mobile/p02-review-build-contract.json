@@ -1,0 +1,8 @@
+{
+  "scope": "isolated-review-only",
+  "androidPackage": "com.godseed.p02review",
+  "entrypoint": "mobile/index.js",
+  "historicalPackagesDenied": true,
+  "requireDeviceAcceptance": true,
+  "allowBackup": false
+}

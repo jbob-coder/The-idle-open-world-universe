@@ -59,3 +59,24 @@ test('stale, duplicated and contradictory movement projections fail closed', () 
   assert.equal(projectStreetHop(view,{...map,movement:['Walk to private home']}),null);
   assert.equal(projectStreetHop({...view,location:'In transit'}, {...map,current:'In transit',remaining_mm:1000}),null);
 });
+
+test('location history uses the same validated current movement as StreetHop',()=>{
+ const start=phone.indexOf("{route==='maps'?"),end=phone.indexOf(":route==='whisper'?",start);
+ assert.ok(start>=0&&end>start);
+ const panel=phone.slice(start,end);
+ assert.doesNotMatch(panel,/\bmap\.(movement|remaining_mm)\b/);
+ assert.match(panel,/movement\.actions\.map\(/);
+ assert.match(panel,/movement&&movement\.remaining_mm!==null/);
+ assert.match(panel,/Current movement information unavailable/);
+});
+test('validated empty movement differs from invalid or stale movement; transit distance is scoped',()=>{
+ const empty={revision:8,location:'Apartment B2',choices:[]};
+ const map={current:empty.location,movement:[],remaining_mm:null};
+ assert.deepEqual(projectStreetHop(empty,map)?.actions,[]);
+ assert.equal(projectStreetHop(empty,{...map,movement:['Unadmitted walk']}),null);
+ const view={revision:8,location:'In transit',choices:[{id:'RESUME-8',label:'Resume walking'}]};
+ const transit={current:'In transit',movement:['Resume walking'],remaining_mm:1200};
+ assert.equal(projectStreetHop(view,transit)?.remaining_mm,1200);
+ assert.equal(projectStreetHop({...view,revision:9},transit),null);
+ assert.equal(projectStreetHop(view,{...transit,remaining_mm:-1}),null);
+});

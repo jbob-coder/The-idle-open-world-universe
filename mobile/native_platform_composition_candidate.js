@@ -21,7 +21,7 @@ const fileFor=path=>new File('file://'+path.split('/').map(encodeURIComponent).j
 const exists=path=>nativeInspectionFileInfo(fileFor,path).info.exists;
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 const newId=prefix=>prefix+randomUUID().replace(/-/g,'');
-export function createAndroidPlatformComposition({assertLegacyRetired}){
+export function createAndroidPlatformComposition({assertLegacyRetired,preparePreferences=null}){
  if(typeof assertLegacyRetired!=='function')throw Error('verified legacy retirement port required');
  // Native adapter verifies this canonical private directory and retains the registry lock.
  // File.create with overwrite:false uses Android createNewFile; never retry/delete on uncertainty.
@@ -40,7 +40,7 @@ export function createAndroidPlatformComposition({assertLegacyRetired}){
   assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,openUnifiedHost:openUnifiedPreviewHostCandidate,
   makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage,
   makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
- const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state});
+ const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state,preparePreferences});
  return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,
   createFreshClock:(...args)=>{menu.assertUsable();return platform.createFreshClock(...args);},open:(...args)=>{menu.assertUsable();return platform.open(...args);}});
 }

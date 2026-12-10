@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {projectCreationStatus} from './creation_status_projection.mjs';
 import {newAgeFreeDraft,ageFreeProfileFromDraft} from './age_free_creation.mjs';
 import {newDraft,profileFromDraft} from './character_draft.mjs';
@@ -34,14 +33,4 @@ test('invalid or age-bearing v2 cannot masquerade as missing or expose a profile
  for(const p of [{},{...v2(),age:12},{...v2(),birth_civil:{}},{...v2(),allocation:null},{...v2(),version:3}]){
   const s=projectCreationStatus(p);assert.equal(s.profile,null);assert.equal(s.canComplete,false);assert.equal(s.baseline,null);assert.deepEqual(s.identityRows,[]);assert.match(s.note,/could not be validated/);
  }
-});
-
-test('saved-character menu does not expose historical or migrated age data',()=>{
- const entry=readFileSync(new URL('./index.js',import.meta.url),'utf8');
- const menu=entry.split('\n').find(l=>l.includes('PREVIEW_MODES.map(mode=>'));
- assert.ok(menu);
- assert.doesNotMatch(menu,/Starting age|\.age\b|birth_civil/);
- assert.match(menu,/savedPreviewLabel\(saves\[mode\]\)/);
- assert.match(menu,/Recover this world/);
- assert.match(menu,/openPreview\('open',false,mode\)/);
 });

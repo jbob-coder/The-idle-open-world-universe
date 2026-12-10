@@ -7,7 +7,7 @@ import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.
 const check=(v,m)=>{if(!v)throw Error(m);};
 const suffixes=['-journal','-wal','-shm'],LOCK='godseed-host-lock.db';
 const unavailable=()=>({legacy:{state:'unavailable',profile:null},clock:{state:'unavailable',profile:null}});
-export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityFor,assertLegacyRetired,prepareHostLock,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock=false,platformState}){
+export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityFor,assertLegacyRetired,prepareHostLock,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock=false,platformState,preparePreferences=null}){
  let busy=false,quarantined=false,retainedLock=null,retainedSnapshots=[];
  const authority=()=>{if(!quarantined){try{quarantined=assertLegacyRetired()!==true;}catch{quarantined=true;}}check(!quarantined,'menu retirement authority unavailable');return true;};
  const usable=()=>{check(!busy&&!quarantined,'menu inspection unresolved');};
@@ -46,6 +46,16 @@ export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityF
     const all=Object.fromEntries(['legacy','clock'].map(mode=>{const p=mode==='legacy'?legacy:clock;return [mode,inspectTrustedV4MenuSlot({lockDb,db:snapshots.get(p)?.db??null,worldMode:mode,exists,readLegacyRaw,assertExclusive:exclusive,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock,legacyKvPath:kv,worldSnapshot:true})];}));
     for(const snap of retainedSnapshots)snap.verifyStable();
     for(const p of paths){noSidecars(p);check(exists(p)===presence.get(p),'menu source presence changed');}
+    check(exclusive(),'menu lock lost');
+    // Optional startup UI-only import, still under the exact inspected lock.
+    // The trusted caller handles preferences failures separately from world eligibility.
+    if(typeof preparePreferences==='function'&&Object.values(all).every(s=>s.state==='absent'||s.state==='ready'&&s.recovery===false)){
+     const sourceMode=presence.get(kv)?'snapshot':'absent';
+     const assertSourceAbsent=()=>{check(exclusive(),'menu lock lost');for(const p of paths){noSidecars(p);check(exists(p)===presence.get(p),'menu source changed');}return !presence.get(kv);};
+     preparePreferences({sourceMode,assertExclusive:exclusive,assertSourceAbsent});
+     for(const snap of retainedSnapshots)snap.verifyStable();
+     for(const p of paths){noSidecars(p);check(exists(p)===presence.get(p),'menu source changed during UI import');}
+    }
     check(exclusive(),'menu lock lost');result=all;
    }catch(error){if(opening||preparing||error?.code==='SNAPSHOT_CLEANUP_UNRESOLVED')cleanupUncertain=true;result=unavailable();}
    finally{
