@@ -1,8 +1,5 @@
 name: Godseed V4 slot inspector end-to-end review
 on:
-  push:
-    branches: [review/godseed-p02-app-checkpoint-20261209]
-    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
     paths:
@@ -46,45 +43,3 @@ jobs:
         run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
-  p02-full-app-native:
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: verify retained lock lifecycle and native application once'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 6f1e86b1e1e421c6cb6bbb4e6f0b361a84e29408
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify exact P02 source and select cached Node 22
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 6f1e86b1e1e421c6cb6bbb4e6f0b361a84e29408
-          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = f3bb9f723bdf68a95a9746cf938a4744800bb3b0
-          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = dbe88086b3a922586e1f9d546891236a465cfd0a
-          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = e6f5fca3495dca8dc4ef687d2ac4fad619454aa1
-          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = 7427cb9a40d33f2a1196e24725d0da1fcbdb45de
-          test "$(git hash-object mobile/legacy_kv_port_candidate.mjs)" = 1335c26a55fe88a0697ef0a63e280e424cccec95
-          test "$(git hash-object mobile/readonly_snapshot_candidate.mjs)" = 272cd760bea0a419e40f1b55f17131b79c1e4bc1
-          test "$(git hash-object mobile/native_menu_inspection_candidate.mjs)" = 8f448dff7fc9ca03af97a7bfe7dc0fbebf38fb91
-          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 3dba6fb56f7f380eac2bae4967769dcf279dda39
-          test "$(git hash-object mobile/native_host_connections_candidate.mjs)" = 95da876c84149db6c43eb7a546429cd71a195de6
-          test "$(git hash-object mobile/platform_composition_candidate.mjs)" = 05891d6fc04b4bc33af05af28dec47351c600d3b
-          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = ae8ad91a1a1037438f288026d2eb113665f53683
-          test "$(git hash-object mobile/check_native_port_recovery.mjs)" = 41ac68dc5a3e617edbf905f37907da9ed0b7fab2
-          test "$(git hash-object mobile/check_native_registry_integration_review.mjs)" = 4299f4ee084cf9fb0afa881ddfe6dd88857d9515
-          test "$(git hash-object mobile/check_clean_install_platform_review.mjs)" = 2ae42e51dc68e8fd3e2774d3925989b9f463b158
-          test "$(git hash-object mobile/check_fresh_platform_orchestration_review.mjs)" = b20457cb591fb4b129b373a4c083733945799255
-          test "$(git hash-object mobile/check_existing_app_admission_review.mjs)" = b5c40481a8dd39695dab5b8d13c161848235c605
-          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
-          test -x "$node22/x64/bin/node"
-          echo "$node22/x64/bin" >> "$GITHUB_PATH"
-      - name: Execute actual full application native acceptance
-        run: |
-          node --version
-          python3 -c 'import sqlite3; print(sqlite3.sqlite_version); assert hasattr(sqlite3.Connection, "deserialize")'
-          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs mobile/check_trusted_v4_menu_inspection_review.mjs mobile/check_clean_install_kv_review.mjs mobile/check_unified_preview_host_candidate.mjs mobile/check_native_port_recovery.mjs mobile/check_native_registry_integration_review.mjs mobile/check_existing_app_admission_review.mjs
-          node mobile/check_clean_install_platform_review.mjs
-          node mobile/check_fresh_platform_orchestration_review.mjs
