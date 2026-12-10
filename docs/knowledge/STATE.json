@@ -2,7 +2,7 @@
   "schema": 1,
   "repository": "jbob-coder/The-idle-open-world-universe",
   "snapshot_note": "Branch-local dated evidence supplement, not the global current-state register. Use shared #316 navigation and #297 for project-wide gates; verify live refs and owner decisions.",
-  "snapshot_base": "6ce36df2b30e6696c289356263ce9855eecfe829",
+  "snapshot_base": "8d19b69b7a946f96d95ee930bec4364af153600b",
   "branches": {
     "main": "60a4ce09fd063810c39957f5f9370d89124de16a",
     "apk": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
@@ -48,6 +48,25 @@
         "not included in APK 0.2.14",
         "retained-process recovery only",
         "independent adoption review pending"
+      ]
+    },
+    {
+      "id": "E-P02-FULL-002",
+      "scope": "native_verified_candidate",
+      "commit": "f881164110ad83fbc5e7ef0d12fef30af62665bd",
+      "workflow_commit": "8d19b69b7a946f96d95ee930bec4364af153600b",
+      "run": 48443601967,
+      "checks": {
+        "node": {
+          "passed": 2,
+          "total": 2
+        }
+      },
+      "limitations": [
+        "test-only retirement authority and SDK-shaped ports",
+        "no actual Android startup/retirement proof",
+        "not adopted into current APK or shared host",
+        "not M0 closure"
       ]
     }
   ],
@@ -138,7 +157,7 @@
       "commit": "f881164110ad83fbc5e7ef0d12fef30af62665bd",
       "path": "mobile/check_full_app_admission_review.mjs",
       "blob": "c52349ab53f35ec81c7956d7642055942e13b522",
-      "note": "Exact full native runner with strengthened WAIT; execution requested, inspect result"
+      "note": "Exact runner with strengthened WAIT; native 2/2 passed run 48443601967 on pinned source. Not production Android proof."
     },
     {
       "id": "S-P02-KV",
@@ -216,9 +235,10 @@
       "links": [
         "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
         "https://github.com/jbob-coder/The-idle-open-world-universe/pull/291",
-        "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297#issuecomment-7570648019"
+        "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297#issuecomment-7570648019",
+        "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967"
       ],
-      "next": "Inspect exact pinned P02 native acceptance job from owned workflow godseed-p02-exact-native-review.yml. Report actual failure to designated editor; no activation or repeat CI without material reason.",
+      "next": "Use exact successful native P02 evidence E-P02-FULL-002. Reverify current designated editor, converge verified platform with UI03 recovery/session/travel and actual startup fence or reviewed preference isolation. Preserve retirement and recovery gates; run combined native and Android acceptance on exact changed source. No duplicate unchanged P02 test.",
       "sources": [
         "S-P02-RUNNER"
       ]
