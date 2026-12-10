@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,mkdirSync,existsSync,openSync,closeSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,existsSync,openSync,closeSync,readFileSync,writeFileSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -26,7 +26,7 @@ const nativeFactory=new Function('SQLite','File','Paths','randomUUID','sha256','
 const draft={...newAgeFreeDraft(),name:'Rowan',background:'family',allocation:{'0:0':6},alignment:'Undefined'},profile=ageFreeProfileFromDraft(draft);
 function setup(t,withKv){
  const dir=mkdtempSync(join(tmpdir(),'gs-full-app-')),directory=join(dir,'SQLite'),kvPath=join(directory,'ExpoSQLiteStorage'),worldPath=join(dir,previewIdentity('clock').name),lockPath=join(dir,HOST_LOCK_FILENAME),handles=[];
- mkdirSync(directory);let creates=0,retirement=true,race=false;
+ mkdirSync(directory);let creates=0,retirement=true,race=false,probeFault=null;
  const dbOpen=(path,readOnly=false)=>{const db=new DatabaseSync(path,{readOnly});const h={db,closed:false};handles.push(h);const close=()=>{db.close();h.closed=true;};return {db,close,exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p)??null,run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,execSync:s=>db.exec(s),getFirstSync:(s,...p)=>db.prepare(s).get(...p)??null,getAllSync:(s,...p)=>db.prepare(s).all(...p),runSync:(s,...p)=>db.prepare(s).run(...p),isInTransactionSync:()=>db.isTransaction,closeSync:close};};
  t.after(()=>{for(const h of handles.reverse()){if(h.closed)continue;if(h.db.isTransaction)h.db.exec('ROLLBACK');h.db.close();}rmSync(dir,{recursive:true,force:true});});
  // This fixture never instantiates a legacy gameplay writer. Not a production retirement mechanism.
@@ -40,13 +40,15 @@ function setup(t,withKv){
  const Paths={document:{uri:pathToFileURL(dir).href}};
  class File {
   constructor(base,name){this.path=typeof base==='string'?fileURLToPath(base):join(fileURLToPath(base.uri),name);}
-  get exists(){return existsSync(this.path);}
+  // Reproduce SDK exists versus info semantics, using disposable real files.
+  get exists(){return existsSync(this.path)&&statSync(this.path).isFile()&&probeFault?.(this.path,creates)!=='denied';}
+  info(){const fault=probeFault?.(this.path,creates);if(fault==='denied')throw Error('native read permission denied');if(fault==='malformed')return {exists:undefined};if(existsSync(this.path)&&!statSync(this.path).isFile())throw Error('native file type mismatch');return {exists:existsSync(this.path)};}
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,novelPassage,fixture,freshFixture,routeCatalog);
  const platform=()=>createAndroid({assertLegacyRetired:retired});
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
- return {platform,inspectAll,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;}};
+ return {platform,inspectAll,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;}};
 }
 for(const withKv of [false,true])test('full native Clock admission, committed WAIT and cold Continue; SDK KV '+(withKv?'present':'absent'),async t=>{
  const f=setup(t,withKv),saves=f.inspectAll();assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
@@ -66,3 +68,25 @@ for(const withKv of [false,true])test('full native Clock admission, committed WA
 });
 test('native factory refuses creation without verified retirement before touching world or lock',async t=>{const f=setup(t,false);f.denyRetirement();const p=f.platform();await assert.rejects(()=>p.createFreshClock(profile),/legacy retirement lost/);assert.equal(p.state(),'quarantined');assert.equal(existsSync(f.worldPath),false);assert.equal(existsSync(f.lockPath),false);assert.equal(f.creates(),0);});
 test('native factory refuses competing file creation without replacing rival bytes',async t=>{const f=setup(t,false);f.raceCreation();const p=f.platform();await assert.rejects(()=>p.createFreshClock(profile));assert.equal(p.state(),'quarantined');assert.equal(readFileSync(f.worldPath,'utf8'),'preserve rival bytes');assert.equal(f.creates(),0);});
+
+for(const [label,suffix,fault,pattern] of [
+ ['denied main','','denied',/native read permission denied/],
+ ['denied sidecar','-wal','denied',/native read permission denied/],
+ ['malformed main','','malformed',/unverified native file presence/],
+ ['malformed sidecar','-shm','malformed',/unverified native file presence/]
+])test('native strict probe: '+label+' cannot authorize fresh allocation',async t=>{
+ const f=setup(t,false);f.faultProbe(path=>path===f.worldPath+suffix?fault:null);
+ const p=f.platform();await assert.rejects(()=>p.createFreshClock(profile),pattern);
+ assert.equal(p.state(),'quarantined');assert.equal(existsSync(f.worldPath),false);assert.equal(existsSync(f.lockPath),false);assert.equal(f.creates(),0);
+});
+test('native strict probe: directory at world path is not an absent file',async t=>{
+ const f=setup(t,false);mkdirSync(f.worldPath);const p=f.platform();
+ await assert.rejects(()=>p.createFreshClock(profile),/native file type mismatch/);
+ assert.equal(p.state(),'quarantined');assert.ok(statSync(f.worldPath).isDirectory());assert.equal(existsSync(f.lockPath),false);assert.equal(f.creates(),0);
+});
+test('native strict probe: uncertain post-create info preserves file and reservation',async t=>{
+ const f=setup(t,false);f.faultProbe((path,creates)=>path===f.worldPath&&creates>0?'malformed':null);
+ const p=f.platform();await assert.rejects(()=>p.createFreshClock(profile),/unverified native file presence/);
+ assert.equal(p.state(),'quarantined');assert.equal(f.creates(),1);assert.equal(readFileSync(f.worldPath).length,0);
+ const db=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.match(db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,/^E-[a-f0-9]{32}$/);}finally{db.close();}
+});

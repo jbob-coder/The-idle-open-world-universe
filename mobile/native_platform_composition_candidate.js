@@ -13,7 +13,10 @@ import {novelPassage} from './b2_novel.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import freshFixture from '../data/npcs/m1a_synthetic_agefree.review.json';
 import routeCatalog from '../data/world/local_route_design.json';
-const exists=path=>new File('file://'+path.split('/').map(encodeURIComponent).join('/')).exists;
+// SDK File.exists can conflate permission denial or a directory with absence.
+// File.info validates read permission/type. Unknown results must never prove absence.
+const fileFor=path=>new File('file://'+path.split('/').map(encodeURIComponent).join('/'));
+const exists=path=>{const value=fileFor(path).info()?.exists;if(typeof value!=='boolean')throw Error('unverified native file presence');return value;};
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 const newId=prefix=>prefix+randomUUID().replace(/-/g,'');
 export function createAndroidPlatformComposition({assertLegacyRetired}){
@@ -26,9 +29,9 @@ export function createAndroidPlatformComposition({assertLegacyRetired}){
   const name=previewIdentity('clock').name;
   const expected=decodeURIComponent(uri.slice('file://'.length)).replace(/\/+$/,'')+'/'+name;
   if(path!==expected)throw Error('foreign fresh world path');
-  const file=new File(Paths.document,name);
-  file.create({overwrite:false,intermediates:false});
-  if(file.exists!==true)throw Error('exclusive creation not verified');
+  if(['','-journal','-wal','-shm'].some(suffix=>exists(path+suffix)))throw Error('fresh file or sidecar exists');
+  fileFor(path).create({overwrite:false,intermediates:false});
+  if(exists(path)!==true)throw Error('exclusive creation not verified');
   return true;
  };
  return createPlatformComposition({sqlite:SQLite,documentUri:uri,exists,identityFor:previewIdentity,
