@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "repository": "jbob-coder/The-idle-open-world-universe",
-  "snapshot_note": "Observed during this bounded cycle; never a claim of current HEAD. Recheck live refs, owner decisions, #103/#297/#108 and relevant approval on resume.",
-  "snapshot_base": "7be2c9571097fe6224e5dc1de4d5dce33052e5d9",
+  "snapshot_note": "Branch-local dated evidence supplement, not the global current-state register. Use shared #316 navigation and #297 for project-wide gates; verify live refs and owner decisions.",
+  "snapshot_base": "f35b93ade4cff8a643f69f8007174aed8a841db7",
   "branches": {
     "main": "60a4ce09fd063810c39957f5f9370d89124de16a",
     "apk": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
@@ -123,13 +123,29 @@
       "path": "mobile/initial_human_attributes.mjs",
       "blob": "ca0ac719cb0e5482c4cee817a5fddbde1a195001",
       "note": "Legacy age-band initialization cannot initialize age-free profile"
+    },
+    {
+      "id": "S-SHARED-INDEX",
+      "kind": "navigation_candidate",
+      "commit": "c29a001710cfa177ae9123f5000f98db0592b2f5",
+      "path": "docs/continuity/README.md",
+      "blob": "95b993510c13478b8839a3841f2a87cab50b945d",
+      "note": "Already reserved shared navigation candidate; do not duplicate or claim adoption"
+    },
+    {
+      "id": "S-P02-RUNNER",
+      "kind": "candidate",
+      "commit": "1eb44bdec71cfcb314f76260115fbf559c1c3935",
+      "path": "mobile/check_full_app_admission_review.mjs",
+      "blob": "234b7157891de2cc7d8a0e524b77247c97a7679e",
+      "note": "Actual full-path native runner; complete run NOT RUN at observed checkpoint"
     }
   ],
   "records": [
     {
       "id": "KD-0001",
       "kind": "decision",
-      "status": "proposed",
+      "status": "superseded",
       "path": "decisions/KD-0001-knowledge-protocol.md",
       "sources": [
         "S-GAS",
@@ -154,6 +170,21 @@
         "S-AGE-OLD"
       ],
       "supersedes": []
+    },
+    {
+      "id": "KD-0002",
+      "kind": "decision",
+      "status": "proposed",
+      "path": "decisions/KD-0002-reuse-shared-continuity.md",
+      "sources": [
+        "S-SHARED-INDEX",
+        "S-P02-RUNNER",
+        "S-GAS",
+        "S-DESIGN"
+      ],
+      "supersedes": [
+        "KD-0001"
+      ]
     }
   ],
   "work": [
@@ -164,9 +195,13 @@
       "gate": "P01–P04 in #297",
       "links": [
         "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
-        "https://github.com/jbob-coder/The-idle-open-world-universe/pull/291"
+        "https://github.com/jbob-coder/The-idle-open-world-universe/pull/291",
+        "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297#issuecomment-7570648019"
       ],
-      "next": "Coordinate exact adoption and independent review of tested recovery, resolve retained lease and cold restart protocol. Do not force-stop processes."
+      "next": "Reverify P02 editor reservation and source, execute or independently review the full-path native acceptance runner at the current authorized P02 checkpoint. Follow #297 execution reset v1.1. Merge compatible recovery/session/travel only after actual applicable review.",
+      "sources": [
+        "S-P02-RUNNER"
+      ]
     },
     {
       "id": "W-BALANCE",
@@ -192,5 +227,12 @@
     "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108",
     "https://github.com/jbob-coder/The-idle-open-world-universe/pull/312"
   ],
-  "verification_scope": "Metadata and exact pinned file identities only. No new gameplay test or APK build."
+  "verification_scope": "Metadata and exact pinned file identities only. No new gameplay test or APK build.",
+  "shared_index": {
+    "pr": 316,
+    "commit": "c29a001710cfa177ae9123f5000f98db0592b2f5",
+    "path": "docs/continuity/",
+    "status": "proposed_shared_review",
+    "url": "https://github.com/jbob-coder/The-idle-open-world-universe/tree/docs/godseed-continuity-index/docs/continuity"
+  }
 }
