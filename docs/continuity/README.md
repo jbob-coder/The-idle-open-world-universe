@@ -1,0 +1,33 @@
+# GODSEED — development continuity index
+
+Start here when resuming, when evidence conflicts, or when a task is blocked. This is a coordinator-maintained navigation and evidence layer, not a second owner-decision register, task tracker, or gameplay system. Proposed for incorporation through independent review. The owner requested structured durable notes and evidence-based revision on 2026-12-09.
+
+## Shortest useful route
+
+1. Read [STATE.json](STATE.json) for dated pointers, not live truth. Refresh relevant refs, task and capability before acting.
+2. Consult current [AGENTS.md](../../AGENTS.md), [owner decisions](../OWNER_DECISIONS.md), [coordination charter](../AGENT_COORDINATION.md), [GAS-01 #312](https://github.com/jbob-coder/The-idle-open-world-universe/pull/312) and [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Follow the active owner-authorized version; do not substitute this index for any of them.
+3. Read the relevant [audit](audits/AUD-20261209-01.md), [decision rationale](decisions/ADR-0001.md), and [self-instruction](SELF_PROMPT.md), then inspect only the affected source and tests.
+4. Execute one useful bounded task. If uncertain about an important fact, audit the smallest relevant scope first. If unchanged evidence already answers the question, reuse it rather than starting another audit.
+5. Save an updated checkpoint and verified handoff in the existing owned branch/PR and [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Update this index only when its navigation or material state changes; do not make the coordinator a routine approval dependency.
+
+## Layout and ownership
+
+| Path | Purpose | Update rule |
+|---|---|---|
+| README.md | Stable navigation | Change when structure or authority pointers change |
+| STATE.json | Compact dated machine-readable checkpoint | Replace on material change; refresh refs and link evidence |
+| SELF_PROMPT.md | Resume/audit/implementation aid | Revise with rationale; GAS-01 and owner policy prevail |
+| audits/AUD-YYYYMMDD-NN.md | Scoped evidence, findings, uncertainty and next action | Preserve historical observations; append follow-up or link a new audit |
+| decisions/ADR-NNNN.md | Reason, alternatives, consequences and review | Revise with dated change record or supersede; preserve prior reasoning |
+
+Existing domain contracts, agent handoffs, QA files and master issue remain in their current locations. Do not copy them wholesale. Prefer exact commit/blob and source paths, test commands, run IDs and artifact hashes. Record UNKNOWN or NOT RUN when evidence is missing. A successful test from another revision is historical, not current acceptance.
+
+## Minimum audit / decision note
+
+Audit ID, date, scope, exact refs, question, evidence source and environment, actual observations, contradiction or missing evidence, risk, options, recommendation, reviewer/owner, and next executable action. Label evidence as source-inspected, simulated, native, emulator or physical device; distinguish actual run from inherited report.
+
+Decision note: context, proposed/accepted/superseded status, reasons, rejected alternatives, consequences, rollback, validation criteria, affected paths, authority and review. A later agent may agree, improve, reject or supersede an engineering recommendation with evidence. Never revise owner requirements by treating an engineering note as canon. Preserve Git history and applicable independent review.
+
+## Anti-staleness controls
+
+If a branch moves, treat its pinned evidence as historical; recheck the relevant delta. If a link or file cannot be read, mark unknown and seek a permitted alternative. If state differs from #297 or a verified newer commit, use the latest authoritative record and correct the pointer, with a reason. Never infer approval, implementation, test success, or progress from an index. Public repository: no credentials or real save data.
