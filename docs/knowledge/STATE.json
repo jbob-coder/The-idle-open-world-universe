@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "repository": "jbob-coder/The-idle-open-world-universe",
+  "snapshot_note": "Observed during this bounded cycle; never a claim of current HEAD. Recheck live refs, owner decisions, #103/#297/#108 and relevant approval on resume.",
+  "snapshot_base": "7be2c9571097fe6224e5dc1de4d5dce33052e5d9",
+  "branches": {
+    "main": "60a4ce09fd063810c39957f5f9370d89124de16a",
+    "apk": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+    "recovery": "7be2c9571097fe6224e5dc1de4d5dce33052e5d9",
+    "shared_host": "15335418435f9ea04ed11d2eebeb831974beb658"
+  },
+  "evidence": [
+    {
+      "id": "E-APK-014",
+      "scope": "emulator_verified_review",
+      "commit": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "run": 48436757931,
+      "artifact": 16349434234,
+      "checks": {
+        "node": {
+          "passed": 246,
+          "total": 246
+        },
+        "python": {
+          "passed": 13,
+          "total": 13
+        }
+      },
+      "limitations": [
+        "not release",
+        "physical A54 pending",
+        "no live attribute progression or owned abilities",
+        "no cold-crash takeover"
+      ]
+    },
+    {
+      "id": "E-RECOVERY-062",
+      "scope": "native_verified_candidate",
+      "commit": "3921318ae88081ac8e8bedf6d2c27bbc3cb15275",
+      "run": 48438368938,
+      "checks": {
+        "node": {
+          "passed": 62,
+          "total": 62
+        }
+      },
+      "limitations": [
+        "not included in APK 0.2.14",
+        "retained-process recovery only",
+        "independent adoption review pending"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S-OWNER-LATEST-PIN",
+      "kind": "owner_decision",
+      "commit": "456ac47212ba3ec22746af67977e8f682fc3dbd7",
+      "path": "docs/OWNER_DECISIONS.md",
+      "blob": "0e3d33024202224105a58a1925d632724d3df53f",
+      "note": "Dec 1 no-age and meteorite decisions; check newer owner records"
+    },
+    {
+      "id": "S-DESIGN",
+      "kind": "supersession_index",
+      "commit": "5c3f050b5eddcee292a6e9077ff497bb16cdc62f",
+      "path": "docs/CURRENT_DESIGN_RULES.md",
+      "blob": "8fbdc2fc814bc63548bbb10067f5c21ee761197e",
+      "note": "Dec 2 consolidated current rules, not implementation proof"
+    },
+    {
+      "id": "S-MAIN-OWNER",
+      "kind": "historical_and_current_mixed",
+      "commit": "60a4ce09fd063810c39957f5f9370d89124de16a",
+      "path": "docs/OWNER_DECISIONS.md",
+      "blob": "563b0f2cda1370db0ce19fc67f03c9de4277f37b",
+      "note": "Main snapshot omits later supersession; verify latest owner sources"
+    },
+    {
+      "id": "S-GAS",
+      "kind": "operating_standard",
+      "commit": "267d030c9c5fcb4ced8c424c9d7815f380baf73d",
+      "path": "docs/AGENT_OPERATING_STANDARD.md",
+      "blob": "a9d9df739db3b30119aa56755020ae0d04701de6",
+      "note": "GAS-01 v1.3 observed; check #108/#312 for current authorization"
+    },
+    {
+      "id": "S-GATEWAY",
+      "kind": "verified_apk_source",
+      "commit": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "path": "tools/m1a_demo_gateway.mjs",
+      "blob": "766c8021a767bcd93782e0b79b87f258848a453d",
+      "note": "Existing single gateway; empty own status and capabilities"
+    },
+    {
+      "id": "S-STATUS",
+      "kind": "verified_apk_source",
+      "commit": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "path": "mobile/approved_status_model.mjs",
+      "blob": "e6e2c0dbaa359bfaa9b9e29a108e108beef8ebf4",
+      "note": "28 definitions, values/training null"
+    },
+    {
+      "id": "S-BALANCE",
+      "kind": "candidate",
+      "commit": "1ef6afafb829ce1eb0fc4fb0594e450eb6c670ef",
+      "path": "tools/natural_balance_progression.mjs",
+      "blob": "57dedd114ef90f29077da6a8b343dc6a05965b6a",
+      "note": "Requires controller-validated frame and trusted origin/policy"
+    },
+    {
+      "id": "S-ANCHOR",
+      "kind": "candidate",
+      "commit": "71f6428843026a3978494ada34c80fb590874222",
+      "path": "tools/review/natural_balance_anchor_candidate.mjs",
+      "blob": "5a37353fecc5cd472252a507559e1f7477b02b61",
+      "note": "Prospective nonzero origin; in-memory oracle, not persistence"
+    },
+    {
+      "id": "S-AGE-OLD",
+      "kind": "superseded_for_activation",
+      "commit": "1ef6afafb829ce1eb0fc4fb0594e450eb6c670ef",
+      "path": "mobile/initial_human_attributes.mjs",
+      "blob": "ca0ac719cb0e5482c4cee817a5fddbde1a195001",
+      "note": "Legacy age-band initialization cannot initialize age-free profile"
+    }
+  ],
+  "records": [
+    {
+      "id": "KD-0001",
+      "kind": "decision",
+      "status": "proposed",
+      "path": "decisions/KD-0001-knowledge-protocol.md",
+      "sources": [
+        "S-GAS",
+        "S-DESIGN"
+      ],
+      "supersedes": []
+    },
+    {
+      "id": "KA-0001",
+      "kind": "audit",
+      "status": "verified_observations",
+      "path": "audits/KA-0001-discovery-and-progression.md",
+      "sources": [
+        "S-OWNER-LATEST-PIN",
+        "S-DESIGN",
+        "S-MAIN-OWNER",
+        "S-GAS",
+        "S-GATEWAY",
+        "S-STATUS",
+        "S-BALANCE",
+        "S-ANCHOR",
+        "S-AGE-OLD"
+      ],
+      "supersedes": []
+    }
+  ],
+  "work": [
+    {
+      "id": "W-M0",
+      "status": "blocked",
+      "title": "Safe shared gameplay foundation",
+      "gate": "P01–P04 in #297",
+      "links": [
+        "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
+        "https://github.com/jbob-coder/The-idle-open-world-universe/pull/291"
+      ],
+      "next": "Coordinate exact adoption and independent review of tested recovery, resolve retained lease and cold restart protocol. Do not force-stop processes."
+    },
+    {
+      "id": "W-BALANCE",
+      "status": "preparation_only",
+      "title": "One authoritative attribute vertical slice",
+      "depends_on": [
+        "W-M0"
+      ],
+      "sources": [
+        "S-BALANCE",
+        "S-ANCHOR",
+        "S-AGE-OLD",
+        "S-STATUS",
+        "S-GATEWAY"
+      ],
+      "next": "Audit trusted no-age initialization and approved training-rate policy. Prepare parameterized origin/persistence/receipt projection contract and tests; do not activate before required reviews and upstream gate."
+    }
+  ],
+  "active_handoff": "handoffs/ACTIVE.md",
+  "authority_links": [
+    "https://github.com/jbob-coder/The-idle-open-world-universe/issues/103",
+    "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
+    "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108",
+    "https://github.com/jbob-coder/The-idle-open-world-universe/pull/312"
+  ],
+  "verification_scope": "Metadata and exact pinned file identities only. No new gameplay test or APK build."
+}

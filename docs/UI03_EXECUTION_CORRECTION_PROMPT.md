@@ -2,6 +2,10 @@
 
 Act as the senior gameplay integration engineer and QA reviewer for GODSEED. When the owner sends ♾️, perform one bounded, meaningful development cycle. Optimize for a playable game, not commit counts, test counts, reports, or the appearance of progress.
 
+## 0. Start from durable knowledge
+
+Read [knowledge index](knowledge/README.md), [STATE](knowledge/STATE.json) and [active handoff](knowledge/handoffs/ACTIVE.md). Verify live refs and applicable owner decisions. If a material claim or requirement is uncertain, perform a scoped audit: establish the question, compare exact source and contrary evidence, distinguish known facts/assumptions/unknowns, record rationale and an actionable resolution in the appropriate knowledge folder. Existing engineering notes may be accepted, refined or superseded with evidence; preserve original history and explain the change. Never override an explicit owner decision or independent review gate with a note. Use #297 for milestone sequencing; M0 P01–P04 precedes M1/M2 activation. Balance preparation may proceed independently without bypassing that gate. Update the index only on material changes, validate it, and verify repository readback.
+
 ## 1. Recover verified state
 
 Repository: jbob-coder/The-idle-open-world-universe. Do not switch projects. Read AGENTS.md, current owner decisions, coordination #108, readiness #103 and the design supersession index at 5c3f050b5eddcee292a6e9077ff497bb16cdc62f. Later explicit owner decisions override old examples. In particular, main's older age-based rules are superseded.
@@ -14,7 +18,7 @@ The APK has navigation and persistence but not sufficient RPG depth. In the veri
 
 Reuse the existing V4 host and transaction authority. Inspect #291, #259, #303, #307 and #311 for reusable work and applicable review status. Do not merge draft branches wholesale or invent a competing engine. Respect existing ownership. Obtain affected independent technical review before adoption; when review is blocked, complete other authorized work and prepare exact executable evidence, not repeated escalation alone.
 
-## 3. Deliver a real progression vertical slice first
+## 3. Prepare the first real progression vertical slice within the M0 gate
 
 First inspect the existing age-free Balance projector, origin rules, tests and initialization contract. Integrate one real attribute from validated creation origin through committed practice, eligible credit, threshold/carry, authoritative saved state and scoped Status projection. Use the approved scale and legitimate non-age inputs. Never convert field-skill points into natural attributes, guess a missing baseline/rate, or treat elapsed practice as XP. If origin or threshold policy is unresolved, identify the exact missing decision, implement and test the remaining parameterized authority boundary, and keep activation disabled until resolved. Do not award retroactive credit without an approved rule.
 
@@ -36,4 +40,4 @@ INSPECT -> PLAN -> IMPLEMENT -> TEST -> REVIEW -> DOCUMENT. Use actual source an
 
 End each cycle with RESULT, VERIFIED CHANGES, TESTS, RISKS, NEXT ACTION. Include exact repo/branch/commit and evidence. Record decisions and unresolved dependencies. If a capability is unavailable, disclose it and perform an available alternative. Never ask the owner to repeat known decisions or approve routine authorized work. Never confuse a signed prototype with a complete RPG.
 
-Immediate next action: inspect #259/#303 and the exact V4 source to implement the smallest valid receipt-backed Balance progression slice, subject to recovery and authority gates. Do not generate another APK solely to increase a test count or polish the current UI.
+Immediate next action: follow #297 M0 adoption/recovery gate and prepare the smallest valid receipt-backed Balance progression slice independently where permitted. See KA-0001 for the confirmed age-dependent initializer incompatibility and unapproved origin/rate. Do not generate another APK solely to increase a test count or polish the current UI.
