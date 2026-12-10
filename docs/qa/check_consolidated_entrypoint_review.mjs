@@ -1,3 +1,24 @@
+// 2026-12-10 amendment v3: preserve build/install/UI/publication as distinct gates.
+// Original job 148883077218 (run 48467480097), actual checkout d64c0e7d:
+// signed APK/static PASS; streamed install PASS; dataDir=/data/user/0/com.godseed.p02review;
+// UI FAIL_AT_01-main-menu; publication SKIPPED; evidence artifact 16363578489.
+// Job log confirms installed dataDir family, not actual Expo Paths.document or SQLite
+// canonical path. The peer-captured accessibility XML says Saved world unavailable;
+// root cause remains unproven. Do not weaken scope on an alias hypothesis.
+// SDK54 pin 12d6ea8d: SQLiteModule.kt ensureDatabasePathExists returns canonicalPath;
+// FileSystemModule.kt documentDirectory uses Uri.fromFile(persistentFilesDirectory).
+// This is a possible mismatch source, not device-level causal evidence.
+// --android-job job.json job.log reads saved single-job metadata and decoded log;
+// scoped to this exact workflow naming/output convention, not a general CI parser.
+// It does not download/verify APK or artifact bytes, screen XML or actual native
+// paths, and never proves root cause or physical-device acceptance.
+// Before another build: retrieve original logs/artifacts; capture first actual
+// guard failure via existing diagnostic proposal, retain quarantine; fix only
+// the demonstrated cause, then rerun same isolated app. Never treat command echoes,
+// build-only success or skipped publication as a playable artifact.
+// V8 exact original job+log classification and 9/9 new synthetic fixtures verified.
+// No Node CLI or Android run by this QA amendment; existing v2 static checks remain.
+// 
 // GODSEED M0 preflight v2: isolated P02 Android review only, 2026-12-09.
 // Run: node docs/qa/check_consolidated_entrypoint_review.mjs [checkout root]
 // Self-test: node docs/qa/check_consolidated_entrypoint_review.mjs --self-test
@@ -81,8 +102,55 @@ function selfTest(){
  return cases.length;
 }
 
-if(process.argv[2]==='--self-test'){
+function auditAndroidJob(job,log){
+ const clean=String(log).split(/\r?\n/).map(s=>s.replace(/^\d{4}-\d\d-\d\dT\S+\s/,'')).filter(s=>!/^\x1b\[36;1m/.test(s)).map(s=>s.replace(/\x1b\[[0-9;]*m/g,'').trim());
+ const step=name=>{const rows=(job?.steps??[]).filter(s=>s.name===name);return rows.length===1?rows[0].conclusion??'pending':'unknown';};
+ const buildStep=step('Assemble signed isolated review APK and verify static manifest');
+ const deviceStep=step('Install exact isolated APK and exercise real offline UI');
+ const publishStep=step('Publish isolated review APK only on successful emulator gate');
+ const buildMarker=clean.some(s=>s==='APK assembled and static alignment, signature, package, manifest, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.');
+ const packageMarker=clean.some(s=>/^package: name='com\.godseed\.p02review'(?:\s|$)/.test(s));
+ const installMarker=clean.some((s,i)=>s==='Performing Streamed Install'&&clean[i+1]==='Success');
+ const family=clean.includes('dataDir=/data/user/0/com.godseed.p02review')?'user-0':clean.includes('dataDir=/data/data/com.godseed.p02review')?'data-alias':'not-verified';
+ const assertions=clean.filter(s=>/^AssertionError: [0-9]{2}[a-z]?-[a-z0-9-]+:/.test(s));
+ const failureStage=assertions[0]?.match(/^AssertionError: ([0-9]{2}[a-z]?-[a-z0-9-]+):/)?.[1]??null;
+ const source=[...new Set(clean.map(s=>s.match(/^\[command\]\/usr\/bin\/git checkout --progress --force ([a-f0-9]{40})$/)?.[1]).filter(Boolean))];
+ const uiResult=clean.some(s=>{if(!s.startsWith('{'))return false;try{const o=JSON.parse(s);return o.result==='passed'&&o.package==='com.godseed.p02review'&&o.age_free_creation===true&&o.settings_retained===true&&o.selection_time_unchanged===true&&o.committed_seconds===5&&o.normal_exit===true;}catch{return false;}});
+ const artifactId=name=>{const ids=clean.map(s=>s.match(new RegExp('^Artifact '+name+'\\.zip successfully finalized\\. Artifact ID ([0-9]+)$'))?.[1]).filter(Boolean);return ids.length===1?ids[0]:null;};
+ const built=buildStep==='success'&&buildMarker&&packageMarker;
+ const installed=built&&installMarker&&family!=='not-verified';
+ const ui=installed&&deviceStep==='success'&&uiResult?'PASS':deviceStep==='failure'&&failureStage?'FAIL_AT_'+failureStage:'NOT_VERIFIED';
+ const apkId=artifactId('godseed-p02-review-apk-not-release');
+ return {jobId:job?.id??null,source:source.length===1?source[0]:null,build:built?'PASS':buildStep==='failure'?'FAIL':'NOT_VERIFIED',install:installed?'PASS':'NOT_VERIFIED',dataDirFamily:family,ui,publication:publishStep==='success'&&ui==='PASS'&&apkId?'UPLOAD_REPORTED':publishStep==='skipped'?'SKIPPED':'NOT_VERIFIED',evidenceArtifactId:artifactId('godseed-p02-android-evidence'),apkArtifactId:publishStep==='success'&&ui==='PASS'?apkId:null,rootCause:'NOT_ESTABLISHED',physicalDevice:'NOT_VERIFIED'};
+}
+function selfTestAndroidJob(){
+ const steps=[['Assemble signed isolated review APK and verify static manifest','success'],['Install exact isolated APK and exercise real offline UI','failure'],['Publish isolated review APK only on successful emulator gate','skipped']].map(([name,conclusion])=>({name,conclusion}));
+ const job={id:1,steps},base="BUILD SUCCESSFUL\npackage: name='com.godseed.p02review' versionCode='1'\nAPK assembled and static alignment, signature, package, manifest, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.\nPerforming Streamed Install\nSuccess\n dataDir=/data/user/0/com.godseed.p02review\nAssertionError: 01-main-menu: missing viewport\nArtifact godseed-p02-android-evidence.zip successfully finalized. Artifact ID 123";
+ const result=JSON.stringify({result:'passed',package:'com.godseed.p02review',age_free_creation:true,settings_retained:true,selection_time_unchanged:true,committed_seconds:5,normal_exit:true});
+ const success={...job,steps:steps.map(s=>({...s,conclusion:'success'}))};
+ const cases=[
+ [job,base,x=>x.build==='PASS'&&x.install==='PASS'&&x.ui==='FAIL_AT_01-main-menu'&&x.publication==='SKIPPED'&&x.evidenceArtifactId==='123'],
+ [job,base.replace('Performing Streamed Install\nSuccess','Performing Streamed Install\nFailure'),x=>x.install==='NOT_VERIFIED'],
+ [job,base.replace("package: name='com.godseed.p02review'","package: name='com.godseed.preview'"),x=>x.build==='NOT_VERIFIED'&&x.install==='NOT_VERIFIED'],
+ [job,base.replace(' dataDir=/data/user/0/com.godseed.p02review',' dataDir=/data/user/0/com.godseed.preview'),x=>x.install==='NOT_VERIFIED'],
+ [job,base.replace('AssertionError: 01-main-menu: missing viewport','Error before device interaction'),x=>x.ui==='NOT_VERIFIED'],
+ [job,base.split('\n').map(s=>'\x1b[36;1m'+s+'\x1b[0m').join('\n'),x=>x.build==='NOT_VERIFIED'&&x.install==='NOT_VERIFIED'&&x.ui==='NOT_VERIFIED'],
+ [success,base.replace('AssertionError: 01-main-menu: missing viewport',result)+'\nArtifact godseed-p02-review-apk-not-release.zip successfully finalized. Artifact ID 456',x=>x.ui==='PASS'&&x.publication==='UPLOAD_REPORTED'&&x.apkArtifactId==='456'],
+ [success,base,x=>x.ui==='NOT_VERIFIED'&&x.publication==='NOT_VERIFIED'],
+ [success,base.replace('AssertionError: 01-main-menu: missing viewport',result),x=>x.ui==='PASS'&&x.publication==='NOT_VERIFIED']
+ ];
+ for(const [j,l,p] of cases){const a=auditAndroidJob(j,l);if(!p(a)||a.rootCause!=='NOT_ESTABLISHED'||a.physicalDevice!=='NOT_VERIFIED')throw Error('Android evidence fixture failed: '+JSON.stringify(a));}
+ return cases.length;
+}
+
+if(process.argv[2]==='--android-job'){
+ if(process.argv.length!==5)throw Error('Usage: --android-job job.json job.log');
+ const report=auditAndroidJob(JSON.parse(readFileSync(process.argv[3],'utf8')),readFileSync(process.argv[4],'utf8'));
+ console.log(JSON.stringify(report,null,2));
+ if(report.ui!=='PASS')process.exitCode=1;
+}else if(process.argv[2]==='--self-test'){
  console.log('Preflight fixture self-tests passed: '+selfTest());
+ console.log('Android evidence fixture self-tests passed: '+selfTestAndroidJob());
 }else{
  const root=resolve(process.argv[2]??'.');
  const read=p=>readFileSync(resolve(root,p),'utf8');
