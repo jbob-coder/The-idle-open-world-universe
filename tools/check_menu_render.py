@@ -193,11 +193,28 @@ def capture(out, name):
     return ET.fromstring(xml), Image.open(out/(name+'.png')).convert('RGB')
 
 
+def retain_first_denial(out, name, tree):
+    # Capture first observable denial independently of subsequent retry results.
+    # Do not treat the retained evidence as a passed menu predicate.
+    if not any(n.get('package') == PACKAGE and
+               n.get('text') == 'Saved world unavailable'
+               for n in tree.iter('node')):
+        return
+    target = out / (name + '-first-denied.xml')
+    image = out / (name + '-first-denied.png')
+    if target.exists() or image.exists():
+        require(target.is_file() and image.is_file(), 'Incomplete first-denial evidence')
+        return
+    image.write_bytes((out / (name + '.png')).read_bytes())
+    target.write_bytes((out / (name + '.xml')).read_bytes())
+
+
 def wait_for(out, name, predicate):
     last = None
     for _ in range(12):
         try:
             tree, image = capture(out,name)
+            retain_first_denial(out, name, tree)
             return predicate(tree,image)
         except (AssertionError, ET.ParseError, subprocess.CalledProcessError, OSError) as exc:
             last = exc
