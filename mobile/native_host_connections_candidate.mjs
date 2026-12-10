@@ -40,7 +40,7 @@ export function createNativeHostConnections({sqlite,documentUri,exists,identityF
   }catch(e){phase='quarantined';throw e;}
  }
  function port(db){
-  const use=fn=>{check(phase==='open'||((phase==='fresh-lock'||phase==='fresh-creating')&&db===lock),'private connection unavailable');authority();try{const result=fn();authority();return result;}catch(e){try{authority();}catch{}throw e;}};
+  const use=fn=>{check(db===world||db===lock,'retired native port');check(phase==='open'||((phase==='fresh-lock'||phase==='fresh-creating'||phase==='existing-lock')&&db===lock),'private connection unavailable');authority();try{const result=fn();authority();return result;}catch(e){try{authority();}catch{}throw e;}};
   return Object.freeze({exec:s=>use(()=>db.execSync(s)),get:(s,...p)=>use(()=>db.getFirstSync(s,...p)),run:(s,...p)=>use(()=>db.runSync(s,...p)),inTransaction:()=>use(()=>db.isInTransactionSync())});
  }
  function freshTarget(){
@@ -70,23 +70,37 @@ export function createNativeHostConnections({sqlite,documentUri,exists,identityF
     held();phase='open';return Object.freeze({db:port(world),lockDb:lockPort});
    }catch(e){phase='quarantined';throw e;}
   },
-  open(worldMode){
+  open(worldMode,acquireExistingLock){
    check(phase==='new','connection binding already used');phase='opening';
    try{
     authority();check(['legacy','clock'].includes(worldMode),'unknown world mode');
     const id=identityFor(worldMode),expected=worldMode==='clock'?'godseed-b2-clock-preview-v1.db':'godseed-b2-preview-v1.db';
     check(id?.name===expected,'unexpected world identity');
     check(existing(dir+'/'+expected),'existing world missing');
-    existing(dir+'/'+LOCK); // lock creation is allowed only at this fixed path; host validates its schema.
+    check(typeof acquireExistingLock==='function','existing lock acquisition unavailable');
+    check(existing(dir+'/'+LOCK),'existing host lock missing');
+    check(['-journal','-wal','-shm'].every(s=>!present(dir+'/'+LOCK+s)),'host lock sidecar present');
+    openPrivate(LOCK,db=>{lock=db;});phase='existing-lock';lockPort=port(lock);
+    check(acquireExistingLock(lockPort)===true&&lock.isInTransactionSync(),'existing lock not held');
+    authority();check(existing(dir+'/'+expected),'existing world disappeared');
     openPrivate(expected,db=>{world=db;});
+    check(lock.isInTransactionSync(),'existing lock lost');
     check(world.getFirstSync('PRAGMA application_id')?.application_id===id.appId,'foreign world database');
-    openPrivate(LOCK,db=>{lock=db;});
     check(world!==lock,'world and lock share connection');authority();phase='open';
-    return Object.freeze({db:port(world),lockDb:port(lock)});
-   }catch(e){try{dispose();}catch(cleanup){throw new AggregateError([e,cleanup],'connection admission cleanup failed');}throw e;}
+    return Object.freeze({db:port(world),lockDb:lockPort});
+   }catch(e){
+    // A confirmed pre-acquisition refusal can dispose only its own idle lock.
+    // Any uncertain open, authority loss or held transaction retains evidence.
+    if(lost||uncertainOpen||world!==null){phase='quarantined';throw e;}
+    try{if(lock&&lock.isInTransactionSync()){phase='quarantined';throw e;}dispose();}catch(cleanup){phase='quarantined';if(cleanup===e)throw e;throw new AggregateError([e,cleanup],'connection admission cleanup failed');}throw e;
+   }
   },
-  // Only the designated bootstrap calls this AFTER confirmed unified host close.
-  // A true flag is not evidence of closure; caller must retain the host until it succeeds.
-  closeAfterHost(hostClosed){check(phase==='open'&&hostClosed===true,'confirmed host closure required');try{authority();}catch(e){phase='quarantined';throw e;}dispose();}
+  // Called only by the private prepared-host lifecycle before lock release.
+  closeWorldWhileLocked(){check(phase==='open'&&world&&lock,'world closure unavailable');
+   try{authority();check(lock.isInTransactionSync()&&!world.isInTransactionSync(),'unresolved world transaction or lost lock');world.closeSync();world=null;authority();check(lock.isInTransactionSync(),'lock lost during world closure');}
+   catch(e){phase='quarantined';throw e;}
+  },
+  // The world must already be physically closed under the lock.
+  closeAfterHost(hostClosed){check(phase==='open'&&hostClosed===true&&world===null,'confirmed world closure required');try{authority();}catch(e){phase='quarantined';throw e;}dispose();}
  });
 }

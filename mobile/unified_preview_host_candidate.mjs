@@ -34,29 +34,34 @@ export function prepareHostLockCandidate(db){
   identity(db);db.exec('COMMIT');
  }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null,freshAdmission=null}){
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null,freshAdmission=null,existingAdmission=null,beforeRelease=null}){
  check(expectedEpoch===undefined||typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
  check(worldMode==='clock'||expectedReservation===null,'legacy cannot use Clock reservation');
  const modeIdentity=previewIdentity(worldMode);
  lockFile(lockDb);check(db!==lockDb&&file(db)!==file(lockDb),'host requires distinct world and lock files');
  check(parentDir(file(db))===parentDir(file(lockDb)),'host world and lock must share verified directory');
- const creating=freshAdmission!==null;
+ const creating=freshAdmission!==null,prepared=creating||existingAdmission!==null;
+ check(!(creating&&existingAdmission!==null),'ambiguous prepared host admission');
+ check(beforeRelease===null||prepared&&typeof beforeRelease==='function','invalid prepared closure port');
  check(!db.inTransaction(),'borrowed world connection already in transaction');
  if(creating){
   check(worldMode==='clock'&&expectedReservation!==null&&typeof freshAdmission?.assertPrepared==='function','invalid fresh host handoff');
   check(file(db)===parentDir(file(lockDb))+'/'+modeIdentity.name,'wrong fresh world path');
   check(lockDb.inTransaction()&&freshAdmission.assertPrepared(db,lockDb,expectedReservation)===true,'prepared fresh lock required');
+ }else if(existingAdmission!==null){
+  check(typeof existingAdmission.assertPrepared==='function'&&lockDb.inTransaction()&&existingAdmission.assertPrepared(db,lockDb)===true,'prepared existing lock required');
  }else check(!lockDb.inTransaction(),'borrowed connection already in transaction');
  check(typeof assertLegacyRetired==='function'&&assertLegacyRetired()===true,'legacy host retirement not established');
  check(journal&&typeof journal.readRaw==='function'&&typeof journal.compareAndClear==='function','legacy journal port required');
  // Fresh creation already owns the canonical BEGIN IMMEDIATE through the
  // trusted private connection binding; do not release/reacquire that lock.
- if(!creating){lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');}
+ if(!prepared){lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');}
  let held=true,completion=null,gameplay=null,admission=null,closed=false;
  let authorityLost=false;
  const exclusive=()=>{if(authorityLost||closed)return false;try{if(held&&lockDb.inTransaction()&&assertLegacyRetired()===true)return true;}catch{}authorityLost=true;return false;};
  const active=()=>check(exclusive(),'exclusive unified host unavailable');
- const release=()=>{if(held){check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');held=false;}closed=true;};
+ let releaseAttempted=false;
+ const release=()=>{check(!releaseAttempted,'host release unresolved');releaseAttempted=true;if(held){active();if(beforeRelease!==null)check(beforeRelease(db,lockDb)===true,'prepared storage closure unresolved');active();check(lockDb.inTransaction(),'host lock lost');lockDb.exec('ROLLBACK');check(!lockDb.inTransaction(),'host release unconfirmed');held=false;}closed=true;};
  try{
   identity(lockDb);active();
   const admittedEpoch=worldMode==='clock'?resolveClockAdmissionEpoch(lockDb,{assertExclusive:exclusive,allowHistoricalClock,expectedEpoch,expectedReservation}):'E1';
@@ -104,6 +109,6 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
  }catch(e){
   // A fresh reservation and possibly created file need explicit reconciliation
   // on any failed admission. Never release/retry based on an exception alone.
-  if(!creating&&exclusive()&&!db.inTransaction())release();throw e;
+  if(!prepared&&!releaseAttempted&&exclusive()&&!db.inTransaction())release();throw e;
  }
 }

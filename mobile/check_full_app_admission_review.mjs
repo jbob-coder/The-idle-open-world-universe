@@ -46,12 +46,13 @@ function memoryPort(bytes,options){
 }
 function setup(t,withKv){
  const dir=mkdtempSync(join(tmpdir(),'gs-full-app-')),directory=join(dir,'SQLite'),kvPath=join(directory,'ExpoSQLiteStorage'),worldPath=join(dir,previewIdentity('clock').name),lockPath=join(dir,HOST_LOCK_FILENAME),handles=[];
- mkdirSync(directory);let creates=0,retirement=true,race=false,probeFault=null,byteHook=null;const opens=[];
- const dbOpen=(path,readOnly=false)=>{const db=new DatabaseSync(path,{readOnly});const h={db,closed:false};handles.push(h);const close=()=>{db.close();h.closed=true;};return {db,close,exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p)??null,run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,execSync:s=>db.exec(s),getFirstSync:(s,...p)=>db.prepare(s).get(...p)??null,getAllSync:(s,...p)=>db.prepare(s).all(...p),runSync:(s,...p)=>db.prepare(s).run(...p),isInTransactionSync:()=>db.isTransaction,closeSync:close};};
+ mkdirSync(directory);let creates=0,retirement=true,race=false,probeFault=null,byteHook=null;const opens=[],lifecycle=[];let closeFault=null;
+ const held=()=>handles.some(h=>!h.closed&&h.path===lockPath&&h.db.isTransaction);
+ const dbOpen=(path,readOnly=false,tracked=false)=>{const db=new DatabaseSync(path,{readOnly});const h={db,closed:false,path};handles.push(h);const close=()=>{if(tracked){lifecycle.push({op:'close',path,held:held()});if(closeFault===path)throw Error('injected physical close acknowledgement loss');}db.close();h.closed=true;};return {db,close,exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p)??null,run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,execSync:s=>db.exec(s),getFirstSync:(s,...p)=>db.prepare(s).get(...p)??null,getAllSync:(s,...p)=>db.prepare(s).all(...p),runSync:(s,...p)=>db.prepare(s).run(...p),isInTransactionSync:()=>db.isTransaction,closeSync:close};};
  t.after(()=>{for(const h of handles.reverse()){if(h.closed)continue;if(h.db.isTransaction)h.db.exec('ROLLBACK');h.db.close();}rmSync(dir,{recursive:true,force:true});});
  // This fixture never instantiates a legacy gameplay writer. Not a production retirement mechanism.
  const retired=()=>retirement;
- const sqlite={defaultDatabaseDirectory:directory,openDatabaseSync(name,options,uri){assert.equal(options.useNewConnection,true);if(uri!==undefined)assert.equal(uri,pathToFileURL(dir).href);opens.push(name);return dbOpen(join(uri===undefined?directory:dir,name));},deserializeDatabaseSync:memoryPort};
+ const sqlite={defaultDatabaseDirectory:directory,openDatabaseSync(name,options,uri){assert.equal(options.useNewConnection,true);if(uri!==undefined)assert.equal(uri,pathToFileURL(dir).href);opens.push(name);const path=join(uri===undefined?directory:dir,name);lifecycle.push({op:'open',path,held:held()});return dbOpen(path,false,true);},deserializeDatabaseSync:memoryPort};
  const prefs=value=>{const p=dbOpen(kvPath);try{p.run('INSERT INTO storage VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','godseed-ui-preferences-v1',value);}finally{p.close();}};
  if(withKv){const p=dbOpen(kvPath);try{p.exec('PRAGMA user_version=1; CREATE TABLE storage(key TEXT PRIMARY KEY NOT NULL,value TEXT);');}finally{p.close();}prefs('before');}
  const Paths={document:{uri:pathToFileURL(dir).href}};
@@ -66,7 +67,7 @@ function setup(t,withKv){
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
  const platform=()=>createAndroid({assertLegacyRetired:retired});
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
- return {platform,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
+ return {platform,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
 for(const withKv of [false,true])test('full native Clock admission, committed WAIT and cold Continue; SDK KV '+(withKv?'present':'absent'),async t=>{
  const f=setup(t,withKv),platform=f.platform(),saves=platform.inspectAll();assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
@@ -139,4 +140,26 @@ test('native menu authenticates dedicated lock before reading any world snapshot
  const beforeWorld=readFileSync(f.worldPath),beforeLock=readFileSync(f.lockPath),count=f.opens.length;let reads=0;f.onBytes(()=>{reads++;});
  const menu=f.platform();assert.equal(menu.inspectAll().clock.state,'unavailable');assert.equal(reads,0);assert.deepEqual(f.opens.slice(count),[HOST_LOCK_FILENAME]);
  assert.deepEqual(readFileSync(f.worldPath),beforeWorld);assert.deepEqual(readFileSync(f.lockPath),beforeLock);
+});
+
+test('native existing admission rejects rival lock before opening either writable source',async t=>{
+ const f=setup(t,true),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();
+ const world=readFileSync(f.worldPath),kv=readFileSync(f.kvPath),rival=new DatabaseSync(f.lockPath);try{
+  rival.exec('BEGIN IMMEDIATE');const start=f.opens.length,next=f.platform();await assert.rejects(()=>next.open('clock'),/locked|busy/i);
+  assert.deepEqual(f.opens.slice(start),[HOST_LOCK_FILENAME]);assert.deepEqual(readFileSync(f.worldPath),world);assert.deepEqual(readFileSync(f.kvPath),kv);assert.equal(rival.isTransaction,true);
+ }finally{rival.exec('ROLLBACK');rival.close();}
+});
+test('fresh and existing writable sources open and physically close only while dedicated lock held',async t=>{
+ const f=setup(t,true),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();const next=f.platform();await next.open('clock');next.close();
+ const source=f.lifecycle.filter(e=>e.path===f.worldPath||e.path===f.kvPath);assert.ok(source.filter(e=>e.op==='open').length>=5);assert.ok(source.filter(e=>e.op==='close').length>=5);
+ assert.ok(source.every(e=>e.held),JSON.stringify(source));assert.equal(f.held(),false);
+});
+test('failed physical world close preserves retained lock and blocks competing admission',async t=>{
+ const f=setup(t,true),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);f.failClose(f.worldPath);assert.throws(()=>p.close(),/physical close acknowledgement loss/);assert.equal(p.state(),'quarantined');assert.equal(f.held(),true);
+ const rival=new DatabaseSync(f.lockPath);try{rival.exec('PRAGMA busy_timeout=0');assert.throws(()=>rival.exec('BEGIN IMMEDIATE'));}finally{rival.close();}
+ await assert.rejects(()=>p.open('clock'));assert.equal(f.held(),true);
+});
+test('failed physical KV close preserves retained lock and world connection',async t=>{
+ const f=setup(t,true),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);const start=f.lifecycle.length;f.failClose(f.kvPath);assert.throws(()=>p.close(),/physical close acknowledgement loss/);
+ assert.equal(p.state(),'quarantined');assert.equal(f.held(),true);assert.equal(f.lifecycle.slice(start).some(e=>e.op==='close'&&e.path===f.worldPath),false);
 });
