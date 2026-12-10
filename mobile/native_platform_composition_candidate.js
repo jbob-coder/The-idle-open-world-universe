@@ -1,5 +1,5 @@
 // Review-only Expo SDK 54 binding for the existing unified preview host.
-// Not imported by the live entrypoint. The caller must prove continuous
+// Imported by the isolated P02 entrypoint. The caller must prove continuous
 // exclusion of legacy writers; never supply an unconditional true callback.
 import * as SQLite from 'expo-sqlite';
 import {File,Paths} from 'expo-file-system';
@@ -21,11 +21,11 @@ const fileFor=path=>new File('file://'+path.split('/').map(encodeURIComponent).j
 const exists=path=>nativeInspectionFileInfo(fileFor,path).info.exists;
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 const newId=prefix=>prefix+randomUUID().replace(/-/g,'');
-export function createAndroidPlatformComposition({assertLegacyRetired,preparePreferences=null}){
+export function createAndroidPlatformComposition({assertLegacyRetired,preparePreferences=null,documentUri=Paths.document.uri}){
  if(typeof assertLegacyRetired!=='function')throw Error('verified legacy retirement port required');
  // Native adapter verifies this canonical private directory and retains the registry lock.
  // File.create with overwrite:false uses Android createNewFile; never retry/delete on uncertainty.
- const uri=Paths.document.uri;
+ const uri=documentUri;
  const createExclusive=path=>{
   if(typeof uri!=='string'||!uri.startsWith('file:///'))throw Error('invalid document directory');
   const name=previewIdentity('clock').name;

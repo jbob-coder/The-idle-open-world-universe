@@ -72,9 +72,9 @@ function setup(t,withKv){
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
  const platform=(preparePreferences=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences});
  const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
- const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
- const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:Paths.document.uri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
- const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),reviewScopeEvidence,createAndroid,settings,createP02UiController,false);
+ const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','proveReviewDocumentUri','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
+ const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:opts.documentUri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
+ const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),reviewScopeEvidence,()=>retired()?Paths.document.uri:null,createAndroid,settings,createP02UiController,false);
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
  return {platform,makeApp,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
@@ -193,7 +193,7 @@ test('converged app invalid UI preference import blocks only settings, not world
  const opened=await app.controller.create(profile,draft);assert.equal(opened.status,'open');app.controller.close();assert.deepEqual(readFileSync(f.kvPath),before);
 });
 test('converged app denied authority never opens settings or world',t=>{
- const f=setup(t,false);f.denyRetirement();const app=f.makeApp()();assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);assert.deepEqual(f.opens,[]);assert.match(app.startupDiagnosticText(),/primary=scope; cleanup=cleanup-authority; first-denied-scope=os=android;release=yes;document=other;sqlite=other;agreement=yes; last-scope=/);assert.ok(!app.startupDiagnosticText().includes(f.dir));
+ const f=setup(t,false);f.denyRetirement();const app=f.makeApp()();assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);assert.deepEqual(f.opens,[]);assert.match(app.startupDiagnosticText(),/primary=scope; cleanup=cleanup-authority; first-denied-scope=os=android;release=yes;document=other;sqlite=other;agreement=yes; last-scope=/);assert.ok(!app.startupDiagnosticText().includes(f.dir));assert.equal(app.nativeIdentityDiagnosticText(),'Native identity proof: first-denied=unverified; last=unverified; retained=no');
 });
 
 test('diagnostic path labels never authorize mixed aliases or reveal arbitrary paths',()=>{

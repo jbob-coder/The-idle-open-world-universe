@@ -26,6 +26,6 @@ test('entrypoint reachable static modules exclude default KV and previous native
   }
  }
  visit(resolve(root,'mobile/index.js'));
- for(const name of ['native_p02_review_app.js','p02_ui_controller.mjs','native_platform_composition_candidate.js','native_menu_inspection_candidate.mjs','native_ui_preferences_candidate.js','opening_guide.mjs','streethop.mjs'])assert.ok(seen.has(resolve(root,'mobile',name)),'missing runtime dependency '+name);
+ for(const name of ['../modules/godseed-review-identity/index.js','../modules/godseed-review-identity/scope.mjs','native_p02_review_app.js','p02_ui_controller.mjs','native_platform_composition_candidate.js','native_menu_inspection_candidate.mjs','native_ui_preferences_candidate.js','opening_guide.mjs','streethop.mjs'])assert.ok(seen.has(resolve(root,'mobile',name)),'missing runtime dependency '+name);
  const index=load('mobile/index.js');assert.match(index,/reviewRef.current=app.controller/);assert.match(index,/Retry initialization/);assert.doesNotMatch(index,/recoverCommittedClose\(/);assert.match(index,/actionRecovery.current=true/);
 });

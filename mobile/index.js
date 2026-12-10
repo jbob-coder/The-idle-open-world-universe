@@ -230,7 +230,7 @@ function App(){
  function exitMenu(){if(!lock.current&&!locked&&reviewRef.current.state()==='idle')BackHandler.exitApp();return true;}
  useEffect(()=>{if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',exitMenu);return ()=>sub.remove();},[screen,locked]);
  // Exception-only view also covers a blocked initial open or a close from a modal.
- if(reviewState==='blocked')return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><StatusBar barStyle="light-content"/><View style={styles.preview}><Brand/><Text style={styles.heading}>Saved world unavailable</Text><Text style={styles.paragraph}>Storage authority or closure could not be verified. Existing files and retained state are preserved. No automatic retry or reset is available.</Text><Text style={styles.note}>{app.startupDiagnosticText()}</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}</View></SafeAreaView>;
+ if(reviewState==='blocked')return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><StatusBar barStyle="light-content"/><View style={styles.preview}><Brand/><Text style={styles.heading}>Saved world unavailable</Text><Text style={styles.paragraph}>Storage authority or closure could not be verified. Existing files and retained state are preserved. No automatic retry or reset is available.</Text><Text style={styles.note}>{app.startupDiagnosticText()}</Text><Text style={styles.note}>{app.nativeIdentityDiagnosticText()}</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}</View></SafeAreaView>;
  if(reviewRef.current.retained()&&(!model||reviewRef.current.initializationPending()))return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><View style={styles.preview}><Brand/><Text style={styles.heading}>Resume retained session</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Retry initialization" primary disabled={busy} onPress={retryRetainedInitialization}/></View></SafeAreaView>;
  if(screen==='menu')return <FrontScreen motion={prefs.motion} primaryActions={[
     <MenuOption label="NEW GAME" kind="new" disabled={!canStart} onPress={startCreation}/>,
@@ -243,7 +243,7 @@ function App(){
      <MenuOption label="TEST WORLDS" disabled={busy} onPress={()=>setScreen('clock-preview')}/>
     </View>
     <Text style={styles.note}>New Game opens the consolidated P02 Clock review. Existing installations are not imported.</Text>
-    {reviewState==='unavailable'&&<Text style={styles.note}>{app.startupDiagnosticText()}</Text>}
+    {reviewState==='unavailable'&&<><Text style={styles.note}>{app.startupDiagnosticText()}</Text><Text style={styles.note}>{app.nativeIdentityDiagnosticText()}</Text></>}
     {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
   </FrontScreen>;
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
