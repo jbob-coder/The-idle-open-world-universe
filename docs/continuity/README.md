@@ -10,6 +10,10 @@ Start here when resuming, when evidence conflicts, or when a task is blocked. Th
 4. Execute one useful bounded task. If uncertain about an important fact, audit the smallest relevant scope first. If unchanged evidence already answers the question, reuse it rather than starting another audit.
 5. Save an updated checkpoint and verified handoff in the existing owned branch/PR and [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Update this index only when its navigation or material state changes; do not make the coordinator a routine approval dependency.
 
+## Scheduled and manual agent execution
+
+Use [Scope, assignments and execution verification](AGENT_SCOPE_AND_ACCEPTANCE.md) for the 20-area scope, existing role boundaries, executable work packets, acceptance criteria and per-run evidence receipt. This is a navigation layer; refresh live reservations and apply the owner decisions and #297 gates before edits.
+
 ## Layout and ownership
 
 | Path | Purpose | Update rule |
