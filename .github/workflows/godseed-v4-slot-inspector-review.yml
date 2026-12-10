@@ -1,5 +1,8 @@
 name: Godseed V4 slot inspector end-to-end review
 on:
+  push:
+    branches: [review/godseed-p02-app-checkpoint-20261209]
+    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
     paths:
@@ -43,3 +46,47 @@ jobs:
         run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
+  p02-full-app-native:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: verify strict Expo probe red green gate once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 695645abb5cfa1139d39d51074a0df010e0ee17e
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact P02 source and select cached Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 695645abb5cfa1139d39d51074a0df010e0ee17e
+          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = d02bac749677fd4605d51052219399d547be46d8
+          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = 5cd1432edc56d7a5caf81a0aca92f9183dc153f2
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Reproduce strict probe regressions using exact previous factory
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=mobile/native_platform_composition_candidate.js
+          backup="$(mktemp)"
+          cp "$p" "$backup"
+          trap 'cp "$backup" "$p"; rm -f "$backup"' EXIT
+          git show 391ce9bdb417731df1b7a451a653773112bb0126:"$p" > "$p"
+          test "$(git hash-object "$p")" = 4a57b3913218ef1d7ef75365ebf36656f8820b58
+          set +e
+          node --experimental-sqlite --test --test-name-pattern="native strict probe:" mobile/check_full_app_admission_review.mjs > baseline.log 2>&1
+          result=$?
+          set -e
+          cat baseline.log
+          test "$result" = 1
+          test "$(grep -c '^not ok .*native strict probe:' baseline.log)" = 6
+          grep -qx '# fail 6' baseline.log
+      - name: Execute actual full application native acceptance
+        run: |
+          node --version
+          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = 5cd1432edc56d7a5caf81a0aca92f9183dc153f2
+          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs
