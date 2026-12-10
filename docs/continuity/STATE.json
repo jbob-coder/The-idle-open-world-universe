@@ -31,8 +31,8 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "b6226621751e9eac59d0ba56907320b1f4076735",
-      "evidence": "2/2 complete scoped native scenarios passed on tested_sha; subsequent inspected delta workflow only",
+      "sha": "0817bc0d7ea4d7e29bd4b1124329e24b07d4f55c",
+      "evidence": "2/2 complete scoped native scenarios on f8811641; current head reported docs-only after temporary workflow restored",
       "tested_sha": "f881164110ad83fbc5e7ef0d12fef30af62665bd"
     },
     {
@@ -63,7 +63,7 @@
     }
   ],
   "next": {
-    "command": "Implement reviewed native startup and preference ordering on the designated existing successor; then exact native/Android acceptance",
+    "command": "Review and integrate isolated UI settings or verified safe startup fence with real retirement/native bootstrap in existing UI03/P02 successor; then exact Android acceptance",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "c52349ab53f35ec81c7956d7642055942e13b522",
@@ -79,6 +79,14 @@
       "job_id": 148801377961,
       "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961",
       "audit": "audits/AUD-20261209-03.md"
+    },
+    "settings_isolation": {
+      "status": "proposed; 4/4 native SQLite model tests; actual Expo and migration NOT RUN",
+      "audit": "audits/AUD-20261209-04.md",
+      "runner": "audits/check_ui_settings_isolation.mjs",
+      "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
+      "sdk_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/Storage.ts",
+      "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac"
     }
   },
   "blockers": [
@@ -92,8 +100,9 @@
     {
       "id": "B-02",
       "status": "open",
-      "description": "UI03/P02 convergence, actual old writer retirement and native preferences/tutorial initialization order; late KV creation risk reproduced",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535"
+      "description": "Production UI/native convergence, old-writer retirement, actual SDK isolation/fence and existing settings migration; default SDK read can create missing recovery database",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535",
+      "local_evidence": "audits/AUD-20261209-04.md"
     },
     {
       "id": "B-03",
@@ -102,15 +111,17 @@
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570475448"
     }
   ],
-  "audit": "audits/AUD-20261209-03.md",
+  "audit": "audits/AUD-20261209-04.md",
   "decision": "decisions/ADR-0001.md",
   "prompt": "SELF_PROMPT.md",
-  "previous_audit": "audits/AUD-20261209-02.md",
+  "previous_audit": "audits/AUD-20261209-03.md",
   "related_reviews": {
     "typed_session_recovery": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570360463",
     "location_pivot": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315",
     "coordinator_note": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e368456ef968f8a690c2749c9046557837bc6c91/docs/coordination/coordinator.md",
     "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
-    "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554"
+    "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554",
+    "fresh_epoch_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571053188",
+    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571708276"
   }
 }
