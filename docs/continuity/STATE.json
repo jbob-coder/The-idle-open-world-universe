@@ -18,8 +18,8 @@
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "review exact native gate; converge P02/UI03 with production bootstrap and preference ordering; Android acceptance",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139"
+    "next_gate": "affected review, correct live lock ordering, integrate existing P02/UI03/settings/recovery/navigation on one designated successor, Android acceptance",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48459574466/job/148856243628"
   },
   "refs": [
     {
@@ -31,9 +31,9 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "e40c1d23ab05113b698bd7d065261e0a6b439f57",
-      "evidence": "10/10 strict native factory/full application scenarios on tested_sha; independently verified original logs; inspected delta docs only; actual Expo not tested",
-      "tested_sha": "695645abb5cfa1139d39d51074a0df010e0ee17e"
+      "sha": "9f3d0e5e8df94d6bb69dedd76e45f32a03bc8081",
+      "evidence": "68/68 combined native menu/host/KV/inspector gate; independently verified original logs; subsequent workflow/docs only",
+      "tested_sha": "eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7"
     },
     {
       "role": "tested_ui_review",
@@ -63,25 +63,25 @@
     }
   ],
   "next": {
-    "command": "Affected review and selective adoption of #317 native UI bootstrap/facade into existing P02/UI03 successor; actual native menu authority, old-writer retirement, and integrated Android startup/Settings/tutorial/gameplay acceptance",
+    "command": "Designated editor accept/reject/transfer exact convergence scope; adopt #317 correction, P02 menu and live lock-order fix, UI03 recovery and coupled #315 guide/StreetHop pair; execute integrated Android acceptance",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
-    "blob": "d02bac749677fd4605d51052219399d547be46d8",
-    "run_status": "PASS 10/10 on 695645ab; test-only SDK-shaped ports, not Android",
+    "blob": "f9394b07ae3268c497819a3d9ff20100e2c82d99",
+    "run_status": "PASS 68/68 on eb5f6e60; 16 full application cases, injected memory/SDK ports, not Android",
     "owner": "existing P02/UI03 designated editors; refresh reservations",
     "acceptance": "real SDK canonical path and retirement proof, no unsafe late KV creation, New Game, exact committed action, close and cold Continue on consolidated Android source",
     "execution_capability": {
       "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
       "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
-      "full_test": "PASS 10/10",
-      "tested_sha": "695645abb5cfa1139d39d51074a0df010e0ee17e",
-      "run_id": 48455313135,
-      "job_id": 148841728139,
-      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139",
+      "full_test": "PASS 68/68 combined suites",
+      "tested_sha": "eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7",
+      "run_id": 48459574466,
+      "job_id": 148856243628,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48459574466/job/148856243628",
       "audit": "audits/AUD-20261209-04.md"
     },
     "settings_isolation": {
-      "status": "UI bootstrap/facade implemented, 13/13 caller tests; unchanged importer prior 21/21; actual installed Expo, native authority and entrypoint adoption NOT RUN",
+      "status": "completed-marker regression fixed; 40/40 combined affected tests (24 importer + 16 bootstrap), actual Expo/entrypoint NOT RUN",
       "audit": "audits/AUD-20261209-04.md",
       "runner": "audits/check_ui_settings_isolation.mjs",
       "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
@@ -89,12 +89,12 @@
       "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac",
       "migration_candidate": {
         "pr": 317,
-        "source_sha": "158693869f9633ba5cf99ec7b96a7b7ca21d9849",
+        "source_sha": "f368cdfed86665fd1c7856ae89697b41dcbd7a8a",
         "base": "c29cd4abdcf5ef2c461c791a607c0411f6e6d60a",
-        "source_blob": "3b36d18e331722ab9cfe36f48d5036853ff684b7",
-        "test_blob": "75a810c2ce5c6f412673b0f5e2722af2b529c1bb",
-        "native": "21/21 actual Node SQLite target + injected Python SQLite memory deserializer; previous 13 preserved, eight snapshot tests",
-        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/158693869f9633ba5cf99ec7b96a7b7ca21d9849/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
+        "source_blob": "027dddd6a6cf791c81e7837202a63cefcd8e069d",
+        "test_blob": "b37fd26ea65ecef2299589adc52ec13c9ea684bc",
+        "native": "24/24 importer cases, part of combined 40/40; real Node SQLite + injected Python memory deserializer",
+        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/f368cdfed86665fd1c7856ae89697b41dcbd7a8a/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
         "review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317"
       },
       "snapshot": {
@@ -109,8 +109,8 @@
         "android_wrapper": "mobile/native_ui_preferences_candidate.js",
         "wrapper_blob": "dfc9d8b267ac70fd0a518c8f4c028e0dd80e58cd",
         "runner": "mobile/check_ui_preferences_bootstrap_candidate.mjs",
-        "runner_blob": "fd7e83793ce6b71b2dcafc2d4e574d069386cb29",
-        "native": "13/13 actual Node22.16.0 SQLite3.49.1 with SDK-shaped ports and Python memory deserializer; wrapper syntax only",
+        "runner_blob": "ca2a47ffef9c90dcd513008961f9c745c2bbbbf6",
+        "native": "16/16 caller cases, part of combined 40/40; real SQLite, injected SDK ports",
         "adoption": "existing editor must supply verified authority and source mode, replace four UI calls, preserve independent world gate and fix uncertain settings error message"
       }
     }
@@ -119,14 +119,14 @@
     {
       "id": "B-01",
       "status": "resolved for scoped native gate",
-      "description": "Qualified runner verified strict native factory/full path 10/10 on 695645ab; local full checkout unavailable",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139",
+      "description": "Qualified runner verified combined native menu/host gate 68/68; local full checkout unavailable",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48459574466/job/148856243628",
       "local_evidence": "audits/AUD-20261209-03.md"
     },
     {
       "id": "B-02",
       "status": "open",
-      "description": "Production entrypoint adoption, actual native menu authority, old-writer retirement and installed SDK/Android verification; UI migration and caller candidates implemented, pending review",
+      "description": "Production entrypoint, live lock order/retirement, actual SDK path/authority and Android acceptance; native menu and settings candidates tested separately",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535",
       "local_evidence": "audits/AUD-20261209-04.md"
     },
@@ -148,13 +148,16 @@
     "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
     "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554",
     "fresh_epoch_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571053188",
-    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315#issuecomment-7573044073",
+    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573155906",
     "retained_close_ui": {
       "review_source": "eae5dd2152017b110c649cad7b83b3f7febe1984",
       "run_id": 48451474759,
       "reported": "69/69 Node/SQLite actual extracted UI callback with retained controller; no Android/production adoption",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7572141621"
     },
-    "settings_migration_model": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/316#issuecomment-7572179020"
+    "settings_migration_model": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/316#issuecomment-7572179020",
+    "completed_marker": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317#issuecomment-7573109527",
+    "lock_order": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573206194",
+    "guide_dependency": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573198227"
   }
 }
