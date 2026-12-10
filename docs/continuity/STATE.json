@@ -63,7 +63,7 @@
     }
   ],
   "next": {
-    "command": "Review and selectively adopt #317 bounded UI migration, choose genuinely non-mutating menu port with explicit path identity and native exclusion, integrate existing UI03/P02 successor; test actual Expo/Android",
+    "command": "Affected review and selective adoption of #317 native UI bootstrap/facade into existing P02/UI03 successor; actual native menu authority, old-writer retirement, and integrated Android startup/Settings/tutorial/gameplay acceptance",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "d02bac749677fd4605d51052219399d547be46d8",
@@ -81,7 +81,7 @@
       "audit": "audits/AUD-20261209-04.md"
     },
     "settings_isolation": {
-      "status": "optional bounded snapshot implemented and locally tested 21/21; actual installed Expo, native authority and adoption NOT RUN",
+      "status": "UI bootstrap/facade implemented, 13/13 caller tests; unchanged importer prior 21/21; actual installed Expo, native authority and entrypoint adoption NOT RUN",
       "audit": "audits/AUD-20261209-04.md",
       "runner": "audits/check_ui_settings_isolation.mjs",
       "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
@@ -89,12 +89,12 @@
       "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac",
       "migration_candidate": {
         "pr": 317,
-        "source_sha": "508fe526cde328eecdab1ca99e64d9edf2d1f23e",
+        "source_sha": "158693869f9633ba5cf99ec7b96a7b7ca21d9849",
         "base": "c29cd4abdcf5ef2c461c791a607c0411f6e6d60a",
         "source_blob": "3b36d18e331722ab9cfe36f48d5036853ff684b7",
         "test_blob": "75a810c2ce5c6f412673b0f5e2722af2b529c1bb",
         "native": "21/21 actual Node SQLite target + injected Python SQLite memory deserializer; previous 13 preserved, eight snapshot tests",
-        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/508fe526cde328eecdab1ca99e64d9edf2d1f23e/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
+        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/158693869f9633ba5cf99ec7b96a7b7ca21d9849/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
         "review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317"
       },
       "snapshot": {
@@ -102,6 +102,16 @@
         "format": "stable rollback mode only; no sidecars; verify original bytes before atomic commit",
         "authority": "caller must prove canonical native path, retirement and exclusion; not world admission",
         "sdk_sqlite_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/SQLiteDatabase.ts"
+      },
+      "bootstrap": {
+        "source": "mobile/ui_preferences_bootstrap_candidate.mjs",
+        "blob": "aa57d5bd7c83ad07a02719386c0db8a5b5b04485",
+        "android_wrapper": "mobile/native_ui_preferences_candidate.js",
+        "wrapper_blob": "dfc9d8b267ac70fd0a518c8f4c028e0dd80e58cd",
+        "runner": "mobile/check_ui_preferences_bootstrap_candidate.mjs",
+        "runner_blob": "fd7e83793ce6b71b2dcafc2d4e574d069386cb29",
+        "native": "13/13 actual Node22.16.0 SQLite3.49.1 with SDK-shaped ports and Python memory deserializer; wrapper syntax only",
+        "adoption": "existing editor must supply verified authority and source mode, replace four UI calls, preserve independent world gate and fix uncertain settings error message"
       }
     }
   },
@@ -116,7 +126,7 @@
     {
       "id": "B-02",
       "status": "open",
-      "description": "Production entrypoint, native menu read-only/snapshot authority, old-writer retirement, actual isolated settings migration and UI convergence still open",
+      "description": "Production entrypoint adoption, actual native menu authority, old-writer retirement and installed SDK/Android verification; UI migration and caller candidates implemented, pending review",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535",
       "local_evidence": "audits/AUD-20261209-04.md"
     },
@@ -138,7 +148,7 @@
     "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
     "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554",
     "fresh_epoch_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571053188",
-    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571708276",
+    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315#issuecomment-7573044073",
     "retained_close_ui": {
       "review_source": "eae5dd2152017b110c649cad7b83b3f7febe1984",
       "run_id": 48451474759,
