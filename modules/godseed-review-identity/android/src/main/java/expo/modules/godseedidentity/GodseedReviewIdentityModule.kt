@@ -10,12 +10,15 @@ import java.io.File
 
 /** Fixed review package, no caller-supplied paths, no database or directory creation. */
 class GodseedReviewIdentityModule : Module() {
+  private val identitySession = ReviewIdentitySession()
+
   override fun definition() = ModuleDefinition {
     Name("GodseedReviewIdentity")
     Function("prove") {
-      val context = appContext.reactContext ?: return@Function null
-      val info = context.applicationInfo
-      val proof = ReviewIdentity.prove(
+      val proof = identitySession.prove {
+        val context = appContext.reactContext ?: return@prove null
+        val info = context.applicationInfo
+        ReviewIdentity.observe(
         context.packageName, info.uid, Process.myUid(), info.dataDir,
         { path, follow ->
           try {
@@ -26,7 +29,8 @@ class GodseedReviewIdentityModule : Module() {
           }
         },
         { path -> File(path).canonicalPath }
-      )
+        )
+      }
       proof?.let { mapOf("canonicalRoot" to it.canonicalRoot, "sqliteState" to it.sqliteState) }
     }
   }
