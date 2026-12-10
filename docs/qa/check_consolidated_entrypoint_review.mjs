@@ -1,3 +1,20 @@
+// 2026-12-10 v6 — distinguish UI reopen from observed process restart.
+// Actual P02 tools/check_p02_android_review.py blob 4b232b4ff93c97c26aa6c8df8789e3df110aee3a:
+// require_exit checks resumed activity only; result=passed is emitted regardless
+// of process_restart_observed, computed from two pidof strings. A warm reopen
+// may prove UI/state restoration but does not prove cold-process persistence.
+// Do not rewrite a legitimate UI pass or publication report; report restart
+// separately. Require distinct single valid PIDs and consistent boolean for
+// DISTINCT_PID_REOPEN_REPORTED; this is log evidence, not an OS death trace.
+// Same PID, missing/multiple PID, conflicting records or inconsistent flag
+// must not satisfy cold-process acceptance. Historical failed menu has no
+// restart evidence. 13 new V8 fixtures; prior 41 rerun. No Node/device test.
+// Self-prompt: retain normal Exit and reopened-state checks. For cold acceptance,
+// require confirmed old process gone through an approved non-destructive lifecycle
+// and new process identity, then verify saved clock/character/settings; if the OS
+// retains the process, mark cold gate pending, do not force-stop or kill it.
+// Existing P02 editor owns harness/runtime changes. Prioritize canonical startup
+// correction and one authorized build, no separate diagnostic build for this note.
 // 2026-12-10 v5 — original completed diagnostic job 149377004366, run 48609325340.
 // Source checkout a97ef0f07fbf986d17bf829fdc3a1f744eec3a57 (not workflow head 9af52e41).
 // Native 29/29; signed APK/static and emulator install PASS; UI FAIL_AT_01-main-menu.
@@ -178,6 +195,45 @@ function selfTestStartupRejection(){
  return cases.length;
 }
 
+function processRestartEvidence(ui,results){
+ if(ui!=='PASS')return 'NOT_VERIFIED';
+ const observations=new Map();
+ for(const o of results){
+  const key=JSON.stringify([o.pid_before_exit??null,o.pid_after_relaunch??null,o.process_restart_observed??null]);
+  observations.set(key,o);
+ }
+ if(observations.size!==1)return observations.size?'CONFLICTING_RESULT':'NOT_RECORDED';
+ const o=[...observations.values()][0],a=o.pid_before_exit,b=o.pid_after_relaunch;
+ const single=v=>typeof v==='string'&&/^[1-9][0-9]{0,9}$/.test(v);
+ if(!single(a)||!single(b))return 'PID_UNVERIFIED';
+ if(typeof o.process_restart_observed!=='boolean'||o.process_restart_observed!==(a!==b))return 'INCONSISTENT_RESULT';
+ return a===b?'SAME_PID_REOPEN':'DISTINCT_PID_REOPEN_REPORTED';
+}
+function selfTestProcessRestart(){
+ const base={pid_before_exit:'1234',pid_after_relaunch:'5678',process_restart_observed:true};
+ const cases=[
+ ['PASS',[base],'DISTINCT_PID_REOPEN_REPORTED'],
+ ['PASS',[base,{...base}],'DISTINCT_PID_REOPEN_REPORTED'],
+ ['PASS',[{...base,pid_after_relaunch:'1234',process_restart_observed:false}],'SAME_PID_REOPEN'],
+ ['PASS',[{...base,pid_after_relaunch:'1234'}],'INCONSISTENT_RESULT'],
+ ['PASS',[{...base,process_restart_observed:false}],'INCONSISTENT_RESULT'],
+ ['PASS',[{...base,pid_after_relaunch:''}],'PID_UNVERIFIED'],
+ ['PASS',[{...base,pid_after_relaunch:'5678 9999'}],'PID_UNVERIFIED'],
+ ['PASS',[{}],'PID_UNVERIFIED'],
+ ['PASS',[base,{...base,pid_after_relaunch:'9999'}],'CONFLICTING_RESULT'],
+ ['FAIL_AT_01-main-menu',[base],'NOT_VERIFIED'],
+ ['PASS',[],'NOT_RECORDED']
+ ];
+ for(const [ui,results,expected] of cases){const actual=processRestartEvidence(ui,results);if(actual!==expected)throw Error('restart fixture: '+actual+' expected '+expected);}
+ const job={steps:['Assemble signed isolated review APK and verify static manifest','Install exact isolated APK and exercise real offline UI'].map(name=>({name,conclusion:'success'}))};
+ const log="package: name='com.godseed.p02review'\nAPK assembled and static alignment, signature, package, manifest, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.\nPerforming Streamed Install\nSuccess\ndataDir=/data/user/0/com.godseed.p02review\n";
+ const passed={result:'passed',package:'com.godseed.p02review',age_free_creation:true,settings_retained:true,selection_time_unchanged:true,committed_seconds:5,normal_exit:true,...base};
+ const report=auditAndroidJob(job,log+JSON.stringify(passed));
+ const warm=auditAndroidJob(job,log+JSON.stringify({...passed,pid_after_relaunch:'1234',process_restart_observed:false}));
+ if(report.ui!=='PASS'||report.processRestart!=='DISTINCT_PID_REOPEN_REPORTED'||warm.ui!=='PASS'||warm.processRestart!=='SAME_PID_REOPEN')throw Error('restart parser integration fixture failed');
+ return cases.length+2;
+}
+
 function auditAndroidJob(job,log){
  const clean=String(log).split(/\r?\n/).map(s=>s.replace(/^\d{4}-\d\d-\d\dT\S+\s/,'')).filter(s=>!/^\x1b\[36;1m/.test(s)).map(s=>s.replace(/\x1b\[[0-9;]*m/g,'').trim());
  const step=name=>{const rows=(job?.steps??[]).filter(s=>s.name===name);return rows.length===1?rows[0].conclusion??'pending':'unknown';};
@@ -191,13 +247,14 @@ function auditAndroidJob(job,log){
  const assertions=clean.filter(s=>/^AssertionError: [0-9]{2}[a-z]?-[a-z0-9-]+:/.test(s));
  const failureStage=assertions[0]?.match(/^AssertionError: ([0-9]{2}[a-z]?-[a-z0-9-]+):/)?.[1]??null;
  const source=[...new Set(clean.map(s=>s.match(/^\[command\]\/usr\/bin\/git checkout --progress --force ([a-f0-9]{40})$/)?.[1]).filter(Boolean))];
- const uiResult=clean.some(s=>{if(!s.startsWith('{'))return false;try{const o=JSON.parse(s);return o.result==='passed'&&o.package==='com.godseed.p02review'&&o.age_free_creation===true&&o.settings_retained===true&&o.selection_time_unchanged===true&&o.committed_seconds===5&&o.normal_exit===true;}catch{return false;}});
+ const uiResults=clean.flatMap(s=>{if(!s.startsWith('{'))return [];try{const o=JSON.parse(s);return o.result==='passed'&&o.package==='com.godseed.p02review'&&o.age_free_creation===true&&o.settings_retained===true&&o.selection_time_unchanged===true&&o.committed_seconds===5&&o.normal_exit===true?[o]:[];}catch{return [];}});
+ const uiResult=uiResults.length>0;
  const artifactId=name=>{const ids=clean.map(s=>s.match(new RegExp('^Artifact '+name+'\\.zip successfully finalized\\. Artifact ID ([0-9]+)$'))?.[1]).filter(Boolean);return ids.length===1?ids[0]:null;};
  const built=buildStep==='success'&&buildMarker&&packageMarker;
  const installed=built&&installMarker&&family!=='not-verified';
  const ui=installed&&deviceStep==='success'&&uiResult?'PASS':deviceStep==='failure'&&failureStage?'FAIL_AT_'+failureStage:'NOT_VERIFIED';
  const apkId=artifactId('godseed-p02-review-apk-not-release');
- return {jobId:job?.id??null,source:source.length===1?source[0]:null,build:built?'PASS':buildStep==='failure'?'FAIL':'NOT_VERIFIED',install:installed?'PASS':'NOT_VERIFIED',dataDirFamily:family,ui,publication:publishStep==='success'&&ui==='PASS'&&apkId?'UPLOAD_REPORTED':publishStep==='skipped'?'SKIPPED':Array.isArray(job?.steps)&&!job.steps.some(s=>s.name==='Publish isolated review APK only on successful emulator gate')?'NOT_SCHEDULED':'NOT_VERIFIED',startupDiagnostic:startupObservations(job,clean),startupRejection:classifyStartupRejection(startupObservations(job,clean)),evidenceArtifactId:artifactId('godseed-p02-android-evidence'),apkArtifactId:publishStep==='success'&&ui==='PASS'?apkId:null,rootCause:'NOT_ESTABLISHED',physicalDevice:'NOT_VERIFIED'};
+ return {jobId:job?.id??null,source:source.length===1?source[0]:null,build:built?'PASS':buildStep==='failure'?'FAIL':'NOT_VERIFIED',install:installed?'PASS':'NOT_VERIFIED',dataDirFamily:family,ui,processRestart:processRestartEvidence(ui,uiResults),publication:publishStep==='success'&&ui==='PASS'&&apkId?'UPLOAD_REPORTED':publishStep==='skipped'?'SKIPPED':Array.isArray(job?.steps)&&!job.steps.some(s=>s.name==='Publish isolated review APK only on successful emulator gate')?'NOT_SCHEDULED':'NOT_VERIFIED',startupDiagnostic:startupObservations(job,clean),startupRejection:classifyStartupRejection(startupObservations(job,clean)),evidenceArtifactId:artifactId('godseed-p02-android-evidence'),apkArtifactId:publishStep==='success'&&ui==='PASS'?apkId:null,rootCause:'NOT_ESTABLISHED',physicalDevice:'NOT_VERIFIED'};
 }
 function selfTestAndroidJob(){
  const steps=[['Assemble signed isolated review APK and verify static manifest','success'],['Install exact isolated APK and exercise real offline UI','failure'],['Publish isolated review APK only on successful emulator gate','skipped']].map(([name,conclusion])=>({name,conclusion}));
@@ -251,6 +308,7 @@ if(process.argv[2]==='--android-job'){
  console.log('Android evidence fixture self-tests passed: '+selfTestAndroidJob());
  console.log('Startup diagnostic fixtures passed: '+selfTestDiagnosticEvidence());
  console.log('Startup rejection classification fixtures passed: '+selfTestStartupRejection());
+ console.log('Process restart evidence fixtures passed: '+selfTestProcessRestart());
 }else{
  const root=resolve(process.argv[2]??'.');
  const read=p=>readFileSync(resolve(root,p),'utf8');
