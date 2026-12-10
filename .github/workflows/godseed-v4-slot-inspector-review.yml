@@ -1,8 +1,5 @@
 name: Godseed V4 slot inspector end-to-end review
 on:
-  push:
-    branches: [review/godseed-p02-app-checkpoint-20261209]
-    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
     paths:
@@ -46,28 +43,3 @@ jobs:
         run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
-  p02-full-app-native:
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: verify actual P02 Expo factory native binding once'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 4a92b0626e1b1b640535677127bb248c15fb4a60
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify exact P02 source and select cached Node 22
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 4a92b0626e1b1b640535677127bb248c15fb4a60
-          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = f3a2989b3721537c6e1a40e4fe10133f1094b108
-          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = 4a57b3913218ef1d7ef75365ebf36656f8820b58
-          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
-          test -x "$node22/x64/bin/node"
-          echo "$node22/x64/bin" >> "$GITHUB_PATH"
-      - name: Execute actual full application native acceptance
-        run: |
-          node --version
-          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs
