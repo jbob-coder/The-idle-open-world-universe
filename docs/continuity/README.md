@@ -5,8 +5,8 @@ Start here when resuming, when evidence conflicts, or when a task is blocked. Th
 ## Shortest useful route
 
 1. Read [STATE.json](STATE.json) for dated pointers, not live truth. Refresh relevant refs, task and capability before acting.
-2. Consult current [AGENTS.md](../../AGENTS.md), [owner decisions](../OWNER_DECISIONS.md), [coordination charter](../AGENT_COORDINATION.md), [GAS-01 #312](https://github.com/jbob-coder/The-idle-open-world-universe/pull/312) and [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Follow the active owner-authorized version; do not substitute this index for any of them.
-3. Read the relevant [audit](audits/AUD-20261209-01.md), [decision rationale](decisions/ADR-0001.md), and [self-instruction](SELF_PROMPT.md), then inspect only the affected source and tests.
+2. Consult current [AGENTS.md on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/AGENTS.md), [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), [coordination charter on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/AGENT_COORDINATION.md), [GAS-01 #312](https://github.com/jbob-coder/The-idle-open-world-universe/pull/312) and [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Follow the active owner-authorized version; do not substitute this index for any of them.
+3. Read the relevant [initial audit](audits/AUD-20261209-01.md), [source-access follow-up](audits/AUD-20261209-02.md), [decision rationale](decisions/ADR-0001.md), and [self-instruction](SELF_PROMPT.md), then inspect only the affected source and tests.
 4. Execute one useful bounded task. If uncertain about an important fact, audit the smallest relevant scope first. If unchanged evidence already answers the question, reuse it rather than starting another audit.
 5. Save an updated checkpoint and verified handoff in the existing owned branch/PR and [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Update this index only when its navigation or material state changes; do not make the coordinator a routine approval dependency.
 
@@ -31,3 +31,9 @@ Decision note: context, proposed/accepted/superseded status, reasons, rejected a
 ## Anti-staleness controls
 
 If a branch moves, treat its pinned evidence as historical; recheck the relevant delta. If a link or file cannot be read, mark unknown and seek a permitted alternative. If state differs from #297 or a verified newer commit, use the latest authoritative record and correct the pointer, with a reason. Never infer approval, implementation, test success, or progress from an index. Public repository: no credentials or real save data.
+
+## Related evidence pointers
+
+- [Separate recovery run](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48438368938) (not in the v0.2.14 APK); [typed/frame recovery pending adoption](https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570360463).
+- [Location pivot decision review #315](https://github.com/jbob-coder/The-idle-open-world-universe/pull/315) — follow its current owner-direction and review status; do not infer activation.
+- [Coordinator continuity note at e368456e](https://github.com/jbob-coder/The-idle-open-world-universe/blob/e368456ef968f8a690c2749c9046557837bc6c91/docs/coordination/coordinator.md) — supporting navigation, not authoritative state.
