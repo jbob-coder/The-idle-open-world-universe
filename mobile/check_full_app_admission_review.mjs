@@ -8,13 +8,14 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {createNativeMenuInspection} from './native_menu_inspection_candidate.mjs';
+import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
 import {openUnifiedPreviewHostCandidate,prepareHostLockCandidate,HOST_LOCK_FILENAME} from './unified_preview_host_candidate.mjs';
-import {inspectTrustedV4MenuSlot} from './migrated_v4_slot_inspection_candidate.mjs';
-import {legacyKvPort} from './legacy_kv_port_candidate.mjs';
 import {newAgeFreeDraft,ageFreeProfileFromDraft,submitAgeFreeCreation} from './age_free_creation.mjs';
 import {canCreatePreview,canOpenMigratedPreview,openFreshMigratedPreview,openExistingMigratedPreview} from './saved_previews.mjs';
 const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
@@ -22,38 +23,55 @@ const fixture=load('../data/npcs/m1a_synthetic.json'),freshFixture=load('../data
 const digest=b=>createHash('sha256').update(b).digest('hex');
 // Execute the actual Expo binding body with explicit SDK-shaped ports; no Expo runtime claim.
 const nativeSource=readFileSync(new URL('./native_platform_composition_candidate.js',import.meta.url),'utf8');
-const nativeFactory=new Function('SQLite','File','Paths','randomUUID','sha256','previewIdentity','prepareHostLockCandidate','openUnifiedPreviewHostCandidate','createPlatformComposition','createNativeHostConnections','novelPassage','fixture','freshFixture','routeCatalog',nativeSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createAndroidPlatformComposition;');
+const nativeFactory=new Function('SQLite','File','Paths','randomUUID','sha256','previewIdentity','prepareHostLockCandidate','openUnifiedPreviewHostCandidate','createPlatformComposition','createNativeHostConnections','createNativeMenuInspection','nativeInspectionFileInfo','novelPassage','fixture','freshFixture','routeCatalog',nativeSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createAndroidPlatformComposition;');
 const draft={...newAgeFreeDraft(),name:'Rowan',background:'family',allocation:{'0:0':6},alignment:'Undefined'},profile=ageFreeProfileFromDraft(draft);
+// Node 22 has no deserialize API. Use real Python SQLite memory deserialization
+// for each query against identical captured bytes; transaction/SDK handle semantics are injected.
+const PY_MEMORY=`import sqlite3,sys,json,base64
+q=json.load(sys.stdin)
+c=sqlite3.connect(':memory:')
+try:
+ c.deserialize(base64.b64decode(q['bytes']))
+ c.row_factory=sqlite3.Row
+ c.execute('PRAGMA query_only=ON')
+ c.execute('PRAGMA trusted_schema=OFF')
+ print(json.dumps([dict(r) for r in c.execute(q['sql'],q['params']).fetchall()]))
+finally:
+ c.close()
+`;
+function memoryPort(bytes,options){
+ assert.equal(options.useNewConnection,true);const encoded=Buffer.from(bytes).toString('base64');let tx=false,closed=false,configured=false;
+ const query=(sql,...params)=>{assert.ok(!closed&&configured);const p=spawnSync('python3',['-c',PY_MEMORY],{input:JSON.stringify({bytes:encoded,sql,params}),encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout);};
+ return {execSync(sql){assert.ok(!closed);if(sql==='PRAGMA query_only=ON; PRAGMA trusted_schema=OFF'){configured=true;return;}if(sql==='BEGIN'){assert.equal(tx,false);tx=true;}else if(sql==='COMMIT'||sql==='ROLLBACK'){assert.equal(tx,true);tx=false;}else throw Error('unexpected snapshot SQL');},getFirstSync:(s,...p)=>query(s,...p)[0]??null,getAllSync:query,isInTransactionSync:()=>tx,closeSync(){assert.equal(tx,false);closed=true;}};
+}
 function setup(t,withKv){
  const dir=mkdtempSync(join(tmpdir(),'gs-full-app-')),directory=join(dir,'SQLite'),kvPath=join(directory,'ExpoSQLiteStorage'),worldPath=join(dir,previewIdentity('clock').name),lockPath=join(dir,HOST_LOCK_FILENAME),handles=[];
- mkdirSync(directory);let creates=0,retirement=true,race=false,probeFault=null;
+ mkdirSync(directory);let creates=0,retirement=true,race=false,probeFault=null,byteHook=null;const opens=[];
  const dbOpen=(path,readOnly=false)=>{const db=new DatabaseSync(path,{readOnly});const h={db,closed:false};handles.push(h);const close=()=>{db.close();h.closed=true;};return {db,close,exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p)??null,run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,execSync:s=>db.exec(s),getFirstSync:(s,...p)=>db.prepare(s).get(...p)??null,getAllSync:(s,...p)=>db.prepare(s).all(...p),runSync:(s,...p)=>db.prepare(s).run(...p),isInTransactionSync:()=>db.isTransaction,closeSync:close};};
  t.after(()=>{for(const h of handles.reverse()){if(h.closed)continue;if(h.db.isTransaction)h.db.exec('ROLLBACK');h.db.close();}rmSync(dir,{recursive:true,force:true});});
  // This fixture never instantiates a legacy gameplay writer. Not a production retirement mechanism.
  const retired=()=>retirement;
- const sqlite={defaultDatabaseDirectory:directory,openDatabaseSync(name,options,uri){assert.equal(options.useNewConnection,true);if(uri!==undefined)assert.equal(uri,pathToFileURL(dir).href);return dbOpen(join(uri===undefined?directory:dir,name));}};
+ const sqlite={defaultDatabaseDirectory:directory,openDatabaseSync(name,options,uri){assert.equal(options.useNewConnection,true);if(uri!==undefined)assert.equal(uri,pathToFileURL(dir).href);opens.push(name);return dbOpen(join(uri===undefined?directory:dir,name));},deserializeDatabaseSync:memoryPort};
  const prefs=value=>{const p=dbOpen(kvPath);try{p.run('INSERT INTO storage VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','godseed-ui-preferences-v1',value);}finally{p.close();}};
  if(withKv){const p=dbOpen(kvPath);try{p.exec('PRAGMA user_version=1; CREATE TABLE storage(key TEXT PRIMARY KEY NOT NULL,value TEXT);');}finally{p.close();}prefs('before');}
- const inspectAll=()=>{const lock=dbOpen(lockPath);try{prepareHostLockCandidate(lock);lock.exec('BEGIN IMMEDIATE');const exclusive=()=>retired()&&lock.inTransaction();const readLegacyRaw=mode=>{assert.ok(existsSync(kvPath),'missing KV must not be opened');const raw=dbOpen(kvPath,true);try{return legacyKvPort(raw,{worldMode:mode,identity:previewIdentity(mode),expectedPath:kvPath,assertExclusive:exclusive}).readRaw();}finally{raw.close();}};
-  return Object.fromEntries(['legacy','clock'].map(worldMode=>{const path=join(dir,previewIdentity(worldMode).name),db=existsSync(path)?dbOpen(path,true):null;try{db?.exec('PRAGMA query_only=ON');return [worldMode,inspectTrustedV4MenuSlot({lockDb:lock,db,worldMode,exists:existsSync,readLegacyRaw,assertExclusive:exclusive,digest,fixture,freshFixture,routeCatalog,legacyKvPath:kvPath})];}finally{db?.close();}}));
- }finally{if(lock.inTransaction())lock.exec('ROLLBACK');lock.close();}};
  const Paths={document:{uri:pathToFileURL(dir).href}};
  class File {
   constructor(base,name){this.path=typeof base==='string'?fileURLToPath(base):join(fileURLToPath(base.uri),name);}
   // Reproduce SDK exists versus info semantics, using disposable real files.
   get exists(){return existsSync(this.path)&&statSync(this.path).isFile()&&probeFault?.(this.path,creates)!=='denied';}
-  info(){const fault=probeFault?.(this.path,creates);if(fault==='denied')throw Error('native read permission denied');if(fault==='malformed')return {exists:undefined};if(existsSync(this.path)&&!statSync(this.path).isFile())throw Error('native file type mismatch');return {exists:existsSync(this.path)};}
+  info(){const fault=probeFault?.(this.path,creates);if(fault==='denied')throw Error('native read permission denied');if(fault==='malformed')return {exists:undefined};if(existsSync(this.path)&&!statSync(this.path).isFile())throw Error('native file type mismatch');return {exists:existsSync(this.path),uri:pathToFileURL(this.path).href,...existsSync(this.path)?{size:statSync(this.path).size}:{}};}
+  bytesSync(){const bytes=readFileSync(this.path);byteHook?.(this.path);return bytes;}
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
- const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,novelPassage,fixture,freshFixture,routeCatalog);
+ const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
  const platform=()=>createAndroid({assertLegacyRetired:retired});
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
- return {platform,inspectAll,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;}};
+ return {platform,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
 for(const withKv of [false,true])test('full native Clock admission, committed WAIT and cold Continue; SDK KV '+(withKv?'present':'absent'),async t=>{
- const f=setup(t,withKv),saves=f.inspectAll();assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
- const platform=f.platform(),activeRef={current:null};
- const request=()=>submitAgeFreeCreation({profile,draft,operation:'create',mode:'clock',screen:'preview',busy:false,pending:false,canCreate:mode=>canCreatePreview(saves,mode),openFresh:p=>openFreshMigratedPreview({platform,activeRef,profile:p,inspectAll:f.inspectAll})});
+ const f=setup(t,withKv),platform=f.platform(),saves=platform.inspectAll();assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
+ const activeRef={current:null};
+ const request=()=>submitAgeFreeCreation({profile,draft,operation:'create',mode:'clock',screen:'preview',busy:false,pending:false,canCreate:mode=>canCreatePreview(saves,mode),openFresh:p=>openFreshMigratedPreview({platform,activeRef,profile:p,inspectAll:platform.inspectAll})});
  const opened=await request();assert.equal(opened.status,'open');assert.deepEqual(opened.profile,profile);assert.equal(opened.model.view.revision,0);assert.equal(opened.model.recoveryRequired,false);
  await assert.rejects(request);assert.equal(f.creates(),1);
  if(withKv)f.prefs('during');
@@ -61,8 +79,9 @@ for(const withKv of [false,true])test('full native Clock admission, committed WA
  const selected=game.select(choice.id);assert.equal(selected.selected,choice.id);assert.equal(selected.pending,false);assert.deepEqual(JSON.parse(f.record().bytes),initial,'selection must not commit');const state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,1);
  const committed=f.record(),root=JSON.parse(committed.bytes),epoch=initial.world.epoch_id;assert.match(epoch,/^E-[a-f0-9]{32}$/);assert.equal(root.world.epoch_id,epoch);assert.equal(root.receipts.length,1);assert.equal(root.world.now_ms,initial.world.now_ms+5000,'WAIT must advance exactly five fictional seconds');assert.equal(root.receipts[0].choice_id,choice.id);assert.equal(root.receipts[0].receipt.source_row_id,'WAIT');assert.equal(root.receipts[0].receipt.start_ms,initial.world.now_ms);assert.equal(root.receipts[0].receipt.end_ms,root.world.now_ms);assert.equal(root.receipts[0].receipt.epoch_id,epoch);
  platform.close();assert.equal(platform.state(),'idle');assert.throws(()=>game.state());
- const cold=f.inspectAll();assert.equal(cold.clock.state,'ready');assert.equal(canOpenMigratedPreview(cold,'clock'),true);
- const next=f.platform(),ref={current:null};const reopened=await openExistingMigratedPreview({platform:next,activeRef:ref,targetMode:'clock',inspectAll:f.inspectAll});assert.equal(reopened.status,'open');assert.deepEqual(reopened.profile,profile);assert.equal(reopened.model.view.revision,1);assert.deepEqual(reopened.model.passages,state.passages);assert.deepEqual(f.record(),committed);next.close();assert.equal(f.creates(),1);
+ const next=f.platform(),ref={current:null};const beforeWorld=readFileSync(f.worldPath),beforeKv=withKv?readFileSync(f.kvPath):null,openCount=f.opens.length;
+ const cold=next.inspectAll();assert.equal(cold.clock.state,'ready');assert.equal(canOpenMigratedPreview(cold,'clock'),true);assert.deepEqual(f.opens.slice(openCount),[HOST_LOCK_FILENAME]);assert.deepEqual(readFileSync(f.worldPath),beforeWorld);if(withKv)assert.deepEqual(readFileSync(f.kvPath),beforeKv);
+ const reopened=await openExistingMigratedPreview({platform:next,activeRef:ref,targetMode:'clock',inspectAll:next.inspectAll});assert.equal(reopened.status,'open');assert.deepEqual(reopened.profile,profile);assert.equal(reopened.model.view.revision,1);assert.deepEqual(reopened.model.passages,state.passages);assert.deepEqual(f.record(),committed);next.close();assert.equal(f.creates(),1);
  assert.equal(existsSync(join(f.dir,previewIdentity('legacy').name)),false);assert.equal(existsSync(f.kvPath),withKv);
  if(withKv){const db=new DatabaseSync(f.kvPath,{readOnly:true});try{assert.equal(db.prepare('SELECT value FROM storage WHERE key=?').get('godseed-ui-preferences-v1').value,'during');}finally{db.close();}}
 });
@@ -89,4 +108,27 @@ test('native strict probe: uncertain post-create info preserves file and reserva
  const p=f.platform();await assert.rejects(()=>p.createFreshClock(profile),/unverified native file presence/);
  assert.equal(p.state(),'quarantined');assert.equal(f.creates(),1);assert.equal(readFileSync(f.worldPath).length,0);
  const db=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.match(db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,/^E-[a-f0-9]{32}$/);}finally{db.close();}
+});
+
+test('native menu blocks orphan sidecars without opening or changing source files',t=>{
+ for(const suffix of ['-journal','-wal','-shm']){
+  const f=setup(t,false),path=f.worldPath+suffix;writeFileSync(path,'preserve sidecar');const p=f.platform();
+  assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[]);assert.equal(readFileSync(path,'utf8'),'preserve sidecar');assert.equal(existsSync(f.lockPath),false);
+ }
+});
+test('native menu preserves historical world without dedicated lock',t=>{
+ const f=setup(t,false);writeFileSync(f.worldPath,'historical evidence');const p=f.platform();
+ assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[]);assert.equal(readFileSync(f.worldPath,'utf8'),'historical evidence');assert.equal(existsSync(f.lockPath),false);
+});
+test('native menu rejects missing retirement before opening any file',t=>{
+ const f=setup(t,false);f.denyRetirement();const p=f.platform();assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(p.state(),'quarantined');assert.deepEqual(f.opens,[]);
+});
+test('native menu rejects changed source bytes after valid snapshot and never opens source SQLite',async t=>{
+ const f=setup(t,false),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();
+ const before=readFileSync(f.worldPath);let reads=0;f.onBytes(path=>{if(path===f.worldPath&&++reads===1){const changed=Buffer.from(before);changed[changed.length-1]^=1;writeFileSync(path,changed);}});
+ const count=f.opens.length,menu=f.platform();assert.equal(menu.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens.slice(count),[HOST_LOCK_FILENAME]);assert.notDeepEqual(readFileSync(f.worldPath),before);
+});
+test('native menu rejects pending legacy KV and preserves original bytes',t=>{
+ const f=setup(t,true),id=previewIdentity('clock'),db=new DatabaseSync(f.kvPath);try{db.prepare('INSERT INTO storage VALUES(?,?)').run('godseed-pending:'+id.name+':'+id.seed,'pending review bytes');}finally{db.close();}
+ const bytes=readFileSync(f.kvPath),p=f.platform();assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.deepEqual(readFileSync(f.kvPath),bytes);
 });

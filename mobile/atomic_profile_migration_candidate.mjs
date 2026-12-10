@@ -5,6 +5,7 @@ import {validatePreviewProfile} from './character_draft.mjs';
 import {encodeUtf8,previewIdentity} from './preview_store.mjs';
 import {PENDING_JOURNAL_SCHEMA} from './fenced_pending_journal_candidate.mjs';
 import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
+import {assertInspectionSnapshot} from './readonly_snapshot_candidate.mjs';
 import {recoverLegacyPendingForMigration} from './legacy_recovery_migration_gate.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
@@ -16,11 +17,11 @@ function tx(db,write,fn){
  try{const r=fn();db.exec('COMMIT');return r;}
  catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-function read(db,opts,version){
+function read(db,opts,version,journalMode='delete'){
  const {worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}=opts,id=previewIdentity(worldMode);
  check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid migration epoch');
  check(db.get('PRAGMA application_id')?.application_id===id.appId&&db.get('PRAGMA user_version')?.user_version===version,'incompatible profile migration version or identity');
- check(db.get('PRAGMA journal_mode')?.journal_mode==='delete','unsupported migration journal mode');
+ check(db.get('PRAGMA journal_mode')?.journal_mode===journalMode,'unsupported migration journal mode');
  const manifest=db.get('SELECT * FROM preview_manifest WHERE singleton=1');
  check(manifest?.world_id==='M1A-FIX'&&manifest.seed===id.seed&&manifest.initialized===1,'invalid initialized manifest');
  const record=db.get('SELECT * FROM preview_record WHERE singleton=1'),p=db.get('SELECT * FROM preview_profile WHERE singleton=1');
@@ -38,6 +39,8 @@ function read(db,opts,version){
 function same(a,b){return canon(a)===canon(b);}
 // Internal trusted storage port: caller must hold the same connection's transaction.
 export function readMigratedWorldRows(db,opts,version=VERSION){check(db.inTransaction()&&[VERSION,TERMINAL_VERSION].includes(version),'migration row reader requires transaction and compatible version');return read(db,opts,version);}
+// Only the branded, source-bound read-only memory port may use memory journal mode.
+export function readMigratedWorldRowsFromSnapshot(db,opts,sourcePath,version=VERSION){assertInspectionSnapshot(db,sourcePath);check(db.inTransaction()&&version===TERMINAL_VERSION,'snapshot row reader requires V4 transaction');return read(db,opts,version,'memory');}
 export function inspectMigratedProfile(db,opts){
  return tx(db,false,()=>{
   const version=db.get('PRAGMA user_version')?.user_version;

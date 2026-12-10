@@ -9,6 +9,8 @@ import {previewIdentity} from './preview_store.mjs';
 import {prepareHostLockCandidate,openUnifiedPreviewHostCandidate} from './unified_preview_host_candidate.mjs';
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
+import {createNativeMenuInspection} from './native_menu_inspection_candidate.mjs';
+import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import fixture from '../data/npcs/m1a_synthetic.json';
 import freshFixture from '../data/npcs/m1a_synthetic_agefree.review.json';
@@ -16,7 +18,7 @@ import routeCatalog from '../data/world/local_route_design.json';
 // SDK File.exists can conflate permission denial or a directory with absence.
 // File.info validates read permission/type. Unknown results must never prove absence.
 const fileFor=path=>new File('file://'+path.split('/').map(encodeURIComponent).join('/'));
-const exists=path=>{const value=fileFor(path).info()?.exists;if(typeof value!=='boolean')throw Error('unverified native file presence');return value;};
+const exists=path=>nativeInspectionFileInfo(fileFor,path).info.exists;
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 const newId=prefix=>prefix+randomUUID().replace(/-/g,'');
 export function createAndroidPlatformComposition({assertLegacyRetired}){
@@ -34,8 +36,11 @@ export function createAndroidPlatformComposition({assertLegacyRetired}){
   if(exists(path)!==true)throw Error('exclusive creation not verified');
   return true;
  };
- return createPlatformComposition({sqlite:SQLite,documentUri:uri,exists,identityFor:previewIdentity,
+ const platform=createPlatformComposition({sqlite:SQLite,documentUri:uri,exists,identityFor:previewIdentity,
   assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,openUnifiedHost:openUnifiedPreviewHostCandidate,
   makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage,
   makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
+ const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state});
+ return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,
+  createFreshClock:(...args)=>{menu.assertUsable();return platform.createFreshClock(...args);},open:(...args)=>{menu.assertUsable();return platform.open(...args);}});
 }

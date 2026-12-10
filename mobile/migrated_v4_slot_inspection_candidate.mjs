@@ -1,6 +1,7 @@
 // P02 review-only, V4-specific slot inspection. Never claims a world lease or
 // writes to a save. It is not a gameplay host or an Android bootstrap.
-import {readMigratedWorldRows} from './atomic_profile_migration_candidate.mjs';
+import {readMigratedWorldRows,readMigratedWorldRowsFromSnapshot} from './atomic_profile_migration_candidate.mjs';
+import {assertInspectionSnapshot} from './readonly_snapshot_candidate.mjs';
 import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {previewIdentity} from './preview_store.mjs';
@@ -14,7 +15,7 @@ const journalCounter=n=>safeCounter(n)&&n<Number.MAX_SAFE_INTEGER;
 const safeOwner=o=>typeof o==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(o);
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 
-export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}={}){
+export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1',snapshotPath=null}={}){
  if(!db||['exec','get','inTransaction'].some(k=>typeof db[k]!=='function'))return unavailable();
  if(db.inTransaction())return unavailable(); // Never join, finish or roll back another owner's transaction.
  let begun=false;
@@ -23,7 +24,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
   const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};
   // The validated reader checks DB identity, schema V4, profile, hash,
   // checkpoint and deterministic history. Terminal receipts are verified too.
-  const rows=readMigratedWorldRows(db,opts,TERMINAL_VERSION);
+  const rows=snapshotPath===null?readMigratedWorldRows(db,opts,TERMINAL_VERSION):readMigratedWorldRowsFromSnapshot(db,opts,snapshotPath,TERMINAL_VERSION);
   const terminal=readTerminalIndex(db,opts,rows);
   const j=db.get('SELECT generation,revision,owner,bytes FROM preview_pending_v3 WHERE singleton=1');
   check(j&&journalCounter(j.generation)&&journalCounter(j.revision)&&
@@ -77,7 +78,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
 // and read-only world port. No acquisition, release, migration or repair.
 // Missing files, sidecars and registry reservations are independently checked.
 // Historical V2/V3 admission requires a different reviewed audit boundary.
-export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,legacyKvPath=null}={}){
+export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,legacyKvPath=null,worldSnapshot=false}={}){
  const unavailable=()=>({state:'unavailable',profile:null});
  let lost=false;
  const active=()=>{if(!lost){try{lost=typeof assertExclusive!=='function'||assertExclusive()!==true||!lockDb.inTransaction();}catch{lost=true;}}check(!lost,'inspection authority unavailable');return true;};
@@ -125,13 +126,16 @@ export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLe
   check(db&&typeof db.inTransaction==='function'&&!db.inTransaction(),'world connection unavailable or busy');
   check(db.get('PRAGMA query_only')?.query_only===1,'world inspection requires read-only query port');
   const file=db.get('PRAGMA database_list');
-  check(file?.name==='main'&&file.file===worldFile,'foreign world inspection path');
+  check(typeof worldSnapshot==='boolean','invalid inspection port kind');
+  if(worldSnapshot)assertInspectionSnapshot(db,worldFile);
+  else check(file?.name==='main'&&file.file===worldFile,'foreign world inspection path');
   check(db.get('PRAGMA application_id')?.application_id===identity.appId&&db.get('PRAGMA user_version')?.user_version===4,'unreviewed slot schema');
   check(worldMode!=='clock'||epoch!=='E1'||allowHistoricalClock===true,'historical Clock inspection not established');
   const selectedFixture=epoch==='E1'?fixture:freshFixture;
   check(worldMode!=='clock'||selectedFixture?.version===(epoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong inspection fixture');
-  const slot=inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture:selectedFixture,routeCatalog,expectedEpoch:epoch});
+  const slot=inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture:selectedFixture,routeCatalog,expectedEpoch:epoch,snapshotPath:worldSnapshot?worldFile:null});
   active();check(!db.inTransaction()&&db.get('PRAGMA query_only')?.query_only===1,'world inspection cleanup unconfirmed');
+  if(worldSnapshot)assertInspectionSnapshot(db,worldFile);
   cleanLegacy();check(present(),'target changed during inspection');active();
   return projectMigratedSlotSummary(slot);
  }catch{return unavailable();}
