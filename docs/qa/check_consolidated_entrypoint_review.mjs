@@ -1,3 +1,16 @@
+// 2026-12-10 v4 — #318 merged into P02, diagnostic-only run 48609325340.
+// Source a97ef0f07fbf986d17bf829fdc3a1f744eec3a57; workflow 9af52e41.
+// Existing runtime diagnostics step prints bounded menu/01-main-menu[-first-denied].xml
+// observations. Preserve first and last separately; reject unknown labels and
+// conflicting evidence from the same file. No publication step is intentional.
+// Report NOT_SCHEDULED, not publication failure. Metadata alone cannot prove
+// installation, startup diagnosis or root cause. Actual job still in progress
+// at this audit; only completed native/harness steps confirmed by metadata.
+// V8 fixtures: 9 new + existing 14 and 9; no Node CLI or Android execution here.
+// Continuation: reconcile original completed job and artifact checksums, inspect
+// first denied XML/PNG + last sample, then adopt a minimal evidence-led fix.
+// A captured stage is not a root-cause proof. If the run is pending, do not
+// dispatch a duplicate or create speculative runtime changes. Reuse this file.
 // 2026-12-10 amendment v3: preserve build/install/UI/publication as distinct gates.
 // Original job 148883077218 (run 48467480097), actual checkout d64c0e7d:
 // signed APK/static PASS; streamed install PASS; dataDir=/data/user/0/com.godseed.p02review;
@@ -102,6 +115,19 @@ function selfTest(){
  return cases.length;
 }
 
+function startupObservations(job,clean){
+ const step=(job?.steps??[]).filter(s=>s.name==='Capture runtime diagnostics');
+ if(step.length!==1||step[0].conclusion!=='success')return {status:'NOT_VERIFIED',first:null,last:null};
+ const scope='os=(?:android|other);release=(?:yes|no|unknown);document=(?:user-zero|data-alias|other);sqlite=(?:user-zero|data-alias|other);agreement=(?:yes|no)';
+ const primary='(?:none|scope|document-path|database-directory|source-presence|lock-open|lock-file-identity|lock-journal-mode|lock-configure|lock-bootstrap|lock-acquire|lock-registry|snapshot-open|slot-inspection|source-stability|settings-bootstrap|final-authority)';
+ const cleanup='(?:none|snapshot-close|retained-resource|cleanup-authority|lock-release|lock-close)';
+ const pattern=new RegExp('^menu/01-main-menu(-first-denied)?\\.xml: (Last menu check: (?:classified|unavailable|quarantined|not-run); primary='+primary+'; cleanup='+cleanup+'; first-denied-scope=(?:none|native-scope-read-failed|diagnostic-unavailable|'+scope+'); last-scope=(?:not-checked|native-scope-read-failed|diagnostic-unavailable|'+scope+'))$');
+ const first=new Set(),last=new Set();
+ for(const line of clean){const m=pattern.exec(line);if(m)(m[1]?first:last).add(m[2]);}
+ // Conflicting observations at the same evidence filename require artifact review.
+ if(first.size>1||last.size>1)return {status:'CONFLICTING_LOG_EVIDENCE',first:null,last:null};
+ return {status:first.size||last.size?'BOUNDED_LOG_REPORTED':'NOT_CAPTURED',first:[...first][0]??null,last:[...last][0]??null};
+}
 function auditAndroidJob(job,log){
  const clean=String(log).split(/\r?\n/).map(s=>s.replace(/^\d{4}-\d\d-\d\dT\S+\s/,'')).filter(s=>!/^\x1b\[36;1m/.test(s)).map(s=>s.replace(/\x1b\[[0-9;]*m/g,'').trim());
  const step=name=>{const rows=(job?.steps??[]).filter(s=>s.name===name);return rows.length===1?rows[0].conclusion??'pending':'unknown';};
@@ -121,7 +147,7 @@ function auditAndroidJob(job,log){
  const installed=built&&installMarker&&family!=='not-verified';
  const ui=installed&&deviceStep==='success'&&uiResult?'PASS':deviceStep==='failure'&&failureStage?'FAIL_AT_'+failureStage:'NOT_VERIFIED';
  const apkId=artifactId('godseed-p02-review-apk-not-release');
- return {jobId:job?.id??null,source:source.length===1?source[0]:null,build:built?'PASS':buildStep==='failure'?'FAIL':'NOT_VERIFIED',install:installed?'PASS':'NOT_VERIFIED',dataDirFamily:family,ui,publication:publishStep==='success'&&ui==='PASS'&&apkId?'UPLOAD_REPORTED':publishStep==='skipped'?'SKIPPED':'NOT_VERIFIED',evidenceArtifactId:artifactId('godseed-p02-android-evidence'),apkArtifactId:publishStep==='success'&&ui==='PASS'?apkId:null,rootCause:'NOT_ESTABLISHED',physicalDevice:'NOT_VERIFIED'};
+ return {jobId:job?.id??null,source:source.length===1?source[0]:null,build:built?'PASS':buildStep==='failure'?'FAIL':'NOT_VERIFIED',install:installed?'PASS':'NOT_VERIFIED',dataDirFamily:family,ui,publication:publishStep==='success'&&ui==='PASS'&&apkId?'UPLOAD_REPORTED':publishStep==='skipped'?'SKIPPED':Array.isArray(job?.steps)&&!job.steps.some(s=>s.name==='Publish isolated review APK only on successful emulator gate')?'NOT_SCHEDULED':'NOT_VERIFIED',startupDiagnostic:startupObservations(job,clean),evidenceArtifactId:artifactId('godseed-p02-android-evidence'),apkArtifactId:publishStep==='success'&&ui==='PASS'?apkId:null,rootCause:'NOT_ESTABLISHED',physicalDevice:'NOT_VERIFIED'};
 }
 function selfTestAndroidJob(){
  const steps=[['Assemble signed isolated review APK and verify static manifest','success'],['Install exact isolated APK and exercise real offline UI','failure'],['Publish isolated review APK only on successful emulator gate','skipped']].map(([name,conclusion])=>({name,conclusion}));
@@ -143,6 +169,28 @@ function selfTestAndroidJob(){
  return cases.length;
 }
 
+function selfTestDiagnosticEvidence(){
+ const capture={name:'Capture runtime diagnostics',conclusion:'success'};
+ const job={steps:[capture]},prefix='menu/01-main-menu',first='Last menu check: quarantined; primary=scope; cleanup=cleanup-authority; first-denied-scope=os=android;release=yes;document=data-alias;sqlite=user-zero;agreement=no; last-scope=os=android;release=yes;document=user-zero;sqlite=user-zero;agreement=yes';
+ const last='Last menu check: unavailable; primary=lock-file-identity; cleanup=none; first-denied-scope=none; last-scope=os=android;release=yes;document=user-zero;sqlite=user-zero;agreement=yes';
+ const a=prefix+'-first-denied.xml: '+first,b=prefix+'.xml: '+last;
+ const cases=[
+ [job,[a,b],{status:'BOUNDED_LOG_REPORTED',first,last}],
+ [job,[b],{status:'BOUNDED_LOG_REPORTED',first:null,last}],
+ [job,[a,a],{status:'BOUNDED_LOG_REPORTED',first,last:null}],
+ [job,[a,prefix+'-first-denied.xml: '+last],{status:'CONFLICTING_LOG_EVIDENCE',first:null,last:null}],
+ [job,[a.replace('primary=scope','primary=PRIVATE-SECRET')],{status:'NOT_CAPTURED',first:null,last:null}],
+ [job,[a.replace('menu/01-main-menu','foreign/01-main-menu')],{status:'NOT_CAPTURED',first:null,last:null}],
+ [{steps:[{...capture,conclusion:null}]},[a],{status:'NOT_VERIFIED',first:null,last:null}],
+ [job,['UNKNOWN: no bounded startup diagnostic captured'],{status:'NOT_CAPTURED',first:null,last:null}]
+ ];
+ for(const [j,l,expected] of cases){const actual=startupObservations(j,l);if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Diagnostic fixture failure: '+JSON.stringify(actual));}
+ // Verify the integration with full log parsing, excluding shell command echoes.
+ const report=auditAndroidJob(job,['\x1b[36;1m'+a+'\x1b[0m',b].join('\n'));
+ if(report.startupDiagnostic.first!==null||report.startupDiagnostic.last!==last||report.publication!=='NOT_SCHEDULED'||report.rootCause!=='NOT_ESTABLISHED')throw Error('Diagnostic integration fixture failed');
+ return cases.length+1;
+}
+
 if(process.argv[2]==='--android-job'){
  if(process.argv.length!==5)throw Error('Usage: --android-job job.json job.log');
  const report=auditAndroidJob(JSON.parse(readFileSync(process.argv[3],'utf8')),readFileSync(process.argv[4],'utf8'));
@@ -151,6 +199,7 @@ if(process.argv[2]==='--android-job'){
 }else if(process.argv[2]==='--self-test'){
  console.log('Preflight fixture self-tests passed: '+selfTest());
  console.log('Android evidence fixture self-tests passed: '+selfTestAndroidJob());
+ console.log('Startup diagnostic fixtures passed: '+selfTestDiagnosticEvidence());
 }else{
  const root=resolve(process.argv[2]??'.');
  const read=p=>readFileSync(resolve(root,p),'utf8');
