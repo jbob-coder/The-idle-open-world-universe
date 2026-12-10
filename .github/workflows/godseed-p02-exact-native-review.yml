@@ -1,0 +1,30 @@
+name: Godseed exact P02 native acceptance
+on:
+  push:
+    branches: [review/godseed-ui03-v4-recovery]
+    paths: ['.github/workflows/godseed-p02-exact-native-review.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f881164110ad83fbc5e7ef0d12fef30af62665bd
+          persist-credentials: false
+      - name: Verify exact reviewed source and select cached Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f881164110ad83fbc5e7ef0d12fef30af62665bd
+          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = c52349ab53f35ec81c7956d7642055942e13b522
+          test "$(git hash-object mobile/check_kv_preference_order.mjs)" = 1782645377f27dfd96b4cc086c310667200c90a1
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Run exact full application admission gate
+        shell: bash
+        run: |
+          node --version
+          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs

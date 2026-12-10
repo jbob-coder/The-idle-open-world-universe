@@ -11,3 +11,6 @@ Read the [shared continuity index](https://github.com/jbob-coder/The-idle-open-w
 
 ## Handoff format
 RESULT / VERIFIED CHANGES / TESTS (scope, exact source and command/run) / RISKS / NEXT ACTION. Record designated editor/reviewer and any uncertainty. Update STATE only with observed evidence. Add a decision/audit note when conclusions materially change. Use #108 for cross-domain coordination. No continuous execution implied.
+
+## Execution follow-up — KA-0002
+P02 advanced to f881164110ad83fbc5e7ef0d12fef30af62665bd. Native local source transport remained blocked per #316; scoped preference order tests are not full path. Reserved one exact pinned native checkout/run on the owned review branch. Read [audit](../audits/KA-0002-native-transport.md) and actual workflow logs before making further changes. Do not restart local DNS attempts or repeat scoped probes without new evidence.
