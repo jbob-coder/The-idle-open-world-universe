@@ -36,6 +36,10 @@ jobs:
           test -n "$JAVA_HOME_17_X64"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Test review evidence validator
+        run: python3 tools/check_ui03_evidence.py
+      - name: Targeted native regression checks
+        run: node --experimental-sqlite --test mobile/check_v4_review_entrypoint.mjs mobile/check_fresh_v4_review_controller.mjs mobile/check_fresh_age_free_v4_admission.mjs mobile/check_preview_store.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_balance_status_session.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Compile JDK image verifier
         run: |
           mkdir -p "$RUNNER_TEMP/menu-verifier"
@@ -86,10 +90,6 @@ jobs:
           "$sdk/emulator/emulator" -list-avds | tee godseed-visual-evidence/avds.txt
           grep -Fx godseed-ui01-review godseed-visual-evidence/avds.txt
           "$sdk/emulator/emulator" -accel-check | tee godseed-visual-evidence/acceleration.txt
-      - name: Test review evidence validator
-        run: python3 tools/check_ui03_evidence.py
-      - name: Targeted native regression checks
-        run: node --experimental-sqlite --test mobile/check_v4_review_entrypoint.mjs mobile/check_fresh_v4_review_controller.mjs mobile/check_fresh_age_free_v4_admission.mjs mobile/check_preview_store.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_balance_status_session.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
         run: |
           bash mobile/prepare-preview-lock.sh

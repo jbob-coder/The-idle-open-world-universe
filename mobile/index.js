@@ -136,15 +136,16 @@ function App(){
   };
  },[]);
  const {width,height,fontScale}=useWindowDimensions();
+ function reportActionFailure(){
+  try{setModel(sessionRef.current.state());}catch{setModel(null);}
+  setReviewState(reviewRef.current.availability());
+  setError('Unable to recover the session. Do not submit another action until recovery succeeds.');
+ }
  async function act(method,arg){
   if(lock.current||!sessionRef.current||reviewRef.current.state()!=='active')return;
   lock.current=true;setBusy(true);setError(null);
   try{const next=await sessionRef.current[method](arg);setModel(next);}
-  catch{
-   try{setModel(sessionRef.current.state());}catch{setModel(null);}
-   setReviewState(reviewRef.current.availability());
-   setError('Unable to recover the session. Do not submit another action until recovery succeeds.');
-  }
+  catch{reportActionFailure();}
   finally{lock.current=false;setBusy(false);}
  }
  async function openReview(mode,chosen=null){
@@ -192,18 +193,24 @@ function App(){
   }
   setReviewState(reviewRef.current.availability());setPhoneScreen('story');setScreen('menu');
  };
- const select=id=>{if(!storyOverlay&&!lock.current){if(!locked&&sessionRef.current)setModel(sessionRef.current.select(id));}};
+ const select=id=>{if(!storyOverlay&&!lock.current){if(!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
+  try{setModel(sessionRef.current.select(id));}catch{reportActionFailure();}
+ }}};
  function chooseContact(id){
-  if(lock.current||phoneScreen!=='threadline'||!sessionRef.current)return;
-  const next=stageContactAction(sessionRef.current,id);
-  if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());
+  if(lock.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='threadline'||!sessionRef.current)return;
+  try{
+   const next=stageContactAction(sessionRef.current,id);
+   if(next){setModel(next);dispatchPhone('close');}
+   else setModel(sessionRef.current.state());
+  }catch{reportActionFailure();}
  }
  function chooseObjective(kind,id){
-  if(lock.current||phoneScreen!=='chronicle'||!sessionRef.current)return;
-  const next=stageChronicleAction(sessionRef.current,kind,id);
-  if(next){setModel(next);dispatchPhone('close');}
-  else setModel(sessionRef.current.state());
+  if(lock.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='chronicle'||!sessionRef.current)return;
+  try{
+   const next=stageChronicleAction(sessionRef.current,kind,id);
+   if(next){setModel(next);dispatchPhone('close');}
+   else setModel(sessionRef.current.state());
+  }catch{reportActionFailure();}
  }
  const introPage=introductionPages(profile?.background)[introIndex]??null;
  const isGame=screen==='game'||(screen==='intro'&&!introPage);

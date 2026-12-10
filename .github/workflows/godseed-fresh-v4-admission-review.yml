@@ -1,8 +1,6 @@
 name: Godseed fresh V4 age-free admission verification
 on:
-  push:
-    branches: [review/godseed-ui03-fresh-v4-admission]
-    paths: ['mobile/**', '.github/workflows/godseed-fresh-v4-admission-review.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
