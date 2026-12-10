@@ -12,6 +12,18 @@ const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',
 const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
 const profile=ageFreeProfileFromDraft({...newAgeFreeDraft(),name:'Rowan',background:'family',allocation:{'0:0':6},alignment:'Undefined'});
 const digest=b=>createHash('sha256').update(b).digest('hex');
+// Execute the exact App callback with state setters, against the real controller.
+// React rendering/Android are separate acceptance requirements.
+const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+const begin=app.indexOf(' function recoverReviewClose(){'),end=app.indexOf('\n const select=id=>',begin);
+assert.ok(begin>=0&&end>begin);
+const callback=app.slice(begin,end);
+function recoveryUi(controller,session,{busy=false}={}){
+ const values={model:{view:{revision:1}},profile,introIndex:0,introPresented:true,reviewState:'blocked',phoneScreen:'status',screen:'game',error:'close failed',busy:false};
+ const ref={current:session},lock={current:busy},set=k=>v=>{values[k]=v;};
+ const run=new Function('lock','reviewRef','sessionRef','setBusy','setModel','setProfile','setIntroIndex','setIntroPresented','setReviewState','setPhoneScreen','setScreen','setError',callback+';return recoverReviewClose;')(lock,{current:controller},ref,set('busy'),set('model'),set('profile'),set('introIndex'),set('introPresented'),set('reviewState'),set('phoneScreen'),set('screen'),set('error'));
+ return {run,values,ref,lock};
+}
 async function scope(fn){
  const dir=mkdtempSync(join(tmpdir(),'gs-v4-review-'));const opened=[];let ids=0;
  function conn(name,patch={}){
@@ -52,11 +64,11 @@ test('unresolved existing journal owner refuses admission without takeover',asyn
 }));
 test('lost lease release acknowledgement retains lock until exact committed close is proved',async()=>scope(async({make,files})=>{
  let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);let releasing=false;return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&params[2]===null)releasing=true;return r;},exec(s){p.exec(s);if(releasing&&s==='COMMIT'){releasing=false;throw Error('injected lease release');}}};}}),b=make();
- const {session}=a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.equal(a.availability(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
- assert.equal(a.recoverCommittedClose(),true);assert.equal(a.state(),'idle');
+ const {session}=a.open('create',profile);let before=await session.refresh();session.select(before.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);before=await session.continue();assert.equal(before.view.revision,1);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.equal(a.availability(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
+ const ui=recoveryUi(a,session);assert.equal(ui.run(),true);assert.equal(a.state(),'idle');assert.equal(ui.ref.current,null);assert.equal(ui.values.screen,'menu');assert.equal(ui.values.reviewState,'present');assert.equal(ui.values.model,null);assert.equal(ui.values.profile,null);assert.equal(ui.values.error,null);assert.equal(ui.lock.current,false);assert.equal(ui.run(),false);
  assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);
  assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
- const reopened=b.open('open');assert.equal((await reopened.session.refresh()).view.revision,0);b.close();
+ const reopened=b.open('open');const restored=await reopened.session.refresh();assert.equal(restored.view.revision,1);assert.equal(restored.view.practice.sessions,1);assert.deepEqual(restored.passages,before.passages);b.close();
 }));
 
 test('normal close during actual action is denied until it settles; no duplicate action or lock release',async()=>scope(async({make})=>{
@@ -128,6 +140,7 @@ for(const fault of ['rollback','foreign generation','corrupt ledger'])test('clos
   if(fault==='corrupt ledger')observer.prepare('UPDATE preview_terminal_index SET digest=?').run('0'.repeat(64));
   const before={journal:observer.prepare('SELECT * FROM preview_pending_v3').get(),record:observer.prepare('SELECT * FROM preview_record').get(),terminal:observer.prepare('SELECT * FROM preview_terminal_index').get()};
   assert.throws(()=>a.recoverCommittedClose(),/committed close not proven|invalid terminal index/);
+  const ui=recoveryUi(a,session);assert.equal(ui.run(),false);assert.equal(ui.ref.current,session);assert.equal(ui.values.reviewState,'blocked');assert.equal(ui.values.screen,'game');assert.ok(ui.values.error);assert.equal(ui.lock.current,false);
   assert.deepEqual({journal:observer.prepare('SELECT * FROM preview_pending_v3').get(),record:observer.prepare('SELECT * FROM preview_record').get(),terminal:observer.prepare('SELECT * FROM preview_terminal_index').get()},before);
   assert.equal(a.state(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);
   assert.throws(()=>b.open('open'),/locked/);
@@ -139,3 +152,26 @@ test('committed-close recovery cannot be invoked on a fresh, active or normally 
  a.open('create',profile);assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
  a.close();assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
 }));
+
+test('App close-proof callback denies wrong state, missing session, busy and unproven result without retries',()=>{
+ for(const cfg of [{state:'active'},{state:'idle'},{missing:true},{busy:true},{noMethod:true},{result:false},{result:true,remain:true},{throws:true}]){
+  let attempts=0,closeCalls=0;
+  const controller={state:()=>cfg.state??'blocked',close:()=>{closeCalls++;throw Error('no retry allowed');},availability:()=>{throw Error('inspection unavailable');}};
+  if(!cfg.noMethod)controller.recoverCommittedClose=()=>{attempts++;if(cfg.throws)throw Error('proof refused');return cfg.result;};
+  const session={},ui=recoveryUi(controller,cfg.missing?null:session,{busy:!!cfg.busy});
+  assert.equal(ui.run(),false);assert.equal(ui.ref.current,cfg.missing?null:session);assert.equal(ui.values.reviewState,'blocked');assert.equal(ui.values.screen,'game');assert.equal(closeCalls,0);
+  assert.equal(attempts,cfg.state||cfg.missing||cfg.busy||cfg.noMethod?0:1);
+ }
+});
+test('actual committed close plus failed menu inspection never re-enables New Game or Continue',async()=>scope(async({make,files})=>{
+ let armed=false,release=false,inspectFail=false;
+ const a=make({exists(n){if(inspectFail)throw Error('inspection failed');return files.exists(n);},openWorld(n,m){const p=files.openWorld(n,m);return {...p,run(s,...args){const result=p.run(s,...args);if(armed&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&args[2]===null)release=true;return result;},exec(s){p.exec(s);if(release&&s==='COMMIT'){release=false;throw Error('lost close acknowledgement');}}};}});
+ const {session}=a.open('create',profile);armed=true;assert.throws(()=>a.close(),/lost close acknowledgement/);inspectFail=true;
+ const ui=recoveryUi(a,session);assert.equal(ui.run(),true);assert.equal(a.state(),'idle');assert.equal(ui.ref.current,null);assert.equal(ui.values.reviewState,'unavailable');assert.equal(ui.values.screen,'menu');assert.equal(ui.run(),false);
+}));
+test('App exceptional close recovery route is explicit and Menu cannot retry blocked close',()=>{
+ assert.ok(app.includes("if(reviewState==='blocked'&&sessionRef.current)return <SafeAreaView"));
+ assert.ok(app.includes('label="Verify completed close" primary disabled={busy} onPress={recoverReviewClose}'));
+ assert.ok(app.includes("if(lock.current||reviewRef.current.state()==='blocked')return;"));
+ assert.equal((app.match(/\.recoverCommittedClose\(\)/g)??[]).length,1);
+});

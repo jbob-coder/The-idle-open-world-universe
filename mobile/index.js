@@ -180,7 +180,7 @@ function App(){
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  // Android Modal handles hardware Back through onRequestClose, not the background story handler.
  const showMenu=()=>{
-  if(lock.current)return;
+  if(lock.current||reviewRef.current.state()==='blocked')return;
   if(sessionRef.current){
    try{
     reviewRef.current.close();
@@ -193,6 +193,19 @@ function App(){
   }
   setReviewState(reviewRef.current.availability());setPhoneScreen('story');setScreen('menu');
  };
+ function recoverReviewClose(){
+  if(lock.current||reviewRef.current.state()!=='blocked'||!sessionRef.current)return false;
+  lock.current=true;setBusy(true);
+  try{
+   if(typeof reviewRef.current.recoverCommittedClose!=='function'||reviewRef.current.recoverCommittedClose()!==true||reviewRef.current.state()!=='idle')throw Error('committed close not proven');
+   sessionRef.current=null;setModel(null);setProfile(null);setIntroIndex(null);setIntroPresented(false);
+   let availability='unavailable';
+   try{const result=reviewRef.current.availability();if(result==='missing'||result==='present')availability=result;}catch{}
+   setReviewState(availability);setPhoneScreen('story');setScreen('menu');setError(null);return true;
+  }catch{
+   setReviewState('blocked');setError('Cannot verify completed close. Existing world and recovery state retained.');return false;
+  }finally{lock.current=false;setBusy(false);}
+ }
  const select=id=>{if(!storyOverlay&&!lock.current){if(!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
   try{setModel(sessionRef.current.select(id));}catch{reportActionFailure();}
  }}};
@@ -225,6 +238,8 @@ function App(){
  useEffect(()=>{if(screen!=='intro'&&!(screen==='game'&&phoneScreen==='story'))return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen,phoneScreen,locked,reviewState]);
  function exitMenu(){if(!lock.current&&!locked&&reviewRef.current.state()==='idle')BackHandler.exitApp();return true;}
  useEffect(()=>{if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',exitMenu);return ()=>sub.remove();},[screen,locked]);
+ // Exception-only view also covers a blocked initial open or a close from a modal.
+ if(reviewState==='blocked'&&sessionRef.current)return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><StatusBar barStyle="light-content"/><View style={styles.preview}><Brand/><Text style={styles.heading}>Saved world recovery</Text><Text style={styles.paragraph}>The previous session could not close safely. Verify a completed close without repeating the action or changing the saved world.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Verify completed close" primary disabled={busy} onPress={recoverReviewClose}/>{busy&&<ActivityIndicator color={C.amber}/>}</View></SafeAreaView>;
  if(screen==='menu')return <FrontScreen motion={prefs.motion} primaryActions={[
     <MenuOption label="NEW GAME" kind="new" disabled={!canStart} onPress={startCreation}/>,
     <MenuOption label="CONTINUE" kind="continue" disabled={!canResume} onPress={()=>openReview('open')}/>,
