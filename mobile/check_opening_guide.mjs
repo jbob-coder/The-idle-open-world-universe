@@ -8,7 +8,7 @@ test('opening guide reflects actual available movement and does not alter choice
  assert.equal(g.action,v.choices[0].label);assert.equal(JSON.stringify(v),before);
 });
 test('paused travel uses the available resume choice, not a fabricated command',()=>{
- assert.equal(openingGuide(view('In transit',[{id:'RESUME-1',label:'Resume toward Upper-floor landing'}])).action,'Resume toward Upper-floor landing');
+ assert.equal(openingGuide({...view('In transit',[{id:'RESUME-1',label:'Resume toward Upper-floor landing'}]),revision:1}).action,'Resume toward Upper-floor landing');
 });
 test('unavailable movement is not presented as an eligible goal or choice',()=>{
  const g=openingGuide(view('Apartment B2',[{id:'WAIT-0',label:'Wait here'}]));assert.equal(g.action,null);assert.equal(g.objective,null);
@@ -47,4 +47,23 @@ test('known available objective must match its current choice revision and instr
  assert.equal(openingGuide(v,journal).action,journal.objective.instruction);
  assert.equal(openingGuide({...v,revision:4},journal).action,null);
  assert.equal(openingGuide({...v,choices:[{id:'RESUME-3',label:'Resume toward Apartment B2'}]},journal).action,null);
+});
+
+test('journal-less fallback never recommends a choice from an earlier revision',()=>{
+ const v={...view(),revision:1};const g=openingGuide(v,null);
+ assert.equal(g.action,null);assert.equal(g.objective,null);assert.match(g.instructions,/Continue/);
+});
+test('movement phase must agree with current location even when objective text matches',()=>{
+ const v={...view('In transit',[{id:'TRAVEL-0',label:'Walk toward lobby'}])};
+ const j={objective:{title:'Explore the building lobby',status:'available',instruction:'Walk toward lobby'}};
+ assert.equal(openingGuide(v,j).action,null);assert.equal(openingGuide(v).action,null);
+ assert.equal(openingGuide(view('Apartment B2',[{id:'RESUME-0',label:'Resume'}])).action,null);
+});
+test('duplicate current movement choices are ambiguous, not a tutorial recommendation',()=>{
+ const v=view('Apartment B2',[{id:'TRAVEL-0',label:'Walk toward lobby'},{id:'TRAVEL-0',label:'Walk elsewhere'}]);
+ assert.equal(openingGuide(v).action,null);
+ assert.equal(openingGuide(v,{objective:{title:'Explore the building lobby',status:'available',instruction:'Walk toward lobby'}}).action,null);
+});
+test('blank current choice cannot become a movement suggestion',()=>{
+ const v=view('Apartment B2',[{id:'TRAVEL-0',label:'  '}]);assert.equal(openingGuide(v).action,null);assert.equal(openingGuide(v).objective,null);
 });
