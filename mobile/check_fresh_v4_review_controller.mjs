@@ -50,9 +50,13 @@ test('unresolved existing journal owner refuses admission without takeover',asyn
  const a=make();a.open('create',profile);a.close();const db=new DatabaseSync(join(dir,FRESH_REVIEW_FILENAME));db.exec("UPDATE preview_pending_v3 SET owner='OTHER',generation=9 WHERE singleton=1");db.close();
  const before=readFileSync(join(dir,FRESH_REVIEW_FILENAME));assert.throws(()=>a.open('open'),/requires recovery/);assert.deepEqual(readFileSync(join(dir,FRESH_REVIEW_FILENAME)),before);assert.equal(a.state(),'idle');
 }));
-test('lost lease release acknowledgement retains lock and blocks another host',async()=>scope(({make,files})=>{
+test('lost lease release acknowledgement retains lock until exact committed close is proved',async()=>scope(({make,files})=>{
  let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);let releasing=false;return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&params[2]===null)releasing=true;return r;},exec(s){p.exec(s);if(releasing&&s==='COMMIT'){releasing=false;throw Error('injected lease release');}}};}}),b=make();
  const {session}=a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.equal(a.availability(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
+ assert.equal(a.recoverCommittedClose(),true);assert.equal(a.state(),'idle');
+ assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);
+ assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
+ const reopened=b.open('open');assert.equal((await reopened.session.refresh()).view.revision,0);b.close();
 }));
 
 test('normal close during actual action is denied until it settles; no duplicate action or lock release',async()=>scope(async({make})=>{
@@ -106,4 +110,32 @@ for(const phase of ['append','world','clear'])test('actual locked V4 review: '+p
   assert.equal(s.view.revision,1);assert.equal(s.view.practice.sessions,1);
   assert.deepEqual(s.passages,passages);assert.deepEqual(row(),durable);b.close();
  }finally{observer.close();}
+}));
+
+for(const fault of ['rollback','foreign generation','corrupt ledger'])test('close proof refuses '+fault+' and retains physical exclusion',async()=>scope(async({make,files,dir})=>{
+ let armed=false,releaseWrite=false;
+ const a=make({openWorld(n,m){const p=files.openWorld(n,m);return {...p,run(s,...args){
+  if(armed&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&args[2]===null){
+   if(fault==='rollback')throw Error('injected release rollback');releaseWrite=true;
+  }
+  return p.run(s,...args);
+ },exec(s){p.exec(s);if(s==='COMMIT'&&releaseWrite){releaseWrite=false;throw Error('injected close acknowledgement loss');}}};}}),b=make();
+ const {session}=a.open('create',profile);const initial=await session.refresh();assert.equal(initial.view.revision,0);
+ armed=true;assert.throws(()=>a.close(),/injected/);assert.equal(a.state(),'blocked');
+ const observer=new DatabaseSync(join(dir,FRESH_REVIEW_FILENAME));
+ try{
+  if(fault==='foreign generation')observer.exec('UPDATE preview_pending_v3 SET generation=generation+1');
+  if(fault==='corrupt ledger')observer.prepare('UPDATE preview_terminal_index SET digest=?').run('0'.repeat(64));
+  const before={journal:observer.prepare('SELECT * FROM preview_pending_v3').get(),record:observer.prepare('SELECT * FROM preview_record').get(),terminal:observer.prepare('SELECT * FROM preview_terminal_index').get()};
+  assert.throws(()=>a.recoverCommittedClose(),/committed close not proven|invalid terminal index/);
+  assert.deepEqual({journal:observer.prepare('SELECT * FROM preview_pending_v3').get(),record:observer.prepare('SELECT * FROM preview_record').get(),terminal:observer.prepare('SELECT * FROM preview_terminal_index').get()},before);
+  assert.equal(a.state(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);
+  assert.throws(()=>b.open('open'),/locked/);
+ }finally{observer.close();}
+}));
+test('committed-close recovery cannot be invoked on a fresh, active or normally closed host',async()=>scope(({make})=>{
+ const a=make();
+ assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
+ a.open('create',profile);assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
+ a.close();assert.throws(()=>a.recoverCommittedClose(),/no retained close proof/);
 }));
