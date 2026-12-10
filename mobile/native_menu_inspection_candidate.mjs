@@ -3,6 +3,7 @@
 import {nativeInspectionFileInfo,openInspectionSnapshot} from './readonly_snapshot_candidate.mjs';
 import {inspectTrustedV4MenuSlot} from './migrated_v4_slot_inspection_candidate.mjs';
 import {readLegacyKvSnapshot} from './legacy_kv_port_candidate.mjs';
+import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const suffixes=['-journal','-wal','-shm'],LOCK='godseed-host-lock.db';
 const unavailable=()=>({legacy:{state:'unavailable',profile:null},clock:{state:'unavailable',profile:null}});
@@ -37,6 +38,8 @@ export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityF
     if(!lockExists){preparing=true;prepareHostLock(lockDb);preparing=false;check(!raw.isInTransactionSync(),'menu lock bootstrap unresolved');}
     authority();beginAttempted=true;raw.execSync('BEGIN IMMEDIATE');
     const exclusive=()=>authority()&&raw.isInTransactionSync();check(exclusive(),'menu lock unavailable');
+    // Authenticate the existing dedicated lock and registry before reading any source bytes.
+    resolveClockAdmissionEpoch(lockDb,{assertExclusive:exclusive,allowHistoricalClock:true});
     const openSnapshot=(p,maxBytes)=>{const snap=openInspectionSnapshot({path:p,fileFor,deserializeDatabaseSync:(...args)=>sqlite.deserializeDatabaseSync(...args),assertExclusive:exclusive,maxBytes});retainedSnapshots.push(snap);return snap;};
     const snapshots=new Map(paths.filter(p=>presence.get(p)).map(p=>[p,openSnapshot(p,p===kv?4*1024*1024:16*1024*1024)]));
     const readLegacyRaw=mode=>{const snap=snapshots.get(kv);check(snap,'missing SDK KV must not be opened');return readLegacyKvSnapshot(snap.db,{worldMode:mode,identity:identityFor(mode),expectedPath:kv});};

@@ -132,3 +132,11 @@ test('native menu rejects pending legacy KV and preserves original bytes',t=>{
  const f=setup(t,true),id=previewIdentity('clock'),db=new DatabaseSync(f.kvPath);try{db.prepare('INSERT INTO storage VALUES(?,?)').run('godseed-pending:'+id.name+':'+id.seed,'pending review bytes');}finally{db.close();}
  const bytes=readFileSync(f.kvPath),p=f.platform();assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.deepEqual(readFileSync(f.kvPath),bytes);
 });
+
+test('native menu authenticates dedicated lock before reading any world snapshot',async t=>{
+ const f=setup(t,false),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();
+ const lock=new DatabaseSync(f.lockPath);try{lock.exec('PRAGMA application_id=42');}finally{lock.close();}
+ const beforeWorld=readFileSync(f.worldPath),beforeLock=readFileSync(f.lockPath),count=f.opens.length;let reads=0;f.onBytes(()=>{reads++;});
+ const menu=f.platform();assert.equal(menu.inspectAll().clock.state,'unavailable');assert.equal(reads,0);assert.deepEqual(f.opens.slice(count),[HOST_LOCK_FILENAME]);
+ assert.deepEqual(readFileSync(f.worldPath),beforeWorld);assert.deepEqual(readFileSync(f.lockPath),beforeLock);
+});

@@ -30,7 +30,7 @@ async function use(worldMode,fn,p=oldProfile){
   const legacy=createPendingActionJournal(storage,{worldMode,identity});
   const journal={readRaw:()=>storage.getItemSync(key),compareAndClear:raw=>kv.prepare('DELETE FROM kv WHERE k=? AND v=?').run(key,raw).changes===1};
   const stage=async()=>{const session=createM1aPlayerSession({gateway:{...gateway,submit:async()=>{throw Error('lost before commit');}},newCommandId:()=> 'LEGACY-PENDING',pendingStore:legacy});const v=await session.refresh();session.select(v.view.choices.find(c=>c.id.startsWith('WAIT-')).id);assert.equal((await session.continue()).pending,true);};
-  const open=(patch={})=>openUnifiedPreviewHostCandidate({db:wrap(db),lockDb:wrap(lock),worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired:()=>true,owner:'UNIFIED-HOST',newCommandId:()=> 'UNIFIED-COMMAND',...patch});
+  const open=(patch={})=>openUnifiedPreviewHostCandidate({db:wrap(db),lockDb:wrap(lock),worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired:()=>true,owner:'UNIFIED-HOST',newCommandId:()=> 'UNIFIED-COMMAND',allowHistoricalClock:worldMode==='clock',...patch});
   const competing=()=>open({db:wrap(other),lockDb:wrap(lock2),owner:'OTHER-HOST'});
   const rows=()=>({version:db.prepare('PRAGMA user_version').get().user_version,record:db.prepare('SELECT * FROM preview_record').get(),profile:db.prepare('SELECT * FROM preview_profile').get()});
   await fn({open,competing,rows,stage,journal,lock,lock2,db,other,old,storage,key});
@@ -97,3 +97,9 @@ for(const mode of ['legacy','clock']){
   f.db.exec('DROP TRIGGER fail_world');assert.equal((await g.refresh()).pending,false);h.close();assert.equal(f.lock.isTransaction,false);
  }));
 }
+
+// Historical fixtures deliberately represent E1; never relax the production default.
+test('historical Clock without explicit opt-in remains blocked without mutation',()=>use('clock',async f=>{
+ const before=f.rows(),raw=f.journal.readRaw();await assert.rejects(f.open({allowHistoricalClock:false}),/historical Clock admission not established/);
+ assert.deepEqual(f.rows(),before);assert.equal(f.journal.readRaw(),raw);assert.equal(f.lock.isTransaction,false);
+}));
