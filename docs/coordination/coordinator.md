@@ -223,3 +223,73 @@ if __name__ == '__main__':
     print('SQLite', sqlite3.sqlite_version, flush=True)
     unittest.main(verbosity=2)
 ```
+
+## 2026-12-09 — AUD-CONT-06 follow-up / DR-LOCK-ORDER-01a: existing admission red/green, lifecycle limitations
+
+**State:** foundation e40c1d23ab05113b698bd7d065261e0a6b439f57 unchanged at inspection, continuity #316 f3deb8fa. P02 editor reserved nonmutating menu snapshot #108 comment 7573130154; #317 editor reserved native UI preferences bootstrap 7573137428. Do not overlap those scopes. This is an independent disposable correction and affected review input, not an active branch change or approval.
+
+**Exact sources:** native_host_connections_candidate.mjs a3e9c3ea613b5427ce185caccfa0d23efee658cc; platform_composition_candidate.mjs 81de76e7c455b57cf67beae525d69d5210c1724d; unified_preview_host_candidate.mjs 5bff6453da993ac1f8af0c10c20e32f1e1335605; unchanged legacy_kv_binding_candidate.mjs d5d53436635763be5dea4b49d18dd612f08ca4d5 and legacy_kv_port_candidate.mjs cc0b7a2258b81fd579e75c579f79b664c987ecfb.
+
+**Result:** actual five module bodies evaluated in V8 with import/export directives stripped only to inject dependencies. SQL/file interfaces simulated; world profile/slot and epoch resolver stubbed, no real world data, native SQLite, gameplay, Expo or Android execution. JSON-only structuredClone shim provided for the plain profile. Initial runner lacked structuredClone; corrected runner used identical shim for both baseline and candidate. Native lock preparation and host admission/close functions, native binding and KV validation executed from exact source. Ten unique anchored substitutions across three source files, applied only in memory. Baseline 0/4, candidate 4/4 ordering scenarios. Legacy and Clock each tested rival lock denial (SQLITE_BUSY at BEGIN IMMEDIATE) and successful admission/normal close. Baseline opens world + KV before denial and before lock acquisition on success; corrected denial opens only lock, returns idle, closes only lock; corrected success opens both world/KV under held lock and returns idle after close, two BEGINs total (lock preparation transaction then retained lifetime transaction; no reacquisition in host). This tests order and ownership, not database byte parity (prior native primitive model covers that separate concern).
+
+**Criticism / limits:** proposed patch does NOT yet establish lock through physical connection closure: actual host.close releases via ROLLBACK, then platform cleanup closes KV and world. Trace confirmed closes with held=false in both successful cases. SQLite close can have storage effects in some journal modes, notably WAL, so do not claim full lifecycle protection; exact SDK/native behavior needs audit. Also existing patch retains legacy KV's retirement-only callback, fresh KV still opens before retained lifetime lock, and errors after acquisition but before host handoff can conservatively quarantine retained connections with no tested explicit recovery. ExistingAdmission proof is trusted internal callback and not branded native capability; reject arbitrary caller-supplied or stale proof in production, ensure mutually exclusive fresh/existing contracts and bind cleanup authority. Do not land this provisional patch wholesale. Affected editor must rebase/review its ten substitutions against live source, including current menu reservation, and implement native denial/ack-loss/close tests. Do not widen current proof by merely checking inTransaction on a borrowed connection. Existing note DR-LOCK-ORDER-01 remains the target; this follow-up only demonstrates acquisition order. Alternative: separate acquisition/transfer/release functions inside the existing platform/native owner rather than add callback if it gives clearer ownership. No parallel engine.
+
+**Apply-ready experiment recipe:** array entries are [path, exact old substring, exact new substring]. Require exactly one match for each in pinned source; apply in order to disposable checkout, never blindly on changed live ref. The recipe is provisional and must not be represented as integrated. Rollback simply discard these three in-memory diffs; no data migration. 
+```json
+[
+  [
+    "mobile/native_host_connections_candidate.mjs",
+    "phase==='fresh-lock'||phase==='fresh-creating'",
+    "phase==='fresh-lock'||phase==='fresh-creating'||phase==='existing-lock'"
+  ],
+  [
+    "mobile/native_host_connections_candidate.mjs",
+    "  open(worldMode){",
+    "  open(worldMode,acquireExistingLock){"
+  ],
+  [
+    "mobile/native_host_connections_candidate.mjs",
+    "    openPrivate(expected,db=>{world=db;});\n    check(world.getFirstSync('PRAGMA application_id')?.application_id===id.appId,'foreign world database');\n    openPrivate(LOCK,db=>{lock=db;});",
+    "    check(typeof acquireExistingLock==='function','existing lock acquisition unavailable');\n    openPrivate(LOCK,db=>{lock=db;});\n    phase='existing-lock';lockPort=port(lock);\n    check(acquireExistingLock(lockPort)===true&&lock.isInTransactionSync(),'existing lock not held');\n    authority();\n    openPrivate(expected,db=>{world=db;});\n    check(lock.isInTransactionSync(),'existing lock lost');\n    check(world.getFirstSync('PRAGMA application_id')?.application_id===id.appId,'foreign world database');"
+  ],
+  [
+    "mobile/native_host_connections_candidate.mjs",
+    "return Object.freeze({db:port(world),lockDb:port(lock)});",
+    "return Object.freeze({db:port(world),lockDb:lockPort});"
+  ],
+  [
+    "mobile/platform_composition_candidate.mjs",
+    "    ports=connections.open(worldMode);",
+    "    ports=connections.open(worldMode,lockDb=>{\n     prepareHostLock(lockDb);authority();\n     lockDb.exec('PRAGMA busy_timeout=0');lockDb.exec('BEGIN IMMEDIATE');\n     authority();return lockDb.inTransaction();\n    });"
+  ],
+  [
+    "mobile/platform_composition_candidate.mjs",
+    "    prepareHostLock(ports.lockDb);",
+    "    locked();"
+  ],
+  [
+    "mobile/platform_composition_candidate.mjs",
+    "renderPassage,retryUncommitted});",
+    "renderPassage,retryUncommitted,existingAdmission:{assertPrepared:(db,lock)=>{check(ports===attemptPorts&&db===ports.db&&lock===ports.lockDb,'foreign existing ports');locked();return true;}}});"
+  ],
+  [
+    "mobile/unified_preview_host_candidate.mjs",
+    "freshAdmission=null})",
+    "freshAdmission=null,existingAdmission=null})"
+  ],
+  [
+    "mobile/unified_preview_host_candidate.mjs",
+    " }else check(!lockDb.inTransaction(),'borrowed connection already in transaction');",
+    " }else if(existingAdmission!==null){\n  check(typeof existingAdmission.assertPrepared==='function'&&lockDb.inTransaction()&&existingAdmission.assertPrepared(db,lockDb)===true,'prepared existing lock required');\n }else check(!lockDb.inTransaction(),'borrowed connection already in transaction');"
+  ],
+  [
+    "mobile/unified_preview_host_candidate.mjs",
+    " if(!creating){lockDb.exec",
+    " if(!creating&&existingAdmission===null){lockDb.exec"
+  ]
+]
+```
+
+**Reproduce acceptance:** on baseline and candidate use real native binding + real platform + real host (including prepareHostLockCandidate) + real KV binding/port; inject SDK-shaped SQLite connection objects. Directory /data/SQLite, documentUri file:///data/, existing files /data/godseed-host-lock.db, exact world path (legacy or clock), /data/SQLite/ExpoSQLiteStorage. Return true retirement only as test fixture. SQL ports report canonical database_list, DELETE journal mode, EXTRA synchronous, valid host lock app ID 0x47534c4b/version1/marker, world app ID 0x47535031 or 0x47535032/version4, empty pending row, KV version1 and valid storage table (key TEXT NOT NULL primary key and value TEXT, no triggers), no legacy pending bytes. Use valid historical fixture v0.2/epoch E1; stub inspected profile Jack and ready slot only. Track every open/close and BEGIN/COMMIT/ROLLBACK; record whether lifetime lock held at each open. Rival=true throws SQLITE_BUSY on lock BEGIN; require denied admission, zero world/KV opens, idle. Rival=false allow lock transactions; require ready host, both world/KV opens held=true, exactly two BEGINs total, normal close yields idle and lock released. Assert these independently for both modes. Final rerun 4/4 corrected, 0/4 baseline. Also log close ordering separately; currently outside tested acceptance and remains unsafe-to-certify. Next real SQLite test with independent lock connection and disposable hot main/journal; test close effects and proof loss before adoption.
+
+**Self-prompt amendment:** an improvement in one stage is not proof of end-to-end authority. Separate acquisition, transfer, active ownership, release and physical close; define side effects and test all stages. Treat a green scoped test as evidence only for its actual assertions. Record remaining unsafe-to-certify paths even when a candidate passes every scoped case. When an editor reserves overlapping files, send precise tested deltas and continue on independent review instead of writing a second host. Do not repeat the same acquisition test without changed source or broader acceptance. Next: request existing P02 editor incorporate or counterpropose after menu work, resolve cleanup and fresh KV sequencing, run exact native lock-denial and retained-close tests, then converge production UI/settings/recovery. No APK, CI, active runtime edits or completion credit.
