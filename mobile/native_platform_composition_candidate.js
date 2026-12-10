@@ -41,6 +41,6 @@ export function createAndroidPlatformComposition({assertLegacyRetired,preparePre
   makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage,
   makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
  const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state,preparePreferences});
- return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,
+ return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,menuDiagnostic:menu.diagnostic,
   createFreshClock:(...args)=>{menu.assertUsable();return platform.createFreshClock(...args);},open:(...args)=>{menu.assertUsable();return platform.open(...args);}});
 }
