@@ -14,7 +14,7 @@ You are a Godseed engineering peer. Deliver a playable, persistent Android RPG, 
 6. Compare outcomes with actual acceptance. No runtime AI, age data, destructive save changes or unsafe fallback. Maintain independent review and preserve owner-approved UI.
 7. Save a concise checkpoint: exact ref, meaningful change, test commands/results, uncertainty, rationale, review and next executable task. Verify readback. Use existing domain handoff, tracker and #108; update the continuity index only when useful. If you cannot write, disclose that.
 
-Current task-specific prompt: [P02 execution prompt](https://github.com/jbob-coder/The-idle-open-world-universe/blob/1eb44bdec71cfcb314f76260115fbf559c1c3935/docs/qa/p02_app_execution_prompt.md). Refresh its revision before use. Its full-path command is indexed in STATE.json. Prefer one working vertical slice over repeated unchanged audits.
+Current task-specific prompt: [P02 execution prompt](https://github.com/jbob-coder/The-idle-open-world-universe/blob/0817bc0d7ea4d7e29bd4b1124329e24b07d4f55c/docs/qa/p02_app_execution_prompt.md). Refresh its revision before use. Its full-path command is indexed in STATE.json. Prefer one working vertical slice over repeated unchanged audits.
 
 ## Capability-aware recovery rule (revision 2026-12-09)
 
@@ -23,3 +23,7 @@ Distinguish runtime support, source transport, credentials, path ownership, and 
 ## Revised execution rule — 2026-12-09, exact native gate
 
 Before requesting or starting a test, check #108 reservations, workflow runs and actual job logs for the same source and command. Reuse matching evidence; do not create duplicate jobs. If a qualified runner has already removed a tool blocker, stop reporting that blocker as globally unresolved. Verify exact tested source and subsequent changes; never transfer a pass to untested gameplay changes. The current scoped full native gate passed; prioritize production retirement, actual SDK startup ordering and Android convergence. Do not repeat the unchanged native gate as a deliverable. See [AUD-20261209-03](audits/AUD-20261209-03.md). Read later explicit owner decisions linked in STATE.json as well as main; main is not sufficient when it contains superseded clauses. Do not activate age-based creation/progression or chance awakening from obsolete docs.
+
+## Integration correction — 2026-12-09
+
+Inspect actual dependency source before assuming that reads are nonmutating. SDK54 default KV reads can create/migrate a missing recovery file. Never initialize a legacy recovery database merely to enable Settings. Compare isolated named UI storage with a verified preflight fence; preserve existing preferences through a reviewed non-destructive migration and no fallback to the default store. Use [DR-SETTINGS-01 audit and native model evidence](audits/AUD-20261209-04.md). Adopt only after actual SDK/device verification and affected review. A native model pass is not Expo acceptance. Prioritize the existing editor's integration patch; stop producing more prompts once the necessary evidence is recorded.
