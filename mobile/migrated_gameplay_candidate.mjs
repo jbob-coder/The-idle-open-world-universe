@@ -2,7 +2,7 @@
 // and world writes; no external gateway/store injection and no crash takeover.
 // Legacy NPC fixture retains birth data: NOT an age-free production release.
 import {readMigratedWorldRows} from './atomic_profile_migration_candidate.mjs';
-import {TERMINAL_VERSION,readTerminalIndex,initializeTerminalIndex,appendTerminalRejection,matchesTerminalProof} from './terminal_rejection_candidate.mjs';
+import {TERMINAL_VERSION,readTerminalIndex,initializeTerminalIndex,appendTerminalRejection,matchesTerminalProof,assertTerminalHeadroom} from './terminal_rejection_candidate.mjs';
 import {openFencedPendingJournal} from './fenced_pending_journal_candidate.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {encodeUtf8,previewIdentity} from './preview_store.mjs';
@@ -14,7 +14,7 @@ const check=(v,m)=>{if(!v)throw Error(m);};
 const deny=()=>{throw Error('read-only audit');};
 export function openMigratedGameplayCandidate(db,{worldMode,digest,fixture,routeCatalog,owner,newCommandId,assertExclusive,renderPassage=null}){
  const opts={worldMode,digest,fixture,routeCatalog},identity=previewIdentity(worldMode);
- let closed=false,lease=null,expectedJournal=null,expectedBinding=null,session=null;
+ let closed=false,lease=null,expectedJournal=null,expectedBinding=null,session=null,appendAttempt=null,cleanupAttempt=null;
  const active=()=>check(!closed&&typeof assertExclusive==='function'&&assertExclusive()===true,'exclusive gameplay host unavailable');
  const tx=(write,fn)=>{
   active();check(!db.inTransaction(),'nested gameplay transaction');db.exec(write?'BEGIN IMMEDIATE':'BEGIN');
@@ -102,27 +102,38 @@ export function openMigratedGameplayCandidate(db,{worldMode,digest,fixture,route
      check(j.revision===expectedJournal.revision&&j.bytes===expectedJournal.bytes,'pending journal binding changed');
      if(j.bytes!==null){check(canon(decode(j.bytes))===canon(snapshot),'pending snapshot changed');return expectedJournal;}
      check(bindingAtHead(root,binding)&&!root.receipts.some(x=>x.command_id===binding.command_id),'stale or duplicate command allocation');
+     check(j.revision<=Number.MAX_SAFE_INTEGER-4,'journal action counter headroom exhausted');
+     assertTerminalHeadroom(index);
      let bytes=null;
      createPendingActionJournal({getItemSync:()=>bytes,setItemSync:(_,v)=>{bytes=v;},removeItemSync:()=>{bytes=null;}},{worldMode,identity}).write(snapshot);
      check(j.revision<Number.MAX_SAFE_INTEGER-1,'journal counter exhausted');
+     appendAttempt=Object.freeze({prior:Object.freeze({revision:j.revision,bytes:j.bytes}),next:Object.freeze({revision:j.revision+1,bytes}),binding:Object.freeze(decode(bytes).pending)});
      const updated=db.run('UPDATE preview_pending_v3 SET revision=?,bytes=? WHERE singleton=1 AND owner=? AND generation=? AND revision=? AND bytes IS NULL',j.revision+1,bytes,j.owner,j.generation,j.revision);
      check(updated.changes===1,'pending append CAS failed');
      const after=ownedRow();check(after.bytes===bytes&&after.revision===j.revision+1,'pending append readback mismatch');
      return {revision:after.revision,bytes:after.bytes};
-    });expectedJournal=result;expectedBinding=snapshot.pending;return;
+    });expectedJournal=result;expectedBinding=snapshot.pending;appendAttempt=null;return;
    }
    expectedJournal=tx(true,()=>{
     const j=ownedRow();
-    if(j.bytes===null){check(j.revision===expectedJournal.revision&&expectedJournal.bytes===null,'journal cleanup stale');return expectedJournal;}
+    if(j.bytes===null){
+     if(j.revision===expectedJournal.revision&&expectedJournal.bytes===null)return expectedJournal;
+     check(cleanupAttempt&&expectedJournal.revision===cleanupAttempt.prior.revision&&expectedJournal.bytes===cleanupAttempt.prior.bytes&&j.revision===cleanupAttempt.nextRevision&&j.owner===cleanupAttempt.owner&&j.generation===cleanupAttempt.generation,'journal cleanup stale');
+     const binding=decode(cleanupAttempt.prior.bytes).pending,s=rows(),root=JSON.parse(s.record.bytes);
+     terminal(s);
+     check(canon(binding)===canon(cleanupAttempt.binding)&&validateCommitted(root,binding),'cannot clear unproven pending action');
+     return Object.freeze({revision:j.revision,bytes:null});
+    }
     const binding=exactPending(j),s=rows(),root=JSON.parse(s.record.bytes);
     terminal(s);
     check(validateCommitted(root,binding),'cannot clear unproven pending action');
     check(j.revision<Number.MAX_SAFE_INTEGER-1,'journal counter exhausted');
+    cleanupAttempt=Object.freeze({prior:Object.freeze({...expectedJournal}),nextRevision:j.revision+1,owner:j.owner,generation:j.generation,binding:Object.freeze({...binding})});
     const r=db.run('UPDATE preview_pending_v3 SET revision=?,bytes=NULL WHERE singleton=1 AND owner=? AND generation=? AND revision=? AND bytes=?',j.revision+1,j.owner,j.generation,j.revision,j.bytes);
     check(r.changes===1,'journal cleanup CAS failed');
     const after=ownedRow();check(after.bytes===null&&after.revision===j.revision+1,'journal cleanup readback mismatch');
     return Object.freeze({revision:after.revision,bytes:null});
-   });
+   });cleanupAttempt=null;
   }
  };
  // Only publish a rejection after durable proof and exact cleanup commit.
@@ -137,10 +148,13 @@ export function openMigratedGameplayCandidate(db,{worldMode,digest,fixture,route
     check(expectedJournal.bytes===null&&!bindingArgument&&!command.choice_id,'missing pending command');
     return {rejected:false};
    }
-   const b=exactPending(j);
+   const attempt=appendAttempt;
+   const adopt=attempt!==null&&expectedJournal.revision===attempt.prior.revision&&expectedJournal.bytes===attempt.prior.bytes&&j.revision===attempt.next.revision&&j.bytes===attempt.next.bytes;
+   const b=adopt?attempt.binding:exactPending(j);
    check(b.command_id===command.command_id&&(!command.choice_id||command.choice_id===b.choice_id)&&(!bindingArgument||canon(b)===canon(bindingArgument)),'pending command mismatch');
-   return {rejected:false};
+   return {rejected:false,adopt:adopt?attempt:null};
   });
+  if(result.adopt){expectedJournal=result.adopt.next;expectedBinding=result.adopt.binding;appendAttempt=null;}
   if(result.rejected)expectedJournal={revision:result.revision,bytes:null};
   return result.rejected;
  }
@@ -162,7 +176,11 @@ export function openMigratedGameplayCandidate(db,{worldMode,digest,fixture,route
  }
  const safeId=()=>{
   const id=newCommandId();
-  tx(false,()=>{ownedRow();const s=rows(),root=JSON.parse(s.record.bytes);check(!terminal(s).byId.has(id)&&!root.receipts.some(x=>x.command_id===id),'duplicate command identity');});
+  tx(false,()=>{const j=ownedRow(),s=rows(),root=JSON.parse(s.record.bytes),index=terminal(s);
+   check(!index.byId.has(id)&&!root.receipts.some(x=>x.command_id===id),'duplicate command identity');
+   check(j.bytes===null&&j.revision<=Number.MAX_SAFE_INTEGER-4,'journal action counter headroom exhausted');
+   assertTerminalHeadroom(index);
+  });
   return id;
  };
  try{

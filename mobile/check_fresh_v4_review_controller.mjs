@@ -69,3 +69,41 @@ test('unavailable file inspection is read-only and never claims a host',async()=
  const a=make({exists(){throw Error('unavailable');}});
  assert.equal(a.availability(),'unavailable');assert.equal(a.state(),'idle');assert.equal(existsSync(join(dir,HOST_LOCK_FILENAME)),false);
 }));
+
+for(const phase of ['append','world','clear'])test('actual locked V4 review: '+phase+' post-COMMIT acknowledgement recovery preserves one action',async()=>scope(async({make,files,dir})=>{
+ let lost=0,armed=false,kind=null;
+ const a=make({openWorld(n,m){const p=files.openWorld(n,m);return {...p,run(s,...args){
+  const result=p.run(s,...args);
+  if(result.changes===1){
+   if(s.startsWith('UPDATE preview_pending_v3 SET revision=?,bytes=?'))kind='append';
+   if(s.startsWith('UPDATE preview_record SET revision=?'))kind='world';
+   if(s.startsWith('UPDATE preview_pending_v3 SET revision=?,bytes=NULL'))kind='clear';
+  }
+  return result;
+ },exec(s){
+  if(s.startsWith('BEGIN'))kind=null;
+  p.exec(s);
+  if(s==='COMMIT'&&armed&&kind===phase&&lost===0){lost++;throw Error('injected lost '+phase+' commit acknowledgement');}
+ }};}}),b=make();
+ const {session}=a.open('create',profile);let s=await session.refresh();
+ session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
+ const observer=new DatabaseSync(join(dir,FRESH_REVIEW_FILENAME));
+ const row=()=>observer.prepare('SELECT revision,bytes FROM preview_record').get();
+ const pending=()=>observer.prepare('SELECT owner,bytes FROM preview_pending_v3').get();
+ try{
+  armed=true;s=await session.continue();
+  assert.equal(lost,1,'fault actually injected');
+  assert.equal(s.pending,true);
+  assert.throws(()=>a.close(),/requires recovery/);
+  assert.throws(()=>b.open('open'),/locked/);
+  for(let attempt=0;attempt<4&&s.pending;attempt++)s=await session.refresh();
+  assert.equal(s.pending,false);assert.equal(s.view.revision,1);assert.equal(s.view.practice.sessions,1);
+  assert.equal(row().revision,1);assert.equal(JSON.parse(row().bytes).receipts.length,1);
+  assert.equal(pending().bytes,null);
+  const durable=row(),passages=s.passages;
+  a.close();assert.equal(pending().owner,null);
+  const reopened=b.open('open');s=await reopened.session.refresh();
+  assert.equal(s.view.revision,1);assert.equal(s.view.practice.sessions,1);
+  assert.deepEqual(s.passages,passages);assert.deepEqual(row(),durable);b.close();
+ }finally{observer.close();}
+}));

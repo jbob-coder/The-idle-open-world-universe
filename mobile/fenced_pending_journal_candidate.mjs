@@ -59,6 +59,7 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT}){
    const bytes=codec(r.bytes).encode(snapshot);
    if(bytes===r.bytes)return Object.freeze({revision:r.revision,bytes});
    check(r.bytes===null,'pending snapshot bytes cannot change');
+   check(r.revision<=Number.MAX_SAFE_INTEGER-4,'journal action counter headroom exhausted');
    const n={...r,revision:r.revision+1,bytes};put(r,n);
    return Object.freeze({revision:n.revision,bytes});
   });
@@ -68,6 +69,7 @@ export function openFencedPendingJournal(db,{worldMode,format=FORMAT}){
   claim(owner,expectedGeneration){return tx(true,()=>{
    check(token(owner)&&counter(expectedGeneration),'invalid journal claim');
    const r=state();check(r.owner===null&&r.bytes===null&&r.generation===expectedGeneration,'journal already owned or stale claim');
+   check(r.revision<=Number.MAX_SAFE_INTEGER-3&&r.generation<=Number.MAX_SAFE_INTEGER-2,'journal claim counter headroom exhausted');
    const n={...r,generation:r.generation+1,revision:r.revision+1,owner};put(r,n);return Object.freeze({owner,generation:n.generation,worldMode,appId:identity.appId,seed:identity.seed});
   });},
   read,

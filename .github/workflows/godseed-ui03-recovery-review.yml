@@ -1,0 +1,29 @@
+name: Godseed UI03 retained recovery compatibility
+on:
+  push:
+    branches: [review/godseed-ui03-v4-recovery]
+    paths: ['mobile/**','.github/workflows/godseed-ui03-recovery-review.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Select Node 22 and verify exact reviewed source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object mobile/terminal_rejection_candidate.mjs)" = b3440083c9329a19b28b42be387d3fb543e045e2
+          test "$(git hash-object mobile/fenced_pending_journal_candidate.mjs)" = 1969532c940114daca971997c85367f3cd8166d1
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = d0c4176db8f9dccddad822110725e1e566349cd0
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Actual SQLite host and isolated review controller regressions
+        run: |
+          node --version
+          node --experimental-sqlite --test mobile/check_fresh_v4_review_controller.mjs mobile/check_fresh_age_free_v4_admission.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_v4_terminal_integrity.mjs mobile/check_balance_status_session.mjs
