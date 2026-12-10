@@ -19,7 +19,7 @@
     "id": "M0",
     "status": "open",
     "next_gate": "review exact native gate; converge P02/UI03 with production bootstrap and preference ordering; Android acceptance",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961"
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139"
   },
   "refs": [
     {
@@ -31,9 +31,9 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "0817bc0d7ea4d7e29bd4b1124329e24b07d4f55c",
-      "evidence": "2/2 complete scoped native scenarios on f8811641; current head reported docs-only after temporary workflow restored",
-      "tested_sha": "f881164110ad83fbc5e7ef0d12fef30af62665bd"
+      "sha": "e40c1d23ab05113b698bd7d065261e0a6b439f57",
+      "evidence": "10/10 strict native factory/full application scenarios on tested_sha; independently verified original logs; inspected delta docs only; actual Expo not tested",
+      "tested_sha": "695645abb5cfa1139d39d51074a0df010e0ee17e"
     },
     {
       "role": "tested_ui_review",
@@ -63,25 +63,25 @@
     }
   ],
   "next": {
-    "command": "Affected review and selective adoption of #317 preference migration, connect actual SDK/native authority and reviewed retained-close UI into existing P02/UI03 successor, then Android acceptance",
+    "command": "Review and selectively adopt #317 bounded UI migration, choose genuinely non-mutating menu port with explicit path identity and native exclusion, integrate existing UI03/P02 successor; test actual Expo/Android",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
-    "blob": "c52349ab53f35ec81c7956d7642055942e13b522",
-    "run_status": "PASS 2/2 on f8811641; not Android",
+    "blob": "d02bac749677fd4605d51052219399d547be46d8",
+    "run_status": "PASS 10/10 on 695645ab; test-only SDK-shaped ports, not Android",
     "owner": "existing P02/UI03 designated editors; refresh reservations",
     "acceptance": "real SDK canonical path and retirement proof, no unsafe late KV creation, New Game, exact committed action, close and cold Continue on consolidated Android source",
     "execution_capability": {
       "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
       "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
-      "full_test": "PASS 2/2",
-      "tested_sha": "f881164110ad83fbc5e7ef0d12fef30af62665bd",
-      "run_id": 48443601967,
-      "job_id": 148801377961,
-      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961",
-      "audit": "audits/AUD-20261209-03.md"
+      "full_test": "PASS 10/10",
+      "tested_sha": "695645abb5cfa1139d39d51074a0df010e0ee17e",
+      "run_id": 48455313135,
+      "job_id": 148841728139,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139",
+      "audit": "audits/AUD-20261209-04.md"
     },
     "settings_isolation": {
-      "status": "migration candidate implemented; 13/13 actual Node SQLite component tests; Expo/entrypoint adoption and real authority NOT RUN",
+      "status": "optional bounded snapshot implemented and locally tested 21/21; actual installed Expo, native authority and adoption NOT RUN",
       "audit": "audits/AUD-20261209-04.md",
       "runner": "audits/check_ui_settings_isolation.mjs",
       "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
@@ -89,13 +89,19 @@
       "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac",
       "migration_candidate": {
         "pr": 317,
-        "source_sha": "c392a2963779c1ca3069f2d294c6b88825151eca",
+        "source_sha": "508fe526cde328eecdab1ca99e64d9edf2d1f23e",
         "base": "c29cd4abdcf5ef2c461c791a607c0411f6e6d60a",
-        "source_blob": "9a272328f9f875534b3a55d13bd1062bbf7f0d65",
-        "test_blob": "b7f129ce7dfc4dc077d75e9da7129c9a788da10f",
-        "native": "13/13 on Node22.16.0 SQLite3.49.1, injected authority/absence and acknowledgement faults",
-        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/c392a2963779c1ca3069f2d294c6b88825151eca/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
+        "source_blob": "3b36d18e331722ab9cfe36f48d5036853ff684b7",
+        "test_blob": "75a810c2ce5c6f412673b0f5e2722af2b529c1bb",
+        "native": "21/21 actual Node SQLite target + injected Python SQLite memory deserializer; previous 13 preserved, eight snapshot tests",
+        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/508fe526cde328eecdab1ca99e64d9edf2d1f23e/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
         "review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317"
+      },
+      "snapshot": {
+        "max_bytes": 4194304,
+        "format": "stable rollback mode only; no sidecars; verify original bytes before atomic commit",
+        "authority": "caller must prove canonical native path, retirement and exclusion; not world admission",
+        "sdk_sqlite_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/SQLiteDatabase.ts"
       }
     }
   },
@@ -103,14 +109,14 @@
     {
       "id": "B-01",
       "status": "resolved for scoped native gate",
-      "description": "Qualified runner verified complete application test on f8811641; local checkout remains unavailable",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961",
+      "description": "Qualified runner verified strict native factory/full path 10/10 on 695645ab; local full checkout unavailable",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48455313135/job/148841728139",
       "local_evidence": "audits/AUD-20261209-03.md"
     },
     {
       "id": "B-02",
       "status": "open",
-      "description": "Production UI/native convergence, old-writer retirement, actual SDK isolation/fence and existing settings migration; default SDK read can create missing recovery database",
+      "description": "Production entrypoint, native menu read-only/snapshot authority, old-writer retirement, actual isolated settings migration and UI convergence still open",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535",
       "local_evidence": "audits/AUD-20261209-04.md"
     },
