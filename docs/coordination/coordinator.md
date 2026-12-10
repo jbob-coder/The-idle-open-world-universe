@@ -116,3 +116,110 @@ try{
 ```
 
 **Self-prompt amendment:** distinguish a completed peer adoption from an outdated detached proposal; stop reimplementing adopted capabilities. Test safety claims at the real operation boundary and inspect side effects, not only returned flags. When a supposed read operation can recover/migrate/create, compare main and sidecar bytes in disposable fault fixtures. Record exact script, runtime, result, assumptions, alternatives and supersession; do not claim production failure or approval from a primitive probe. Reuse continuity index and existing owner/editor lanes. Next: actual native read-only inspection/retirement integration, isolated preferences and UI/recovery convergence, then one combined Android acceptance. See [affected review #305](https://github.com/jbob-coder/The-idle-open-world-universe/pull/305#issuecomment-7572614323). No new runtime code, APK, CI or active gameplay branch movement in this audit.
+
+## 2026-12-09 — AUD-CONT-06 / DR-LOCK-ORDER-01: acquire host authority before world recovery
+
+**Status:** source-confirmed ordering hazard; native SQLite model reproduced; proposed correction, not approved or adopted. Active foundation e40c1d23ab05113b698bd7d065261e0a6b439f57; current continuity #316 f3deb8fa; #317 508fe526. Original run 48453232336 metadata success independently checked; newer 10/10 gate on 695645ab is existing recorded evidence, not rerun. Preserve strict native probes and preference migration work. Do not repeat AUD-CONT-05 query_only experiment.
+
+**Source evidence:** mobile/native_host_connections_candidate.mjs blob a3e9c3ea613b5427ce185caccfa0d23efee658cc lines 19–30 and 81–84 opens writable world, reads database metadata/journal mode and application_id before opening lock. mobile/platform_composition_candidate.mjs blob 81de76e7c455b57cf67beae525d69d5210c1724d lines 99–113 opens both connections and legacy KV before prepareHostLock and openUnifiedHost. mobile/unified_preview_host_candidate.mjs blob 5bff6453da993ac1f8af0c10c20e32f1e1335605 lines 24–27, 50–57 acquires lock later. Legacy retirement callback is not the retained native host lock; unless independently proven to provide equivalent exclusion against all new hosts, this ordering leaves a gap. Existing world open is a gameplay recovery operation, separate from non-mutating menu inspection. Existing fresh path also opens KV before lifetime lock (71–75), investigate under the same authority contract rather than assume safe. mobile/index.js at this foundation ref still imports default KV and old preview store; no production adoption claim.
+
+**Experiment:** Python native SQLite 3.46.1, disposable files, normal rollback/close of original after copying spilled hot DELETE journal + main. Existing host lock held on independent database connection. 3/3 pass: world-first query recovers and deletes hot journal before later lock denial; lock-first denial preserves SHA256 of main and all sidecars; lock-first success permits separate authorized recovery. Test models ordering only, does not execute Godseed modules or Expo, no actual save or forced termination. Reproducible script below; locally executed Git blob 153bd48f2ef4ea2b5fa8787402c929b2d8eeaf39. No CI or APK. The final model uses normal rollback/close, not a crash subprocess.
+
+**Decision DR-LOCK-ORDER-01 (proposed):** extend existing native connection/composition contract, not a competing host. First prove old-writer retirement and canonical lock path, prepare/validate lock registry and acquire BEGIN IMMEDIATE before any world or legacy KV open capable of recovery/creation. Retain same lock connection continuously into existing unified host; review explicit borrowed/pre-held admission proof and cleanup ownership so neither path reacquires or releases another owner's transaction. After denial, do not touch world/KV files. After authority loss or uncertain close, quarantine, preserve handles/evidence. For menu use genuine readonly or reviewed authenticated memory snapshot with separate original-path proof, no fake PRAGMA identity. For authorized gameplay recovery permit controlled writable open only under retained exclusion, distinguish sidecar refusal in menu from approved recovery in gameplay. Recheck authority around operations. Do not simply swap two open calls; lock acquisition and lifetime ownership matter. Alternative relying solely on legacy-retired callback rejected absent equivalent new-host exclusion evidence. Alternative new engine rejected. Rollback: leave production unchanged until affected review, revert proposed adapter/host changes only if needed; no migration required by this proposal.
+
+**Acceptance for designated P02 editor:** exact source red/green tests with rival lock connection and hot disposable world/KV; denied lock must produce zero world/KV opens and byte parity; successful admitted recovery retains same lock until confirmed close; no self-deadlock or accidental rollback of caller lock; fresh reserved Clock path, existing Legacy/Clock, pending terminal and uncertain close regression cases; actual Expo and consolidated UI New Game/WAIT/close/Continue gate. Scope independent review from affected world/UI peers. Do not report Android corruption or closure until actual device evidence. Existing owner map pivot and no-runtime-AI rules unchanged.
+
+**Self-prompt amendment:** before trusting an authorization check, trace acquisition relative to the first side effect and continuous ownership until cleanup. Inspect existing and fresh paths independently. Test both denied and granted authority; compare bytes before and after denial; verify cleanup cannot release another owner. If a prior note merely says acquire lock, refine the actual operation sequence and test its enforcement. Prefer an existing editor's integrated correction; preserve dated rationale and supersede when evidence changes. Do not repeat unchanged probes or generate another host. Next: designated P02 editor review lock-first contract and converge with existing UI/settings/recovery candidates; actual Android acceptance is still open. This note is a bounded dependency-resolution cycle, not production source modification or functional completion.
+
+**Reproduce:** save as check_lock_before_world_open.py and run python check_lock_before_world_open.py.
+
+```python
+"""Disposable SQLite ordering model, not an Expo or Godseed integration test."""
+import hashlib
+import sqlite3
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+
+def fingerprint(path):
+    return tuple((p.name, hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None)
+                 for p in (path, Path(str(path)+'-journal'), Path(str(path)+'-wal'), Path(str(path)+'-shm')))
+
+
+def make_hot_fixture(path):
+    source = path.with_name('source.db')
+    db = sqlite3.connect(source)
+    try:
+        db.execute('PRAGMA journal_mode=DELETE')
+        db.execute('PRAGMA synchronous=FULL')
+        db.execute('PRAGMA cache_size=5')
+        db.execute('CREATE TABLE t (id INTEGER PRIMARY KEY, value BLOB)')
+        db.executemany('INSERT INTO t VALUES (?, ?)', ((i, b'A'*3000) for i in range(100)))
+        db.commit()
+        clean = fingerprint(source)
+        db.execute('BEGIN IMMEDIATE')
+        db.execute("UPDATE t SET value=zeroblob(3000)")
+        journal = Path(str(source)+'-journal')
+        assert fingerprint(source)[0] != clean[0]
+        assert journal.read_bytes()[:8].hex() == 'd9d505f920a163d7'
+        shutil.copyfile(source, path)
+        shutil.copyfile(journal, str(path)+'-journal')
+        db.rollback()
+        assert fingerprint(source) == clean
+    finally:
+        db.close()
+
+
+def try_lock(path):
+    db = sqlite3.connect(path, timeout=0)
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        return db
+    except sqlite3.OperationalError:
+        db.close()
+        return None
+
+
+class Ordering(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.world = Path(self.tmp.name)/'world.db'
+        self.lock = Path(self.tmp.name)/'host.db'
+        make_hot_fixture(self.world)
+        self.assertTrue(Path(str(self.world)+'-journal').exists())
+        self.before = fingerprint(self.world)
+        self.held = try_lock(self.lock)
+        self.assertIsNotNone(self.held)
+        self.addCleanup(self.held.close)
+
+    def test_world_first_can_recover_before_lock_denial(self):
+        with sqlite3.connect(self.world) as db:
+            self.assertEqual(db.execute('SELECT substr(value,1,1) FROM t LIMIT 1').fetchone(), (b'A',))
+        db.close()
+        self.assertIsNone(try_lock(self.lock))
+        self.assertNotEqual(fingerprint(self.world), self.before)
+        self.assertFalse(Path(str(self.world)+'-journal').exists())
+
+    def test_lock_first_denial_preserves_world(self):
+        self.assertIsNone(try_lock(self.lock))
+        self.assertEqual(fingerprint(self.world), self.before)
+
+    def test_lock_first_success_allows_separate_authorized_recovery(self):
+        self.held.rollback()
+        lock = try_lock(self.lock)
+        self.assertIsNotNone(lock)
+        try:
+            with sqlite3.connect(self.world) as db:
+                self.assertEqual(db.execute('SELECT substr(value,1,1) FROM t LIMIT 1').fetchone(), (b'A',))
+            db.close()
+            self.assertFalse(Path(str(self.world)+'-journal').exists())
+        finally:
+            lock.close()
+
+if __name__ == '__main__':
+    print('SQLite', sqlite3.sqlite_version, flush=True)
+    unittest.main(verbosity=2)
+```
