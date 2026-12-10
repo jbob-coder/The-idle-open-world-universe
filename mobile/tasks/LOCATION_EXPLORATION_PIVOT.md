@@ -118,3 +118,82 @@ Independently retrieved original logs [run 48459574466, job 148856243628](https:
 ### Self-instruction v1.9
 
 Start with continuity STATE and live refs, then read only the current relevant task notes. When adopting a tested correction, inspect static imports/exports and transitive consumers on the destination, not just the modified function. Use exact coupled path/blob manifests and atomically publish compatible changes on the designated lineage. Run real module instantiation and affected regression tests before any Android build. Prefer the existing shared validator over splitting or duplicating it merely to bypass an import. If evidence later warrants redesign, preserve the old manifest and record the replacement rationale, dependencies and rollback. Do not repeat unchanged foundation tests or add detached storage models. Obtain exact scoped integration ownership/ACK or qualified transfer, combine already implemented menu, retirement/lock authority, settings, typed recovery, retained close and text exploration in one existing app, then execute actual Android acceptance. Keep owner rules, existing saves and independent review. Once foundation accepted, prioritize authoritative character initialization and real daily-life loop. Audit only material uncertainty, keep exact evidence in existing folders, and report proposal/implementation/adoption/device acceptance separately. No new runtime source, branch, CI or APK created in this documentation follow-up.
+
+## Follow-up — cross-component acceptance, v2.0
+
+The atomic adoption requirement is now independently exercised against actual current source, not just an import smoke test. On the observed review heads #315 f748c2194c9890b57164c2ba5b2dc75940f6f81d, #317 f368cdfed86665fd1c7856ae89697b41dcbd7a8a, reconstructed six exact source/test files in a disposable local directory and verified all Git blob hashes before executing:
+
+- opening_guide.mjs 8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1
+- streethop.mjs 22caabd788a15224ef71e7a2a0317028856e3924
+- check_opening_guide.mjs 6d3c5c167a095cbfe030af6d70cc7d3a1c57dc1b
+- player_preferences.mjs 0eff43466e5a2b24c2961396cef319958130c7d3
+- ui_preferences_import_candidate.mjs 027dddd6a6cf791c81e7837202a63cefcd8e069d
+- ui_preferences_bootstrap_candidate.mjs aa57d5bd7c83ad07a02719386c0db8a5b5b04485
+
+Actual Node22.16.0 file-backed SQLite and Python SQLite3.46.1 deserializer, test-only SDK-shaped ports/authority. Command: node --experimental-sqlite --test check_ui_navigation_settings_adoption.mjs check_opening_guide.mjs. 21/21 PASS, 0 fail/cancel/skip/todo, exit 0. Eighteen existing guide regressions and three new cross-component tests. Fresh setting change and tutorial dismissal survive close/cold reopen without creating legacy KV. Historical snapshot import preserves original bytes (including the pending row), the shared validator rejects stale movement, and completed migration does not reread source. Corrupt completed tutorial row blocks writes and preserves target bytes. These are combined component tests, not an executed Android entrypoint or world admission. No real owner data used. Full #317 40/40 peer evidence is separate, not rerun or added here.
+
+### Reproducible new cross-component runner
+
+Save the following exact text as mobile/check_ui_navigation_settings_adoption.mjs in the designated assembled checkout after both adoption sets are present (local Git blob f28709ffff5c2f9546d56de3abf56dfb350a0db8). It is kept inside the existing task note until adoption so the unadopted #315 branch does not gain an unconditional import of missing peer modules. Verify exact destination imports before running; if sources change, update expectations only with evidence. The constant authority is exclusively a disposable test fixture and MUST NOT enter production.
+
+```js
+// Selectively adopted #315/#317 compatibility test; disposable native Node SQLite.
+// Run beside the actual UI modules after atomic adoption. Authority/SDK ports are test-only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,mkdirSync,existsSync,statSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {createUiPreferencesBootstrap} from './ui_preferences_bootstrap_candidate.mjs';
+import {UI_PREF_KEY,UI_SETTINGS_DB,UI_IMPORT_KEY} from './ui_preferences_import_candidate.mjs';
+import {GUIDE_KEY,openingGuide,readGuideDismissed} from './opening_guide.mjs';
+import {projectStreetHop} from './streethop.mjs';
+import {readPrefs,changePrefs} from './player_preferences.mjs';
+const initial={version:1,textSize:16,alignment:'justify',motion:true};
+const view={actor:'FIX-P',revision:7,location:'Apartment B2',choices:[{id:'TRAVEL-7',label:'Walk toward lobby'}]};
+const map={current:view.location,remaining_mm:null,movement:['Walk toward lobby']};
+const py=`import sys,json,sqlite3,base64
+x=json.load(sys.stdin)
+db=sqlite3.connect(':memory:');db.deserialize(base64.b64decode(x['bytes']))
+db.row_factory=sqlite3.Row
+db.execute('PRAGMA query_only=ON');db.execute('PRAGMA trusted_schema=OFF')
+print(json.dumps([dict(r) for r in db.execute(x['sql'],x['params'])]))
+db.close()`;
+function memory(bytes){let ready=false,closed=false;const query=(sql,...params)=>{assert.ok(ready&&!closed);const p=spawnSync('python3',['-c',py],{input:JSON.stringify({bytes:Buffer.from(bytes).toString('base64'),sql,params}),encoding:'utf8'});assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout);};return {execSync:s=>{assert.equal(s,'PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');ready=true;},getFirstSync:(...a)=>query(...a)[0]??null,getAllSync:query,closeSync:()=>{closed=true;}};}
+function setup(t){
+ const root=mkdtempSync(join(tmpdir(),'gs-cross-ui-')),directory=join(root,'SQLite'),legacy=join(directory,'ExpoSQLiteStorage'),target=join(directory,UI_SETTINGS_DB),handles=[];
+ const info=path=>({exists:existsSync(path),uri:pathToFileURL(path).href,...(existsSync(path)?{size:statSync(path).size}:{})});
+ const fileFor=path=>({info:()=>info(path),bytesSync:()=>readFileSync(path),create:opts=>{assert.equal(opts.overwrite,false);writeFileSync(path,'',{flag:'wx'});}});
+ const directoryFor=path=>({info:()=>info(path),create:()=>mkdirSync(path)});
+ const sqlite={defaultDatabaseDirectory:directory,deserializeDatabaseSync:memory,openDatabaseSync(name){assert.equal(name,UI_SETTINGS_DB);const db=new DatabaseSync(join(directory,name)),h={db,closed:false};handles.push(h);return {execSync:s=>db.exec(s),getFirstSync:(s,...a)=>db.prepare(s).get(...a)??null,getAllSync:(s,...a)=>db.prepare(s).all(...a),runSync:(s,...a)=>db.prepare(s).run(...a),isInTransactionSync:()=>db.isTransaction,closeSync:()=>{db.close();h.closed=true;}};}};
+ const options={sqlite,documentUri:pathToFileURL(root).href+'/',fileFor,directoryFor,assertExclusive:()=>true,assertSourceAbsent:()=>!existsSync(legacy)};
+ const create=(override={})=>createUiPreferencesBootstrap({...options,...override});
+ const existing=(path,rows)=>{if(!existsSync(directory))mkdirSync(directory);const db=new DatabaseSync(path);try{db.exec('PRAGMA user_version=1;CREATE TABLE storage(key TEXT PRIMARY KEY NOT NULL,value TEXT);');for(const row of rows)db.prepare('INSERT INTO storage VALUES(?,?)').run(...row);}finally{db.close();}};
+ t.after(()=>{for(const h of handles)if(!h.closed){if(h.db.isTransaction)h.db.exec('ROLLBACK');h.db.close();}rmSync(root,{recursive:true,force:true});});
+ return {root,legacy,target,create,existing,fileFor};
+}
+test('fresh isolated settings and shared movement projection load together; dismissal persists after cold reopen',t=>{
+ const f=setup(t),ui=f.create();assert.equal(ui.prepare('absent'),true);
+ assert.equal(readGuideDismissed(ui.getItemSync(GUIDE_KEY)),false);assert.equal(openingGuide(view).action,projectStreetHop(view,map).actions[0]);
+ const prefs=changePrefs(readPrefs(ui.getItemSync(UI_PREF_KEY)),{textSize:24});ui.setItemSync(UI_PREF_KEY,JSON.stringify(prefs));ui.setItemSync(GUIDE_KEY,'dismissed');ui.close();
+ const cold=f.create();assert.equal(cold.prepare('absent'),true);assert.deepEqual(readPrefs(cold.getItemSync(UI_PREF_KEY)),prefs);assert.equal(readGuideDismissed(cold.getItemSync(GUIDE_KEY)),true);assert.equal(existsSync(f.legacy),false);cold.close();
+});
+test('historical tutorial preference imports with new guide; committed source bytes and pending journal preserved',t=>{
+ const f=setup(t);f.existing(f.legacy,[[UI_PREF_KEY,JSON.stringify(initial)],[GUIDE_KEY,'dismissed'],['pending','opaque']]);const before=readFileSync(f.legacy);
+ const ui=f.create();assert.equal(ui.prepare('snapshot'),true);assert.equal(readGuideDismissed(ui.getItemSync(GUIDE_KEY)),true);assert.deepEqual(readPrefs(ui.getItemSync(UI_PREF_KEY)),initial);
+ const invalid={...view,choices:[...view.choices,{id:'RETURN-6',label:'Old return'}]};assert.equal(openingGuide(invalid).action,null);assert.equal(projectStreetHop(invalid,{...map,movement:invalid.choices.map(c=>c.label)}),null);ui.close();
+ const cold=f.create({fileFor:path=>{assert.notEqual(path,f.legacy,'completed import must not reread source');return f.fileFor(path);}});assert.equal(cold.prepare('snapshot'),true);assert.equal(readGuideDismissed(cold.getItemSync(GUIDE_KEY)),true);cold.close();assert.deepEqual(readFileSync(f.legacy),before);
+});
+test('completed marker with corrupt tutorial never enables writes after adopting the shared validator',t=>{
+ const f=setup(t);f.existing(f.target,[[UI_IMPORT_KEY,'complete-v1'],[GUIDE_KEY,'invalid']]);const before=readFileSync(f.target),ui=f.create();assert.throws(()=>ui.prepare('absent'),/invalid target setting retained/);assert.equal(ui.state(),'blocked');assert.throws(()=>ui.setItemSync(GUIDE_KEY,'dismissed'),/not ready/);assert.deepEqual(readFileSync(f.target),before);assert.equal(existsSync(f.legacy),false);
+});
+```
+
+### Latest foundation and updated self-instruction
+
+Independently verified [run 48463006959 job 148867845635](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48463006959/job/148867845635) original logs: exact 6f1e86b1e1e421c6cb6bbb4e6f0b361a84e29408, Node22.23.5, 103/103 native tests, no failed/skipped/cancelled. Current observed P02 92c58394b0965076d7f86765fc8e016a46b5031a; lock-before-world/KV open and physical-close-before-release correction supersedes earlier scoped 68/68, not additive. Real installed writer retirement, actual Expo, completed-close lost acknowledgement and physical Android remain open. #317 current completed-marker fix tested separately (40/40 peer evidence). Recovery review and tested APK unchanged at inspection.
+
+Self-critique: the previous manifest alone did not exercise the combined settings/navigation behavior. New test closes that narrow verification gap, but neither a test assembly nor a documentation commit is actual app integration. Do not repeat it on identical pins. Next ♾️: recover continuity and refresh current refs/ownership; ask designated editor to ACK or transfer the precise remaining assembly scope under GAS-01. Adopt already-tested settings/importer, paired guide/StreetHop, retained-close/typed recovery and P02 lock/menu together with actual retirement/native authority on the existing application lineage. Run exact destination import/regression gates and Android acceptance, no duplicate engine or CI. If a gate fails, reproduce its first material failure and fix the owned code; record root cause, alternatives, source pins, test result and rollback in current folders. Supersede earlier notes explicitly when new evidence contradicts them. Do not grant release/gameplay completion credit to these scoped tests. Proceed to authoritative character genesis and real work/wage/purchase/rest only after foundation admission is established. No new runtime source, peer branch, APK or save change in this cycle.
