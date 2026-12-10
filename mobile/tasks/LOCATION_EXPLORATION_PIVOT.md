@@ -73,3 +73,48 @@ Exact source/test-body execution in V8 with assertion/filesystem adapters: exten
 Self-instruction v1.8: inspect counterevidence and update actual code instead of defending old notes. When two consumers must obey the same invariant, prefer a small shared pure validator while retaining independent cross-checks. Avoid repeated isolated improvements once this accepted slice is ready. Latest foundation strict native 10/10 remains historical to tested 695645ab; #317 snapshot 508fe526 reports 21/21 with injected memory deserializer, not actual Expo. Verify live continuity refs and existing editor reservations, adopt reviewed UI/recovery/settings into one designated app and prove actual native path/exclusion and Android integration. If blocked by authority, request explicit qualified transfer; do not start another host. Keep original audit and rationale accessible; revise on evidence, not convenience. No new documentation system.
 
 Verification amendment (same cycle): exact committed streethop.mjs 22caabd788a15224ef71e7a2a0317028856e3924, opening_guide.mjs 8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1 and check_opening_guide.mjs 6d3c5c167a095cbfe030af6d70cc7d3a1c57dc1b reconstructed in disposable local directory; all three git hash-object values matched. Actual Node 22.16.0, from mobile/: node --test check_opening_guide.mjs — 18/18 PASS, zero failed/cancelled/skipped/todo. This supersedes the previous NOT RUN statement for the exact guide runner only. No React rendering, full application, SQLite or Android test claimed; existing navigation 7/7 remains V8. No duplicate CI. Independent peer review and adoption still needed. Future editor should copy both helper modules and the existing test delta together, not reimplement the invariant.
+
+## Follow-up — atomic adoption and cross-domain dependency audit (v1.9)
+
+2026-12-09. Independent reviewer [#315 comment 7573195692](https://github.com/jbob-coder/The-idle-open-world-universe/pull/315#issuecomment-7573195692) executed actual Node 22.16.0 guide and StreetHop runners, 25/25 passed (18+7, not 25 new tests). The same reviewer demonstrated an ESM instantiation failure when only the new opening_guide.mjs was copied over the old streethop.mjs. This also affects settings consumers that import only GUIDE_KEY. Both source files must be transferred atomically. Do not split this pair across separately published revisions.
+
+Current source inspection confirms the problem remains relevant on P02 9f3d0e5e8df94d6bb69dedd76e45f32a03bc8081 and #317 158693869f9633ba5cf99ec7b96a7b7ca21d9849: both retain guide blob 3a47723a2528be599ef961e9fd1046b524b40f21 and StreetHop blob cdfa3a5a4e96339a90660b546ecc90df8a649397 (no shared export). #317 importer 3b36d18e and bootstrap aa57d5bd both import GUIDE_KEY from the guide. Native wrapper dfc9d8b2 imports bootstrap. Do not assume a constant-only import avoids module initialization.
+
+### Exact adoption manifest
+
+Dated source 91a6fd7fac749a8acf6d56fbd939fa625f4b0331; refresh destination and reservations first. All six source blobs read directly and verified against this ref. First four paths are a coupled helper/test set; last two are the existing map-free presentation/acceptance set. Preserve destination entrypoint and adopt only the unique obsolete onMove prop deletion as previously documented. Never copy old index.js wholesale.
+
+```json
+{
+  "schema_version": 1,
+  "source_commit": "91a6fd7fac749a8acf6d56fbd939fa625f4b0331",
+  "atomic_paths": [
+    "mobile/opening_guide.mjs",
+    "mobile/streethop.mjs",
+    "mobile/check_opening_guide.mjs",
+    "mobile/check_streethop.mjs"
+  ],
+  "related_paths": [
+    "mobile/PhonePanel.js",
+    "tools/check_m1_nav_story_boundary.mjs"
+  ],
+  "git_blobs": {
+    "mobile/opening_guide.mjs": "8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1",
+    "mobile/streethop.mjs": "22caabd788a15224ef71e7a2a0317028856e3924",
+    "mobile/check_opening_guide.mjs": "6d3c5c167a095cbfe030af6d70cc7d3a1c57dc1b",
+    "mobile/check_streethop.mjs": "c02ba6b58758d049d5e4b7bd5e23603b08d51dde",
+    "mobile/PhonePanel.js": "f16e1982acbaa362e50f58f124a0c59a22f366af",
+    "tools/check_m1_nav_story_boundary.mjs": "6a514393e0b0629ccb769c2f28b928fb54ea6d5f"
+  }
+}
+```
+
+Acceptance: on actual destination checkout run `node --test mobile/check_opening_guide.mjs mobile/check_streethop.mjs tools/check_m1_nav_story_boundary.mjs`; then the affected `node --experimental-sqlite --test mobile/check_ui_preferences_import_candidate.mjs mobile/check_ui_preferences_bootstrap_candidate.mjs` using their documented runtime dependencies. Verify actual imports before building Android; failure to instantiate is a blocking regression. Keep separate Android acceptance for actual layout, settings, and gameplay. These destination commands were NOT executed in this cycle. Do not count historic 25/25 as a combined pass.
+
+### Updated foundation evidence and decision
+
+Independently retrieved original logs [run 48459574466, job 148856243628](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48459574466/job/148856243628): exact eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7, Node22.23.5, 68/68 native tests, 0 fail/cancel/skip. This supersedes 10/10 as the latest scoped foundation gate, not an additive count. The native menu uses branded memory snapshots and actual SQLite plus injected deserializer/SDK interfaces. Earlier run 60/66 and explicit historical opt-in test correction are documented in the existing P02 execution prompt. Real Android package exclusion/retirement, native connection/lock ordering and installed SDK behavior remain open. #317 reports 13/13 bootstrap and prior 21/21 importer, separate evidence, not app adoption. No production authority inferred.
+
+### Self-instruction v1.9
+
+Start with continuity STATE and live refs, then read only the current relevant task notes. When adopting a tested correction, inspect static imports/exports and transitive consumers on the destination, not just the modified function. Use exact coupled path/blob manifests and atomically publish compatible changes on the designated lineage. Run real module instantiation and affected regression tests before any Android build. Prefer the existing shared validator over splitting or duplicating it merely to bypass an import. If evidence later warrants redesign, preserve the old manifest and record the replacement rationale, dependencies and rollback. Do not repeat unchanged foundation tests or add detached storage models. Obtain exact scoped integration ownership/ACK or qualified transfer, combine already implemented menu, retirement/lock authority, settings, typed recovery, retained close and text exploration in one existing app, then execute actual Android acceptance. Keep owner rules, existing saves and independent review. Once foundation accepted, prioritize authoritative character initialization and real daily-life loop. Audit only material uncertainty, keep exact evidence in existing folders, and report proposal/implementation/adoption/device acceptance separately. No new runtime source, branch, CI or APK created in this documentation follow-up.
