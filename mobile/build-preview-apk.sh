@@ -10,7 +10,9 @@ npx --no-install expo prebuild --platform android --no-install
 # The generated Expo preview template must sign with its debug key.
 # Do not generate or publish a production signing identity.
 grep -Eq 'signingConfig signingConfigs\.debug' android/app/build.gradle
-(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon)
+abis=${GODSEED_REVIEW_ABIS:-arm64-v8a}
+case "$abis" in arm64-v8a|arm64-v8a,x86_64) ;; *) echo "Unsupported review ABI set" >&2; exit 1;; esac
+(cd android && ./gradlew :app:assembleRelease "-PreactNativeArchitectures=$abis" --no-daemon)
 apk=android/app/build/outputs/apk/release/app-release.apk
 test -s "$apk"
 build_tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
@@ -26,10 +28,20 @@ grep -F "package: name='com.godseed.p02review'" godseed-preview-output/apk-info.
 # This branch is isolated review-only; no shared UID, no backup restore of legacy data.
 "$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml > godseed-preview-output/android-manifest.txt
 if grep -q 'android:sharedUserId' godseed-preview-output/android-manifest.txt; then echo 'Unexpected shared UID' >&2; exit 1; fi
-grep -Eq 'android:allowBackup[^\n]*0x0' godseed-preview-output/android-manifest.txt
+grep -Eq 'android:allowBackup.*0x0([[:space:]]|$)' godseed-preview-output/android-manifest.txt
+if grep -q 'android:process' godseed-preview-output/android-manifest.txt; then echo 'Unexpected explicit process declaration' >&2; exit 1; fi
+if grep -Eq 'android:debuggable.*0xffffffff' godseed-preview-output/android-manifest.txt; then echo 'Unexpected debuggable release' >&2; exit 1; fi
 unzip -Z1 "$apk" > godseed-preview-output/apk-entries.txt
 grep -Fx 'assets/index.android.bundle' godseed-preview-output/apk-entries.txt
 grep -Eq '^lib/arm64-v8a/[^/]+\.so$' godseed-preview-output/apk-entries.txt
+if [[ "$abis" == arm64-v8a,x86_64 ]]; then
+  grep -Eq '^lib/x86_64/[^/]+\.so
+cp package-lock.json godseed-preview-output/package-lock.json
+{ git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt
+(cd godseed-preview-output && sha256sum Godseed-preview-arm64.apk package-lock.json > SHA256SUMS)
+printf '%s\n' 'APK assembled and static alignment, signature, package, embedded JavaScript and requested ABI checks passed. Device installation NOT tested.'
+ godseed-preview-output/apk-entries.txt
+fi
 cp "$apk" godseed-preview-output/Godseed-preview-arm64.apk
 cp package-lock.json godseed-preview-output/package-lock.json
 { git rev-parse HEAD; node --version; npm --version; java -version 2>&1; } > godseed-preview-output/build-environment.txt

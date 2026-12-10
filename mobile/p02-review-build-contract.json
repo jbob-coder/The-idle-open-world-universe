@@ -4,5 +4,11 @@
   "entrypoint": "mobile/index.js",
   "historicalPackagesDenied": true,
   "requireDeviceAcceptance": true,
-  "allowBackup": false
+  "allowBackup": false,
+  "reviewAbis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "emulatorAcceptance": "tools/check_p02_android_review.py",
+  "normalExitOnly": true
 }
