@@ -64,6 +64,7 @@ export function importUiPreferences({directory,target,source=null,snapshotPorts=
   const marker=read(target,UI_IMPORT_KEY);
   if(marker!==null){
    check(marker.kind==='text'&&marker.value===COMPLETE,'unknown settings import marker');
+   for(const key of keys){active();const current=read(target,key);if(current!==null)check(valid(key,current),'invalid target setting retained');}
    active();target.exec('COMMIT');targetBegun=false;active();return 'already-complete';
   }
   const snapshot=snapshotPorts===null?null:legacySnapshot(directory,snapshotPorts,active);
