@@ -1,8 +1,5 @@
 name: Godseed V4 slot inspector end-to-end review
 on:
-  push:
-    branches: [review/godseed-p02-app-checkpoint-20261209]
-    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
     paths:
@@ -46,35 +43,3 @@ jobs:
         run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
-  p02-full-app-native:
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: verify authenticated snapshot menu and historical fixture once'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify exact P02 source and select cached Node 22
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7
-          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = f9394b07ae3268c497819a3d9ff20100e2c82d99
-          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = dbe88086b3a922586e1f9d546891236a465cfd0a
-          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = e6f5fca3495dca8dc4ef687d2ac4fad619454aa1
-          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = 7427cb9a40d33f2a1196e24725d0da1fcbdb45de
-          test "$(git hash-object mobile/legacy_kv_port_candidate.mjs)" = 1335c26a55fe88a0697ef0a63e280e424cccec95
-          test "$(git hash-object mobile/readonly_snapshot_candidate.mjs)" = 272cd760bea0a419e40f1b55f17131b79c1e4bc1
-          test "$(git hash-object mobile/native_menu_inspection_candidate.mjs)" = 8f448dff7fc9ca03af97a7bfe7dc0fbebf38fb91
-          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 3dba6fb56f7f380eac2bae4967769dcf279dda39
-          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
-          test -x "$node22/x64/bin/node"
-          echo "$node22/x64/bin" >> "$GITHUB_PATH"
-      - name: Execute actual full application native acceptance
-        run: |
-          node --version
-          python3 -c 'import sqlite3; print(sqlite3.sqlite_version); assert hasattr(sqlite3.Connection, "deserialize")'
-          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs mobile/check_trusted_v4_menu_inspection_review.mjs mobile/check_clean_install_kv_review.mjs mobile/check_unified_preview_host_candidate.mjs
