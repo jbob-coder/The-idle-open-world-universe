@@ -10,6 +10,10 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createNativeMenuInspection} from './native_menu_inspection_candidate.mjs';
+import {createP02UiController} from './p02_ui_controller.mjs';
+import {createUiPreferencesBootstrap} from './ui_preferences_bootstrap_candidate.mjs';
+import {UI_SETTINGS_DB,UI_PREF_KEY} from './ui_preferences_import_candidate.mjs';
+import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import {previewIdentity} from './preview_store.mjs';
@@ -65,9 +69,13 @@ function setup(t,withKv){
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
- const platform=()=>createAndroid({assertLegacyRetired:retired});
+ const platform=(preparePreferences=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences});
+ const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
+ const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
+ const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:Paths.document.uri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
+ const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),createAndroid,settings,createP02UiController,false);
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
- return {platform,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
+ return {platform,makeApp,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
 for(const withKv of [false,true])test('full native Clock admission, committed WAIT and cold Continue; SDK KV '+(withKv?'present':'absent'),async t=>{
  const f=setup(t,withKv),platform=f.platform(),saves=platform.inspectAll();assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
@@ -162,4 +170,27 @@ test('failed physical world close preserves retained lock and blocks competing a
 test('failed physical KV close preserves retained lock and world connection',async t=>{
  const f=setup(t,true),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);const start=f.lifecycle.length;f.failClose(f.kvPath);assert.throws(()=>p.close(),/physical close acknowledgement loss/);
  assert.equal(p.state(),'quarantined');assert.equal(f.held(),true);assert.equal(f.lifecycle.slice(start).some(e=>e.op==='close'&&e.path===f.worldPath),false);
+});
+
+for(const withKv of [false,true])test('converged app caller: named settings and retained UI session survive close and cold Continue; legacy KV '+(withKv?'present':'absent'),async t=>{
+ const f=setup(t,withKv),original=JSON.stringify({version:1,textSize:16,alignment:'justify',motion:true}),updated=JSON.stringify({version:1,textSize:24,alignment:'left',motion:false});
+ if(withKv)f.prefs(original);
+ const legacy=withKv?readFileSync(f.kvPath):null,getApp=f.makeApp(),app=getApp(),controller=app.controller;
+ assert.equal(getApp(),app);assert.equal(getApp().controller,controller);assert.equal(controller.availability(),'missing');
+ const settings=app.settings();assert.ok(settings);assert.equal(settings.getItemSync(UI_PREF_KEY),withKv?original:null);
+ assert.deepEqual(f.opens,[HOST_LOCK_FILENAME,UI_SETTINGS_DB]);assert.equal(f.lifecycle.find(x=>x.path.endsWith(UI_SETTINGS_DB)).held,true);
+ settings.setItemSync(UI_PREF_KEY,updated);settings.setItemSync(GUIDE_KEY,'dismissed');
+ const opened=await controller.create(profile,draft);assert.equal(opened.status,'open');assert.equal(controller.retained(),true);
+ const game=controller.session();assert.equal((await controller.open()).status,'resume');game.select('WAIT-0');const committed=await game.continue();assert.equal(committed.view.revision,1);
+ assert.equal(controller.close(),true);assert.equal(controller.retained(),false);assert.equal(controller.availability(),'present');assert.equal(settings.getItemSync(UI_PREF_KEY),updated);
+ const after=f.record();settings.close();const cold=f.makeApp()(),again=cold.controller;assert.equal(again.availability(),'present');assert.equal(cold.settings().getItemSync(UI_PREF_KEY),updated);assert.equal(cold.settings().getItemSync(GUIDE_KEY),'dismissed');
+ const reopened=await again.open();assert.equal(reopened.status,'open');assert.deepEqual(reopened.model.passages,committed.passages);assert.deepEqual(f.record(),after);again.close();cold.settings().close();
+ assert.equal(existsSync(f.kvPath),withKv);if(withKv)assert.deepEqual(readFileSync(f.kvPath),legacy);
+});
+test('converged app invalid UI preference import blocks only settings, not world creation',async t=>{
+ const f=setup(t,true),before=readFileSync(f.kvPath),app=f.makeApp()();assert.equal(app.controller.availability(),'missing');assert.equal(app.settings(),null);assert.ok(app.settingsError());
+ const opened=await app.controller.create(profile,draft);assert.equal(opened.status,'open');app.controller.close();assert.deepEqual(readFileSync(f.kvPath),before);
+});
+test('converged app denied authority never opens settings or world',t=>{
+ const f=setup(t,false);f.denyRetirement();const app=f.makeApp()();assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);assert.deepEqual(f.opens,[]);
 });

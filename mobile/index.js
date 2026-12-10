@@ -6,7 +6,6 @@ import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe
 import {frontLayout} from './front_layout.mjs';
 import {storyActionRows,scenePanelHeight} from './story_reference_layout.mjs';
 import {getP02ReviewApp} from './native_p02_review_app.js';
-import {createP02UiController} from './p02_ui_controller.mjs';
 import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
 import {FRAGMENT_COUNT,GROUP_COUNT,fragmentSpec,motionSpec,initialPhase,motionEnabled} from './fragment_motion.mjs';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
@@ -104,9 +103,10 @@ function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newAgeFreeDraft),[step,setStep]=useState(0);
  const [reviewState,setReviewState]=useState('checking'),[profile,setProfile]=useState(null);
- const reviewRef=useRef(null),sessionRef=useRef(null),lock=useRef(false);
+ const reviewRef=useRef(null),sessionRef=useRef(null),lock=useRef(false),actionRecovery=useRef(false);
+ const [actionRecoveryRequired,setActionRecoveryRequired]=useState(false);
  const app=getP02ReviewApp();
- if(reviewRef.current===null)reviewRef.current=createP02UiController(app.platform);
+ if(reviewRef.current===null)reviewRef.current=app.controller;
  const statusUiMemory=useRef(null);if(statusUiMemory.current===null)statusUiMemory.current=createStatusUiMemory();
  const worldMode='clock';
  const canStart=!busy&&reviewState==='missing',canResume=!busy&&reviewState==='present';
@@ -134,14 +134,15 @@ function App(){
  },[]);
  const {width,height,fontScale}=useWindowDimensions();
  function reportActionFailure(){
+  actionRecovery.current=true;setActionRecoveryRequired(true);
   try{setModel(sessionRef.current.state());}catch{setModel(null);}
   setReviewState(reviewRef.current.availability());
   setError('Unable to recover the session. Do not submit another action until recovery succeeds.');
  }
  async function act(method,arg){
-  if(lock.current||!sessionRef.current||reviewRef.current.state()!=='active'||reviewRef.current.initializationPending()||model?.recoveryRequired&&method!=='refresh')return;
+  if(lock.current||!sessionRef.current||reviewRef.current.state()!=='active'||reviewRef.current.initializationPending()||(actionRecovery.current||model?.recoveryRequired)&&method!=='refresh')return;
   lock.current=true;setBusy(true);setError(null);
-  try{const next=await sessionRef.current[method](arg);setModel(next);}
+  try{const next=await sessionRef.current[method](arg);setModel(next);if(method==='refresh'&&next.view&&!next.pending&&!next.busy&&next.recoveryRequired===false){actionRecovery.current=false;setActionRecoveryRequired(false);}}
   catch{reportActionFailure();}
   finally{lock.current=false;setBusy(false);}
  }
@@ -150,8 +151,9 @@ function App(){
   if(!['open','resume','recovery'].includes(opened?.status))throw Error('world admission blocked');
   if(!sessionRef.current||!opened.profile||!opened.model)throw Error('retained world incomplete');
   const first=opened.model,nextProfile=opened.profile;
-  statusUiMemory.current=createStatusUiMemory();
-  setProfile(nextProfile);setPhoneScreen('story');setReviewState('active');
+  actionRecovery.current=false;setActionRecoveryRequired(false);
+    statusUiMemory.current=createStatusUiMemory();
+    setProfile(nextProfile);setPhoneScreen('story');setReviewState('active');
   const intro=opened.status==='recovery'?null:startIntroduction(worldMode,nextProfile,first);setIntroIndex(intro);
   setIntroPresented(intro!==null||introductionPages(nextProfile.background).length>0);
   setModel(first);setScreen(intro===null?'game':'intro');
@@ -177,12 +179,12 @@ function App(){
   catch{sessionRef.current=reviewRef.current.session();setReviewState(reviewRef.current.availability());setError('Retained initialization remains unresolved. No new world was opened.');}
   finally{lock.current=false;setBusy(false);}
  }
- const locked=busy||model?.busy||model?.pending||model?.recoveryRequired||reviewState==='blocked'||reviewRef.current.initializationPending();
+ const locked=busy||model?.busy||model?.pending||model?.recoveryRequired||actionRecoveryRequired||reviewState==='blocked'||reviewRef.current.initializationPending();
  const storyOverlay=phoneScreen!=='story';
  const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
  // Android Modal handles hardware Back through onRequestClose, not the background story handler.
  const showMenu=()=>{
-  if(lock.current||reviewRef.current.state()==='blocked')return;
+  if(lock.current||actionRecovery.current||reviewRef.current.state()==='blocked')return;
   if(reviewRef.current.retained()){
    try{
     reviewRef.current.close();
@@ -195,11 +197,11 @@ function App(){
   }
   setReviewState(reviewRef.current.availability());setPhoneScreen('story');setScreen('menu');
  };
- const select=id=>{if(!storyOverlay&&!lock.current){if(!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
+ const select=id=>{if(!storyOverlay&&!lock.current){if(!actionRecovery.current&&!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
   try{setModel(sessionRef.current.select(id));}catch{reportActionFailure();}
  }}};
  function chooseContact(id){
-  if(lock.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='threadline'||!sessionRef.current)return;
+  if(lock.current||actionRecovery.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='threadline'||!sessionRef.current)return;
   try{
    const next=stageContactAction(sessionRef.current,id);
    if(next){setModel(next);dispatchPhone('close');}
@@ -207,7 +209,7 @@ function App(){
   }catch{reportActionFailure();}
  }
  function chooseObjective(kind,id){
-  if(lock.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='chronicle'||!sessionRef.current)return;
+  if(lock.current||actionRecovery.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='chronicle'||!sessionRef.current)return;
   try{
    const next=stageChronicleAction(sessionRef.current,kind,id);
    if(next){setModel(next);dispatchPhone('close');}
@@ -292,7 +294,7 @@ function App(){
         {!!referenceActions.additional.length&&<Text style={styles.storySectionTitle}>{referenceActions.reference.length?'Other available actions':'Available actions'}</Text>}
         {referenceActions.additional.map(c=><Control key={c.id} label={c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
         {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
-        {model?.pending||model?.recoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!model?.selected} onPress={()=>act('continue')}/>}
+        {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!model?.selected} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
         <Text style={styles.note}>V4 CLOCK REVIEW · LOCAL SAVE</Text>

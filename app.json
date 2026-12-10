@@ -1,12 +1,14 @@
 {
   "expo": {
-    "name": "Godseed Preview",
+    "name": "Godseed P02 Review",
     "slug": "godseed-native-preview",
-    "version": "0.1.0",
+    "version": "0.2.15-p02-review",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "com.godseed.preview"
+      "package": "com.godseed.p02review",
+      "versionCode": 1,
+      "allowBackup": false
     }
   }
 }

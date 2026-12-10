@@ -22,7 +22,11 @@ mkdir -p godseed-preview-output
 "$build_tools/zipalign" -c -v 4 "$apk" > godseed-preview-output/alignment.txt
 "$build_tools/apksigner" verify --verbose --print-certs "$apk" > godseed-preview-output/signature.txt
 "$build_tools/aapt" dump badging "$apk" > godseed-preview-output/apk-info.txt
-grep -F "package: name='com.godseed.preview'" godseed-preview-output/apk-info.txt
+grep -F "package: name='com.godseed.p02review'" godseed-preview-output/apk-info.txt
+# This branch is isolated review-only; no shared UID, no backup restore of legacy data.
+"$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml > godseed-preview-output/android-manifest.txt
+if grep -q 'android:sharedUserId' godseed-preview-output/android-manifest.txt; then echo 'Unexpected shared UID' >&2; exit 1; fi
+grep -Eq 'android:allowBackup[^\n]*0x0' godseed-preview-output/android-manifest.txt
 unzip -Z1 "$apk" > godseed-preview-output/apk-entries.txt
 grep -Fx 'assets/index.android.bundle' godseed-preview-output/apk-entries.txt
 grep -Eq '^lib/arm64-v8a/[^/]+\.so$' godseed-preview-output/apk-entries.txt

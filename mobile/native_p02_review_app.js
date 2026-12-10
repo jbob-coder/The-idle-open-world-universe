@@ -6,6 +6,7 @@ import * as SQLite from 'expo-sqlite';
 import {isolatedReviewScope} from './p02_review_scope.mjs';
 import {createAndroidPlatformComposition} from './native_platform_composition_candidate.js';
 import {createAndroidUiPreferences} from './native_ui_preferences_candidate.js';
+import {createP02UiController} from './p02_ui_controller.mjs';
 let singleton=null;
 export function getP02ReviewApp(){
  if(singleton)return singleton;
@@ -16,6 +17,6 @@ export function getP02ReviewApp(){
   try{settings=createAndroidUiPreferences({assertExclusive:ports.assertExclusive,assertSourceAbsent:ports.assertSourceAbsent});settings.prepare(ports.sourceMode);}
   catch{settingsError='Local preferences unavailable. Defaults in use; saved values were not reset.';}
  }});
- singleton=Object.freeze({platform,settings:()=>settings?.state()==='ready'?settings:null,settingsError:()=>settingsError,scope:authority});
+ singleton=Object.freeze({platform,controller:createP02UiController(platform),settings:()=>authority()&&settings?.state()==='ready'?settings:null,settingsError:()=>settingsError,scope:authority});
  return singleton;
 }
