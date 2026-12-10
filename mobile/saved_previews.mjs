@@ -1,4 +1,5 @@
 // Read-only menu projection for the two existing developer worlds.
+import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 export const PREVIEW_MODES=Object.freeze(['legacy','clock']);
 export const pendingSummary=()=>({state:'checking',profile:null});
 export const readySummary=(profile,recovery=false)=>({state:'ready',profile,recovery:recovery===true});
@@ -125,6 +126,7 @@ export async function openExistingMigratedPreview({platform,activeRef,targetMode
  const resumed=current.session!==null;
  const host=platform.hostState();
  check(platform.state()==='open'&&host&&host.profile&&typeof host.profile.name==='string'&&host.profile.name.length>0,'admitted profile unavailable');
+ if(current.expectedFreshProfile!==undefined)check(sameCreationProfile(host.profile,current.expectedFreshProfile),'fresh admitted profile mismatch');
  if(!resumed){
   check(host.status==='ready'||host.status==='admission-unresolved','gameplay admission unavailable');
   current.session=platform.startGameplay();
@@ -139,4 +141,30 @@ export async function openExistingMigratedPreview({platform,activeRef,targetMode
  const model=readSession(current.session);
  if(current.initialRefreshPending||model.pending||model.busy||model.recoveryRequired||!model.view)return {status:'recovery',mode:targetMode,profile:host.profile,model};
  return {status:resumed?'resume':'open',mode:targetMode,profile:host.profile,model};
+}
+
+// Same profile semantics as the creation boundary, independent of property order.
+function sameCreationProfile(a,b){
+ return validateAgeFreeProfile(a)&&validateAgeFreeProfile(b)&&
+  ['version','name','alias','background','custom','alignment'].every(k=>a[k]===b[k])&&
+  Object.keys(a.allocation).length===Object.keys(b.allocation).length&&
+  Object.keys(b.allocation).every(k=>a.allocation[k]===b.allocation[k]);
+}
+// Fresh Clock application caller. The UI owns a synchronous operation fence
+// and supplies reviewed read-only inspection. No previous host is replaced.
+export async function openFreshMigratedPreview({platform,activeRef,profile,inspectAll}){
+ const check=(ok,message)=>{if(!ok)throw Error(message);};
+ const idle=()=>activeRef?.current===null&&platform.state()==='idle';
+ check(idle()&&typeof platform.createFreshClock==='function'&&typeof inspectAll==='function','fresh application admission unavailable');
+ check(validateAgeFreeProfile(profile),'invalid fresh application profile');
+ const expected=Object.freeze({...profile,allocation:Object.freeze({...profile.allocation})});
+ check(canCreatePreview(inspectAll(),'clock',false)&&idle(),'fresh creation denied');
+ // The platform owns reservation and file mutation; never retry this call.
+ const admitted=await platform.createFreshClock(expected);
+ check(admitted?.status==='open'&&platform.state()==='open'&&activeRef.current===null,'unresolved fresh application admission');
+ // Retain the new mode and expected profile before any host read or gameplay
+ // operation. A failed first refresh must recover the same session, not create.
+ const current={mode:'clock',session:null,initialRefreshPending:true,expectedFreshProfile:expected};
+ activeRef.current=current;
+ return openExistingMigratedPreview({platform,activeRef,targetMode:'clock'});
 }
