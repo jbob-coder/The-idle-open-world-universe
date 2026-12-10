@@ -40,3 +40,6 @@ Caller closure amendment: the [#317 native UI bootstrap/facade](https://github.c
 
 
 Peer-evidence amendment: a completion marker proves historical work, never current validity. Reproduce an independent finding, test the actual downstream caller and changed-source regression suite, preserve invalid bytes, and document why the earlier design changed. Respect coupled ESM dependencies during adoption; do not cherry-pick only the consumer. #317 now has the correction and full affected evidence, P02 has its menu implementation; do not build additional alternatives. Obtain explicit scoped integration ownership and verify the live lock-order/retirement and one consolidated Android entrypoint. See [current audit](audits/AUD-20261209-04.md).
+
+
+Atomic-adoption amendment: the coupled #315 guide/StreetHop helper/test set is now adopted and tested with settings on #317, see STATE.json. Verify exact dependency blobs and detached tree delta before publishing one compatible commit; use expected-head fast-forward, never leave an incompatible intermediate branch. Reuse this verified source set and latest P02 retained-lock correction. Do not duplicate the modules, reopen resolved defects without new evidence, or treat 25+40/103 separate scope checks as Android acceptance. Designated app editor owns final entrypoint, PhonePanel, real authority and recovery integration.
