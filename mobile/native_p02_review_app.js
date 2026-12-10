@@ -10,11 +10,15 @@ import {createP02UiController} from './p02_ui_controller.mjs';
 let singleton=null;
 export function getP02ReviewApp(){
  if(singleton)return singleton;
- let lastScopeEvidence='not-checked';
+ let lastScopeEvidence='not-checked',firstDeniedScope=null;
  const authority=()=>{
-  const evidence={os:Platform.OS,development:__DEV__,documentUri:Paths.document.uri,databaseDirectory:SQLite.defaultDatabaseDirectory};
+  let evidence;
+  try{evidence={os:Platform.OS,development:__DEV__,documentUri:Paths.document.uri,databaseDirectory:SQLite.defaultDatabaseDirectory};}
+  catch(error){lastScopeEvidence='native-scope-read-failed';firstDeniedScope??=lastScopeEvidence;throw error;}
   try{lastScopeEvidence=reviewScopeEvidence(evidence);}catch{lastScopeEvidence='diagnostic-unavailable';}
-  return isolatedReviewScope(evidence);
+  const allowed=isolatedReviewScope(evidence);
+  if(!allowed)firstDeniedScope??=lastScopeEvidence;
+  return allowed;
  };
  let settings=null,attempted=false,settingsError=null;
  const platform=createAndroidPlatformComposition({assertLegacyRetired:authority,preparePreferences:ports=>{
@@ -23,7 +27,7 @@ export function getP02ReviewApp(){
   catch{settingsError='Local preferences unavailable. Defaults in use; saved values were not reset.';}
  }});
  singleton=Object.freeze({platform,controller:createP02UiController(platform),settings:()=>authority()&&settings?.state()==='ready'?settings:null,settingsError:()=>settingsError,scope:authority,startupDiagnosticText:()=>{
-  try{const d=platform.menuDiagnostic();return 'Last menu check: '+(d?.outcome??'not-run')+'; primary='+(d?.primary??'none')+'; cleanup='+(d?.cleanup??'none')+'; '+lastScopeEvidence;}
+  try{const d=platform.menuDiagnostic();return 'Last menu check: '+(d?.outcome??'not-run')+'; primary='+(d?.primary??'none')+'; cleanup='+(d?.cleanup??'none')+'; first-denied-scope='+(firstDeniedScope??'none')+'; last-scope='+lastScopeEvidence;}
   catch{return 'Last menu check: diagnostic unavailable';}
  }});
  return singleton;

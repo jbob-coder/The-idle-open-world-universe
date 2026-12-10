@@ -11,6 +11,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createNativeMenuInspection} from './native_menu_inspection_candidate.mjs';
 import {createP02UiController} from './p02_ui_controller.mjs';
+import {reviewScopeEvidence,isolatedReviewScope} from './p02_review_scope.mjs';
 import {createUiPreferencesBootstrap} from './ui_preferences_bootstrap_candidate.mjs';
 import {UI_SETTINGS_DB,UI_PREF_KEY} from './ui_preferences_import_candidate.mjs';
 import {GUIDE_KEY} from './opening_guide.mjs';
@@ -71,9 +72,9 @@ function setup(t,withKv){
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
  const platform=(preparePreferences=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences});
  const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
- const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
+ const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
  const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:Paths.document.uri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
- const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),createAndroid,settings,createP02UiController,false);
+ const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),reviewScopeEvidence,createAndroid,settings,createP02UiController,false);
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
  return {platform,makeApp,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
@@ -122,7 +123,7 @@ test('native strict probe: uncertain post-create info preserves file and reserva
 test('native menu blocks orphan sidecars without opening or changing source files',t=>{
  for(const suffix of ['-journal','-wal','-shm']){
   const f=setup(t,false),path=f.worldPath+suffix;writeFileSync(path,'preserve sidecar');const p=f.platform();
-  assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[]);assert.equal(readFileSync(path,'utf8'),'preserve sidecar');assert.equal(existsSync(f.lockPath),false);
+  assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[]);assert.deepEqual(p.menuDiagnostic(),{primary:'source-presence',cleanup:null,outcome:'unavailable'});assert.equal(readFileSync(path,'utf8'),'preserve sidecar');assert.equal(existsSync(f.lockPath),false);
  }
 });
 test('native menu preserves historical world without dedicated lock',t=>{
@@ -130,7 +131,7 @@ test('native menu preserves historical world without dedicated lock',t=>{
  assert.equal(p.inspectAll().clock.state,'unavailable');assert.deepEqual(f.opens,[]);assert.equal(readFileSync(f.worldPath,'utf8'),'historical evidence');assert.equal(existsSync(f.lockPath),false);
 });
 test('native menu rejects missing retirement before opening any file',t=>{
- const f=setup(t,false);f.denyRetirement();const p=f.platform();assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(p.state(),'quarantined');assert.deepEqual(f.opens,[]);
+ const f=setup(t,false);f.denyRetirement();const p=f.platform();assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(p.state(),'quarantined');assert.deepEqual(f.opens,[]);assert.deepEqual(p.menuDiagnostic(),{primary:'scope',cleanup:'cleanup-authority',outcome:'quarantined'});
 });
 test('native menu rejects changed source bytes after valid snapshot and never opens source SQLite',async t=>{
  const f=setup(t,false),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();
@@ -146,7 +147,7 @@ test('native menu authenticates dedicated lock before reading any world snapshot
  const f=setup(t,false),p=f.platform();assert.equal(p.inspectAll().clock.state,'absent');await p.createFreshClock(profile);p.close();
  const lock=new DatabaseSync(f.lockPath);try{lock.exec('PRAGMA application_id=42');}finally{lock.close();}
  const beforeWorld=readFileSync(f.worldPath),beforeLock=readFileSync(f.lockPath),count=f.opens.length;let reads=0;f.onBytes(()=>{reads++;});
- const menu=f.platform();assert.equal(menu.inspectAll().clock.state,'unavailable');assert.equal(reads,0);assert.deepEqual(f.opens.slice(count),[HOST_LOCK_FILENAME]);
+ const menu=f.platform();assert.equal(menu.inspectAll().clock.state,'unavailable');assert.deepEqual(menu.menuDiagnostic(),{primary:'lock-registry',cleanup:null,outcome:'unavailable'});assert.equal(reads,0);assert.deepEqual(f.opens.slice(count),[HOST_LOCK_FILENAME]);
  assert.deepEqual(readFileSync(f.worldPath),beforeWorld);assert.deepEqual(readFileSync(f.lockPath),beforeLock);
 });
 
@@ -176,7 +177,7 @@ for(const withKv of [false,true])test('converged app caller: named settings and 
  const f=setup(t,withKv),original=JSON.stringify({version:1,textSize:16,alignment:'justify',motion:true}),updated=JSON.stringify({version:1,textSize:24,alignment:'left',motion:false});
  if(withKv)f.prefs(original);
  const legacy=withKv?readFileSync(f.kvPath):null,getApp=f.makeApp(),app=getApp(),controller=app.controller;
- assert.equal(getApp(),app);assert.equal(getApp().controller,controller);assert.equal(controller.availability(),'missing');
+ assert.equal(getApp(),app);assert.equal(getApp().controller,controller);assert.equal(controller.availability(),'missing');assert.deepEqual(app.platform.menuDiagnostic(),{primary:null,cleanup:null,outcome:'classified'});
  const settings=app.settings();assert.ok(settings);assert.equal(settings.getItemSync(UI_PREF_KEY),withKv?original:null);
  assert.deepEqual(f.opens,[HOST_LOCK_FILENAME,UI_SETTINGS_DB]);assert.equal(f.lifecycle.find(x=>x.path.endsWith(UI_SETTINGS_DB)).held,true);
  settings.setItemSync(UI_PREF_KEY,updated);settings.setItemSync(GUIDE_KEY,'dismissed');
@@ -192,5 +193,21 @@ test('converged app invalid UI preference import blocks only settings, not world
  const opened=await app.controller.create(profile,draft);assert.equal(opened.status,'open');app.controller.close();assert.deepEqual(readFileSync(f.kvPath),before);
 });
 test('converged app denied authority never opens settings or world',t=>{
- const f=setup(t,false);f.denyRetirement();const app=f.makeApp()();assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);assert.deepEqual(f.opens,[]);
+ const f=setup(t,false);f.denyRetirement();const app=f.makeApp()();assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);assert.deepEqual(f.opens,[]);assert.match(app.startupDiagnosticText(),/primary=scope; cleanup=cleanup-authority; first-denied-scope=os=android;release=yes;document=other;sqlite=other;agreement=yes; last-scope=/);assert.ok(!app.startupDiagnosticText().includes(f.dir));
+});
+
+test('diagnostic path labels never authorize mixed aliases or reveal arbitrary paths',()=>{
+ const root='/data/user/0/com.godseed.p02review/files',alias='/data/data/com.godseed.p02review/files';
+ const matching={os:'android',development:false,documentUri:'file://'+root,databaseDirectory:root+'/SQLite'};
+ const mixed={...matching,databaseDirectory:alias+'/SQLite'};
+ assert.equal(isolatedReviewScope(matching),true);assert.equal(isolatedReviewScope(mixed),false);
+ assert.match(reviewScopeEvidence(mixed),/document=user-zero;sqlite=data-alias;agreement=no$/);
+ const foreign={...matching,documentUri:'file:///PRIVATE-FIXTURE-SECRET'};
+ assert.equal(isolatedReviewScope(foreign),false);assert.ok(!reviewScopeEvidence(foreign).includes('PRIVATE-FIXTURE-SECRET'));
+});
+test('menu lock close fault retains quarantine diagnostic without reporting successful menu',t=>{
+ const f=setup(t,false),p=f.platform();f.failClose(f.lockPath);
+ assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(p.state(),'quarantined');
+ assert.deepEqual(p.menuDiagnostic(),{primary:null,cleanup:'lock-close',outcome:'quarantined'});
+ const count=f.opens.length;assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(f.opens.length,count);
 });
