@@ -47,7 +47,8 @@ jobs:
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
   p02-full-app-native:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: run exact P02 full app native acceptance once'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: run exact P02 full app native acceptance once (validated)'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
