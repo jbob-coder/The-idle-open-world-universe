@@ -31,3 +31,6 @@ Inspect actual dependency source before assuming that reads are nonmutating. SDK
 ## Migration follow-up
 
 When a scoped root cause is verified, implement and test a reusable correction rather than accumulating further demonstrations. For settings, use the [reviewed-source candidate #317](https://github.com/jbob-coder/The-idle-open-world-universe/pull/317) after affected review; retain existing valid target values and atomic completion, require real native read-only source/absence and exclusion proof. Do not mistake test-only authority or an import marker for production retirement. Review and adopt in the existing app before claiming functionality. See [updated settings audit](audits/AUD-20261209-04.md).
+
+
+Native compatibility amendment: when an SDK lacks a genuine read-only open, never invent an option or treat query_only as preventing initial file mutation. Consider the existing [#317 bounded snapshot](https://github.com/jbob-coder/The-idle-open-world-universe/pull/317) after affected review; preserve original file identity and exclusion externally, reject unsupported/unstable data, verify actual installed SDK behavior and resource cost. Reuse compatible validation in native menu port only with explicit original-path proof; do not bypass existing authority gates or build another host. See the existing settings audit for exact tests and rationale.
