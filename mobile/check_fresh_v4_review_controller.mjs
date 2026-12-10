@@ -24,12 +24,12 @@ async function scope(fn){
  try{await fn({dir,make,files,conn});}finally{for(const close of opened.reverse())close();rmSync(dir,{recursive:true,force:true});}
 }
 test('fresh Clock gameplay and physical lock exclude competing controller until clean close',async()=>scope(async({make,dir})=>{
- const a=make(),b=make();const {session,profile:p}=a.open('create',profile);assert.deepEqual(p,profile);assert.equal(a.state(),'active');
+ const a=make(),b=make();assert.equal(a.availability(),'missing');assert.equal(existsSync(join(dir,HOST_LOCK_FILENAME)),false);const {session,profile:p}=a.open('create',profile);assert.equal(a.availability(),'active');assert.deepEqual(p,profile);assert.equal(a.state(),'active');
  assert.throws(()=>b.open('open'),/locked/);assert.equal(b.state(),'idle');
  assert.throws(()=>a.open('open'),/already active/);
  let s=await session.refresh();assert.equal(s.view.revision,0);session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
  s=await session.continue();assert.equal(s.view.revision,1);assert.equal(s.view.practice.sessions,1);
- a.close();assert.equal(a.state(),'idle');assert.throws(()=>session.state());
+ a.close();assert.equal(a.state(),'idle');assert.equal(a.availability(),'present');assert.throws(()=>session.state());
  const resumed=b.open('open');const next=await resumed.session.refresh();assert.equal(next.view.revision,1);assert.deepEqual(next.passages,s.passages);b.close();
  assert.ok(existsSync(join(dir,FRESH_REVIEW_FILENAME)));
  assert.equal(existsSync(join(dir,'godseed-b2-clock-preview-v1.db')),false);
@@ -52,5 +52,20 @@ test('unresolved existing journal owner refuses admission without takeover',asyn
 }));
 test('lost lease release acknowledgement retains lock and blocks another host',async()=>scope(({make,files})=>{
  let fail=false;const a=make({openWorld(n,m){const p=files.openWorld(n,m);let releasing=false;return {...p,run(s,...params){const r=p.run(s,...params);if(fail&&s.startsWith('UPDATE preview_pending_v3 SET generation=?,revision=?,owner=?,bytes=?')&&params[2]===null)releasing=true;return r;},exec(s){p.exec(s);if(releasing&&s==='COMMIT'){releasing=false;throw Error('injected lease release');}}};}}),b=make();
- a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
+ const {session}=a.open('create',profile);fail=true;assert.throws(()=>a.close(),/injected lease release/);assert.equal(a.state(),'blocked');assert.equal(a.availability(),'blocked');assert.throws(()=>session.state(),/exclusive gameplay host unavailable/);assert.throws(()=>b.open('open'),/locked/);assert.throws(()=>a.open('open'),/blocked/);
+}));
+
+test('normal close during actual action is denied until it settles; no duplicate action or lock release',async()=>scope(async({make})=>{
+ const a=make(),b=make(),{session}=a.open('create',profile);
+ let s=await session.refresh();session.select(s.view.choices.find(c=>c.id.startsWith('TRAIN_BALANCE-')).id);
+ const action=session.continue();
+ assert.throws(()=>a.close(),/requires recovery/);
+ assert.equal(a.state(),'active');assert.throws(()=>b.open('open'),/locked/);
+ s=await action;assert.equal(s.pending,false);assert.equal(s.view.revision,1);
+ a.close();assert.equal(a.availability(),'present');
+ const reopened=b.open('open');assert.equal((await reopened.session.refresh()).view.revision,1);b.close();
+}));
+test('unavailable file inspection is read-only and never claims a host',async()=>scope(({make,dir})=>{
+ const a=make({exists(){throw Error('unavailable');}});
+ assert.equal(a.availability(),'unavailable');assert.equal(a.state(),'idle');assert.equal(existsSync(join(dir,HOST_LOCK_FILENAME)),false);
 }));

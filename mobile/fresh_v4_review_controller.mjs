@@ -38,7 +38,7 @@ export function createFreshV4ReviewController({files,digest,fixture,routeCatalog
    r.db=files.openWorld(FRESH_REVIEW_FILENAME,mode);
    const worldPath=pathOf(r.db,FRESH_REVIEW_FILENAME);
    check(worldPath.slice(0,-FRESH_REVIEW_FILENAME.length)===lockPath.slice(0,-HOST_LOCK_FILENAME.length),'review files must share private directory');
-   const opts={worldMode:'clock',digest,fixture,routeCatalog,assertExclusive:()=>current===r&&r.lease?.held()===true};
+   const opts={worldMode:'clock',digest,fixture,routeCatalog,assertExclusive:()=>!blocked&&current===r&&r.lease?.held()===true};
    if(mode==='create')initializeFreshAgeFreeV4(r.db,{...opts,profile});
    // V4 only: never implicitly migrate a legacy world or incomplete creation.
    check(r.db.get('PRAGMA user_version')?.user_version===TERMINAL_VERSION,'review requires V4 database');
@@ -60,7 +60,8 @@ export function createFreshV4ReviewController({files,digest,fixture,routeCatalog
  function close(){
   check(current?.host&&!blocked,'review host cannot close safely');
   const r=current;
-  const s=r.host.state();check(!s.busy&&!s.pending,'review action requires recovery');
+  let s;try{s=r.host.state();}catch(error){blocked=true;throw error;}
+  check(!s.busy&&!s.pending,'review action requires recovery');
   try{
    r.host.close();
    const j=r.db.get('SELECT owner,bytes FROM preview_pending_v3 WHERE singleton=1');
@@ -68,5 +69,12 @@ export function createFreshV4ReviewController({files,digest,fixture,routeCatalog
    release(r);
   }catch(error){blocked=true;throw error;}
  }
- return Object.freeze({open,close,state});
+ function availability(){
+  if(blocked)return 'blocked';
+  if(current)return 'active';
+  try{const exists=files.exists(FRESH_REVIEW_FILENAME);return exists===true?'present':exists===false?'missing':'unavailable';}
+  catch{return 'unavailable';}
+ }
+ // Existence is not save validation or admission. Continue must still open and validate.
+ return Object.freeze({open,close,state,availability});
 }

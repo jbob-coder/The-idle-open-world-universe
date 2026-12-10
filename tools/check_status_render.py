@@ -7,11 +7,13 @@ a structural/interaction diagnostic gate; exact art comparison remains separate.
 import argparse
 import json
 import time
+import re
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import check_menu_render as menu
 
-PACKAGE = "com.godseed.ui03review"
+PACKAGE = "com.godseed.ui03v4review"
 menu.PACKAGE = PACKAGE
 DENSITY = 2.75
 GROUPS = {
@@ -233,17 +235,71 @@ def require_story_unchanged(before, after):
                      "Story reading anchor moved: " + x[1][:100])
 
 
+def story_clock(tree):
+    labels = {n.get("text") for n in tree.iter("node") if n.get("package")==PACKAGE
+              and re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", n.get("text",""))}
+    menu.require(len(labels)==1,"Expected one fictional date/time in Story")
+    button(tree,"Status")
+    return datetime.fromisoformat(next(iter(labels)))
+
+
+def require_story_clock(tree, expected):
+    menu.require(story_clock(tree)==expected,"Unexpected fictional clock after selection/commit/reopen")
+    return tree
+
+
+def require_practice_row(tree, label, expected):
+    left=menu.bounds(menu.find(tree,label))
+    candidates=[]
+    for node in matching(tree,expected):
+        try: rect=menu.bounds(node)
+        except AssertionError: continue
+        if rect[0]>=left[2]-3 and min(rect[3],left[3])>max(rect[1],left[1]):
+            candidates.append(rect)
+    menu.require(len(candidates)==1,"Missing or ambiguous committed practice row: "+label)
+    return candidates[0]
+
+
+def verify_v4_reopen(out, story):
+    before=story_clock(story)
+    press(out,"49-select-balance","Practise balance for one minute",True)
+    menu.wait_for(out,"50-selection-clock",lambda tree,image:require_story_clock(tree,before))
+    press(out,"51-commit-balance","Continue",True)
+    expected=before+timedelta(minutes=1)
+    menu.wait_for(out,"52-committed-clock",lambda tree,image:require_story_clock(tree,expected))
+    press(out,"53-clean-menu","Menu")
+    locate(out,"54-continue-enabled","CONTINUE")
+    # Normal exit only. The controller has already closed the database/lease.
+    press(out,"55-normal-exit","EXIT")
+    menu.adb("shell","am","start","-W","-n",PACKAGE+"/.MainActivity")
+    press(out,"56-reopen-continue","CONTINUE")
+    reopened=menu.wait_for(out,"57-reopened-clock",lambda tree,image:require_story_clock(tree,expected))
+    menu.require(bool(matching(reopened,"Review Character")) and bool(matching(reopened,"Apartment B2")),
+                 "Reopen lost player identity/location")
+    press(out,"58-reopened-status","Status")
+    press(out,"59-reopened-attributes","Attributes",True)
+    # New session memory resets to Physical; no gameplay state is reset.
+    press(out,"60-expand-balance","Balance, attribute unavailable",True)
+    locate(out,"61-recorded-practice","Completed sessions",kind="text",scrolling=True)
+    menu.wait_for(out,"62-one-committed-session",lambda tree,image:require_practice_row(tree,"Completed sessions","1"))
+    locate(out,"63-total-practice","Total practice",kind="text",scrolling=True)
+    menu.wait_for(out,"64-one-minute",lambda tree,image:require_practice_row(tree,"Total practice","1 min"))
+    # Release the actual owner before test teardown; no force-stop.
+    press(out,"65-status-menu","Menu")
+    locate(out,"66-final-continue","CONTINUE")
+    press(out,"67-final-exit","EXIT")
+
+
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
     menu.adb("shell", "am", "start", "-W", "-n", PACKAGE+"/.MainActivity")
-    # Actual primary New Game, using the pinned legacy creation workflow on a fresh
-    # disposable install. Its age requirement is an existing host blocker, not a
-    # new UI-03 design choice. Do not change or touch an owner's save.
+    # Actual primary New Game through age-free creation and the fresh-only V4 host.
+    # Separate application package, disposable emulator; no owner save import.
     press(out,"01-new-game","NEW GAME")
     enter(out,"02-name","Name","Review%sCharacter")
     press(out,"03-name-next","CONTINUE →",True)
-    enter(out,"04-legacy-age","Age","18")
-    press(out,"05-age-next","CONTINUE →",True)
+    alias_tree,_ = capture(out,"04-age-free-alias")
+    menu.require(not matching(alias_tree,"Age"),"Age input exposed in fresh V4 creation")
     press(out,"06-no-alias","No alias")
     press(out,"07-background","Raised around machinery")
     press(out,"08-choose-background","Choose this background",True)
@@ -254,6 +310,8 @@ def main(out):
     press(out,"12-mastery-next","CONTINUE →",True)
     press(out,"13-alignment","Hero",True)
     press(out,"14-alignment-next","CONTINUE →",True)
+    review_tree,_=capture(out,"14b-age-free-review")
+    menu.require(not matching(review_tree,"Age"),"Age row exposed in V4 review")
     press(out,"15-start-preview","Start preview",True)
 
     # The intro has authored pages; never select a story action in place of an intro.
@@ -356,6 +414,7 @@ def main(out):
     final_story,_=capture(out,"48-story-final")
     button(final_story,"Status")
     require_story_unchanged(story, final_story)
+    verify_v4_reopen(out, final_story)
     # Store actual screenshots and accessibility trees. UI03 exact pixel fidelity
     # is NOT asserted from these interaction checks.
     (out/"result.json").write_text(json.dumps({
@@ -364,6 +423,7 @@ def main(out):
         "allocation":"disabled: authoritative state unavailable",
         "category_retention":"passed",
         "story_anchor_and_state":"passed", "phone_caller_return":"passed",
+        "age_free_creation":"passed", "v4_clean_reopen":"passed", "v4_committed_practice":"passed",
         "reference_visual_acceptance":"pending independent comparison",
         "device":"Android emulator 1080x2340 @440dpi",
         "release":"not approved"

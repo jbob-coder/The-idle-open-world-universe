@@ -1,5 +1,5 @@
 // Expo native port for the isolated fresh Clock review controller.
-// Not imported by the active App until independent host review.
+// Imported only by the separately packaged V4 Android review candidate. Not production adoption.
 import {openDatabaseSync} from 'expo-sqlite';
 import {File,Paths} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';

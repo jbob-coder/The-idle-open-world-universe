@@ -1,7 +1,7 @@
-name: Godseed UI-03 isolated Android review
+name: Godseed UI-03 V4 isolated Android review
 on:
   push:
-    branches: [review/godseed-ui03-approved-status]
+    branches: [review/godseed-ui03-fresh-v4-admission]
     paths:
       - 'mobile/**'
       - 'tools/check_status_render.py'
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: godseed-ui03-approved-review
+  group: godseed-ui03-v4-review
   cancel-in-progress: false
 jobs:
   apk:
@@ -28,6 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git hash-object mobile/assets/ui/menu-owner-10.png)" = d6f5b7ef813f6588ce7d4ffb6b80e01685d64722
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
@@ -88,7 +89,7 @@ jobs:
       - name: Test review evidence validator
         run: python3 tools/check_ui03_evidence.py
       - name: Targeted native regression checks
-        run: node --experimental-sqlite --test mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_balance_status_session.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
+        run: node --experimental-sqlite --test mobile/check_v4_review_entrypoint.mjs mobile/check_fresh_v4_review_controller.mjs mobile/check_fresh_age_free_v4_admission.mjs mobile/check_preview_store.mjs mobile/check_atomic_profile_migration_candidate.mjs mobile/check_migrated_gameplay_candidate.mjs mobile/check_consolidated_v3_host.mjs mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_balance_status_session.mjs mobile/check_story_reference_layout.mjs mobile/check_story_skin.mjs mobile/check_phone_icon_assets.mjs mobile/check_front_layout.mjs mobile/check_fragment_motion.mjs mobile/check_player_preferences.mjs mobile/check_phone_navigation.mjs mobile/check_saved_previews.mjs mobile/check_reading_viewport_policy.mjs tools/check_m1a_player_session.mjs tools/check_narrative_player_flow.mjs
       - name: Restore verified lock and export Android
         run: |
           bash mobile/prepare-preview-lock.sh
@@ -97,17 +98,17 @@ jobs:
       - name: Build isolated review APK
         run: |
           # Review package must not be able to replace the owner's installed app.
-          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-03 Review";a.expo.version="0.2.13-ui03-review";a.expo.android.package="com.godseed.ui03review";a.expo.android.versionCode=5;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
+          node -e 'const fs=require("fs");const a=JSON.parse(fs.readFileSync("app.json","utf8"));a.expo.name="Godseed UI-03 V4 Review";a.expo.version="0.2.14-ui03-v4-review";a.expo.android.package="com.godseed.ui03v4review";a.expo.android.versionCode=6;fs.writeFileSync("app.json",JSON.stringify(a,null,2)+"\n")'
           python3 - <<'PY'
           from pathlib import Path
           p=Path('mobile/build-preview-apk.sh')
           s=p.read_text()
           assert s.count("com.godseed.preview")==1
           assert s.count("-PreactNativeArchitectures=arm64-v8a")==1
-          p.write_text(s.replace("com.godseed.preview","com.godseed.ui03review").replace("-PreactNativeArchitectures=arm64-v8a","-PreactNativeArchitectures=arm64-v8a,x86_64"))
+          p.write_text(s.replace("com.godseed.preview","com.godseed.ui03v4review").replace("-PreactNativeArchitectures=arm64-v8a","-PreactNativeArchitectures=arm64-v8a,x86_64"))
           PY
           bash mobile/build-preview-apk.sh
-          grep -F "package: name='com.godseed.ui03review'" godseed-preview-output/apk-info.txt
+          grep -F "package: name='com.godseed.ui03v4review'" godseed-preview-output/apk-info.txt
       - name: Verify exact image inside APK
         run: |
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/menu-verifier" VerifyMenuPixels mobile/assets/ui/menu-owner-10.png godseed-preview-output/Godseed-preview-arm64.apk godseed-preview-output/menu-pixels.txt
@@ -159,8 +160,8 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb install "$apk"
-          adb shell am start -W -n com.godseed.ui03review/.MainActivity
-          sed "s/com.godseed.ui01review/com.godseed.ui03review/g" tools/check_menu_render.py > "$RUNNER_TEMP/check_menu_render_ui03.py"
+          adb shell am start -W -n com.godseed.ui03v4review/.MainActivity
+          sed "s/com.godseed.ui01review/com.godseed.ui03v4review/g" tools/check_menu_render.py > "$RUNNER_TEMP/check_menu_render_ui03.py"
           "$RUNNER_TEMP/visual-venv/bin/python" "$RUNNER_TEMP/check_menu_render_ui03.py" mobile/assets/ui/menu-owner-10.png --output godseed-visual-evidence
           "$RUNNER_TEMP/visual-venv/bin/python" tools/check_status_render.py --output godseed-visual-evidence/status
           sha256sum -c godseed-visual-evidence/tested-apk.sha256
@@ -193,10 +194,11 @@ jobs:
           assert report['result']=='review-diagnostics-passed'
           pathlib.Path('REVIEW-README.txt').write_text(
               'GODSEED UI-03 — isolated physical-device review only\n'
-              'Android package: com.godseed.ui03review\n'
+              'Android package: com.godseed.ui03v4review\n'
               'This is not a release or the integrated production host.\n'
               'The emulator suite passed, but visual reference and physical-device approval remain pending.\n'
-              'Legacy fixture creation remains age-bearing; live attributes and allocation are not connected.\n'
+              'Player creation is age-free; NPC fixture is still legacy. Live attributes and allocation are not connected.\n'
+              'Single review slot. Normal Menu/Exit closes the host. Crash takeover remains blocked.\n'
               'Do not migrate or import owner saves into this review app.\n'
               'Use a separate fresh review world to inspect UI and report problems.\n'
               'Source: '+report['source_commit']+'\nSHA256: '+actual+'\n')
@@ -205,7 +207,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: godseed-ui03-device-review-not-release
+          name: godseed-ui03-v4-device-review-not-release
           path: |
             godseed-preview-output/Godseed-review-universal.apk
             godseed-preview-output/package-lock.json
