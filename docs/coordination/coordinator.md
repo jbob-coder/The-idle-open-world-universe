@@ -293,3 +293,113 @@ if __name__ == '__main__':
 **Reproduce acceptance:** on baseline and candidate use real native binding + real platform + real host (including prepareHostLockCandidate) + real KV binding/port; inject SDK-shaped SQLite connection objects. Directory /data/SQLite, documentUri file:///data/, existing files /data/godseed-host-lock.db, exact world path (legacy or clock), /data/SQLite/ExpoSQLiteStorage. Return true retirement only as test fixture. SQL ports report canonical database_list, DELETE journal mode, EXTRA synchronous, valid host lock app ID 0x47534c4b/version1/marker, world app ID 0x47535031 or 0x47535032/version4, empty pending row, KV version1 and valid storage table (key TEXT NOT NULL primary key and value TEXT, no triggers), no legacy pending bytes. Use valid historical fixture v0.2/epoch E1; stub inspected profile Jack and ready slot only. Track every open/close and BEGIN/COMMIT/ROLLBACK; record whether lifetime lock held at each open. Rival=true throws SQLITE_BUSY on lock BEGIN; require denied admission, zero world/KV opens, idle. Rival=false allow lock transactions; require ready host, both world/KV opens held=true, exactly two BEGINs total, normal close yields idle and lock released. Assert these independently for both modes. Final rerun 4/4 corrected, 0/4 baseline. Also log close ordering separately; currently outside tested acceptance and remains unsafe-to-certify. Next real SQLite test with independent lock connection and disposable hot main/journal; test close effects and proof loss before adoption.
 
 **Self-prompt amendment:** an improvement in one stage is not proof of end-to-end authority. Separate acquisition, transfer, active ownership, release and physical close; define side effects and test all stages. Treat a green scoped test as evidence only for its actual assertions. Record remaining unsafe-to-certify paths even when a candidate passes every scoped case. When an editor reserves overlapping files, send precise tested deltas and continue on independent review instead of writing a second host. Do not repeat the same acquisition test without changed source or broader acceptance. Next: request existing P02 editor incorporate or counterpropose after menu work, resolve cleanup and fresh KV sequencing, run exact native lock-denial and retained-close tests, then converge production UI/settings/recovery. No APK, CI, active runtime edits or completion credit.
+
+## 2026-12-09 — AUD-CONT-07 / DR-CLOSE-ORDER-01: physical cleanup under retained ownership
+
+**Live state / supersession:** P02 review now 9f3d0e5e8df94d6bb69dedd76e45f32a03bc8081, continuity #316 f95dfc9e3b435de17251f8e572545f2d586da260. Existing P02 editor implemented DR-MENU-01 authenticated memory snapshots. Independently read original job 148856243628 logs: exact tested checkout eb5f6e60c1adf5d13da45be0dc83107bfd4a4ca7; node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs mobile/check_trusted_v4_menu_inspection_review.mjs mobile/check_clean_install_kv_review.mjs mobile/check_unified_preview_host_candidate.mjs; 68 tests, 68 pass, 0 fail/cancel/skip/todo. Diff tested->current only workflow restoration (34 deleted lines) and prompt/audit docs. Runtime unchanged since test. SDK-shaped injected ports plus file SQLite and memory-deserialize model, not actual Expo/device. Earlier acquisition audit still applies: native binding a3e9c3ea, platform 81de76e7, unified host 5bff6453 and KV binding d5d53436 unchanged. No duplicate CI or detached menu implementation. Settings #317 native facade independently reserved/implemented by existing editor, reported 13/13 caller checks; adoption pending.
+
+**Question:** does last connection close mutate a valid database after logical transaction/lease release? Actual Python SQLite3.46.1, temporary disposable fixtures, no forced termination. 3/3 passed: WAL mode with auto-checkpoint disabled and committed rows, closing last connection after release of dedicated host lock changed SHA256 of main and removed WAL/SHM while rival held BEGIN IMMEDIATE on lock DB; closing first while original lock held excluded rival until all persistent cleanup completed; clean DELETE-mode control did not modify bytes on close. Data remained readable and unchanged logically. This is a concrete native primitive counterexample to treating close as nonmutating, NOT proof of corruption or of exact Expo close behavior. WAL permitted by existing legacy KV binding line 48, world port DELETE-only. Script below exact local git blob 03f3e4446fa8b83aa980030096bfb8c1dcb89bbe; native run Python SQLite3.46.1, three tests in 0.030s, OK. No real saves touched.
+
+**Source:** unified host release line 59 and close line 102 roll back host lock before platform cleanup 26–34/126–129 closes KV and calls closeAfterHost; native binding dispose 32–39 requires both transactions idle then closes world and lock; legacy KV binding dispose 21–27 closes private connection. Existing release also occurs on explicit blocked migration result and certain caught admission errors; do not repair only normal close. New native menu inspection already closes memory snapshots before releasing retained lock; no persistent world/KV source connection there. Reuse this separation, do not conflate menu with gameplay recovery.
+
+**Decision DR-CLOSE-ORDER-01 (proposed, not implemented):** existing platform/native owner retains physical lock responsibility from first writable world/KV open to confirmed physical disposal. Split logical session retirement from physical close: (1) fence all calls, confirm no pending/inflight action or unresolved domain admission, retire gameplay/completion and confirm world transaction idle; (2) prove same private lock/retirement, close legacy KV and world (each tracked separately, no stale port use), verify acknowledgement and continuous authority; (3) release exactly owned lock transaction, verify release, close dedicated lock, then publish idle; (4) on ambiguous close/ack/authority loss retain state and handles, block new admission, never claim idle or retry blindly. Lock DB remains DELETE and its own close is separate from protected data files. Distinguish safe denied admission before any source open from errors after side-effectful open. Cover explicit blocked migration, exceptions before/after transfer and uncertain close, not only success. Borrowed low-level host API must not dispose caller's files; opt-in production handoff must be explicit, privately bound and single-use; preserve previous direct-call behavior for existing tests until reviewed compatibility contract is agreed. Prefer a platform-owned retained-lease mode (host retires logically without releasing platform-owned lock) rather than callback that closes underlying DB inside host catch paths. Do not change host.close signature blindly or mark closed before proof. Never bypass independent affected review.
+
+**Fresh path caution:** reserveFreshClockEpoch commits its own transaction before lifetime lock, so simply moving KV open after reservation can persist a fresh epoch even when a historical pending journal should block creation. Use pre-reservation nonmutating verified inspection under actual exclusion, close snapshots before transaction ends, revalidate exact source/absence after reacquiring lifetime lock; do not silently consume/reallocate reservation on changed/uncertain evidence. Review existing epoch contract rather than rewrite. This is a design dependency, not implemented or tested here.
+
+**Acceptance:** extend existing full native runner, not another host. Actual SQLite rival tries BEGIN IMMEDIATE at every world/KV open/close and after release; verify bytes and sidecars for WAL and DELETE fixtures. Inject close failure before effect and lost acknowledgement after effect separately for each handle, verify no new admission, no duplicate close/release, no accidental rollback of borrowed transaction; test all blocked/fresh/legacy/clock paths. Reuse existing typed recovery UI, require explicit safe reconciliation before enabling retry. Verify actual installed Expo behavior and one consolidated Android revision. Rollback: no runtime edit from this audit; discard proposed contract changes until reviewed, preserve current tested menu work.
+
+**Reproduce:** save below as check_close_before_unlock.py and run python check_close_before_unlock.py.
+```python
+"""Native SQLite close-side-effect model; no Godseed/Expo imports or real saves."""
+import hashlib
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+
+def fingerprint(path):
+    return tuple(hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+                 for p in (path, Path(str(path)+'-journal'), Path(str(path)+'-wal'), Path(str(path)+'-shm')))
+
+
+def acquire(path):
+    db = sqlite3.connect(path, timeout=0)
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        return db
+    except sqlite3.OperationalError as e:
+        db.close()
+        if e.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+            raise
+        return None
+
+
+class CloseOrdering(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name)/'kv.db'
+        self.lock_path = Path(self.tmp.name)/'host.db'
+        self.lock = acquire(self.lock_path)
+        self.addCleanup(self.lock.close)
+
+    def make_db(self, mode):
+        db = sqlite3.connect(self.path)
+        self.addCleanup(db.close)
+        self.assertEqual(db.execute('PRAGMA journal_mode='+mode).fetchone()[0], mode)
+        db.execute('PRAGMA wal_autocheckpoint=0')
+        db.execute('CREATE TABLE storage(key TEXT PRIMARY KEY, value TEXT)')
+        db.execute("INSERT INTO storage VALUES ('pref','a')")
+        db.commit()
+        self.assertFalse(db.in_transaction)
+        return db
+
+    def test_wal_close_after_release_mutates_while_rival_holds_lock(self):
+        db = self.make_db('wal')
+        before = fingerprint(self.path)
+        self.assertIsNotNone(before[2])
+        self.lock.rollback()
+        rival = acquire(self.lock_path)
+        self.assertIsNotNone(rival)
+        self.addCleanup(rival.close)
+        db.close()
+        after = fingerprint(self.path)
+        self.assertNotEqual(before[0], after[0])
+        self.assertIsNone(after[2]); self.assertIsNone(after[3])
+        self.assertTrue(rival.in_transaction)
+        with sqlite3.connect(self.path) as verify:
+            self.assertEqual(verify.execute('SELECT value FROM storage').fetchone(), ('a',))
+        verify.close()
+
+    def test_wal_close_before_release_excludes_rival(self):
+        db = self.make_db('wal')
+        before = fingerprint(self.path)
+        self.assertIsNone(acquire(self.lock_path))
+        db.close()
+        after = fingerprint(self.path)
+        self.assertNotEqual(before[0], after[0])
+        self.assertIsNone(after[2]); self.assertIsNone(after[3])
+        self.assertIsNone(acquire(self.lock_path))
+        self.lock.rollback()
+        rival = acquire(self.lock_path)
+        self.assertIsNotNone(rival)
+        rival.close()
+        self.assertEqual(fingerprint(self.path), after)
+
+    def test_clean_delete_mode_close_does_not_change_bytes_in_fixture(self):
+        db = self.make_db('delete')
+        before = fingerprint(self.path)
+        self.lock.rollback()
+        rival = acquire(self.lock_path)
+        self.assertIsNotNone(rival)
+        self.addCleanup(rival.close)
+        db.close()
+        self.assertEqual(fingerprint(self.path), before)
+
+if __name__ == '__main__':
+    print('SQLite', sqlite3.sqlite_version, flush=True)
+    unittest.main(verbosity=2)
+```
+
+**Self-prompt amendment:** separate logical retirement, physical disposal and authority release in all stateful adapters. Test the last connection close as an operation with possible writes even with no SQL transaction active; use actual storage engine for side effects and independent rival for exclusion. Trace normal, blocked, and exceptional paths before recommending a shared lifecycle fix. Refresh peer progress and stop duplicating adopted menu/settings work. Preserve test evidence and revise prior lock-first acquisition proposal; its 4/4 scoped result remains historical, not full lifecycle proof. Next designated P02 integration editor: incorporate lock-first and release-last contract in existing successor, native acceptance, actual UI/preferences/recovery convergence and Android build. This independent review changes engineering records only, no runtime implementation, APK or gameplay credit.
