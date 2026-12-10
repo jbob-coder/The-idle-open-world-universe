@@ -455,3 +455,115 @@ Insert before "  close(){" in exact p02_ui_controller.mjs only for disposable te
 **Decision:** recommend minimal existing UI refresh routing instead of creating another runtime method if equivalent; existing editor owns actual index and controller. Provisional controller method passed isolated model only, no peer runtime changes. Request targeted adoption before APK or as tested successor if APK already in progress. Actual Android acceptance remains main milestone, not broad new audits. Rollback discard provisional substitution; no data changes.
 
 **Self-prompt amendment:** after source convergence, prioritize actual player flows and exception routes. When a UI error removes a projection, trace which recovery handler becomes visible and whether it performs the operation required for that specific fault. Verify clean initial admission separately from post-action recovery, preserve session identity and count submissions. Never turn a missing projection into permission to recreate, resend, or restart initialization. Prefer minimal wiring of existing verified operations over extra APIs. Save only material regressions and exact evidence in existing records, supersede obsolete plans. Next: designated editor correct lost-projection recovery and exercise same app on Android; independent review exact APK/package/manifest and player flow. No functional percentage claim until installed player-visible results.
+
+## 2026-12-10 — AUD-CONT-10 / DR-ANDROID-DIAGNOSTIC-01: real APK failure, preserve authority and isolate stage
+
+**Live state:** P02 afc1652fffd0655d874c2b8b2aa05a7b725a28bc, continuity #316 702a8119e067b762dba17fd6cd9762c8293faf17, coordination prior f6c8a6fb. Compare e55f06e8->afc1652f exactly five changed paths: docs/qa/p02_app_execution_prompt.md, mobile/build-preview-apk.sh, mobile/p02-review-build-contract.json, tools/check_menu_render.py, tools/check_p02_android_review.py. Runtime unchanged; previous lost-projection correction still not adopted. Independent QA #108 7575456645 already downloaded artifact and identified actual UI text "Saved world unavailable" from XML; do not claim this cycle independently downloaded XML. The exact original job 148883077218 logs retrieved and metadata verified: run 48467480097 completed failure, tested d64c0e7d02d9694f8cc6b7e201b8f67e383ab703, source/syntax preflight success, Gradle BUILD SUCCESSFUL in 4m44s, package com.godseed.p02review version 0.2.15-p02-review, static package/manifest/signature/ABI checks step success, disposable offline emulator prepared, install/UI step failed at AssertionError: 01-main-menu: Cannot identify unique visible menu viewport. Diagnostic capture and evidence upload succeeded, publication step skipped. Artifact 16363578489, godseed-p02-android-evidence, 179880 bytes, unexpired at lookup, digest sha256:cb3627603ee8cea443a62cf4d8276a2290f0aae90f2aef9600e0936236784afb. Earlier parse/shell failures superseded; no new CI dispatch, no installed A54 test or playable result. Do not loosen selector to hide actual startup exception. No new APK publication.
+
+**Critical distinction:** in exact native app f75f8e34142767755aa2b6ed31f41cf091edc417, scope gate 4d5f99d881cb70f5f6ded615b1fcef0c5d74e8d7 returns false on mixed /data/data vs /data/user/0 aliases, but this is a hypothesis, not confirmed device cause. UI blocked state specifically follows platform quarantine. Menu source 6ae9d6a54cb9a0cf14f11e8a7e9b2e5664ad45a6 has multiple routes to same state: initial/later authority denial, uncertain lock open/bootstrap, snapshot cleanup failure, release/physical close failure. A mere database directory mismatch or failed file probe can return unavailable with idle rather than quarantine. Existing catch and finally suppress distinction and first failure. Therefore collect first stage AND cleanup stage, not just last error or selector. Do not alter path equality, fake retirement, bypass lock, or infer alias equivalence from a JS string. Existing menu lock and review package safeguards remain binding.
+
+**New independent diagnostic experiment:** exact actual menu source 6ae9d6a54cb9a0cf14f11e8a7e9b2e5664ad45a6 and actual nativeInspectionFileInfo from readonly_snapshot_candidate.mjs 272cd760bea0a419e40f1b55f17131b79c1e4bc1 evaluated in V8 with injected SDK-shaped file/SQL and selected domain ports. 23 exact unique anchored substitutions for diagnostic-only getter and stage assignment; no altered check, SQL, authority, result or cleanup control flow. 11/11 paired scenarios match original return object, menu state, native operation trace, modeled transaction and handle-open state byte-for-byte as JSON, plus expected enum diagnostic. Normal case classified; scope denial -> primary scope + cleanup-authority/quarantined; directory mismatch -> database-directory/unavailable idle; source probe failure -> source-presence/unavailable idle; lock-open throw -> lock-open + retained-resource/quarantined; lock-file mismatch -> lock-file-identity/unavailable idle; bootstrap throw -> lock-bootstrap + retained-resource/quarantined; BEGIN throw -> lock-acquire/unavailable idle; registry throw -> lock-registry/unavailable idle; settings callback throw -> settings-bootstrap/unavailable idle; physical lock close throw -> primary null + lock-close/quarantined. Raw injected "private detail" never emitted. No real SQLite, Expo, React, actual device or snapshot-open fault coverage in this experiment; no production change or root-cause claim. Stage codes identify operation, not exact guard, and additional finer stages for authority, registry, file probe and snapshot may be needed. Existing slot inspector can return unavailable internally without throwing; diagnostic outcome captures unavailable but primary may be null. Existing early-return busy/retained path preserves last attempt rather than new diagnostic. Keep diagnostic read-only and scoped to latest completed attempt. A failure in instrumentation must not allow admission or prevent cleanup.
+
+**Apply-ready provisional recipe**: only on exact source or reviewed rebase, each pair requires exactly one old substring, replace with literal callback (never JS replacement-string expansion). This is a disposable test patch; existing P02 editor owns actual source. 
+```json
+[
+  [
+    "let busy=false,quarantined=false,retainedLock=null,retainedSnapshots=[];",
+    "let busy=false,quarantined=false,retainedLock=null,retainedSnapshots=[],diagnostic=null;"
+  ],
+  [
+    "  inspectAll(){",
+    "  diagnostic:()=>diagnostic,\n  inspectAll(){"
+  ],
+  [
+    "   busy=true;let result=unavailable(),opening=false,preparing=false,beginAttempted=false,cleanupUncertain=false;",
+    "   busy=true;diagnostic=null;let stage='scope',cleanupStage='snapshot-close',primary=null,cleanup=null;let result=unavailable(),opening=false,preparing=false,beginAttempted=false,cleanupUncertain=false;"
+  ],
+  [
+    "    authority();check(typeof documentUri",
+    "    authority();stage='document-path';check(typeof documentUri"
+  ],
+  [
+    "    check(sqlite.defaultDatabaseDirectory",
+    "    stage='database-directory';check(sqlite.defaultDatabaseDirectory"
+  ],
+  [
+    "    const presence=new Map",
+    "    stage='source-presence';const presence=new Map"
+  ],
+  [
+    "    opening=true;retainedLock=",
+    "    stage='lock-open';opening=true;retainedLock="
+  ],
+  [
+    "    const lockFile=raw.getFirstSync",
+    "    stage='lock-file-identity';const lockFile=raw.getFirstSync"
+  ],
+  [
+    "    if(!lockExists){preparing=true;",
+    "    stage='lock-bootstrap';if(!lockExists){preparing=true;"
+  ],
+  [
+    "    authority();beginAttempted=true;",
+    "    stage='lock-acquire';authority();beginAttempted=true;"
+  ],
+  [
+    "    resolveClockAdmissionEpoch(lockDb,",
+    "    stage='lock-registry';resolveClockAdmissionEpoch(lockDb,"
+  ],
+  [
+    "    const snapshots=new Map",
+    "    stage='snapshot-open';const snapshots=new Map"
+  ],
+  [
+    "    const all=Object.fromEntries",
+    "    stage='slot-inspection';const all=Object.fromEntries"
+  ],
+  [
+    "    // Optional startup UI-only import,",
+    "    stage='settings-bootstrap';// Optional startup UI-only import,"
+  ],
+  [
+    "    check(exclusive(),'menu lock lost');result=all;",
+    "    stage='final-authority';check(exclusive(),'menu lock lost');result=all;"
+  ],
+  [
+    "   }catch(error){if(opening",
+    "   }catch(error){primary=stage;if(opening"
+  ],
+  [
+    "}catch{cleanupUncertain=true;}}\n    try{",
+    "}catch{cleanupUncertain=true;cleanup='snapshot-close';}}\n    try{"
+  ],
+  [
+    "     if(cleanupUncertain)throw",
+    "     cleanupStage='retained-resource';if(cleanupUncertain)throw"
+  ],
+  [
+    "     authority();\n     if(retainedLock){",
+    "     cleanupStage='cleanup-authority';authority();\n     if(retainedLock){"
+  ],
+  [
+    "retainedLock.execSync('ROLLBACK');",
+    "cleanupStage='lock-release';retainedLock.execSync('ROLLBACK');"
+  ],
+  [
+    "}retainedLock.closeSync();",
+    "}cleanupStage='lock-close';retainedLock.closeSync();"
+  ],
+  [
+    "    }catch{quarantined=true;result=unavailable();}",
+    "    }catch{cleanup=cleanup??cleanupStage;quarantined=true;result=unavailable();}"
+  ],
+  [
+    "    busy=false;\n   }",
+    "    diagnostic=Object.freeze({primary,cleanup,outcome:quarantined?'quarantined':Object.values(result).every(s=>s.state==='absent'||s.state==='ready')?'classified':'unavailable'});busy=false;\n   }"
+  ]
+]
+```
+
+**Reproduction:** evaluate exact menu and nativeInspectionFileInfo after stripping import/export to inject functions. Stub openInspectionSnapshot throws if called (all source files absent); inspectTrustedV4MenuSlot returns absent, readLegacyKvSnapshot unused, resolveClockAdmissionEpoch throws only in registry case. Directory /data/user/0/com.godseed.p02review/files, SDK directory plus /SQLite; file.info returns exists false + exact file URI except lock exists after open and source-presence fault omits URI. Fake private lock handle reports journal_mode delete, canonical database_list except identity fault, isInTransactionSync modeled; BEGIN IMMEDIATE sets tx true except acquire failure, ROLLBACK false; close tracks event and clears opened except injected close failure. prepareHostLock stub no-op except bootstrap failure. Scope false in scope fault only; preparePreferences throws only settings fault; platform idle. For each listed fault compare original vs patched (except diagnostic field) result/state/events/tx/opened; validate primary/cleanup enum and no injected raw message. 11/11 observed. Test actual snapshot failures and lost acknowledgement separately in existing full runner; do not sum with native app suite.
+
+**Recommended integration**: expose menu.diagnostic through existing factory read-only getter (e.g. menuDiagnostic:menu.diagnostic); surface fixed codes in isolated review blocked/unavailable screen and/or release-safe log captured by existing workflow. Do not expose private paths, content, stack, save keys, IDs or raw exception strings. For scope stage add bounded classification of actual OS/release flag, document root family and SDK root family (allowlisted canonical review package alias labels only, equality flags; unknown rather than raw values), and for lock-file identity stage same bounded PRAGMA path classification. Do not change authorization result. Capture diagnostic immediately after real failing inspection; do not call another inspection merely to obtain diagnostics. Extend existing native runner to assert first fault and cleanup distinction and no changed behavior, and UI acceptance to save code before menu assertion. Independently review actual safe root-cause correction only after real device evidence, then re-run one targeted Android gate on pinned successor. Prior #108 7575456645 asked for diagnostic first; this experiment supplies reproducible stage-preserving delta. Existing #108 7574306326 delayed settings hydration, #315 alias correction, DR-UI-RECOVERY-02 remain separate reviewed adoption tasks; prioritize startup blocker, bundle coherent reviewed fixes only with explicit regression tests. No second host, no untested APK, no historical package migration.
+
+**Self-prompt amendment:** when Android execution contradicts simulated acceptance, treat the real device evidence as higher priority. Verify actual build/test stage and artifact before claiming readiness. Separate a failed UI selector from the underlying application state. Preserve first failure and cleanup failure independently; instrument the narrow existing path before modifying security or persistence checks. Use fixed diagnostic codes, not private user data. Test instrumentation for unchanged behavior, then obtain actual native evidence and correct the confirmed root cause. Do not repeatedly build the same failing source or fabricate a fix for a plausible alias. Preserve prior decisions and supersede only on new evidence. Next action: existing P02 editor adopt/refine diagnostic and collect first actual failing guard on disposable emulator, correct that guard without weakening scope, then execute the existing New Game/WAIT/close/Continue gate. No runtime branch edits, APK, new CI or gameplay completion credit in this cycle.
