@@ -54,3 +54,12 @@ test('snapshot rejects foreign file identity before reading',t=>{const f=setup(t
 test('changed original source before target commit rolls back all imported rows',t=>{const f=setup(t),s=f.create(f.legacy);put(s,PREF,old);const target={...f.target,run:(sql,...p)=>{const r=f.target.run(sql,...p);if(p[0]===MARK)put(s,PREF,newer);return r;}};assert.throws(()=>f.run(null,{snapshotPorts:snapshotPorts(),target}),/snapshot changed/);assert.equal(read(f.target,PREF),null);assert.equal(read(f.target,MARK),null);assert.equal(read(s,PREF),newer);});
 test('snapshot rejects corrupt SQLite header and invalid setting without committing',t=>{const f=setup(t),s=f.create(f.legacy);put(s,PREF,'bad');assert.throws(()=>f.run(null,{snapshotPorts:snapshotPorts()}),/invalid source/);const ports=snapshotPorts(),orig=ports.fileFor;ports.fileFor=p=>{const file=orig(p);return {...file,bytesSync:()=>{const b=file.bytesSync();b[0]=0;return b;}};};assert.throws(()=>f.run(null,{snapshotPorts:ports}),/header/);assert.equal(read(f.target,MARK),null);});
 test('completed migration does not deserialize source again',t=>{const f=setup(t),s=f.create(f.legacy);put(s,PREF,old);assert.equal(f.run(null,{snapshotPorts:snapshotPorts()}),'complete');f.target.run('DELETE FROM storage WHERE key=?',PREF);assert.equal(f.run(null,{snapshotPorts:{fileFor:()=>{throw Error('must not read');},deserializeDatabaseSync:()=>{throw Error('must not deserialize');}}}),'already-complete');assert.equal(read(f.target,PREF),null);});
+for(const [key,value] of [[PREF,'bad'],[GUIDE,'unknown'],[PREF,null]])test('completed marker rejects invalid '+key+' '+String(value),t=>{
+ const f=setup(t);assert.equal(f.run(),'complete');put(f.target,key,value);
+ const before=readFileSync(f.targetPath);
+ assert.throws(()=>f.run(),/invalid target setting retained/);
+ assert.equal(read(f.target,MARK),'complete-v1');
+ assert.equal(f.target.get('SELECT value FROM storage WHERE key=?',key).value,value);
+ assert.equal(f.target.inTransaction(),false);
+ assert.deepEqual(readFileSync(f.targetPath),before);
+});
