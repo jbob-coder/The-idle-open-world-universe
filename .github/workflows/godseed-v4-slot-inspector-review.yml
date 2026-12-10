@@ -1,141 +1,45 @@
-name: Godseed P02 isolated Android review
+name: Godseed V4 slot inspector end-to-end review
 on:
-  push:
-    branches: [review/godseed-p02-app-checkpoint-20261209]
-    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
+  pull_request:
+    branches: [work/godseed-v3-b2-consolidated-host]
+    paths:
+      - 'mobile/check_v4_slot_inspection_end_to_end.mjs'
+      - 'mobile/check_v4_slot_inspection_candidate.mjs'
+      - 'mobile/migrated_v4_slot_inspection_candidate.mjs'
+      - 'mobile/unified_preview_host_candidate.mjs'
+      - 'mobile/check_unified_preview_host_candidate.mjs'
+      - '.github/workflows/godseed-v4-slot-inspector-review.yml'
 permissions:
   contents: read
 jobs:
-  p02-android:
-    if: >-
-      github.event.head_commit.message == 'ci: execute corrected P02 Android assembly and device gate'
+  native-v4-inspector:
+    if: github.head_ref == 'work/godseed-p02-v4-slot-inspection'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      CI: '1'
-      EXPO_NO_TELEMETRY: '1'
-      GODSEED_REVIEW_ABIS: 'arm64-v8a,x86_64'
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
           persist-credentials: false
-          ref: d64c0e7d02d9694f8cc6b7e201b8f67e383ab703
-      - name: Verify exact source and select installed tools
+      - name: Verify exact source and use cached Node 22
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = d64c0e7d02d9694f8cc6b7e201b8f67e383ab703
-          test "$(git hash-object mobile/index.js)" = 3dbef7f85119de33c617b19ec7ac3f70ca40b2f4
-          test "$(git hash-object mobile/build-preview-apk.sh)" = f08ea0197d036257a52eb17d0367d2593de57aa5
-          test "$(git hash-object tools/check_menu_render.py)" = 4ede01e4faa035e0e417ce217550c8cb6137db6e
-          test "$(git hash-object tools/check_p02_android_review.py)" = 4b232b4ff93c97c26aa6c8df8789e3df110aee3a
-          test "$(git hash-object app.json)" = 8465e1566f4b1029edb7c5adc7bc664824e36eec
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git hash-object mobile/check_v4_slot_inspection_end_to_end.mjs)" = 5bab15081f9169234c3a2869d68eecdeb2b927ad
+          test "$(git hash-object mobile/check_v4_slot_inspection_candidate.mjs)" = 4225e11ef0523194de080c5b08da2704e478a8d5
+          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = 5aacda12d430a73ada2028895b39ba2d53683264
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
+          test "$(git hash-object mobile/terminal_rejection_candidate.mjs)" = 7c9979bf908df53d3d98af7e17fc7c3862fcb7ac
+          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = 0f5c874dfe6c4c405057c830adeadde7c4d2ad21
+          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 49345927d9eb31e784c52870288531f7fa876bee
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
-          test -n "$JAVA_HOME_17_X64"
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          bash -n mobile/build-preview-apk.sh
-          python3 -m py_compile tools/check_menu_render.py tools/check_p02_android_review.py
-      - name: Assemble signed isolated review APK and verify static manifest
-        run: |
-          bash mobile/prepare-preview-lock.sh
-          npm ci --no-audit --no-fund
-          bash mobile/build-preview-apk.sh
-          (cd godseed-preview-output && sha256sum -c SHA256SUMS)
-          mkdir -p godseed-android-evidence
-          sha256sum godseed-preview-output/Godseed-preview-arm64.apk > godseed-android-evidence/tested-apk.sha256
-          git rev-parse HEAD > godseed-android-evidence/source-commit.txt
-      - name: Prepare disposable offline emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -e /dev/kvm
-          sudo chmod 666 /dev/kvm
-          python3 -m venv "$RUNNER_TEMP/visual-venv"
-          "$RUNNER_TEMP/visual-venv/bin/pip" install --disable-pip-version-check Pillow==11.3.0
-          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$sdkmanager" ]; then sdkmanager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"; fi
-          test -x "$sdkmanager"
-          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" ANDROID_AVD_HOME="$RUNNER_TEMP/godseed-p02-avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
-          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
-          "$sdkmanager" --sdk_root="$sdk" --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          printf 'no\n' | "$(dirname "$sdkmanager")/avdmanager" create avd --name godseed-p02-review --package "system-images;android-35;google_apis;x86_64"
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          cfg=Path(os.environ['ANDROID_AVD_HOME'])/'godseed-p02-review.avd'/'config.ini'
-          updates={'hw.lcd.width':'1080','hw.lcd.height':'2340','hw.lcd.density':'440','skin.name':'1080x2340','skin.path':'_no_skin','showDeviceFrame':'no'}
-          lines=[l for l in cfg.read_text().splitlines() if l.partition('=')[0].strip() not in updates]
-          cfg.write_text('\n'.join(lines+[f'{k}={v}' for k,v in updates.items()])+'\n')
-          PY
-          "$sdk/emulator/emulator" -avd godseed-p02-review -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none -memory 2048 > godseed-android-evidence/emulator.log 2>&1 &
-          ready=0
-          for i in $(seq 1 90); do
-            if [ "$("$sdk/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then ready=1; break; fi
-            sleep 2
-          done
-          test "$ready" = 1
-      - name: Install exact isolated APK and exercise real offline UI
-        shell: bash
-        run: |
-          set -euo pipefail
-          apk=godseed-preview-output/Godseed-preview-arm64.apk
-          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
-          adb shell wm size 1080x2340
-          adb shell wm density 440
-          adb shell settings put system font_scale 1.0
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          adb install "$apk"
-          adb shell dumpsys package com.godseed.p02review > godseed-android-evidence/package.txt
-          grep -F 'com.godseed.p02review' godseed-android-evidence/package.txt
-          adb shell svc wifi disable
-          adb shell svc data disable
-          adb shell cmd connectivity airplane-mode enable
-          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          adb shell dumpsys connectivity > godseed-android-evidence/offline-connectivity.txt
-          adb shell am start -W -n com.godseed.p02review/.MainActivity
-          sed 's/com.godseed.ui01review/com.godseed.p02review/g' tools/check_menu_render.py > "$RUNNER_TEMP/check_menu_p02.py"
-          "$RUNNER_TEMP/visual-venv/bin/python" "$RUNNER_TEMP/check_menu_p02.py" mobile/assets/ui/menu-owner-10.png --output godseed-android-evidence/menu
-          "$RUNNER_TEMP/visual-venv/bin/python" tools/check_p02_android_review.py --output godseed-android-evidence/play
-          adb shell ps -A > godseed-android-evidence/processes.txt
-          sha256sum -c godseed-android-evidence/tested-apk.sha256
-      - name: Capture runtime diagnostics
-        if: always()
-        run: |
-          mkdir -p godseed-android-evidence
-          if command -v adb >/dev/null; then adb logcat -d -t 3000 > godseed-android-evidence/logcat.txt || true; fi
-      - name: Preserve evidence even on failed acceptance
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: godseed-p02-android-evidence
-          path: |
-            godseed-android-evidence/
-            godseed-preview-output/*.txt
-            godseed-preview-output/SHA256SUMS
-          if-no-files-found: warn
-          retention-days: 7
-      - name: Publish isolated review APK only on successful emulator gate
-        if: success()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: godseed-p02-review-apk-not-release
-          path: |
-            godseed-preview-output/Godseed-preview-arm64.apk
-            godseed-preview-output/SHA256SUMS
-            godseed-preview-output/package-lock.json
-            godseed-android-evidence/play/result.json
-            godseed-android-evidence/source-commit.txt
-          if-no-files-found: error
-          retention-days: 7
+      - name: Run read-only inspector adapter gate
+        run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_candidate.mjs
+      - name: Run actual V2 to V4 on-disk migration and recovery gate
+        run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
+      - name: Run unified V4 lifecycle and file lock recovery gates
+        run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
