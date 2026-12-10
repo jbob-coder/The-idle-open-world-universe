@@ -7,15 +7,15 @@ const src=readFileSync(new URL('./platform_composition_candidate.mjs',import.met
 function fixture(){
  const flags={live:true,held:false,playing:false,admission:false,targetReady:true,coldReady:true};
  let cp='new',kp='new',opens=0,closes=0,starts=0,refreshes=0,inspections=0,model={pending:false,busy:false,recoveryRequired:false,view:{revision:0}};
- const db={inTransaction:()=>false},lockDb={inTransaction:()=>flags.held};
- const create=new Function('createNativeHostConnections','createLegacyKvBinding',src.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createPlatformComposition;')(
- ()=>{cp='new';return {state:()=>cp,open(){cp='open';return {db,lockDb}},closeAfterHost(){cp='closed'}}},
- ()=>{kp='new';return {state:()=>kp,open(){kp='open';return {readRaw:()=>null,compareAndClear:()=>true}},close(){kp='closed'}}});
+ const db={inTransaction:()=>false},lockDb={inTransaction:()=>flags.held,exec(s){if(s==='BEGIN IMMEDIATE')flags.held=true;else if(s==='ROLLBACK')flags.held=false}};
+ const create=new Function('createNativeHostConnections','createLegacyKvBinding','resolveClockAdmissionEpoch',src.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createPlatformComposition;')(
+ ()=>{cp='new';return {state:()=>cp,open(mode,acquire){assert.equal(acquire(lockDb),true);cp='open';return {db,lockDb}},closeWorldWhileLocked(){assert.equal(flags.held,true)},closeAfterHost(){cp='closed'}}},
+ ()=>{kp='new';return {state:()=>kp,open(){kp='open';return {readRaw:()=>null,compareAndClear:()=>true}},close(){kp='closed'}}},(l,o)=>{assert.equal(o.assertExclusive(),true);return 'E1'});
  const game=()=>({state(){if(flags.failState)throw Error('projection');return flags.invalid?{view:{}}:model},async refresh(){refreshes++;if(flags.failRefresh)throw Error('refresh failed');return model},select(){},cancel(){},continue(){},move(){},send(){}});
- const platform=create({assertLegacyRetired:()=>flags.live,prepareHostLock:()=>{},makeOwner:()=> 'H-'+(opens+1),makeCommandId:()=> 'M',identityFor:()=>({}),openUnifiedHost:async()=>{
-  opens++;if(flags.blockOpen)return {status:'blocked',reason:'explicit-retry-required'};flags.held=true;flags.playing=false;flags.admission=false;
+ const platform=create({assertLegacyRetired:()=>flags.live,prepareHostLock:()=>{},makeOwner:()=> 'H-'+(opens+1),makeCommandId:()=> 'M',identityFor:()=>({}),openUnifiedHost:async o=>{
+  assert.equal(o.existingAdmission.assertPrepared(db,lockDb),true);opens++;if(flags.blockOpen){assert.equal(o.beforeRelease(db,lockDb),true);flags.held=false;return {status:'blocked',reason:'explicit-retry-required'};}flags.held=true;flags.playing=false;flags.admission=false;
   if(flags.failOpen)throw Error('lost open ack');
-  return {state:()=>({status:flags.playing?'playing':flags.admission?'admission-unresolved':'ready',profile:flags.invalidProfile?null:{name:'Jack'}}),completeProfile(){},startGameplay(){starts++;if(flags.failStart){flags.admission=true;throw Error('claim uncertain')}flags.playing=true;flags.admission=false;return game()},close(){closes++;if(flags.failClose)throw Error('close failed');flags.held=false;flags.playing=false}}}});
+  return {state:()=>({status:flags.playing?'playing':flags.admission?'admission-unresolved':'ready',profile:flags.invalidProfile?null:{name:'Jack'}}),completeProfile(){},startGameplay(){starts++;if(flags.failStart){flags.admission=true;throw Error('claim uncertain')}flags.playing=true;flags.admission=false;return game()},close(){closes++;if(flags.failClose)throw Error('close failed');assert.equal(o.beforeRelease(db,lockDb),true);flags.held=false;flags.playing=false}}}});
  const activeRef={current:null},ready={state:'ready',profile:null,recovery:false},unavailable={state:'unavailable',profile:null};
  return {open:(targetMode,retryInitialRefresh=false)=>openExistingMigratedPreview({platform,activeRef,targetMode,retryInitialRefresh,inspectTarget:()=>flags.targetReady?ready:unavailable,inspectAll:()=>{inspections++;return {legacy:ready,clock:flags.coldReady?ready:unavailable}}}),platform,activeRef,flags,model:patch=>{model={...model,...patch}},counts:()=>({opens,closes,starts,refreshes,inspections})};
 }
