@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": "GODSEED",
   "repository": "jbob-coder/The-idle-open-world-universe",
-  "observed_date": "2026-12-09",
+  "observed_date": "2026-12-10",
   "status": "dated observation; refresh before acting",
   "authority": {
     "owner_decisions": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md",
@@ -18,8 +18,8 @@
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "Correct delayed settings readiness regression; affected review; isolated APK and installed Android acceptance with actual writer exclusion",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413"
+    "next_gate": "Diagnose actual isolated Android fresh startup storage block; preserve authority; correct delayed settings; independently review and re-run isolated app acceptance",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097"
   },
   "refs": [
     {
@@ -63,13 +63,13 @@
     }
   ],
   "next": {
-    "command": "Existing P02 editor address delayed settings readiness/read-before-write finding, review actual integrated source, then one isolated APK/device gate; stop detached component work",
+    "command": "Existing designated P02 editor: diagnose native scope/lock failure with safe stage codes, preserve fail-closed admission, then correct delayed settings and execute reviewed Android gate",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "f3bb9f723bdf68a95a9746cf938a4744800bb3b0",
     "run_status": "PASS 107/107 + 128/128 affected suites on e91ed62a; Expo Android bundle export successful, not installed APK",
     "owner": "existing P02/UI03 designated editors; refresh reservations",
-    "acceptance": "real SDK canonical path and retirement proof, no unsafe late KV creation, New Game, exact committed action, close and cold Continue on consolidated Android source",
+    "acceptance": "Fresh main menu, actual canonical path and writer proof, New Game, committed action, normal close/reopen, persisted settings, offline and physical device evidence separately",
     "execution_capability": {
       "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
       "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
@@ -162,12 +162,19 @@
       "status": "open",
       "description": "Physical A54 and consolidated Android verification",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570475448"
+    },
+    {
+      "id": "B-04",
+      "status": "open",
+      "description": "Actual 0.2.15 isolated Android fresh startup blocked by storage authority/closure; cause unknown",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097",
+      "local_evidence": "audits/AUD-20261210-01.md"
     }
   ],
-  "audit": "audits/AUD-20261209-04.md",
+  "audit": "audits/AUD-20261210-01.md",
   "decision": "decisions/ADR-0001.md",
   "prompt": "SELF_PROMPT.md",
-  "previous_audit": "audits/AUD-20261209-03.md",
+  "previous_audit": "audits/AUD-20261209-04.md",
   "related_reviews": {
     "typed_session_recovery": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570360463",
     "location_pivot": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315",
@@ -189,5 +196,21 @@
     "delayed_settings": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
     "app_convergence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574041735",
     "entrypoint_preflight": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/b4af7e735deef2fcca394fbea17209c2bc3198c5/docs/qa/check_consolidated_entrypoint_review.mjs"
+  },
+  "android_gate": {
+    "status": "FAILED_AT_FRESH_MAIN_MENU",
+    "source_sha": "d64c0e7d02d9694f8cc6b7e201b8f67e383ab703",
+    "observed_branch_head": "afc1652fffd0655d874c2b8b2aa05a7b725a28bc",
+    "run_id": 48467480097,
+    "job_id": 148883077218,
+    "artifact_id": 16363578489,
+    "artifact_sha256": "cb3627603ee8cea443a62cf4d8276a2290f0aae90f2aef9600e0936236784afb",
+    "build": "PASS",
+    "emulator_install": "PASS",
+    "ui": "FAIL: Saved world unavailable",
+    "release_artifact": "not published",
+    "physical_a54": "unverified",
+    "cause": "unknown; mixed path alias rejection reproduced 9/9 exact native Node characterization, not device diagnosis",
+    "audit": "audits/AUD-20261210-01.md"
   }
 }
