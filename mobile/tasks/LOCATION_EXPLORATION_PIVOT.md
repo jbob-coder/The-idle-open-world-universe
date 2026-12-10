@@ -272,3 +272,88 @@ Scope-only relaxation is demonstrably insufficient. Do not use the artificial by
 Pinned Expo source 12d6ea8d413e5bc80e8808cca52f47b146d44a90: FileSystemModule.kt 0db62000 emits Uri.fromFile(appContext.persistentFilesDirectory); AppContext.kt 1c125e6f delegates to AppDirectories; legacy AppDirectoriesModule.kt 174f8e9f and default AppDirectoriesModule.kt fdc6b310 return context.filesDir; FileSystemPackage.kt abff0c1f registers module with context. SQLiteModule.kt ac800ac1 returns context.filesDir.canonicalPath + /SQLite and opens canonical path. This explains why a released standalone app can report different strings. Source does not alone prove identity on this installed instance. Recommended existing editor: obtain narrow read-only native proof (e.g. app-context package/UID, canonical filesDir, canonical document root and same-file/device+inode equivalence of existing root directories; canonicalize parent, do not create absent SQLite directory for proof). Validate release isolated package and exact approved roots, reject foreign/traversal/unknown/unproven alias; never authorize arbitrary suffixes. If a simpler verified existing native port supplies equivalent proof, prefer it to a new module. Revalidate actual authority at required boundaries and reject loss, keep lock and writer exclusion; no synthetic constant true or string-only proof. Pass one verified root into both existing adapters and scope, preserve original diagnostics. Test both observed aliases, reverse, same-root, rejected foreign package, different inode, absent proof, lost proof and exact file/SQLite identity. Then one coordinated actual emulator startup and full gameplay gate. This is an engineering recommendation, not owner-approved change or proof of alias identity. No Kotlin/Android build performed here.
 
 Self-instruction v2.5: stop diagnosing the first guard; it is observed. Read this note, the current P02 execution prompt, continuity and #108 reservations. Existing P02 editor implement/review one canonical private root binding with native evidence, not a permissive scope exception. Do not duplicate hosts or dispatch competing CI. Preserve exact prior failure, prove root/UID and downstream path alignment, test loss of authority and actual installed behavior. If native proof cannot be obtained, retain quarantine, document capability gap and use qualified executor. Then integrate previously tested settings readiness and retained action recovery with actual device acceptance. No fictional gameplay credit from scoped checks. Retain historical rationale; supersede based on stronger evidence. No runtime source modified in this review.
+
+## Follow-up — native proof across observations (v2.6), 2026-12-10
+
+Supersede v2.5's implementation-pending instruction: native proof candidate exists on `review/godseed-p02-native-identity-proof` (one commit ahead of P02 32602196508dd91b6866609ca6476770d1f01ba7; nine added files). #108 reservation 7603824715 owns caller wiring; do not duplicate or write peer branch. Read #316 continuity ddc18aa7cf2ecce99cad3d56a7f0fe5075cc7291 and #108 checkpoints 7603829206/7603859699 for conditional canonical-family compatibility and leaf identity observations. Do not treat either as actual Android defects. Existing P02 editor owns one integrated build and device gate.
+
+### Independent cross-observation identity audit
+
+Actual `ReviewIdentity.kt` copied exactly (local git hash-object = b3dd141592cc1be86596bc1fc80b9eba60bfdd13). Native bridge blob 65e0a4443b7459a9be9514310e6d44a904ebe0fc projects only canonicalRoot and sqliteState; scope blob 9f2f2090bd5892944533ada4acd4e8d3a7b5b927 further returns only URI. Current per-call core correctly checks package, UID, parent/root/child inode equality across aliases and changes during a single observation. The caller proposal pins only the URI across observations.
+
+Executed actual Kotlin/JVM core with disposable Linux filesystem (real symlink alias and unix device/inode/type reads; fixture UID/path translation injected). No app databases or native Android SDK. Seven of seven expected characterizations passed:
+
+1. Initial absent proof.
+2. Stable repeat.
+3. Legitimate absent-to-directory transition keeps URI.
+4. Real SQLite child inode changes after renaming old directory and creating new at same name.
+5. New proof equals previous directory proof.
+6. Real root inode changes after renaming old root and creating new at same name.
+7. New proof again equals previous directory proof.
+
+This is a limitation of the returned proof contract, NOT an observed startup failure, not an integrated lock bypass, and not a reason to delay the isolated alias startup gate for hypothetical attacks. No external access to Android private storage assumed. Reproducible exact test below. Existing lock/PRAGMA/leaf checks may independently detect some replacements; verify actual wiring rather than claim a vulnerability.
+
+Recommended existing editor: distinguish canonical address from identity continuity. If the required composition-lifetime authority is same physical directory, extend the existing proof with an opaque native identity fingerprint (package/UID, parent/root dev+ino; track SQLite child when established), or equivalent retained native identity guard. Do not compare the entire proof indiscriminately: absent-to-directory creation is legitimate during authorized bootstrap. Once child is bound, unexpected replacement/disappearance requires quarantine/recovery; do not silently rebind an active composition. Use typed transitions, preserve existing locks and no-mkdir proof, do not log raw inode/path data in user-visible diagnostics. Numeric dev/ino must not be converted to potentially lossy JS numbers; native opaque exact equality or string tokens are preferable. A fingerprint is not an atomic lease. If actual host already enforces these identities across boundaries, reuse it rather than add redundant mechanism. Verify same URI/different root, child changes, expected creation, stable reopen, no proof, and lost authority. Reconsider after inspecting integrated successor. Rollback of any future enhancement must restore the prior tested guard and not bypass package or lock checks.
+
+### Reproduction (new local executed fixture)
+
+Use exact native core from candidate, save the following as CrossObservation.kt beside it. Run `kotlinc ReviewIdentity.kt CrossObservation.kt -include-runtime -d /tmp/gs-reproof.jar && java -jar /tmp/gs-reproof.jar`. Kotlin warned only of an unnecessary safe call. Expected result 7/7; the passes characterize behavior, not desired rejection policy.
+
+```kotlin
+package expo.modules.godseedidentity
+
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+
+fun main() {
+  val temp = Files.createTempDirectory("gs-cross-observation-")
+  val real = Files.createDirectory(temp.resolve("real"))
+  val alias = Files.createSymbolicLink(temp.resolve("alias"), real)
+  val u = "/data/user/0/${ReviewIdentity.PACKAGE}"
+  val d = "/data/data/${ReviewIdentity.PACKAGE}"
+  val uid = 10209
+  var count = 0
+  fun checkCase(name: String, condition: Boolean) { check(condition) { name }; count++; println("PASS $name") }
+  fun path(p: String): Path = when {
+    p == u || p.startsWith("$u/") -> alias.resolve(p.removePrefix(u).trimStart('/'))
+    p == d || p.startsWith("$d/") -> real.resolve(p.removePrefix(d).trimStart('/'))
+    else -> error("unapproved fixture path")
+  }
+  fun stat(p: String, follow: Boolean): Identity? = try {
+    val opts = if (follow) emptyArray() else arrayOf(LinkOption.NOFOLLOW_LINKS)
+    val a = Files.readAttributes(path(p), "unix:dev,ino,isDirectory", *opts)
+    Identity((a["dev"] as Number).toLong(), (a["ino"] as Number).toLong(), uid, a["isDirectory"] as Boolean)
+  } catch (_: java.nio.file.NoSuchFileException) { null }
+  fun canonical(p: String): String {
+    val actual = path(p).toFile().canonicalFile.toPath()
+    return if (actual.startsWith(real)) d + "/" + real.relativize(actual).toString() else "foreign"
+  }
+  fun prove() = ReviewIdentity.prove(ReviewIdentity.PACKAGE, uid, uid, u, ::stat, ::canonical)
+  try {
+    val root = Files.createDirectory(real.resolve("files"))
+    val p0 = prove()
+    checkCase("initial absent proof", p0 == Proof("$d/files", "absent"))
+    checkCase("initial stable repeat", prove() == p0)
+    val sql = Files.createDirectory(root.resolve("SQLite"))
+    val p1 = prove()
+    checkCase("legitimate absent-to-directory transition", p1 == Proof("$d/files", "directory") && p1?.canonicalRoot == p0?.canonicalRoot)
+    val beforeChild = stat("$d/files/SQLite", false)
+    Files.move(sql, root.resolve("old-SQLite"))
+    Files.createDirectory(sql)
+    checkCase("real child inode changed", stat("$d/files/SQLite", false) != beforeChild)
+    checkCase("replacement child indistinguishable across proofs", prove() == p1)
+    val beforeRoot = stat("$d/files", true)
+    Files.move(root, real.resolve("old-files"))
+    Files.createDirectory(root)
+    Files.createDirectory(root.resolve("SQLite"))
+    checkCase("real root inode changed", stat("$d/files", true) != beforeRoot)
+    checkCase("replacement root indistinguishable across proofs", prove() == p1)
+    println("$count/$count expected observations; characterization of native pure core, not integrated Android bypass")
+  } finally { temp.toFile().deleteRecursively() }
+}
+```
+
+### Self-instruction v2.6 — evidence before further engineering
+
+Recover current P02 execution prompt, #316 STATE and #108 reservations. Read authoritative owner decisions on main; verify current application and candidate refs. Stop repeating initial guard investigation or producing competing native proof modules. Existing editor is wiring the actual native proof into app/platform/settings; review exact successor and ensure missing/changed proof fails closed before unauthorized access. Distinguish per-call alias proof from persistent root and established child identity. Check actual lock/PRAGMA protections before proposing changes; use targeted reproduction when uncertain. Allow authorized first creation, not silent active replacement. Prioritize one integrated Android compile/autolink and startup gate; actual evidence decides whether alternate SDK family or identity-continuity changes are needed. Do not convert hypothetical hardening into a new release blocker without evidence. Preserve original diagnostics, no owner data, no redundant CI; use designated editor or qualified transfer. Verify settings hydration, character creation, committed action, close/reopen and retained recovery on same integrated artifact. Only after admission proceed to authoritative age-free character/day mechanics. Record exact source, tests, alternatives, limitations, rollback and next executable task in existing continuity folders; supersede any previous decision when evidence warrants. No runtime source, native module, CI, APK or private repository modification during this audit. Reservation 7603889591.
