@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "project": "GODSEED",
+  "repository": "jbob-coder/The-idle-open-world-universe",
+  "observed_date": "2026-12-09",
+  "status": "dated observation; refresh before acting",
+  "authority": {
+    "owner_decisions": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md",
+    "charter": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/AGENT_COORDINATION.md",
+    "gas01_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/312",
+    "master_ledger": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
+    "readiness": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/103",
+    "coordination": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108"
+  },
+  "milestone": {
+    "id": "M0",
+    "status": "open",
+    "next_gate": "P02/04 full-path native acceptance and convergence; do not infer P01 or M0 closure",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570658061"
+  },
+  "refs": [
+    {
+      "role": "main",
+      "branch": "main",
+      "sha": "60a4ce09fd063810c39957f5f9370d89124de16a",
+      "evidence": "repository reference, not playable release"
+    },
+    {
+      "role": "foundation_review",
+      "branch": "review/godseed-p02-app-checkpoint-20261209",
+      "sha": "1eb44bdec71cfcb314f76260115fbf559c1c3935",
+      "evidence": "full-path runner added; syntax check reported; complete run NOT RUN"
+    },
+    {
+      "role": "tested_ui_review",
+      "branch": "review/godseed-ui03-fresh-v4-admission",
+      "sha": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "evidence": "isolated Android review artifact; not consolidated host"
+    },
+    {
+      "role": "separate_recovery_candidate",
+      "branch": null,
+      "sha": "3921318ae88081ac8e8bedf6d2c27bbc3cb15275",
+      "evidence": "62/62 Node SQLite reported separately; adoption pending"
+    }
+  ],
+  "artifacts": [
+    {
+      "role": "isolated_review_apk",
+      "version": "0.2.14",
+      "source_sha": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "run_id": 48436757931,
+      "artifact_id": 16349434234,
+      "archive_sha256": "1cabbfb155cac01dfae4ed3b3b9363b11089a81291f9fb01ddb8f27097a503ef",
+      "physical_a54": "unverified",
+      "url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48436757931/artifacts/16349434234"
+    }
+  ],
+  "next": {
+    "command": "node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs",
+    "ref_role": "foundation_review",
+    "path": "mobile/check_full_app_admission_review.mjs",
+    "blob": "234b7157891de2cc7d8a0e524b77247c97a7679e",
+    "run_status": "NOT RUN (full path)",
+    "owner": "existing designated P02/04 editor and qualified native runner; confirm current assignment",
+    "acceptance": "clean install, both KV cases, profile, real WAIT, one receipt, close, same epoch and history on cold Continue"
+  },
+  "blockers": [
+    {
+      "id": "B-01",
+      "status": "open",
+      "description": "Full native acceptance has not executed on exact source",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570658061"
+    },
+    {
+      "id": "B-02",
+      "status": "open",
+      "description": "UI03 and P02 convergence, old writer retirement, preference storage, shared-path editor review",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570562416"
+    },
+    {
+      "id": "B-03",
+      "status": "open",
+      "description": "Physical A54 and consolidated Android verification",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570475448"
+    }
+  ],
+  "audit": "audits/AUD-20261209-01.md",
+  "decision": "decisions/ADR-0001.md",
+  "prompt": "SELF_PROMPT.md"
+}
