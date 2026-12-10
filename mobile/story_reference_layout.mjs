@@ -1,10 +1,11 @@
+import {currentMovementChoices} from './streethop.mjs';
 // Presentation-only reference 02 action rows. No new world commands.
 export function storyActionRows(view){
  const choices=Array.isArray(view?.choices)?view.choices:[];
  if(view?.location!=='Apartment B2')return {reference:[],additional:choices};
  const id=Number.isSafeInteger(view.revision)&&view.revision>=0?'TRAVEL-'+view.revision:null;
- const matches=id===null?[]:choices.filter(c=>c?.id===id);
- const leave=matches.length===1?matches[0]:null;
+ const validated=currentMovementChoices(view);
+ const leave=validated?.find(c=>c.id===id)??null;
  return {reference:[
   {key:'work',label:'Prepare for work',kind:'unavailable',message:'Player employment is not connected in this build.'},
   {key:'phone',label:'Check your phone',kind:'phone'},
