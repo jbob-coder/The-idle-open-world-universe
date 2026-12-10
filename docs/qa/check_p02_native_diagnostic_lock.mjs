@@ -32,3 +32,21 @@ test('normal bootstrap and clean close permit independent real SQLite acquisitio
 test('denied retirement performs zero real SQLite opens',t=>{const f=setup(t);f.deny();unavailable(f.menu.inspectAll());diagnostic(f,'scope','cleanup-authority','quarantined');quarantined(f);assert.equal(f.opens(),0);assert.equal(existsSync(f.lock),false);});
 for(const [fault,stage,retainedTx,closed,rival] of [['rollback-before','lock-release',true,false,false],['rollback-after','lock-release',false,false,true],['close-before','lock-close',false,false,true],['close-after','lock-close',false,true,true]])test('real SQLite '+fault+' acknowledgement',t=>{const f=setup(t,fault);unavailable(f.menu.inspectAll());diagnostic(f,null,stage,'quarantined');quarantined(f);assert.equal(f.handles[0].closed,closed);if(!closed)assert.equal(f.handles[0].db.isTransaction,retainedTx);assert.equal(f.rivalCanAcquire(),rival);});
 test('bootstrap committed before injected exception preserves file and quarantines',t=>{const f=setup(t,'bootstrap-after');unavailable(f.menu.inspectAll());diagnostic(f,'lock-bootstrap','retained-resource','quarantined');quarantined(f);assert.equal(f.bootstrapped(),true);assert.equal(f.handles[0].closed,false);assert.equal(f.handles[0].db.isTransaction,false);const db=new DatabaseSync(f.lock,{readOnly:true});try{assert.equal(db.prepare('SELECT scope FROM host_lock').get().scope,'godseed-preview-host-v1');}finally{db.close();}});
+
+// 2026-12-10 decision and continuation prompt.
+// Tested exact function source on Node22.16.0 / SQLite3.49.1: 7/7 passed,
+// zero fail/skip/cancel/todo. Executed runner blob a0112418c18e56e346e80a878ad5911e783f8934.
+// This appended record changes comments only, not executable code.
+// Review: https://github.com/jbob-coder/The-idle-open-world-universe/pull/318#issuecomment-7595257474
+// Quarantine is a caller state, not evidence of an actual retained SQLite lock.
+// Pre-rollback failure retained the transaction; post-rollback and both close
+// failures allowed a rival connection to acquire the lock. All prevented local
+// repeat admission. Keep this distinction when reviewing recovery designs.
+// Resume from exact current #318/P02 source, not historical test totals.
+// Verify actual first guard on installed isolated Android and separately verify
+// physical effects, caller state, resource ownership and observable stage.
+// Preserve failed evidence; do not retry uncertain effects or weaken authority.
+// If source changes, review and update this pin; supersede this decision with
+// demonstrated evidence. No competing diagnostic implementation or duplicate CI.
+// Scoped native review is not full app acceptance; slot/registry/scope/SDK
+// fixtures remain injected. Do not claim actual Android cause or APK acceptance.
