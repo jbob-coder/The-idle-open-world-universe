@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openingGuide,readGuideDismissed,GUIDE_KEY} from './opening_guide.mjs';
+import {projectStreetHop} from './streethop.mjs';
 const view=(location='Apartment B2',choices=[{id:'TRAVEL-0',label:'Walk toward Upper-floor landing'},{id:'WAIT-0',label:'Wait here'}])=>({actor:'FIX-P',revision:0,location,choices});
 test('opening guide reflects actual available movement and does not alter choices',()=>{
  const v=view(),before=JSON.stringify(v),g=openingGuide(v);
@@ -66,4 +67,24 @@ test('duplicate current movement choices are ambiguous, not a tutorial recommend
 });
 test('blank current choice cannot become a movement suggestion',()=>{
  const v=view('Apartment B2',[{id:'TRAVEL-0',label:'  '}]);assert.equal(openingGuide(v).action,null);assert.equal(openingGuide(v).objective,null);
+});
+
+for(const id of ['RETURN-6','RESUME-7','RETURN-07'])test('mixed invalid movement row '+id+' suppresses guide and StreetHop',()=>{
+ const v={...view('Apartment B2',[{id:'TRAVEL-7',label:'Walk toward lobby'},{id,label:'Other movement'}]),revision:7};
+ const map={current:v.location,remaining_mm:null,movement:v.choices.map(c=>c.label)};
+ const j={objective:{title:'Explore the building lobby',status:'available',instruction:'Walk toward lobby'}};
+ assert.equal(projectStreetHop(v,map),null);
+ for(const journal of [null,j]){const g=openingGuide(v,journal);assert.equal(g.action,null);assert.equal(g.objective,null);assert.match(g.instructions,/Continue/);}
+});
+test('valid current return does not suppress valid forward movement',()=>{
+ const v={...view('Upper-floor landing',[{id:'TRAVEL-7',label:'Walk toward lobby'},{id:'RETURN-7',label:'Return home'}]),revision:7};
+ const map={current:v.location,remaining_mm:null,movement:v.choices.map(c=>c.label)};
+ assert.equal(openingGuide(v).action,'Walk toward lobby');
+ assert.deepEqual(projectStreetHop(v,map)?.actions,map.movement);
+ assert.equal(openingGuide(v,{objective:{title:'Explore the building lobby',status:'available',instruction:'Walk toward lobby'}}).action,'Walk toward lobby');
+});
+test('StreetHop retains independent map agreement beyond shared choice validation',()=>{
+ const v=view();
+ assert.equal(projectStreetHop(v,{current:v.location,remaining_mm:null,movement:['Other route']}),null);
+ assert.equal(openingGuide(v).action,v.choices[0].label);
 });
