@@ -80,3 +80,21 @@ if __name__ == '__main__':
         print('\n'.join(capture(Path(sys.argv[1]))))
     else:
         raise SystemExit('Usage: check_native_proof_capture.py EVIDENCE_ROOT | --self-test')
+
+# 2026-12-10 audit and continuation prompt:
+# PR #319 6e509a3e renders the bounded Native identity proof label only on
+# blocked/unavailable UI. Existing diagnostic workflow 9af52e41 extracts
+# Last menu check only. Therefore an unchanged capture step drops the new
+# proof status even if the first/final XML retains it. This helper supplements
+# that extractor without changing its historical output or authorizing storage.
+# Local Python XML fixtures 8/8; actual Android labels and module registration
+# not yet verified. Missing label after successful menu is not a proof failure.
+# Next: existing P02 editor reviews/adopts #319 and adds this capture to the
+# existing single gate, e.g. python3 docs/qa/check_native_proof_capture.py
+# godseed-android-evidence | tee -a godseed-android-evidence/startup-diagnostic.txt
+# (one command line; pipefail enabled). Run --self-test before that build.
+# Verify Gradle autolinking/provider and actual native proof, then same isolated
+# APK fresh/Continue/WAIT/close/reopen. Keep first and final observations distinct;
+# a restored sample does not clear sticky denial. Do not print raw paths, weaken
+# authority or dispatch a duplicate build. Supersede this helper if the approved
+# diagnostic format changes; no extra proof implementation or release claims.
