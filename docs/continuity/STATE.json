@@ -10,13 +10,16 @@
     "gas01_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/312",
     "master_ledger": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
     "readiness": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/103",
-    "coordination": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108"
+    "coordination": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108",
+    "owner_decisions_supersession": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/456ac47212ba3ec22746af67977e8f682fc3dbd7/docs/OWNER_DECISIONS.md",
+    "design_concordance": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5c3f050b5eddcee292a6e9077ff497bb16cdc62f/docs/CURRENT_DESIGN_RULES.md",
+    "note": "Main contains superseded age/awakening clauses; later explicit owner decisions prevail. Reverify latest owner decisions, not just main. Pinned reconciliation is not a merge claim."
   },
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "P02/04 full-path native acceptance and convergence; do not infer P01 or M0 closure",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570658061"
+    "next_gate": "review exact native gate; converge P02/UI03 with production bootstrap and preference ordering; Android acceptance",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961"
   },
   "refs": [
     {
@@ -28,8 +31,9 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "1eb44bdec71cfcb314f76260115fbf559c1c3935",
-      "evidence": "full-path runner added; syntax check reported; complete run NOT RUN"
+      "sha": "b6226621751e9eac59d0ba56907320b1f4076735",
+      "evidence": "2/2 complete scoped native scenarios passed on tested_sha; subsequent inspected delta workflow only",
+      "tested_sha": "f881164110ad83fbc5e7ef0d12fef30af62665bd"
     },
     {
       "role": "tested_ui_review",
@@ -59,34 +63,37 @@
     }
   ],
   "next": {
-    "command": "node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs",
+    "command": "Implement reviewed native startup and preference ordering on the designated existing successor; then exact native/Android acceptance",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
-    "blob": "234b7157891de2cc7d8a0e524b77247c97a7679e",
-    "run_status": "NOT RUN (full path)",
-    "owner": "existing designated P02/04 editor and qualified native runner; confirm current assignment",
-    "acceptance": "clean install, both KV cases, profile, real WAIT, one receipt, close, same epoch and history on cold Continue",
+    "blob": "c52349ab53f35ec81c7956d7642055942e13b522",
+    "run_status": "PASS 2/2 on f8811641; not Android",
+    "owner": "existing P02/UI03 designated editors; refresh reservations",
+    "acceptance": "real SDK canonical path and retirement proof, no unsafe late KV creation, New Game, exact committed action, close and cold Continue on consolidated Android source",
     "execution_capability": {
-      "runtime": "Node 22.16.0; SQLite 3.49.1",
-      "primitive_probe": "passed; no game modules",
-      "source_transport": "blocked: no DNS resolution; recursive connector tool-call limit",
-      "full_test": "NOT RUN",
-      "audit": "audits/AUD-20261209-02.md"
+      "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
+      "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
+      "full_test": "PASS 2/2",
+      "tested_sha": "f881164110ad83fbc5e7ef0d12fef30af62665bd",
+      "run_id": 48443601967,
+      "job_id": 148801377961,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961",
+      "audit": "audits/AUD-20261209-03.md"
     }
   },
   "blockers": [
     {
       "id": "B-01",
-      "status": "open",
-      "description": "Full native acceptance NOT RUN; exact native source transport unavailable in current environment",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570658061",
-      "local_evidence": "audits/AUD-20261209-02.md"
+      "status": "resolved for scoped native gate",
+      "description": "Qualified runner verified complete application test on f8811641; local checkout remains unavailable",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48443601967/job/148801377961",
+      "local_evidence": "audits/AUD-20261209-03.md"
     },
     {
       "id": "B-02",
       "status": "open",
-      "description": "UI03 and P02 convergence, old writer retirement, preference storage, shared-path editor review",
-      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570562416"
+      "description": "UI03/P02 convergence, actual old writer retirement and native preferences/tutorial initialization order; late KV creation risk reproduced",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7570850535"
     },
     {
       "id": "B-03",
@@ -95,13 +102,15 @@
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570475448"
     }
   ],
-  "audit": "audits/AUD-20261209-02.md",
+  "audit": "audits/AUD-20261209-03.md",
   "decision": "decisions/ADR-0001.md",
   "prompt": "SELF_PROMPT.md",
-  "previous_audit": "audits/AUD-20261209-01.md",
+  "previous_audit": "audits/AUD-20261209-02.md",
   "related_reviews": {
     "typed_session_recovery": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570360463",
     "location_pivot": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315",
-    "coordinator_note": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e368456ef968f8a690c2749c9046557837bc6c91/docs/coordination/coordinator.md"
+    "coordinator_note": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e368456ef968f8a690c2749c9046557837bc6c91/docs/coordination/coordinator.md",
+    "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
+    "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554"
   }
 }
