@@ -357,3 +357,69 @@ fun main() {
 ### Self-instruction v2.6 — evidence before further engineering
 
 Recover current P02 execution prompt, #316 STATE and #108 reservations. Read authoritative owner decisions on main; verify current application and candidate refs. Stop repeating initial guard investigation or producing competing native proof modules. Existing editor is wiring the actual native proof into app/platform/settings; review exact successor and ensure missing/changed proof fails closed before unauthorized access. Distinguish per-call alias proof from persistent root and established child identity. Check actual lock/PRAGMA protections before proposing changes; use targeted reproduction when uncertain. Allow authorized first creation, not silent active replacement. Prioritize one integrated Android compile/autolink and startup gate; actual evidence decides whether alternate SDK family or identity-continuity changes are needed. Do not convert hypothetical hardening into a new release blocker without evidence. Preserve original diagnostics, no owner data, no redundant CI; use designated editor or qualified transfer. Verify settings hydration, character creation, committed action, close/reopen and retained recovery on same integrated artifact. Only after admission proceed to authoritative age-free character/day mechanics. Record exact source, tests, alternatives, limitations, rollback and next executable task in existing continuity folders; supersede any previous decision when evidence warrants. No runtime source, native module, CI, APK or private repository modification during this audit. Reservation 7603889591.
+
+## Follow-up — integrated caller authority review (v2.7), 2026-12-10
+
+Supersede v2.6's caller-wiring-pending status. Existing [draft #319](https://github.com/jbob-coder/The-idle-open-world-universe/pull/319) head 6e509a3ee52af26e9efe10cf5025651acf825cae, base P02 32602196508dd91b6866609ca6476770d1f01ba7; open/draft/mergeable per inspection. Candidate is two commits ahead, 16 changed paths (nine native module additions, six caller/test edits and one new handoff runner). No actual P02 adoption or Android compilation demonstrated. Peer checkpoint 7603894703 describes 10/10 injected caller cases. Existing editor owns implementation/build; do not duplicate. Review exact successor and use one integrated Android gate.
+
+### Finding S-01: retained settings handle escapes sticky authority denial
+
+Actual source blobs: native_p02_review_app.js 7f1456857b10c91a99f3d85bade3a018897709d6, ui_preferences_bootstrap_candidate.mjs aa57d5bd7c83ad07a02719386c0db8a5b5b04485, p02_review_scope.mjs 5c624a6d284216a714a70e5ed6ec7e3a3cdb365c. App settings() returns raw ready store after authority check, but raw getItemSync/setItemSync check only ready/key, not runtime authority. Previously acquired reference can operate after app.scope() observes loss, including later restored native proof while sticky denial remains. The actual index.js 651b3c77e041ae8b8b0c05951a325c7d7ab25bad reacquires immediately at each synchronous UI call (updatePrefs, skipGuide, initial hydration). No present UI sequence or Android bypass established. This is a reproduced interface-contract weakness, separate from v2.6 physical identity limitations. Do not claim actual device or save corruption.
+
+V8 executed actual app, settings bootstrap, scope bodies with injected SQLite/file/import/native proof/platform ports. Each test starts with ready store; reads/writes counted at fake DB. Baseline 4/8 -> proposed 8/8: valid read, valid write, fresh handle denial, diagnostic retained=no all pass both; unobserved loss, retained read after observed loss, retained write after observed loss, restored proof after observed loss all fail baseline/pass proposed. No native Node/Android/SQLite execution. Exact scoped review sent to #319 comment 7604016267.
+
+Proposed replacement for unique app return member:
+```js
+settings:()=>authority()&&settings?.state()==='ready'?Object.freeze({
+ getItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.getItemSync(...args);},
+ setItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.setItemSync(...args);}
+}):null
+```
+The proposal is pre-operation proof, not a filesystem lease. Keep raw store private; avoid reusing stale bootstrap-exclusive callback after menu lock release. Only expose required UI methods; if later consumers require stable handle identity, allocate one facade once. Verify proof latency and operation boundaries; do not repeat native proof variants. A post-write loss is not proof a committed UI write was rolled back. Preserve existing transaction safeguards. If this changes intended settings facade contract, adapt callers and tests atomically, or retain raw store privately with equivalent guard. Rollback only with equivalent authority guarantee. No peer source edited.
+
+### Reproducible V8 fixture
+
+From exact #319 checkout, save below as temporary .mjs at repository root and run with Node (Node execution of this fixture not performed here; V8 actual source execution performed). No disk DB; fake ports. The tested replacement is the same guard as above, in one line. Eight independent cases exercise both baseline and candidate; require candidate 8/8 and baseline 4/8 for this exact revision.
+
+```js
+import {readFileSync} from 'node:fs';
+const paths=['mobile/native_p02_review_app.js','mobile/ui_preferences_bootstrap_candidate.mjs','mobile/p02_review_scope.mjs'];
+const sources=paths.map(p=>readFileSync(p,'utf8'));
+const strip=s=>s.replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+const body=(s,n,deps={})=>new Function(...Object.keys(deps),strip(s)+'\nreturn '+n)(...Object.values(deps));
+const scope=body(sources[2],'{isolatedReviewScope,reviewScopeEvidence}');
+const old="settings:()=>authority()&&settings?.state()==='ready'?settings:null";
+const replacement="settings:()=>authority()&&settings?.state()==='ready'?Object.freeze({getItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.getItemSync(...args);},setItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.setItemSync(...args);}}):null";
+if(sources[0].split(old).length!==2)throw Error('anchor');
+function exercise(src,scenario){
+ let live=true,reads=0,writes=0,tx=false,stored=null,prepared=false;
+ const root='/data/data/com.godseed.p02review/files',dir=root+'/SQLite',key='guide';
+ const db={execSync:s=>{if(s==='BEGIN IMMEDIATE')tx=true;if(s==='COMMIT'||s==='ROLLBACK')tx=false;},getFirstSync:s=>{if(s==='PRAGMA database_list')return {name:'main',file:dir+'/settings'};if(s==='PRAGMA journal_mode')return {journal_mode:'delete'};if(s==='PRAGMA synchronous')return {synchronous:3};if(s.startsWith('SELECT value')){reads++;return stored===null?null:{kind:'text',value:stored}};throw Error('unexpected '+s);},runSync:(s,k,v)=>{writes++;stored=v;return {changes:1}},isInTransactionSync:()=>tx,closeSync:()=>{}};
+ const sqlite={defaultDatabaseDirectory:dir,openDatabaseSync:()=>db,deserializeDatabaseSync:()=>{throw Error('unexpected')}};
+ const fileFor=p=>({info:()=>({uri:'file://'+p,exists:p===dir||p===dir+'/settings',size:1024})});
+ const bootstrap=body(sources[1],'createUiPreferencesBootstrap',{importUiPreferences:()=>{},UI_SETTINGS_DB:'settings',UI_PREF_KEY:'prefs',GUIDE_KEY:key,validatePrefs:()=>true});
+ const app=body(src,'getP02ReviewApp',{Platform:{OS:'android'},Paths:{document:{uri:'file://'+root+'/'}},SQLite:sqlite,__DEV__:false,...scope,proveReviewDocumentUri:()=>live?'file://'+root+'/':null,createAndroidPlatformComposition:opts=>{opts.preparePreferences({assertExclusive:()=>true,assertSourceAbsent:()=>true,sourceMode:'absent'});prepared=true;return {menuDiagnostic:()=>null}},createAndroidUiPreferences:opts=>bootstrap({...opts,sqlite,fileFor,directoryFor:fileFor}),createP02UiController:()=>({})})();
+ if(!prepared)throw Error('not prepared');
+ const retained=app.settings();if(!retained)throw Error('not ready '+app.settingsError());
+ const attempt=fn=>{try{fn();return true}catch{return false}};
+ if(scenario==='valid-read')return attempt(()=>retained.getItemSync(key))&&reads===1;
+ if(scenario==='valid-write')return attempt(()=>retained.setItemSync(key,'dismissed'))&&writes===1&&reads===1;
+ live=false;
+ if(scenario==='unobserved-loss')return !attempt(()=>retained.setItemSync(key,'dismissed'))&&writes===0;
+ if(app.scope()!==false)throw Error('expected loss');
+ if(scenario==='fresh-handle-denied')return app.settings()===null;
+ if(scenario==='retained-read')return !attempt(()=>retained.getItemSync(key))&&reads===0;
+ if(scenario==='retained-write')return !attempt(()=>retained.setItemSync(key,'dismissed'))&&writes===0;
+ if(scenario==='restored-proof'){live=true;return !attempt(()=>retained.setItemSync(key,'dismissed'))&&writes===0;}
+ if(scenario==='diagnostic')return app.nativeIdentityDiagnosticText().includes('retained=no');
+ throw Error('unknown');
+}
+const cases=['valid-read','valid-write','unobserved-loss','fresh-handle-denied','retained-read','retained-write','restored-proof','diagnostic'];
+const results=cases.map(c=>({case:c,baseline:exercise(sources[0],c),candidate:exercise(sources[0].replace(old,replacement),c)}));
+console.table(results);
+if(results.filter(x=>x.baseline).length!==4||results.filter(x=>x.candidate).length!==8)throw Error('unexpected regression result');
+```
+
+### Self-instruction v2.7
+
+Read current #319, P02 execution prompt, continuity STATE and #108 reservations before any work. Caller wiring exists; stop designing replacements. Review actual successor for S-01 or equivalent per-operation authority; existing editor owns correction and affected native regression. Preserve sticky denial, proof diagnostics, lock/PRAGMA checks and legitimate absent-to-directory bootstrap. Do not treat current UI or physical Android bypass as observed; do not claim V8 is native verification. Prioritize one integrated Android build/autolink/startup gate, preserve exact logs and artifact identity. If first failure changes, investigate actual stage only, correct targeted cause. Include delayed settings hydration/read-before-write and retained recovery in existing acceptance. Once admission passes, verify creation, committed action, normal close/reopen, then actual character/day mechanics. No extra host, module, CI or needless docs. Save evidence, alternatives, rollback and limitations in existing folders; explicitly supersede older instructions with stronger evidence. Reservation 7604015693. No runtime/peer/main/CI/APK/private repo writes in this independent review.
