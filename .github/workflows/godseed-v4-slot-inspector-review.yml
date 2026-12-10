@@ -8,7 +8,7 @@ permissions:
 jobs:
   p02-android:
     if: >-
-      github.event.head_commit.message == 'ci: correct isolated P02 workflow condition and execute'
+      github.event.head_commit.message == 'ci: execute corrected P02 Android assembly and device gate'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -19,14 +19,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 7e8975aec9d45e9653c001646c20beaeb6e4de66
+          ref: d64c0e7d02d9694f8cc6b7e201b8f67e383ab703
       - name: Verify exact source and select installed tools
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 7e8975aec9d45e9653c001646c20beaeb6e4de66
+          test "$(git rev-parse HEAD)" = d64c0e7d02d9694f8cc6b7e201b8f67e383ab703
           test "$(git hash-object mobile/index.js)" = 3dbef7f85119de33c617b19ec7ac3f70ca40b2f4
-          test "$(git hash-object mobile/build-preview-apk.sh)" = 6d8c180a07df7060839f47e25429838ba87bb105
+          test "$(git hash-object mobile/build-preview-apk.sh)" = f08ea0197d036257a52eb17d0367d2593de57aa5
           test "$(git hash-object tools/check_menu_render.py)" = 4ede01e4faa035e0e417ce217550c8cb6137db6e
           test "$(git hash-object tools/check_p02_android_review.py)" = 4b232b4ff93c97c26aa6c8df8789e3df110aee3a
           test "$(git hash-object app.json)" = 8465e1566f4b1029edb7c5adc7bc664824e36eec
