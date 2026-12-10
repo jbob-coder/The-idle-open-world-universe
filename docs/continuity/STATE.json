@@ -18,7 +18,7 @@
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "Diagnose actual isolated Android fresh startup storage block; preserve authority; correct delayed settings; independently review and re-run isolated app acceptance",
+    "next_gate": "Adopt diagnostic candidate under existing reservation; capture real failing guard, correct safe startup, execute actual Android acceptance",
     "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097"
   },
   "refs": [
@@ -31,8 +31,8 @@
     {
       "role": "foundation_review",
       "branch": "review/godseed-p02-app-checkpoint-20261209",
-      "sha": "e55f06e850ccd39713c90a598c85f38729a328c7",
-      "evidence": "Consolidated entrypoint, 107/107 app/storage, 128/128 affected UI/settings/source; original logs verified, Android Hermes export; live docs-only delta",
+      "sha": "afc1652fffd0655d874c2b8b2aa05a7b725a28bc",
+      "evidence": "Latest isolated Android gate: build/static/install pass; startup main menu fails. Earlier successful native+export tested source remains historical.",
       "tested_sha": "e91ed62a055e28a4838f44e7d95f65989c1268fb"
     },
     {
@@ -63,7 +63,7 @@
     }
   ],
   "next": {
-    "command": "Existing designated P02 editor: diagnose native scope/lock failure with safe stage codes, preserve fail-closed admission, then correct delayed settings and execute reviewed Android gate",
+    "command": "P02 designated editor has reserved exact diagnostic adoption: review e33370e0, capture actual first/cleanup guard on one isolated Android run. Do not normalize aliases speculatively or duplicate CI. Then fix actual guard and delayed settings.",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "f3bb9f723bdf68a95a9746cf938a4744800bb3b0",
@@ -140,6 +140,27 @@
           "status": "proposal, not adopted"
         }
       }
+    },
+    "android_gate": {
+      "tested_sha": "d64c0e7d02d9694f8cc6b7e201b8f67e383ab703",
+      "live_sha": "afc1652fffd0655d874c2b8b2aa05a7b725a28bc",
+      "job_id": 148883077218,
+      "run_id": 48467480097,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097/job/148883077218",
+      "build": "PASS",
+      "static_manifest": "PASS",
+      "emulator_install": "PASS",
+      "startup": "FAIL; Saved world unavailable",
+      "publication": "SKIPPED",
+      "cause": "unknown; alias hypothesis only",
+      "diagnostic": {
+        "candidate": "e33370e068b45aaecc224fdd4e46e0f87e94d460",
+        "compare": "https://github.com/jbob-coder/The-idle-open-world-universe/compare/afc1652fffd0655d874c2b8b2aa05a7b725a28bc...e33370e068b45aaecc224fdd4e46e0f87e94d460",
+        "reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7594123269",
+        "peer_checks": "39/39 injected-port assertions, peer reported",
+        "independent_checks": "10/10 additional exact source V8 parity scenarios; injected snapshot and lock ports, no actual SQLite/Android",
+        "limitations": "inner slot inspection can return unavailable with null primary and cleanup; not exact internal slot reason. No authority change."
+      }
     }
   },
   "blockers": [
@@ -166,7 +187,7 @@
     {
       "id": "B-04",
       "status": "open",
-      "description": "Actual 0.2.15 isolated Android fresh startup blocked by storage authority/closure; cause unknown",
+      "description": "Isolated Android fresh startup failed; diagnostic-only five-file candidate materialized, independent 10/10 additional fault parity, designated editor adoption/run reserved; exact cause still unverified",
       "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097",
       "local_evidence": "audits/AUD-20261210-01.md"
     }
@@ -195,7 +216,9 @@
     "guide_dependency": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573198227",
     "delayed_settings": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
     "app_convergence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574041735",
-    "entrypoint_preflight": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/b4af7e735deef2fcca394fbea17209c2bc3198c5/docs/qa/check_consolidated_entrypoint_review.mjs"
+    "entrypoint_preflight": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e8eefcc4b57d1f4f2f734eb8385e094441d0e925/docs/qa/check_consolidated_entrypoint_review.mjs",
+    "startup_diagnostic": "https://github.com/jbob-coder/The-idle-open-world-universe/compare/afc1652fffd0655d874c2b8b2aa05a7b725a28bc...e33370e068b45aaecc224fdd4e46e0f87e94d460",
+    "startup_diagnostic_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7594123269"
   },
   "android_gate": {
     "status": "FAILED_AT_FRESH_MAIN_MENU",
