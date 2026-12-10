@@ -27,3 +27,7 @@ Before requesting or starting a test, check #108 reservations, workflow runs and
 ## Integration correction — 2026-12-09
 
 Inspect actual dependency source before assuming that reads are nonmutating. SDK54 default KV reads can create/migrate a missing recovery file. Never initialize a legacy recovery database merely to enable Settings. Compare isolated named UI storage with a verified preflight fence; preserve existing preferences through a reviewed non-destructive migration and no fallback to the default store. Use [DR-SETTINGS-01 audit and native model evidence](audits/AUD-20261209-04.md). Adopt only after actual SDK/device verification and affected review. A native model pass is not Expo acceptance. Prioritize the existing editor's integration patch; stop producing more prompts once the necessary evidence is recorded.
+
+## Migration follow-up
+
+When a scoped root cause is verified, implement and test a reusable correction rather than accumulating further demonstrations. For settings, use the [reviewed-source candidate #317](https://github.com/jbob-coder/The-idle-open-world-universe/pull/317) after affected review; retain existing valid target values and atomic completion, require real native read-only source/absence and exclusion proof. Do not mistake test-only authority or an import marker for production retirement. Review and adopt in the existing app before claiming functionality. See [updated settings audit](audits/AUD-20261209-04.md).
