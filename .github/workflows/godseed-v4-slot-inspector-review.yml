@@ -1,8 +1,5 @@
 name: Godseed V4 slot inspector end-to-end review
 on:
-  push:
-    branches: [review/godseed-p02-app-checkpoint-20261209]
-    paths: ['.github/workflows/godseed-v4-slot-inspector-review.yml']
   pull_request:
     branches: [work/godseed-v3-b2-consolidated-host]
     paths:
@@ -46,70 +43,3 @@ jobs:
         run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
       - name: Run unified V4 lifecycle and file lock recovery gates
         run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs
-  p02-full-app-native:
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/review/godseed-p02-app-checkpoint-20261209' && github.event.head_commit.message == 'ci: verify converged P02 application and Android bundle once'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: e91ed62a055e28a4838f44e7d95f65989c1268fb
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify exact P02 source and select cached Node 22
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = e91ed62a055e28a4838f44e7d95f65989c1268fb
-          test "$(git hash-object mobile/check_full_app_admission_review.mjs)" = 3ed698fe771ecf4539bce53f6d82be803433630a
-          test "$(git hash-object mobile/native_platform_composition_candidate.js)" = 637235c8c2ddedd77c76b9c9fb53ed66de070ea3
-          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = e6f5fca3495dca8dc4ef687d2ac4fad619454aa1
-          test "$(git hash-object mobile/atomic_profile_migration_candidate.mjs)" = 7427cb9a40d33f2a1196e24725d0da1fcbdb45de
-          test "$(git hash-object mobile/legacy_kv_port_candidate.mjs)" = 1335c26a55fe88a0697ef0a63e280e424cccec95
-          test "$(git hash-object mobile/readonly_snapshot_candidate.mjs)" = 272cd760bea0a419e40f1b55f17131b79c1e4bc1
-          test "$(git hash-object mobile/native_menu_inspection_candidate.mjs)" = 6ae9d6a54cb9a0cf14f11e8a7e9b2e5664ad45a6
-          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 3dba6fb56f7f380eac2bae4967769dcf279dda39
-          test "$(git hash-object mobile/native_host_connections_candidate.mjs)" = 95da876c84149db6c43eb7a546429cd71a195de6
-          test "$(git hash-object mobile/platform_composition_candidate.mjs)" = 05891d6fc04b4bc33af05af28dec47351c600d3b
-          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = ae8ad91a1a1037438f288026d2eb113665f53683
-          test "$(git hash-object mobile/check_native_port_recovery.mjs)" = 41ac68dc5a3e617edbf905f37907da9ed0b7fab2
-          test "$(git hash-object mobile/check_native_registry_integration_review.mjs)" = 4299f4ee084cf9fb0afa881ddfe6dd88857d9515
-          test "$(git hash-object mobile/check_clean_install_platform_review.mjs)" = 2ae42e51dc68e8fd3e2774d3925989b9f463b158
-          test "$(git hash-object mobile/check_fresh_platform_orchestration_review.mjs)" = b20457cb591fb4b129b373a4c083733945799255
-          test "$(git hash-object mobile/check_existing_app_admission_review.mjs)" = b5c40481a8dd39695dab5b8d13c161848235c605
-          test "$(git hash-object mobile/index.js)" = 3dbef7f85119de33c617b19ec7ac3f70ca40b2f4
-          test "$(git hash-object mobile/native_p02_review_app.js)" = f75f8e34142767755aa2b6ed31f41cf091edc417
-          test "$(git hash-object mobile/p02_ui_controller.mjs)" = 64e59bd219dfb26c91b11c8d37893758fec5570e
-          test "$(git hash-object mobile/p02_review_scope.mjs)" = 4d5f99d881cb70f5f6ded615b1fcef0c5d74e8d7
-          test "$(git hash-object mobile/check_p02_review_entrypoint.mjs)" = a1adfaa4e89600a24d45379afca3dd9346dc455e
-          test "$(git hash-object mobile/ui_preferences_import_candidate.mjs)" = 027dddd6a6cf791c81e7837202a63cefcd8e069d
-          test "$(git hash-object mobile/ui_preferences_bootstrap_candidate.mjs)" = aa57d5bd7c83ad07a02719386c0db8a5b5b04485
-          test "$(git hash-object mobile/opening_guide.mjs)" = 8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1
-          test "$(git hash-object mobile/streethop.mjs)" = 22caabd788a15224ef71e7a2a0317028856e3924
-          test "$(git hash-object mobile/PhonePanel.js)" = f16e1982acbaa362e50f58f124a0c59a22f366af
-          test "$(git hash-object app.json)" = 8465e1566f4b1029edb7c5adc7bc664824e36eec
-          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
-          test -x "$node22/x64/bin/node"
-          echo "$node22/x64/bin" >> "$GITHUB_PATH"
-      - name: Execute actual full application native acceptance
-        run: |
-          node --version
-          python3 -c 'import sqlite3; print(sqlite3.sqlite_version); assert hasattr(sqlite3.Connection, "deserialize")'
-          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs mobile/check_trusted_v4_menu_inspection_review.mjs mobile/check_clean_install_kv_review.mjs mobile/check_unified_preview_host_candidate.mjs mobile/check_native_port_recovery.mjs mobile/check_native_registry_integration_review.mjs mobile/check_existing_app_admission_review.mjs
-          node mobile/check_clean_install_platform_review.mjs
-          node mobile/check_fresh_platform_orchestration_review.mjs
-      - name: Converged application and exact adopted UI regressions
-        run: |
-          node --experimental-sqlite --test mobile/check_p02_review_entrypoint.mjs mobile/check_ui_preferences_import_candidate.mjs mobile/check_ui_preferences_bootstrap_candidate.mjs mobile/check_opening_guide.mjs mobile/check_streethop.mjs tools/check_m1_nav_story_boundary.mjs mobile/check_front_layout.mjs mobile/check_approved_status.mjs mobile/check_balance_status_evidence.mjs mobile/check_story_reference_layout.mjs mobile/check_creation_status_projection.mjs
-          bash -n mobile/build-preview-apk.sh
-      - name: Resolve and export actual Android application bundle
-        env:
-          CI: '1'
-          EXPO_NO_TELEMETRY: '1'
-        run: |
-          bash mobile/prepare-preview-lock.sh
-          npm ci --no-audit --no-fund
-          npm run bundle:android
-          test -d .godseed-bundle
-
