@@ -295,7 +295,7 @@
       "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
     },
     "next_feature": {
-      "scope": "Converge existing M1/M2/inventory and basic practice candidates; next uncovered vertical slice M3 encounter and recovery.",
+      "scope": "One selected M1/M2 convergence including existing #324 practice, status/inventory adoption; next uncovered player outcomes unlocked technique use and M3 encounter/recovery.",
       "status": "Review-only candidates; adoption and native/device acceptance pending. Inventory integration and combined test runner reserved; refresh #108.",
       "source_sha": "7145d06bc37f705c8efc2475c1f2ab0075552764",
       "branch": "review/godseed-m1-m2-projection-convergence",
@@ -304,7 +304,16 @@
         "pr": 324,
         "sha": "dff88e1be9bb03fb1be5acd55be16ba866da00d5",
         "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608041527",
-        "status": "practice/mastery review implementation; actual integrated gateway/native/Android not verified"
+        "status": "Actual integrated review gateway scenario passed in V8 memory CAS; native ESM, SQLite, Android and adoption pending",
+        "independent_evidence": {
+          "manifest": "audits/F06-CONTACT-DRILL-GATEWAY-20261210.json",
+          "scenario_count": 1,
+          "assertion_calls": 1967,
+          "source_hashes": "47/47",
+          "technique": "AB-00001-N02",
+          "unlock_at_drill": 20,
+          "runner": "tools/check_m2_contact_drill_gateway_review.mjs"
+        }
       },
       "inventory": {
         "contract": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607869857",
@@ -313,7 +322,7 @@
       },
       "combined_test_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608034358",
       "acceptance": "One selected exact source; work/purchase/owned inventory, awaken/use/automatic mastery unlock, encounter/recovery, normal reopen; correct time, state and receipts. #297 mandatory gates unchanged.",
-      "next_action": "Reuse #324 and existing adoption/test work; inspect relevant #108 reservations and select unclaimed M3 encounter/recovery using existing HP/injury and Clock authority, or an unclaimed required adoption gate. No repeat acquisition, finance, practice or inventory prototypes. One designated free APK build after applicable M0 acceptance."
+      "next_action": "Reuse #324 exact tested scenario evidence; do not repeat unchanged memory tests. Current editors select one compatible successor, reconcile inventory/status and M0 host admission; native runner once on adopted source. Select unclaimed unlocked technique use or M3 health/injury encounter and recovery from actual owner-reviewed contracts, not invented health defaults. Refresh #108 reservations. One designated free build after applicable admission and independent review."
     },
     "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
     "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
