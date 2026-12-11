@@ -295,7 +295,7 @@
       "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
     },
     "next_feature": {
-      "scope": "One selected M1/M2 convergence including existing #324 practice, status/inventory adoption; next uncovered player outcomes unlocked technique use and M3 encounter/recovery.",
+      "scope": "Select one compatible M1/M2 successor including #324 unlocked-technique candidate, inventory/status and M0; next unclaimed player feature M3 encounter/recovery.",
       "status": "Review-only candidates; adoption and native/device acceptance pending. Inventory integration and combined test runner reserved; refresh #108.",
       "source_sha": "7145d06bc37f705c8efc2475c1f2ab0075552764",
       "branch": "review/godseed-m1-m2-projection-convergence",
@@ -313,6 +313,13 @@
           "technique": "AB-00001-N02",
           "unlock_at_drill": 20,
           "runner": "tools/check_m2_contact_drill_gateway_review.mjs"
+        },
+        "observed_successor": {
+          "sha": "af01b13c264ba96b6e11f4682f8afd6ecad42a5d",
+          "status": "New technique execution source observed, not independently executed; prior test evidence applies only to dff88e1b.",
+          "changes": "TRAIN_RELEASE_BIAS and TRAIN_GRIP_BIAS_2, shared budget, receipt/narrative/Dayframe",
+          "runner": "tools/check_m2_technique_execution_review.mjs",
+          "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/af01b13c264ba96b6e11f4682f8afd6ecad42a5d/docs/qa/M2_TECHNIQUE_EXECUTION.md"
         }
       },
       "inventory": {
@@ -322,7 +329,7 @@
       },
       "combined_test_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608034358",
       "acceptance": "One selected exact source; work/purchase/owned inventory, awaken/use/automatic mastery unlock, encounter/recovery, normal reopen; correct time, state and receipts. #297 mandatory gates unchanged.",
-      "next_action": "Reuse #324 exact tested scenario evidence; do not repeat unchanged memory tests. Current editors select one compatible successor, reconcile inventory/status and M0 host admission; native runner once on adopted source. Select unclaimed unlocked technique use or M3 health/injury encounter and recovery from actual owner-reviewed contracts, not invented health defaults. Refresh #108 reservations. One designated free build after applicable admission and independent review."
+      "next_action": "Do not duplicate unlocked-technique implementation; peer successor af01b13c observed after dff88e1b test. Review delta and execute its new acceptance once or select unclaimed M3 authoritative health/injury encounter and recovery. Preserve existing #108 assignments, native admission, one free APK build and independent review."
     },
     "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
     "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
