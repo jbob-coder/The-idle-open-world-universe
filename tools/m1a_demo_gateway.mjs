@@ -22,7 +22,8 @@ import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
 import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
-import {isAwakeningRow,awakeningRows,awakeningVersion} from './b2_awakening_review.mjs';
+import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
+import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -90,7 +91,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[]){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:isTrainingPractice(r.source_row_id)?BALANCE_PRACTICE_MS:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:5000)),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:isTrainingPractice(r.source_row_id)?BALANCE_PRACTICE_MS:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome='completed';
    if(move){
      let transit=player.transit;
@@ -168,7 +169,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
-       r.content_version===(isAwakeningRow(r.source_row_id)?awakeningVersion:'m1a-demo-v1'),'invalid fixture receipt chain');
+       r.content_version===(clockContentVersion(r.source_row_id)),'invalid fixture receipt chain');
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
@@ -200,7 +201,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
-   choice_id:`${row}-${world.revision}`,row_id:row,row_version:isAwakeningRow(row)?awakeningVersion:'m1a-demo-v1',
+   choice_id:`${row}-${world.revision}`,row_id:row,row_version:clockContentVersion(row),
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
@@ -244,7 +245,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(canWaitMinute(p,npcClock)&&world.now_ms+MINUTE_WAIT_MS<=MAX_TICK)choices.push(makeChoice(world,MINUTE_WAIT_ROW,'Wait here for one minute',MINUTE_WAIT_MS));
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
    if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
-   if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
+   if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
    return choices;
  }
  function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
@@ -274,7 +275,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:isTrainingPractice(choice.row_id)?BALANCE_PRACTICE_MS:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:5000);
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:isTrainingPractice(choice.row_id)?BALANCE_PRACTICE_MS:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
    if(isHomeRest(choice.row_id))ok(canHomeRest(world.player,npcClock),'fixture home rest not authorized');
    if(isMinuteWait(choice.row_id))ok(canWaitMinute(world.player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
@@ -379,7 +380,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
-     content_version:isAwakeningRow(choice.row_id)?awakeningVersion:'m1a-demo-v1'};
+     content_version:clockContentVersion(choice.row_id)};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});

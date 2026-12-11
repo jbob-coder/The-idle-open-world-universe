@@ -1,3 +1,4 @@
+import {clockContentVersion,drillRows,isDrillRow} from './b2_m2_receipt_contract.mjs';
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
 import {validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
@@ -23,10 +24,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
-  if(!scope(r,expectedEpoch)||r.content_version!==(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(r.source_row_id)?'m2-awakening-review-v1':'m1a-demo-v1')||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r,expectedEpoch)||r.content_version!==clockContentVersion(r.source_row_id)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
@@ -48,6 +49,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(r.source_row_id==='END_CONTACT'||isB2Message(r.source_row_id)){
    if(target!==null||r.outcome!=='completed'||r.own_effects.length!==0||r.visible_counterparty_response!==null)return null;
    if(isB2Message(r.source_row_id))activity.messages_sent++;
+   continue;
+  }
+  if(isDrillRow(r.source_row_id)){
+   if(position!==0||target!==null||r.outcome!=='completed'||duration!==60000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='contact_drill')return null;
    continue;
   }
   if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(r.source_row_id)){

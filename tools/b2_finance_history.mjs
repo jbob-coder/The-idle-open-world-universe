@@ -1,3 +1,4 @@
+import {clockContentVersion,drillRow} from './b2_m2_receipt_contract.mjs';
 // Read-only review projection: only from the session's authenticated committed frame.
 // Purchases are history, not inventory; last job event is not current employment authority.
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
@@ -15,7 +16,7 @@ export function projectB2FinanceHistory(view,segments,expectedEpoch){
   let end=null,lastJob=null,rate=null,earned=0,paid=0,payable=null,cleanSpent=0,dirtySpent=0,workActions=0;
   for(let i=0;i<segments.length;i++){
    const raw=JSON.parse(segments[i].receipt_bytes);
-   if(raw.content_version!==(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(raw.source_row_id)?'m2-awakening-review-v1':'m1a-demo-v1')||seen.has(raw.receipt_id)||commands.has(raw.command_id)||
+   if(raw.content_version!==clockContentVersion(raw.source_row_id)||seen.has(raw.receipt_id)||commands.has(raw.command_id)||
      raw.end_ms>view.now_ms||!nat(raw.start_ms)||(end!==null&&raw.start_ms!==end))return null;
    const r=validateM1aScopedReceipt(raw,{world_id:view.world_id,epoch_id:expectedEpoch,actor_id:view.actor_id,
      command_id:raw.command_id,choice_id:raw.source_choice_id,row_id:raw.source_row_id,actor_visible_revision:i,prepared_ms:end??raw.start_ms});

@@ -1,0 +1,11 @@
+// Shared exact row/version dispatch for the Clock review lineage, not authorization.
+export const fragmentRows=Object.freeze(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE']);
+export const drillRow='TRAIN_CONTACT_BIAS';
+export const techniqueRows=Object.freeze(['TRAIN_RELEASE_BIAS','TRAIN_GRIP_BIAS_2']);
+export const drillRows=Object.freeze([drillRow,...techniqueRows]);
+export const isDrillRow=row=>drillRows.includes(row);
+export const drillTechniques=Object.freeze({[drillRow]:'AB-00001-N01',TRAIN_RELEASE_BIAS:'AB-00001-N02',TRAIN_GRIP_BIAS_2:'AB-00001-N03'});
+export const techniqueVersion='m2-contact-technique-review-v1';
+export const m2Rows=Object.freeze([...fragmentRows,...drillRows]);
+export const m2Duration=row=>isDrillRow(row)?60000:fragmentRows.includes(row)?5000:null;
+export const clockContentVersion=row=>row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';

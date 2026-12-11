@@ -1,16 +1,24 @@
 // Explicit disposable fixture. No writer, live discovery authority or runtime AI.
 import {createMeteoriteEncounterReview} from './meteorite_encounter_review.mjs';
-export const awakeningRows=Object.freeze(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE']);
+import {createContactDrillReview} from './contact_drill_review.mjs';
+import {createPilotMasteryReview} from './pilot_mastery_review.mjs';
+import {nextMasteryDaySlice} from '../docs/qa/m2_mastery_day_slice_review.mjs';
+import {CALENDAR_VERSION,fromTick,toTick,MAX_TICK} from './world_calendar.mjs';
+import {m2Rows,drillRow,drillRows,isDrillRow,drillTechniques} from './b2_m2_receipt_contract.mjs';
+export const awakeningRows=m2Rows;
 export const isAwakeningRow=row=>awakeningRows.includes(row);
 export const awakeningVersion='m2-awakening-review-v1';
 const ok=(x,m='invalid awakening review state')=>{if(!x)throw Error(m);};
 const copy=x=>JSON.parse(JSON.stringify(x));
-export function createB2AwakeningReview({definition,catalog,policy,createAcquisition}){
+export function createB2AwakeningReview({definition,catalog,policy,createAcquisition,masteryReview=false}){
  const scene=createMeteoriteEncounterReview(definition,catalog,policy);
  const d=copy(definition),f=d.initialAllocation,core=catalog.abilities.find(a=>a.id===f.coreId);
  ok(core&&typeof core.root==='string'&&typeof createAcquisition==='function');
  const acquire=createAcquisition(catalog.abilities.map(a=>({core:a.id,potentials:policy.ranks}))).stage;
- const open=w=>({known:null,acquisition:{world:w.world_id,epoch:w.epoch_id,revision:w.revision,actors:{[w.player.actor_id]:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{[f.fragmentId]:{id:f.fragmentId,core:f.coreId,potential:f.potentialRank,custodian:null,inert:false}},ops:[],evidence:[]}});
+ ok(typeof masteryReview==='boolean','invalid mastery review option');
+ const drill=masteryReview?createContactDrillReview(catalog,policy,(start,end)=>nextMasteryDaySlice({CALENDAR_VERSION,fromTick,toTick},start,end),{unlockedTechniques:true}):null;
+ const mastery=masteryReview?createPilotMasteryReview(policy):null;
+ const open=w=>({known:null,...(masteryReview?{awakenedAtMs:null,masteryHistory:[],progression:null}:{}),acquisition:{world:w.world_id,epoch:w.epoch_id,revision:w.revision,actors:{[w.player.actor_id]:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{[f.fragmentId]:{id:f.fragmentId,core:f.coreId,potential:f.potentialRank,custodian:null,inert:false}},ops:[],evidence:[]}});
  const actor=(w,s)=>s.acquisition.actors[w.player.actor_id];
  function frame(w,s){
   ok(s.acquisition.world===w.world_id&&s.acquisition.epoch===w.epoch_id&&s.acquisition.revision===w.revision&&actor(w,s));
@@ -21,10 +29,25 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
   ok(v&&v.id===f.fragmentId&&v.core===f.coreId&&v.potential===f.potentialRank);
   return {worldId:w.world_id,epochId:w.epoch_id,...f,locationId:d.locationId,custodianId:v.custodian,inert:v.inert};
  }
- function choices(w,s){return scene.project(frame(w,s),fragment(w,s)).choices;}
+ function canDrill(w,s){const a=actor(w,s);return masteryReview&&a.core==='AB-00001'&&s.awakenedAtMs!==null&&w.player.location_id==='LOC-0001'&&w.player.transit===null&&w.now_ms<=MAX_TICK-60000;}
+ function choices(w,s){const rows=scene.project(frame(w,s),fragment(w,s)).choices;
+  if(canDrill(w,s))for(const row of drillRows){const technique=drillTechniques[row];if(!s.progression.available.includes(technique))continue;const node=core.nodes.find(n=>n.id===technique);rows.push({choiceId:row+'-'+w.revision,rowId:row,label:'Practise '+node.name+(node.level===2?' level 2':'')+' for one minute',durationMs:60000});}return rows;}
  function advance(w,s,row,commandId,end){
   const a=frame(w,s),n=copy(s),effects=[],facts=[];
-  if(isAwakeningRow(row)){
+  if(isDrillRow(row)){
+   ok(canDrill(w,s)&&s.progression.available.includes(drillTechniques[row])&&end===w.now_ms+60000,'contact drill unavailable');
+   const own=actor(w,s),scope={worldId:w.world_id,epochId:w.epoch_id,actorId:w.player.actor_id,revision:w.revision};
+   // Authored disposable fixture contact surface and deterministic six five-second holds.
+   // No physical simulation, player-supplied observations, or production contact authority.
+   const surfaceId='FIX-HOME-CONTACT',start=w.now_ms;
+   const drillFrame={...scope,nowMs:start,locationId:w.player.location_id,clock:true,inTransit:false,access:true,limbUsable:true,actor:{actorId:scope.actorId,coreId:own.core,rank:own.potential,awakenedAtMs:s.awakenedAtMs}};
+   const action={...scope,commandId,rowId:row,startMs:start,endMs:end,techniqueId:drillTechniques[row],surfaceId};
+   const observations=Array.from({length:6},(_,slot)=>({slot,meaningful:true,contact:{actorId:scope.actorId,contactId:commandId+'-'+slot,surfaceId,directionId:'FIX-D',solid:true,controllable:true,maintained:true,normalLoadPresent:true,areaMm2:3000,baseCoefficientPermille:500,heldMs:5000,startMs:start+slot*10000,endMs:start+slot*10000+5000}}));
+   const result=drill.stage(drillFrame,action,observations,s.masteryHistory);
+   ok(result.outcome==='completed_observed'&&result.effects.length===6,'unexpected fixture drill outcome');
+   n.masteryHistory.push(...result.addedSlices);n.progression=result.mastery;
+   effects.push({kind:'contact_drill',...(row===drillRow?{}:{technique_id:drillTechniques[row]}),qualifying_ms:result.qualifyingMs,mastery_delta:result.masteryDelta,unlocked:result.newlyAvailable,coefficient_permille:result.effects[0].modifier.coefficientPermille,patch_mm2:result.effects[0].modifier.patchMm2});
+  }else if(isAwakeningRow(row)){
    const intent=scene.bindPrepared(a,fragment(w,s),w.now_ms,{command_id:commandId,choice_id:row+'-'+w.revision,row_id:row,prepared_ms:w.now_ms,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,actor_visible_revision:w.revision});
    ok(intent.endMs===end,'awakening duration mismatch');
    if(intent.kind==='inspect'){
@@ -34,11 +57,12 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
     const cmd={world:w.world_id,epoch:w.epoch_id,expected:w.revision,id:commandId,actor:w.player.actor_id,kind:intent.kind,fragment:f.fragmentId,proof:'M2-PROOF-'+(w.revision+1)};
     const proof={id:cmd.proof,actor:cmd.actor,kind:cmd.kind,fragment:cmd.fragment,world:cmd.world,epoch:cmd.epoch,expected:cmd.expected,commandId:cmd.id,eligible:true};
     const staged=acquire(s.acquisition,cmd,proof);ok(!staged.replayed,'unexpected internal replay');n.acquisition=staged.next;effects.push(staged.receipt.effect);
+    if(masteryReview&&intent.kind==='activate'){n.awakenedAtMs=end;n.progression=mastery.replay(f.coreId,f.potentialRank,[],{awakenedAtMs:end,asOfMs:end});}
    }
   }
   n.acquisition.revision=w.revision+1;
   return {state:n,effects,facts};
  }
- function capabilities(w,s){const a=actor(w,s);return a.core===null?[]:[{core_id:a.core,technique_id:core.root,learned_level:1}];}
+ function capabilities(w,s){const a=actor(w,s);return a.core===null?[]:(masteryReview?s.progression.available:[core.root]).map(id=>({core_id:a.core,technique_id:id,learned_level:core.nodes.find(n=>n.id===id).level}));}
  return Object.freeze({open,choices,advance,capabilities});
 }

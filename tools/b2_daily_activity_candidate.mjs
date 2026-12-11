@@ -6,8 +6,9 @@ import {isTrainingPractice} from './b2_training.mjs';
 import {isMinuteWait,isHomeRest} from './b2_wait.mjs';
 import {isB2Message} from './b2_whisper.mjs';
 import {fromTick} from './world_calendar.mjs';
+import {isDrillRow} from './b2_m2_receipt_contract.mjs';
 const DAY=86400000;
-const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms','awakening_ms'];
+const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms','awakening_ms','ability_practice_ms'];
 const empty=()=>Object.fromEntries(fields.map(k=>[k,0]));
 const sum=row=>fields.reduce((n,k)=>n+row[k],0);
 const date=t=>{const d=fromTick(t);return [String(d.year).padStart(4,'0'),String(d.month).padStart(2,'0'),String(d.day).padStart(2,'0')].join('-');};
@@ -20,6 +21,7 @@ function category(row){
  if(row==='APPLY_JOB'||row==='ACCEPT_JOB')return 'employment_ms';
  if(row==='WORK_SHIFT')return 'work_ms';
  if(row==='BUY_SUPPLY')return 'purchase_ms';
+ if(isDrillRow(row))return 'ability_practice_ms';
  if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(row))return 'awakening_ms';
  if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
  return null;
@@ -45,7 +47,7 @@ export function projectB2DailyActivity(view,segments,expectedEpoch='E1'){
  }
  const a=exploration.activity;
  if(sum(all)!==a.elapsed_ms||all.movement_ms!==a.movement_ms||all.wait_ms+all.rest_ms!==a.wait_ms||
-    all.practice_ms!==practice.total_ms||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms!==a.other_ms)return null;
+    all.practice_ms!==practice.total_ms||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms+all.ability_practice_ms!==a.other_ms)return null;
  const rows=daily.map((d,i)=>Object.freeze({date:date((first+i)*DAY),...d,recorded_ms:sum(d)}));
  if(rows.some((d,i)=>d.practice_ms!==practice.recent_days[i]?.practice_ms))return null;
  return Object.freeze({version:'b2-daily-activity-review-v1',total:Object.freeze({...all,recorded_ms:sum(all)}),today:rows.at(-1),recent_days:Object.freeze(rows)});
