@@ -1,0 +1,58 @@
+name: GODSEED owner APK build diagnostic
+on:
+  push:
+    branches: [review/owner-apk-build-probe-20261210]
+    paths: ['.github/workflows/owner-apk-build-probe-20261210.yml']
+permissions:
+  contents: read
+concurrency:
+  group: godseed-owner-apk-build-probe
+  cancel-in-progress: false
+jobs:
+  build:
+    if: >-
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'ci: owner requested one GODSEED APK build diagnostic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      GODSEED_REVIEW_ABIS: 'arm64-v8a,x86_64'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 5c6696c23c017603bc7010528b6c6a93f0bb23cb
+      - name: Verify candidate and existing build script
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5c6696c23c017603bc7010528b6c6a93f0bb23cb
+          test "$(git hash-object mobile/build-preview-apk.sh)" = f08ea0197d036257a52eb17d0367d2593de57aa5
+          test "$(git hash-object app.json)" = 8465e1566f4b1029edb7c5adc7bc664824e36eec
+          test -s package-lock.json
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          bash -n mobile/build-preview-apk.sh
+      - name: Build isolated review APK with existing pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          bash mobile/build-preview-apk.sh
+          cd godseed-preview-output
+          sha256sum -c SHA256SUMS
+          printf '%s\n' 'DIAGNOSTIC ONLY. Draft source, static build checks only. Startup, actual gameplay, enabled features, save persistence and Android device acceptance are NOT verified. Not an authoritative release.' > REVIEW-STATUS.txt
+      - name: Publish short-lived diagnostic APK and evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GODSEED-diagnostic-5c6696c2-not-playtested
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
