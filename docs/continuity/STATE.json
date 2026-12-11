@@ -295,7 +295,7 @@
       "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
     },
     "next_feature": {
-      "scope": "Select one compatible M1/M2 successor including #324 unlocked-technique candidate, inventory/status and M0; next unclaimed player feature M3 encounter/recovery.",
+      "scope": "Single M1/M2 compatible successor; actual M3 encounter and recovery on one H1 lineage; M0 admission and native Android delivery.",
       "status": "Review-only candidates; adoption and native/device acceptance pending. Inventory integration and combined test runner reserved; refresh #108.",
       "source_sha": "7145d06bc37f705c8efc2475c1f2ab0075552764",
       "branch": "review/godseed-m1-m2-projection-convergence",
@@ -320,16 +320,35 @@
           "changes": "TRAIN_RELEASE_BIAS and TRAIN_GRIP_BIAS_2, shared budget, receipt/narrative/Dayframe",
           "runner": "tools/check_m2_technique_execution_review.mjs",
           "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/af01b13c264ba96b6e11f4682f8afd6ecad42a5d/docs/qa/M2_TECHNIQUE_EXECUTION.md"
+        },
+        "latest_tested_successor": {
+          "sha": "5c6696c23c017603bc7010528b6c6a93f0bb23cb",
+          "status": "Actual review gateway unlocked-technique execution passed in memory CAS; native/Android/adoption pending",
+          "manifest": "audits/F06-UNLOCKED-TECHNIQUES-GATEWAY-20261210.json",
+          "assertion_calls": 4891,
+          "source_hashes": "47/47",
+          "drills": 61,
+          "runner": "patches/check_m2_unlocked_actual_gateway_review.mjs"
         }
       },
       "inventory": {
         "contract": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607869857",
         "presentation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607915787",
-        "adoption_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608024357"
+        "adoption_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608024357",
+        "latest_candidate": "1276cb11489e11167ddc950b1b36d9bc3469f20d"
       },
       "combined_test_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608034358",
       "acceptance": "One selected exact source; work/purchase/owned inventory, awaken/use/automatic mastery unlock, encounter/recovery, normal reopen; correct time, state and receipts. #297 mandatory gates unchanged.",
-      "next_action": "Do not duplicate unlocked-technique implementation; peer successor af01b13c observed after dff88e1b test. Review delta and execute its new acceptance once or select unclaimed M3 authoritative health/injury encounter and recovery. Preserve existing #108 assignments, native admission, one free APK build and independent review."
+      "next_action": "Use exact #324 unlocked-technique evidence; no further unchanged memory tests. Reconcile inventory and ability status with one H1 gateway owner, avoid duplicate reservations, then actual encounter/recovery. Native exact-source acceptance, M0, one free build and isolated APK QA remain required. Refresh #108 before edits.",
+      "ability_status": {
+        "candidate": "2f252a04c23b8ef5569137fbed2409c3a0f7dfd7",
+        "status": "Review adoption only; native app unverified"
+      },
+      "health": {
+        "stage": "f18b5a29c202e1b52b8ab7fd5326b49f41877ab8",
+        "status": "Review stage; overlapping H1 gateway reservations 7608212483 and 7608223840 need one selected owner/lineage",
+        "next": "Adopt one H1 gateway implementation, then actual authored encounter and recovery through same Clock CAS."
+      }
     },
     "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
     "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
