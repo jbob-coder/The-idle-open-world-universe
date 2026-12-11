@@ -87,13 +87,35 @@ function checkLocation(value) {
     (record(value, ['route_id','traversed_mm','remaining_mm'], ['route_id','traversed_mm','remaining_mm']) &&
       id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
 }
-function checkOwnStatus(value) {
-  if (!record(value, ['display_name','health','credits','alignment','background'])) return false;
+function checkAbilityPage(p,view){
+ const fields=['version','worldId','epochId','actor','revision','title','potential','mastery','rows'];
+ if(!record(p,fields,fields)||p.version!=='M2AbilityPage-review-v1'||p.worldId!==view.world_id||p.epochId!==view.epoch_id||p.actor!==view.actor_id||p.revision!==view.actor_visible_revision||!safeText(p.title,128))return false;
+ if(p.potential===null)return p.mastery===null&&Array.isArray(p.rows)&&p.rows.length===0&&['Not awakened','Ability information unavailable'].includes(p.title);
+ if(!['F','E','D','C','B','A','S'].includes(p.potential)||!safeText(p.mastery,64))return false;
+ const seen=new Set(),rowFields=['id','title','effect','status','mastery','requirements'];
+ return all(p.rows,row=>{
+  if(!record(row,rowFields,rowFields)||!id(row.id)||seen.has(row.id)||!safeText(row.title,128)||!safeText(row.effect)||!['Available','Locked — mastery','Locked — potential'].includes(row.status)||!safeText(row.mastery,64)||!all(row.requirements,x=>safeText(x,256)))return false;
+  seen.add(row.id);return true;
+ })&&p.rows.length>0;
+}
+function checkOwnStatus(value,view) {
+  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory'])) return false;
+  if (value.ability_page !== undefined && !checkAbilityPage(value.ability_page,view)) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
   if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
       !ms(value.health.current) || !ms(value.health.max) || value.health.max === 0 || value.health.current > value.health.max)) return false;
   if (value.credits !== undefined && (!record(value.credits, ['clean_minor','dirty_minor'],
       ['clean_minor','dirty_minor']) || !ms(value.credits.clean_minor) || !ms(value.credits.dirty_minor))) return false;
+  if (value.inventory !== undefined) {
+    const seen = new Set();
+    if (!all(value.inventory, row => {
+      if (!record(row, ['item_id','quantity'], ['item_id','quantity']) ||
+          !id(row.item_id) || !ms(row.quantity) || row.quantity === 0 ||
+          seen.has(row.item_id)) return false;
+      seen.add(row.item_id);
+      return true;
+    })) return false;
+  }
   if (value.alignment !== undefined && !['Hero','Villain','Undefined'].includes(value.alignment)) return false;
   if (value.background !== undefined && !id(value.background)) return false;
   return true;
@@ -129,12 +151,20 @@ function checkPreview(value) {
       (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
     (value.warning_text === undefined || safeText(value.warning_text, 256));
 }
-import {fragmentRows as m2Rows,drillRow,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
+import {isEncounterRow,encounterVersion} from './m3_encounter_review.mjs';
 function checkEffect(value) {
+  if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
+    if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
+    if(value.action==='M3_WITHDRAW')return value.result==='withdrawn'&&value.exchange_count<2&&value.ending==='withdrawn'&&value.own_hp_lost===0&&!value.own_injury_added;
+    if(value.exchange_count<1||value.ending!==(value.exchange_count===2?'completed':null))return false;
+    return value.action==='M3_EXCHANGE'?value.result==='exchanged'&&value.own_hp_lost===2&&value.own_injury_added:value.result==='guarded'&&value.own_hp_lost===0&&!value.own_injury_added;
+  }
   if(record(value,['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2'],['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2'])&&value.kind==='contact_drill'&&value.qualifying_ms===30000&&ms(value.mastery_delta)&&value.mastery_delta<=120000&&all(value.unlocked,id)&&value.unlocked.length<=2&&new Set(value.unlocked).size===value.unlocked.length&&value.unlocked.every(x=>['AB-00001-N02','AB-00001-N03'].includes(x))&&value.coefficient_permille===700&&value.patch_mm2===1000)return true;
+  if(record(value,['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2','technique_id'],['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2','technique_id'])&&value.kind==='contact_drill'&&value.qualifying_ms===30000&&ms(value.mastery_delta)&&value.mastery_delta<=120000&&all(value.unlocked,id)&&value.unlocked.length<=2&&new Set(value.unlocked).size===value.unlocked.length&&value.unlocked.every(x=>['AB-00001-N02','AB-00001-N03'].includes(x))&&((value.technique_id==='AB-00001-N02'&&value.coefficient_permille===300&&value.patch_mm2===1000)||(value.technique_id==='AB-00001-N03'&&value.coefficient_permille===700&&value.patch_mm2===2000)))return true;
   if(record(value,['kind','fragment'],['kind','fragment'])&&['inspected','claim'].includes(value.kind)&&id(value.fragment))return true;
   if(record(value,['kind','fragment','core','potential','basicUnderstanding'],['kind','fragment','core','potential','basicUnderstanding'])&&value.kind==='awakened'&&id(value.fragment)&&id(value.core)&&id(value.potential)&&value.basicUnderstanding===true)return true;
   return (record(value,['kind','rate_minor_per_hour'],['kind','rate_minor_per_hour'])&&['job_offer','job_accepted'].includes(value.kind)&&ms(value.rate_minor_per_hour)&&value.rate_minor_per_hour>0)||
@@ -162,7 +192,7 @@ function checkView(view) {
       !id(view.actor_id) || !ms(view.actor_visible_revision) || !ms(view.now_ms) ||
       view.calendar_version !== 'gregorian-ms-v1' || !Array.isArray(view.choices) ||
       !safeText(view.display_date, 128) || !checkLocation(view.location) ||
-      !checkOwnStatus(view.own_status) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
+      !checkOwnStatus(view.own_status,view) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
       !all(view.known_capabilities, checkCapability) || !checkActivity(view.active_activity)) fail('invalid actor view');
   const seen = new Set();
   for (const choice of view.choices) {
@@ -236,8 +266,11 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
-  if(receipt.source_row_id===drillRow||receipt.content_version===drillVersion||receipt.own_effects.some(e=>e.kind==='contact_drill')){
-    if(receipt.source_row_id!==drillRow||receipt.content_version!==drillVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==60000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='contact_drill'||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid contact drill scoped receipt');
+  if(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter')){
+    if(!isEncounterRow(receipt.source_row_id)||receipt.content_version!==encounterVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='m3_encounter'||receipt.own_effects[0].action!==receipt.source_row_id||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid encounter scoped receipt');
+  }
+  if(isDrillRow(receipt.source_row_id)||receipt.content_version===drillVersion||receipt.content_version===techniqueVersion||receipt.own_effects.some(e=>e.kind==='contact_drill')){
+    if(!isDrillRow(receipt.source_row_id)||receipt.content_version!==clockContentVersion(receipt.source_row_id)||(receipt.source_row_id===drillRow?Object.hasOwn(receipt.own_effects[0]??{},'technique_id'):receipt.own_effects[0]?.technique_id!==drillTechniques[receipt.source_row_id])||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==60000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='contact_drill'||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid contact drill scoped receipt');
   }
   const m2=m2Rows.includes(receipt.source_row_id),m2Effects=receipt.own_effects.filter(e=>['inspected','claim','awakened'].includes(e.kind));
   if(m2||receipt.content_version===m2Version||m2Effects.length){

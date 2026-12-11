@@ -22,7 +22,8 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1'});
+import {drillTechniques,isDrillRow,clockContentVersion} from '../tools/b2_m2_receipt_contract.mjs';
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -33,6 +34,17 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version==='m3-sparring-review-v1'){
+  if(!eco||eco.kind!=='m3_encounter'||eco.action!==r.source_row_id||r.outcome!=='completed'||r.end_ms-r.start_ms!==5000)return null;
+  const entries={M3_ENTER:['entered','You agree to a short practice bout.'],M3_EXCHANGE:['exchanged','You exchange a controlled strike. The impact leaves you with a minor leg injury.'],M3_GUARD:['guarded','You defend and keep your distance.'],M3_WITHDRAW:['withdrawn','You end the practice bout.']};
+  const e=entries[r.source_row_id];if(!e||e[0]!==eco.result||(r.source_row_id==='M3_EXCHANGE'?(eco.own_hp_lost!==2||eco.own_injury_added!==true):(eco.own_hp_lost!==0||eco.own_injury_added!==false)))return null;
+  return {id:'M3-'+r.source_row_id.slice(3)+'-01',text:e[1]+(eco.ending==='completed'?' The bout ends.':'')};
+ }
+ if(r.content_version==='m2-contact-technique-review-v1'){
+  const row=r.source_row_id,release=row==='TRAIN_RELEASE_BIAS',upgrade=row==='TRAIN_GRIP_BIAS_2';
+  if((!release&&!upgrade)||!isDrillRow(row)||r.content_version!==clockContentVersion(row)||r.outcome!=='completed'||eco?.kind!=='contact_drill'||eco.technique_id!==drillTechniques[row]||eco.qualifying_ms!==30000||!time(eco.mastery_delta)||eco.mastery_delta>120000||eco.coefficient_permille!==(release?300:700)||eco.patch_mm2!==(release?1000:2000)||!Array.isArray(eco.unlocked)||eco.unlocked.some(x=>x!=='AB-00001-N03'))return null;
+  return {id:release?'M2-RELEASE-DRILL-01':'M2-GRIP-2-DRILL-01',text:(release?'You practise Release Bias, reducing traction during six controlled holds.':'You practise Grip Bias level 2, extending the controlled contact patch during six holds.')+' Thirty seconds qualify as ability practice. '+(eco.mastery_delta>0?'Your mastery advances.':'No additional mastery is earned.')+(eco.unlocked.length?' New technique available: Grip Bias level 2.':'')};
+ }
  if(r.content_version==='m2-contact-drill-review-v1'){
   if(r.source_row_id!=='TRAIN_CONTACT_BIAS'||r.outcome!=='completed'||eco?.kind!=='contact_drill'||eco.qualifying_ms!==30000||!time(eco.mastery_delta)||!Array.isArray(eco.unlocked)||eco.unlocked.some(x=>!['AB-00001-N02','AB-00001-N03'].includes(x)))return null;
   const names={'AB-00001-N02':'Release Bias','AB-00001-N03':'Grip Bias level 2'};

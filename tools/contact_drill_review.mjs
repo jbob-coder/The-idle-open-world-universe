@@ -5,6 +5,7 @@
 // and publish effect/clock/receipt/history atomically through the existing host.
 import {createPilotMasteryReview,MAX_REVIEW_TICK} from './pilot_mastery_review.mjs';
 import {createContactBiasReview} from './contact_bias_review.mjs';
+import {drillTechniques,techniqueRows} from './b2_m2_receipt_contract.mjs';
 export const CONTACT_DRILL_ROW='TRAIN_CONTACT_BIAS';
 const ROOT='AB-00001-N01', CORE='AB-00001', WINDOW=60000, SLOT=10000, HOLD=5000;
 const exact=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
@@ -12,8 +13,8 @@ const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const check=x=>{if(!x)throw Error('invalid Contact Bias drill review input');};
 const scope=['worldId','epochId','actorId','revision'];
-export function createContactDrillReview(catalog,policy,daySlice){
-  check(typeof daySlice==='function');
+export function createContactDrillReview(catalog,policy,daySlice,{unlockedTechniques=false}={}){
+  check(typeof daySlice==='function'&&typeof unlockedTechniques==='boolean');
   const mastery=createPilotMasteryReview(policy),effect=createContactBiasReview(catalog,policy);
   return Object.freeze({stage(frame,action,observations,history){
     check(exact(frame,[...scope,'nowMs','locationId','clock','inTransit','access','limbUsable','actor']));
@@ -21,11 +22,11 @@ export function createContactDrillReview(catalog,policy,daySlice){
     check(frame.locationId==='LOC-0001'&&frame.clock===true&&frame.inTransit===false&&frame.access===true&&frame.limbUsable===true);
     check(exact(frame.actor,['actorId','coreId','rank','awakenedAtMs'])&&frame.actor.actorId===frame.actorId&&frame.actor.coreId===CORE);
     check(exact(action,[...scope,'commandId','rowId','startMs','endMs','techniqueId','surfaceId']));
-    check(scope.every(k=>action[k]===frame[k])&&id(action.commandId)&&id(action.surfaceId)&&action.rowId===CONTACT_DRILL_ROW&&action.techniqueId===ROOT);
+    check(scope.every(k=>action[k]===frame[k])&&id(action.commandId)&&id(action.surfaceId)&&(action.rowId===CONTACT_DRILL_ROW||(unlockedTechniques&&techniqueRows.includes(action.rowId)))&&action.techniqueId===drillTechniques[action.rowId]);
     check(action.startMs===frame.nowMs&&nat(action.endMs)&&action.endMs<=MAX_REVIEW_TICK&&action.endMs>action.startMs&&action.endMs-action.startMs<=WINDOW);
     const bounds={awakenedAtMs:frame.actor.awakenedAtMs,asOfMs:action.startMs};
     const before=mastery.replay(CORE,frame.actor.rank,history,bounds);
-    check(before.available.includes(ROOT)&&Array.isArray(observations)&&observations.length<=6);
+    check(before.available.includes(action.techniqueId)&&Array.isArray(observations)&&observations.length<=6);
     const next=history.map(s=>({...s})), added=[], effects=[], failedAttempts=[];
     let lastSlot=-1,qualifyingMs=0,qualifiedEffectMs=0,qualifiedFailedMs=0;
     for(const obs of observations){
@@ -38,7 +39,7 @@ export function createContactDrillReview(catalog,policy,daySlice){
       check(nat(c.startMs)&&nat(c.endMs)&&c.startMs>=slotStart&&c.endMs>c.startMs&&c.endMs<=slotStart+HOLD&&c.endMs<=action.endMs);
       const elapsed=c.endMs-c.startMs;
       if(sustained){
-        const modifier=effect.reference(frame.actor,ROOT,c,next);
+        const modifier=effect.reference(frame.actor,action.techniqueId,c,next);
         effects.push({slot:obs.slot,startMs:c.startMs,endMs:c.endMs,modifier});
       }else{
         // A failed attempt is separate trusted evidence, never a fictitious modifier.
@@ -57,7 +58,7 @@ export function createContactDrillReview(catalog,policy,daySlice){
           check(part<2);
           const d=daySlice(cursor,c.endMs);
           check(d&&d.start_ms===cursor&&nat(d.end_ms)&&d.end_ms>cursor&&d.end_ms<=c.endMs&&d.next_start_ms===(d.end_ms===c.endMs?null:d.end_ms));
-          const s={id:action.commandId+':'+obs.slot+':'+part++,technique:ROOT,dayStart:d.day_start_ms,start:d.start_ms,end:d.end_ms};
+          const s={id:action.commandId+':'+obs.slot+':'+part++,technique:action.techniqueId,dayStart:d.day_start_ms,start:d.start_ms,end:d.end_ms};
           added.push(s);next.push(s);cursor=d.next_start_ms;
         }
       }

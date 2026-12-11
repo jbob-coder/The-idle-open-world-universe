@@ -11,3 +11,7 @@
 | Persistent Android gameplay | Not accepted; one Clock CAS, exact replay, native/SQLite/Android gate still required |
 
 Avoid creating further Health or encounter variants. Adopt these exact compatible pieces or a stronger tested successor and record why. Finish playable loop before minor polish.
+
+## Integrated successor v4.7
+
+[Gateway adoption and decision record](../../../qa/M3_ENCOUNTER_GATEWAY_ADOPTION.md). Existing M1/M2/H1 convergence 25dae5171 plus released M3 encounter. Native runner `node --test tools/check_m3_encounter_gateway_review.mjs`; do not infer Android acceptance from review-stage tests.
