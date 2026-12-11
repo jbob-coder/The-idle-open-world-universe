@@ -22,7 +22,7 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION});
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -33,6 +33,13 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version==='m2-awakening-review-v1'){
+  if(r.outcome!=='completed'||!eco||eco.fragment!=='M2-REVIEW-FRAGMENT-01')return null;
+  if(r.source_row_id==='M2_INSPECT'&&eco.kind==='inspected')return {id:'M2-METEORITE-INSPECT-01',text:'You examine the dark stone. Examining it has not awakened an ability.'};
+  if(r.source_row_id==='M2_CLAIM'&&eco.kind==='claim')return {id:'M2-METEORITE-CLAIM-01',text:'You pick up the dark stone. Holding it has not awakened an ability.'};
+  if(r.source_row_id==='M2_ACTIVATE'&&eco.kind==='awakened'&&eco.core==='AB-00001'&&eco.potential==='E'&&eco.basicUnderstanding===true)return {id:'M2-METEORITE-ACTIVATE-01',text:'You deliberately activate the fragment. Contact Bias is now your ability, with E-rank potential and a basic understanding of altering traction along a direction while maintaining contact with a solid surface. The fragment remains in your possession, but its power is spent.'};
+  return null;
+ }
  if(r.outcome==='completed'&&eco){
   if(r.source_row_id==='APPLY_JOB'&&eco.kind==='job_offer'&&positive(eco.rate_minor_per_hour))return {id:'economy.offer.v1',text:'You apply for the maintenance job. The representative offers the position at '+eco.rate_minor_per_hour/100+' CR per hour.'};
   if(r.source_row_id==='ACCEPT_JOB'&&eco.kind==='job_accepted')return {id:'economy.accept.v1',text:'You accept the maintenance position.'};

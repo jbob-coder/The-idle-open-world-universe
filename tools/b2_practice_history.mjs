@@ -13,7 +13,7 @@ export function projectB2PracticeHistory(view,segments,exploration,expectedEpoch
  let total=0,sessions=0,foundation=0,control=0,last=null,priorEnd=null;const daily=new Map(),seen=new Set();
  for(let i=0;i<segments.length;i++){
   let r;try{r=JSON.parse(segments[i].receipt_bytes);}catch{return null;}
-  if(!scope(r,expectedEpoch)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r,expectedEpoch)||r.content_version!==(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(r.source_row_id)?'m2-awakening-review-v1':'m1a-demo-v1')||r.resulting_public_head?.actor_visible_revision!==i+1||
    typeof r.receipt_id!=='string'||!r.receipt_id||seen.has(r.receipt_id)||!tick(r.start_ms)||!tick(r.end_ms)||r.start_ms>=r.end_ms||
    r.end_ms>view.now_ms||(priorEnd!==null&&priorEnd!==r.start_ms)||r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);priorEnd=r.end_ms;

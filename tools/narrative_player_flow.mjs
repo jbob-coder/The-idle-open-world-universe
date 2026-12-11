@@ -129,7 +129,12 @@ function checkPreview(value) {
       (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
     (value.warning_text === undefined || safeText(value.warning_text, 256));
 }
+const m2Rows=['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'];
+const m2Version='m2-awakening-review-v1';
+const clockReceipt=r=>r.content_version===(m2Rows.includes(r.source_row_id)?m2Version:'m1a-demo-v1');
 function checkEffect(value) {
+  if(record(value,['kind','fragment'],['kind','fragment'])&&['inspected','claim'].includes(value.kind)&&id(value.fragment))return true;
+  if(record(value,['kind','fragment','core','potential','basicUnderstanding'],['kind','fragment','core','potential','basicUnderstanding'])&&value.kind==='awakened'&&id(value.fragment)&&id(value.core)&&id(value.potential)&&value.basicUnderstanding===true)return true;
   return (record(value,['kind','rate_minor_per_hour'],['kind','rate_minor_per_hour'])&&['job_offer','job_accepted'].includes(value.kind)&&ms(value.rate_minor_per_hour)&&value.rate_minor_per_hour>0)||
     (record(value,['kind','earned_minor','paid_minor','payable_minor'],['kind','earned_minor','paid_minor','payable_minor'])&&value.kind==='work_wage'&&['earned_minor','paid_minor','payable_minor'].every(k=>ms(value[k])))||
     (record(value,['kind','item_id','quantity','currency','unit_price_minor','clean_spent_minor','dirty_spent_minor'],['kind','item_id','quantity','currency','unit_price_minor','clean_spent_minor','dirty_spent_minor'])&&value.kind==='purchase'&&id(value.item_id)&&ms(value.quantity)&&value.quantity>0&&value.currency==='CR'&&ms(value.unit_price_minor)&&value.unit_price_minor>0&&ms(value.clean_spent_minor)&&ms(value.dirty_spent_minor)&&BigInt(value.clean_spent_minor)+BigInt(value.dirty_spent_minor)===BigInt(value.quantity)*BigInt(value.unit_price_minor))|| (record(value, ['kind','location_label'], ['kind','location_label']) &&
@@ -229,9 +234,14 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
+  const m2=m2Rows.includes(receipt.source_row_id),m2Effects=receipt.own_effects.filter(e=>['inspected','claim','awakened'].includes(e.kind));
+  if(m2||receipt.content_version===m2Version||m2Effects.length){
+    const kinds={M2_INSPECT:'inspected',M2_CLAIM:'claim',M2_ACTIVATE:'awakened'};
+    if(!m2||receipt.content_version!==m2Version||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!==kinds[receipt.source_row_id]||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==(receipt.source_row_id==='M2_INSPECT'?1:0))fail('invalid awakening scoped receipt');
+  }
   // The B2 fixture has one receipt per actor revision and positive, contiguous
   // fictional time. Enforce the same binding on live acknowledgement and replay.
-  if (receipt.content_version === 'm1a-demo-v1' &&
+  if (clockReceipt(receipt) &&
       (receipt.source_choice_id !== pending.row_id + '-' + pending.actor_visible_revision ||
        receipt.resulting_public_head.actor_visible_revision !== pending.actor_visible_revision + 1 ||
        receipt.start_ms !== pending.prepared_ms || receipt.end_ms <= receipt.start_ms))
@@ -256,7 +266,7 @@ function recoverHistory(receipts, view) {
   let end = null;
   for (const [i, raw] of receipts.entries()) {
     if (!raw || !id(raw.source_row_id) || !id(raw.command_id) ||
-        raw.content_version !== 'm1a-demo-v1' ||
+        !clockReceipt(raw) ||
         raw.source_choice_id !== raw.source_row_id + '-' + i ||
         raw.resulting_public_head?.actor_visible_revision !== i + 1 ||
         (end !== null && raw.start_ms !== end) ||
@@ -393,7 +403,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       return {status: 'rejected', ...state()};
     }
     const receipt = checkReceipt(result.receipt, pending);
-    if (typeof gateway.readFrame === 'function' && receipt.content_version !== 'm1a-demo-v1')
+    if (typeof gateway.readFrame === 'function' && !clockReceipt(receipt))
       fail('invalid framed receipt version');
     const key = JSON.stringify([receipt.world_id, receipt.epoch_id, receipt.actor_id, receipt.receipt_id]);
     const bytes = JSON.stringify(receipt);
@@ -406,7 +416,7 @@ export function createNarrativePlayerFlow({gateway, newCommandId, saved = null})
       nextView = checkView(result.view);
       if (nextView.world_id !== receipt.world_id || nextView.epoch_id !== receipt.epoch_id || nextView.actor_id !== receipt.actor_id) fail('foreign result view');
       if (nextView.actor_visible_revision !== receipt.resulting_public_head.actor_visible_revision ||
-          (receipt.content_version === 'm1a-demo-v1' ? nextView.now_ms !== receipt.end_ms :
+          (clockReceipt(receipt) ? nextView.now_ms !== receipt.end_ms :
             nextView.now_ms < receipt.end_ms)) fail('invalid result public head');
     }
     // Publish presentation changes only after the whole acknowledgement validates.
