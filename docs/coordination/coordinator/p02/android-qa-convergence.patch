@@ -1,0 +1,62 @@
+diff --git a/tools/check_p02_android_review.py b/tools/check_p02_android_review.py
+--- a/tools/check_p02_android_review.py
++++ b/tools/check_p02_android_review.py
+@@ -54,23 +54,26 @@
+-def locate(out, name, label, kind="button", scrolling=False):
+-    last = None
+-    for attempt in range(12):
+-        try:
+-            tree, screen = capture(out, name)
+-            if kind == "button":
+-                node = button(tree, label)
+-            elif kind == "edit":
+-                nodes = [n for n in matching(tree, label) if n.get("class") == "android.widget.EditText"]
+-                menu.require(len(nodes) == 1, "Expected one native input: "+label)
+-                node = nodes[0]
+-            else:
+-                nodes = matching(tree, label)
+-                menu.require(bool(nodes), "Missing "+label)
+-                node = nodes[0]
+-            return menu.bounds(node)
+-        except AssertionError as exc:
+-            last = exc
+-            if scrolling and attempt >= 1:
+-                swipe()
+-            else:
+-                time.sleep(0.6)
+-    raise AssertionError(name+": "+str(last))
++def locate(out, name, label, kind="button", scrolling=False):
++    last = None
++    for attempt in range(12):
++        tree, screen = capture(out, name)
++        try:
++            if kind == "button":
++                node = button(tree, label)
++            elif kind == "edit":
++                nodes = [n for n in matching(tree, label) if n.get("class") == "android.widget.EditText"]
++                menu.require(len(nodes) == 1, "Expected one native input: "+label)
++                node = nodes[0]
++            else:
++                nodes = matching(tree, label)
++                menu.require(bool(nodes), "Missing "+label)
++                node = nodes[0]
++            box = menu.bounds(node)
++        except AssertionError as exc:
++            last = exc
++            if scrolling and 1 <= attempt < 11:
++                swipe()
++            else:
++                time.sleep(0.6)
++        else:
++            menu.require(menu.contains((0, 0, *screen.size), box), "Target outside verified display")
++            return box
++    raise AssertionError(name+": "+str(last))
+@@ -116,4 +119,4 @@
+-def main(out):
+-    out.mkdir(parents=True,exist_ok=True)
+-    menu.adb("shell","am","start","-W","-n",PACKAGE+"/.MainActivity")
+-    press(out,"00-settings","SETTINGS")
++def main(out):
++    out.mkdir(parents=True,exist_ok=False)
++    menu.adb("shell","am","start","-W","-n",PACKAGE+"/.MainActivity")
++    press(out,"00-settings","SETTINGS")
