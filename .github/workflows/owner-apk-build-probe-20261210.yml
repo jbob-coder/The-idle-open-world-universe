@@ -12,7 +12,7 @@ jobs:
   build:
     if: >-
       github.run_attempt == 1 &&
-      github.event.head_commit.message == 'ci: owner requested one GODSEED APK build diagnostic'
+      github.event.head_commit.message == 'ci: restore pinned preview lock before owner APK diagnostic'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -31,7 +31,11 @@ jobs:
           test "$(git rev-parse HEAD)" = 5c6696c23c017603bc7010528b6c6a93f0bb23cb
           test "$(git hash-object mobile/build-preview-apk.sh)" = f08ea0197d036257a52eb17d0367d2593de57aa5
           test "$(git hash-object app.json)" = 8465e1566f4b1029edb7c5adc7bc664824e36eec
+          test "$(git hash-object mobile/prepare-preview-lock.sh)" = e1067b358fb53e004c01674e2d5ff1e3149f6b56
+          echo "candidate_and_build_recipe=verified"
+          bash mobile/prepare-preview-lock.sh
           test -s package-lock.json
+          echo "dependency_lock=verified"
           node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
           test -x "$node22/x64/bin/node"
           echo "$node22/x64/bin" >> "$GITHUB_PATH"
@@ -39,6 +43,7 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           bash -n mobile/build-preview-apk.sh
+          echo "build_tools=verified"
       - name: Build isolated review APK with existing pipeline
         shell: bash
         run: |
