@@ -35,9 +35,14 @@ function fixture(source,scenario){
    if(success){const next=make(),store=next.settings();rows.coldReopen=store?.getItemSync(key)===value;store.close();}else rows.coldReopen=false;
   }else if(scenario==='loss'){
    proof=false;assert.equal(a.scope(),false);const before=[closes,sql];
+   // Test access before close; closing the raw DB could mask a stale read/write defect.
+   rows.staleReadDenied=throws(()=>s.getItemSync(key));rows.staleWriteDenied=throws(()=>s.setItemSync(key,'{"textSize":24}'));
+   proof=true;
+   rows.restoredProofStillDenied=a.scope()===false;
+   rows.restoredReadDenied=throws(()=>s.getItemSync(key));
+   rows.restoredWriteDenied=throws(()=>s.setItemSync(key,'{"textSize":32}'));
    rows.deniedClose=typeof s.close==='function'&&throws(()=>s.close())&&closes===before[0];
    rows.noNativeClose=closes===before[0];
-   rows.staleReadDenied=throws(()=>s.getItemSync(key));rows.staleWriteDenied=throws(()=>s.setItemSync(key,'{"textSize":24}'));
    rows.noSql=sql===before[1];
    const db=new DatabaseSync(join(dir,dbName),{readOnly:true});try{rows.diskRetained=db.prepare('SELECT value FROM storage WHERE key=?').get(key).value===value;}finally{db.close();}
   }else{
@@ -51,7 +56,7 @@ function fixture(source,scenario){
  }finally{for(const d of handles)d.close();rmSync(root,{recursive:true,force:true});}
 }
 const rows=Object.fromEntries(['normal','loss','fault'].flatMap(sc=>Object.entries(fixture(app,sc)).map(([k,v])=>[sc+'.'+k,v])));
-const expected=['normal.noRawPrepare','normal.authorizedClose','normal.noNewHandle','normal.staleReadRefused','normal.coldReopen','loss.noRawPrepare','loss.deniedClose','loss.noNativeClose','loss.staleReadDenied','loss.staleWriteDenied','loss.noSql','loss.diskRetained','fault.noRawPrepare','fault.failedCloseReported','fault.failedCloseBlocksNew','fault.failedCloseBlocksStale','fault.failedCloseHandleRetained'];
+const expected=['normal.noRawPrepare','normal.authorizedClose','normal.noNewHandle','normal.staleReadRefused','normal.coldReopen','loss.noRawPrepare','loss.deniedClose','loss.noNativeClose','loss.staleReadDenied','loss.staleWriteDenied','loss.restoredProofStillDenied','loss.restoredReadDenied','loss.restoredWriteDenied','loss.noSql','loss.diskRetained','fault.noRawPrepare','fault.failedCloseReported','fault.failedCloseBlocksNew','fault.failedCloseBlocksStale','fault.failedCloseHandleRetained'];
 assert.deepEqual(Object.keys(rows).sort(),expected.slice().sort(),'required test inventory mismatch');
 const failed=expected.filter(k=>rows[k]!==true);
 console.log(JSON.stringify({application_blob:blob(app),bootstrap_blob:blob(boot),pass:expected.length-failed.length,total:expected.length,failed}));
