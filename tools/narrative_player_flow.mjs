@@ -139,12 +139,13 @@ function checkPreview(value) {
       (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
     (value.warning_text === undefined || safeText(value.warning_text, 256));
 }
-import {fragmentRows as m2Rows,drillRow,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
 function checkEffect(value) {
   if(record(value,['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2'],['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2'])&&value.kind==='contact_drill'&&value.qualifying_ms===30000&&ms(value.mastery_delta)&&value.mastery_delta<=120000&&all(value.unlocked,id)&&value.unlocked.length<=2&&new Set(value.unlocked).size===value.unlocked.length&&value.unlocked.every(x=>['AB-00001-N02','AB-00001-N03'].includes(x))&&value.coefficient_permille===700&&value.patch_mm2===1000)return true;
+  if(record(value,['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2','technique_id'],['kind','qualifying_ms','mastery_delta','unlocked','coefficient_permille','patch_mm2','technique_id'])&&value.kind==='contact_drill'&&value.qualifying_ms===30000&&ms(value.mastery_delta)&&value.mastery_delta<=120000&&all(value.unlocked,id)&&value.unlocked.length<=2&&new Set(value.unlocked).size===value.unlocked.length&&value.unlocked.every(x=>['AB-00001-N02','AB-00001-N03'].includes(x))&&((value.technique_id==='AB-00001-N02'&&value.coefficient_permille===300&&value.patch_mm2===1000)||(value.technique_id==='AB-00001-N03'&&value.coefficient_permille===700&&value.patch_mm2===2000)))return true;
   if(record(value,['kind','fragment'],['kind','fragment'])&&['inspected','claim'].includes(value.kind)&&id(value.fragment))return true;
   if(record(value,['kind','fragment','core','potential','basicUnderstanding'],['kind','fragment','core','potential','basicUnderstanding'])&&value.kind==='awakened'&&id(value.fragment)&&id(value.core)&&id(value.potential)&&value.basicUnderstanding===true)return true;
   return (record(value,['kind','rate_minor_per_hour'],['kind','rate_minor_per_hour'])&&['job_offer','job_accepted'].includes(value.kind)&&ms(value.rate_minor_per_hour)&&value.rate_minor_per_hour>0)||
@@ -246,8 +247,8 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
-  if(receipt.source_row_id===drillRow||receipt.content_version===drillVersion||receipt.own_effects.some(e=>e.kind==='contact_drill')){
-    if(receipt.source_row_id!==drillRow||receipt.content_version!==drillVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==60000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='contact_drill'||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid contact drill scoped receipt');
+  if(isDrillRow(receipt.source_row_id)||receipt.content_version===drillVersion||receipt.content_version===techniqueVersion||receipt.own_effects.some(e=>e.kind==='contact_drill')){
+    if(!isDrillRow(receipt.source_row_id)||receipt.content_version!==clockContentVersion(receipt.source_row_id)||(receipt.source_row_id===drillRow?Object.hasOwn(receipt.own_effects[0]??{},'technique_id'):receipt.own_effects[0]?.technique_id!==drillTechniques[receipt.source_row_id])||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==60000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='contact_drill'||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid contact drill scoped receipt');
   }
   const m2=m2Rows.includes(receipt.source_row_id),m2Effects=receipt.own_effects.filter(e=>['inspected','claim','awakened'].includes(e.kind));
   if(m2||receipt.content_version===m2Version||m2Effects.length){

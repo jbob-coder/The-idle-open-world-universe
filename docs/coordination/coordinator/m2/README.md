@@ -18,3 +18,7 @@ Run `node --test tools/check_m2_awakening_gateway_review.mjs tools/check_m1_econ
 ## Progression successor (v4.4)
 
 Read [Contact Bias practice delivery](../../../qa/M2_CONTACT_DRILL_DELIVERY.md). This successor reuses the M1/M2 finance and Dayframe convergence 7145d06b. One default-disabled practice row; exact existing contact/drill/mastery calculators, shared row-version dispatch, ability practice separate from natural Balance. Native combined runner: `node --test tools/check_m2_contact_drill_gateway_review.mjs`. No production or device acceptance until native gate and single-lineage adoption.
+
+## Usable techniques (v4.5)
+
+See [M2 technique execution](../../../qa/M2_TECHNIQUE_EXECUTION.md). Release Bias and Grip Bias level 2 now have separate selectable practice actions when replay-derived mastery permits them. Existing root action and receipt version unchanged. Native test command: `node --test tools/check_m2_technique_execution_review.mjs`. Next: actual combined native/Android adoption and M3 persistent encounter/recovery; no repeat audit of unchanged acquisition.
