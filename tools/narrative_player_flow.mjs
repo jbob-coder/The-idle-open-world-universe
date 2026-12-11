@@ -87,8 +87,20 @@ function checkLocation(value) {
     (record(value, ['route_id','traversed_mm','remaining_mm'], ['route_id','traversed_mm','remaining_mm']) &&
       id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
 }
-function checkOwnStatus(value) {
-  if (!record(value, ['display_name','health','credits','alignment','background','inventory'])) return false;
+function checkAbilityPage(p,view){
+ const fields=['version','worldId','epochId','actor','revision','title','potential','mastery','rows'];
+ if(!record(p,fields,fields)||p.version!=='M2AbilityPage-review-v1'||p.worldId!==view.world_id||p.epochId!==view.epoch_id||p.actor!==view.actor_id||p.revision!==view.actor_visible_revision||!safeText(p.title,128))return false;
+ if(p.potential===null)return p.mastery===null&&Array.isArray(p.rows)&&p.rows.length===0&&['Not awakened','Ability information unavailable'].includes(p.title);
+ if(!['F','E','D','C','B','A','S'].includes(p.potential)||!safeText(p.mastery,64))return false;
+ const seen=new Set(),rowFields=['id','title','effect','status','mastery','requirements'];
+ return all(p.rows,row=>{
+  if(!record(row,rowFields,rowFields)||!id(row.id)||seen.has(row.id)||!safeText(row.title,128)||!safeText(row.effect)||!['Available','Locked — mastery','Locked — potential'].includes(row.status)||!safeText(row.mastery,64)||!all(row.requirements,x=>safeText(x,256)))return false;
+  seen.add(row.id);return true;
+ })&&p.rows.length>0;
+}
+function checkOwnStatus(value,view) {
+  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory'])) return false;
+  if (value.ability_page !== undefined && !checkAbilityPage(value.ability_page,view)) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
   if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
       !ms(value.health.current) || !ms(value.health.max) || value.health.max === 0 || value.health.current > value.health.max)) return false;
@@ -173,7 +185,7 @@ function checkView(view) {
       !id(view.actor_id) || !ms(view.actor_visible_revision) || !ms(view.now_ms) ||
       view.calendar_version !== 'gregorian-ms-v1' || !Array.isArray(view.choices) ||
       !safeText(view.display_date, 128) || !checkLocation(view.location) ||
-      !checkOwnStatus(view.own_status) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
+      !checkOwnStatus(view.own_status,view) || !all(view.visible_facts, fact => checkFact(fact, view.now_ms)) ||
       !all(view.known_capabilities, checkCapability) || !checkActivity(view.active_activity)) fail('invalid actor view');
   const seen = new Set();
   for (const choice of view.choices) {

@@ -13,7 +13,7 @@ function ActivitySummary({activity,date}){
   <Text style={s.heading}>Total today: {duration(activity.today.recorded_ms)}</Text>
   <Text style={s.heading}>Recent activity</Text>
   {activity.recent_days.map(row=><Text key={row.date} style={s.note}>{row.date}: {duration(row.recorded_ms)}</Text>)}
-  <Text style={s.note}>Only committed actions are counted. Home rest records time, not healing or sleep.</Text>
+  <Text style={s.note}>Only committed actions are counted. Dayframe records elapsed time, not health or sleep outcomes.</Text>
  </View>;
 }
 export function DayframePanel({view}){

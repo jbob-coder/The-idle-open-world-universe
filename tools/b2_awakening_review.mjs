@@ -1,4 +1,5 @@
 // Explicit disposable fixture. No writer, live discovery authority or runtime AI.
+import {projectB2VerifiedAbilityPage,validStatusPins} from './b2_verified_ability_page.mjs';
 import {createMeteoriteEncounterReview} from './meteorite_encounter_review.mjs';
 import {createContactDrillReview} from './contact_drill_review.mjs';
 import {createPilotMasteryReview} from './pilot_mastery_review.mjs';
@@ -10,7 +11,7 @@ export const isAwakeningRow=row=>awakeningRows.includes(row);
 export const awakeningVersion='m2-awakening-review-v1';
 const ok=(x,m='invalid awakening review state')=>{if(!x)throw Error(m);};
 const copy=x=>JSON.parse(JSON.stringify(x));
-export function createB2AwakeningReview({definition,catalog,policy,createAcquisition,masteryReview=false}){
+export function createB2AwakeningReview({definition,catalog,policy,createAcquisition,masteryReview=false,statusReviewPins=null}){
  const scene=createMeteoriteEncounterReview(definition,catalog,policy);
  const d=copy(definition),f=d.initialAllocation,core=catalog.abilities.find(a=>a.id===f.coreId);
  ok(core&&typeof core.root==='string'&&typeof createAcquisition==='function');
@@ -18,6 +19,9 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
  ok(typeof masteryReview==='boolean','invalid mastery review option');
  const drill=masteryReview?createContactDrillReview(catalog,policy,(start,end)=>nextMasteryDaySlice({CALENDAR_VERSION,fromTick,toTick},start,end),{unlockedTechniques:true}):null;
  const mastery=masteryReview?createPilotMasteryReview(policy):null;
+ ok(statusReviewPins===null||(masteryReview&&validStatusPins(statusReviewPins)),'status requires pinned mastery review');
+ const statusPins=statusReviewPins===null?null:copy(statusReviewPins);
+ const statusCatalog=statusPins?copy(catalog):null,statusPolicy=statusPins?copy(policy):null;
  const open=w=>({known:null,...(masteryReview?{awakenedAtMs:null,masteryHistory:[],progression:null}:{}),acquisition:{world:w.world_id,epoch:w.epoch_id,revision:w.revision,actors:{[w.player.actor_id]:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{[f.fragmentId]:{id:f.fragmentId,core:f.coreId,potential:f.potentialRank,custodian:null,inert:false}},ops:[],evidence:[]}});
  const actor=(w,s)=>s.acquisition.actors[w.player.actor_id];
  function frame(w,s){
@@ -64,5 +68,6 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
   return {state:n,effects,facts};
  }
  function capabilities(w,s){const a=actor(w,s);return a.core===null?[]:(masteryReview?s.progression.available:[core.root]).map(id=>({core_id:a.core,technique_id:id,learned_level:core.nodes.find(n=>n.id===id).level}));}
- return Object.freeze({open,choices,advance,capabilities});
+ function status(w,s){if(!statusPins)return null;frame(w,s);return projectB2VerifiedAbilityPage(w,s,statusCatalog,statusPolicy,statusPins);}
+ return Object.freeze({open,choices,advance,capabilities,status});
 }

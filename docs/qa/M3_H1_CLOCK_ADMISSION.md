@@ -1,3 +1,5 @@
+> **Superseded active binding:** use the peer configuration and runner adopted in [M1_M3_RECOVERY_STATUS_CONVERGENCE.md](M1_M3_RECOVERY_STATUS_CONVERGENCE.md). The original implementation and evidence below remain historical; do not execute its retired runner or migrate review saves implicitly.
+
 # M3 H1 — Clock health admission and recovery
 
 2026-12-10 AST. Reservation 7608223840. Review-only implementation, no production admission. Base 1276cb11489e11167ddc950b1b36d9bc3469f20d; merge latest released M2 technique 5c6696c23c017603bc7010528b6c6a93f0bb23cb, adopt H1 f18b5a29c202e1b52b8ab7fd5326b49f41877ab8. Preserve nine exact M2 and four H1 files and prior inventory/runners; merge inventory own-status hunk into newer controller.
