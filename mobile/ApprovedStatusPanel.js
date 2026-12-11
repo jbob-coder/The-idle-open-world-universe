@@ -1,6 +1,6 @@
 import React,{useRef,useState} from 'react';
 import {createStatusUiMemory,statusScrollKey,rememberStatusGroup,readStatusGroup,rememberStatusOffset,readStatusOffset,restoredStatusOffset} from './status_ui_memory.mjs';
-import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {projectApprovedStatus} from './approved_status_model.mjs';
 import {formatMinor} from './player_preferences.mjs';
 import {statusRouteParts,STATUS_PAGES} from './approved_status_routes.mjs';
@@ -8,13 +8,12 @@ import {disciplines} from './character_draft.mjs';
 import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 import {validatePreviewProfile} from './character_draft.mjs';
 
-const C={black:'#090809',panel:'#161416',purple:'#321841',gold:'#BDA16B',goldLight:'#E3C895',paper:'#DFCFAD',ink:'#30271C',muted:'#65523A',cream:'#F0E4CC',violet:'#A44AC6',track:'#342239'};
+const C={black:'#080808',panel:'#151515',purple:'#242424',gold:'#a3a3a3',goldLight:'#cacaca',paper:'#d0d0d0',ink:'#282828',muted:'#555555',cream:'#e5e5e5',violet:'#737373',track:'#2a2a2a'};
 const unknown='Unavailable';
 const display=v=>v===null||v===undefined?unknown:String(v);
 const number=v=>Number.isSafeInteger(v)&&v>=0?String(v):unknown;
 const seconds=v=>Number.isSafeInteger(v)&&v>=0?String(v/1000)+' s':unknown;
-const ICONS=require('./assets/ui/status-icons-64-review.webp');
-function Icon({index,size=32}){return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{width:size,height:size,overflow:'hidden'}}><Image accessible={false} source={ICONS} resizeMode="stretch" style={{position:'absolute',width:size*4,height:size*3,left:-(index%4)*size,top:-Math.floor(index/4)*size}}/></View>;}
+function Icon({index,size=32}){return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{width:size,height:size,borderWidth:1,borderStyle:'dashed',borderColor:'#777',justifyContent:'center',alignItems:'center'}}><Text style={{color:'#ccc',fontSize:10}}>{index+1}</Text></View>;}
 function Button({label,onPress,disabled=false,selected=false,icon=null,style=null,compact=false}){return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.button,compact&&s.compact,selected&&s.selected,style,disabled&&s.disabled,pressed&&!disabled&&s.pressed]}>{icon===null?<Text style={s.buttonText}>{label}</Text>:<Icon index={icon}/>}</Pressable>;}
 function Paper({children,style}){return <View style={[s.paper,style]}>{children}</View>;}
 function Row({label,value}){return <View style={s.row}><Text style={s.rowLabel}>{label}</Text><Text style={s.rowValue}>{display(value)}</Text></View>;}
@@ -120,14 +119,14 @@ const s=StyleSheet.create({
  health:{gap:3,paddingVertical:3},healthLine:{flexDirection:'row',justifyContent:'space-between',gap:5,flexWrap:'wrap'},
  track:{height:10,borderColor:C.gold,borderWidth:1,backgroundColor:C.track,borderRadius:3,overflow:'hidden'},
  fill:{height:'100%',backgroundColor:C.violet},
- unavailable:{fontFamily:'serif',fontSize:12,color:'#AA8A6A'},
+ unavailable:{fontFamily:'serif',fontSize:12,color:'#909090'},
  button:{borderWidth:1.4,borderColor:C.gold,borderRadius:6,backgroundColor:C.purple,minHeight:48,paddingHorizontal:9,paddingVertical:7,justifyContent:'center',alignItems:'center'},
  compact:{width:48,height:48,padding:3,backgroundColor:C.panel},
  buttonText:{color:C.cream,fontFamily:'serif',fontSize:16,textAlign:'center',flexShrink:1},
- selected:{backgroundColor:'#542865',borderColor:C.goldLight,borderWidth:2},
+ selected:{backgroundColor:'#3c3c3c',borderColor:C.goldLight,borderWidth:2},
  disabled:{opacity:.48},pressed:{opacity:.75},
  content:{width:'100%',maxWidth:540,alignSelf:'center',padding:8,paddingBottom:16,gap:6},
- titleBand:{borderWidth:1,borderColor:C.gold,borderRadius:5,backgroundColor:'#24142D',paddingHorizontal:6,paddingVertical:7},
+ titleBand:{borderWidth:1,borderColor:C.gold,borderRadius:5,backgroundColor:'#1c1c1c',paddingHorizontal:6,paddingVertical:7},
  title:{fontFamily:'serif',fontSize:21,fontWeight:'700',color:C.goldLight,textAlign:'center'},
  paper:{backgroundColor:C.paper,borderColor:C.gold,borderWidth:2,borderRadius:6,padding:12,gap:6},
  name:{color:C.ink,fontSize:24,fontWeight:'700',fontFamily:'serif',flexShrink:1},
@@ -137,30 +136,30 @@ const s=StyleSheet.create({
  summaryLevel:{fontFamily:'serif',fontSize:16,color:C.ink,fontWeight:'700',includeFontPadding:false},
  summary:{flexDirection:'row',flexWrap:'wrap',gap:8},
  summaryIdentity:{flex:2,minWidth:145,gap:2},
- summaryState:{flex:1,minWidth:96,gap:2,borderLeftWidth:StyleSheet.hairlineWidth,borderColor:'#927D5C',paddingLeft:7},
+ summaryState:{flex:1,minWidth:96,gap:2,borderLeftWidth:StyleSheet.hairlineWidth,borderColor:'#808080',paddingLeft:7},
  summaryText:{fontFamily:'serif',fontSize:14,lineHeight:18,color:C.ink,includeFontPadding:false},
  summaryLegend:{fontFamily:'serif',fontSize:13,lineHeight:17,color:C.muted,includeFontPadding:false},
  inlineHealth:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8,paddingVertical:4},
  inlineHealthBar:{flex:1,minWidth:100},
- homeTitleBand:{backgroundColor:C.black,borderColor:'#8761A0',paddingVertical:5},
+ homeTitleBand:{backgroundColor:C.black,borderColor:'#747474',paddingVertical:5},
  homeScreenTitle:{fontSize:18,includeFontPadding:false},
  paperHeading:{color:C.ink,fontFamily:'serif',fontSize:17,fontWeight:'700'},
  paperText:{fontFamily:'serif',fontSize:16,color:C.ink,flexShrink:1,lineHeight:22},
  paperNote:{fontFamily:'serif',fontSize:13,color:C.muted,lineHeight:18},
  homeRow:{minHeight:48,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:7,paddingVertical:5,borderWidth:1.4,borderColor:C.gold,borderRadius:6,backgroundColor:C.panel},
- homeRowInset:{position:'absolute',top:2,right:2,bottom:2,left:2,borderWidth:StyleSheet.hairlineWidth,borderColor:'#826B48',borderRadius:4},
+ homeRowInset:{position:'absolute',top:2,right:2,bottom:2,left:2,borderWidth:StyleSheet.hairlineWidth,borderColor:'#6e6e6e',borderRadius:4},
  homeCopy:{flex:1,minWidth:0,borderLeftWidth:1,borderColor:C.gold,paddingLeft:6,gap:1},
  homeTitle:{fontFamily:'serif',fontSize:15,fontWeight:'700',color:C.cream,includeFontPadding:false},
  homeSubtitle:{fontFamily:'serif',fontSize:14,color:C.cream,lineHeight:18,includeFontPadding:false},
  arrow:{color:C.goldLight,fontSize:22,includeFontPadding:false},
- row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',gap:6,paddingVertical:6},
- rowLabel:{flex:1,minWidth:96,backgroundColor:'#412B48',color:C.cream,fontFamily:'serif',fontSize:15,paddingHorizontal:6,paddingVertical:3},
+ row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#9b9b9b',gap:6,paddingVertical:6},
+ rowLabel:{flex:1,minWidth:96,backgroundColor:'#353535',color:C.cream,fontFamily:'serif',fontSize:15,paddingHorizontal:6,paddingVertical:3},
  rowValue:{flex:1,minWidth:110,color:C.ink,fontFamily:'serif',fontSize:16,paddingHorizontal:2},
  darkPanel:{backgroundColor:C.panel,borderWidth:1.4,borderColor:C.gold,borderRadius:6,padding:12,gap:6},
  points:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},
  tabs:{flexDirection:'row',flexWrap:'wrap',gap:4},
- balanceEvidence:{borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',paddingTop:8,gap:5},
- attributeRow:{paddingVertical:5,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#AD9978',gap:2},
+ balanceEvidence:{borderTopWidth:StyleSheet.hairlineWidth,borderColor:'#9b9b9b',paddingTop:8,gap:5},
+ attributeRow:{paddingVertical:5,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:'#9b9b9b',gap:2},
  attributeHeader:{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,justifyContent:'space-between'},
  attributeName:{fontFamily:'serif',fontSize:17,fontWeight:'600',color:C.ink,flex:1},
  homeReturn:{alignSelf:'center',width:'50%',marginTop:5,backgroundColor:C.panel},
