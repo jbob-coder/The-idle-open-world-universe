@@ -1,0 +1,21 @@
+diff --git a/tools/b2_rest_clock_candidate.mjs b/tools/b2_rest_clock_candidate.mjs
+--- a/tools/b2_rest_clock_candidate.mjs
++++ b/tools/b2_rest_clock_candidate.mjs
+@@ -20,6 +20,17 @@
+   intent.start_ms<intent.resolved_end_ms&&intent.resolved_end_ms<=intent.planned_end_ms,'invalid scoped rest interval');
+  requireThat(intent.resolved_end_ms-intent.start_ms<=STAGING_BUDGET_MS,'rest staging budget');
+  requireThat(world.npc?.world_id===world.world_id&&world.npc.epoch_id===world.epoch_id&&world.npc_clock?.observed_ms===world.now_ms,'inconsistent NPC clock scope');
++ // This entry point stages full history only; compact heads use archive continuation.
++ const n=world.npc,processed=n.processed;
++ requireThat(Number.isSafeInteger(n.revision)&&n.revision>=0&&processed&&typeof processed==='object'&&!Array.isArray(processed)&&
++  [n.allocations,n.decisions,n.settlements].every(Array.isArray),'invalid full NPC history');
++ const rows=[...n.allocations,...n.decisions,...n.settlements],ids=new Set();
++ requireThat(rows.length===n.revision&&Object.keys(processed).length===n.revision,'incomplete full NPC history');
++ for(const row of rows){
++  const id=row?.causal_event_id;
++  requireThat(typeof id==='string'&&!ids.has(id)&&Object.hasOwn(processed,id)&&typeof processed[id]==='string','incomplete full NPC history');
++  ids.add(id);
++ }
+  let snapshot={npc:copy(world.npc),cursor:copy(world.npc_clock)};
+  for(let t=intent.start_ms;t<intent.resolved_end_ms;){
+   const end=Math.min(t+CHUNK_MS,intent.resolved_end_ms);
