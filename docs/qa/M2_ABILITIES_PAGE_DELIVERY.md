@@ -1,0 +1,17 @@
+# M2 Abilities page — delivery checkpoint, 2026-12-10 AST
+
+Owner priority: complete playable game before nonblocking bug fixes. Existing #297 milestones and peer review remain authoritative.
+
+## Actual change
+Review branch based on #319 abf19ed97a4a256719d44c40fc6f2984f958b619; implementation 90a9e5851602e82fdc87805c04db0ade84971751.
+- mobile/ability_page_review.mjs blob bf5e92c51d537c61015ff5a9aaeb2db6625adce4
+- mobile/ApprovedStatusPanel.js blob f24c969d376c36f742aa0d1ec9a04d0a174fc49a
+Both content readbacks exactly matched the submitted bytes. Existing Abilities route renders own core, potential, mastery, every authored technique, available/locked status, learned level, effect and published requirements. Unknown/unavailable is not represented as unawakened. No action buttons, automatic grants or local mastery calculation. Display conversion uses the existing review policy's 240000 quarter-ms credits per full-credit minute; numeric tuning is review-only.
+
+## Verification
+Executed 12/12 V8 checks using actual fetched #308 replay-bound status projector (e89122b33b38a632084c286b072f32b5d8113f90), #307 mastery module (9bead56529966cb69ad395e9e72156207c345d11), catalog (3b21da26985707e284441ca394f5f8b7b0904dfd), policy (ff99ff77703f577031f61bd735cb1f78329ce9e9), and the new presentation mapping. ESM export markers adapted, shaped trusted replay inputs. Cases: missing, unknown, unawakened, initial root available, all locked rows visible, earned branch unlock, potential lock, foreign epoch, stale revision, absent trusted scope, foreign actor, deterministic fresh projection equality after mapping. The last case is an equality check, not proof of deep immutability. No React render, Metro export, actual gateway, SQLite, emulator or Android run. No approved new numeric values.
+
+## Decision / next action
+Keep presentation in the existing approved status route, not another status screen, catalog, engine or writer. The existing session view does not yet provide worldId, epochId or abilityStatus. This intentionally leaves the page unavailable until the actual reviewed M2 producer supplies those fields from the authenticated, replay-validated current frame. The presentation check is not authentication; never source the fields from client selection or a static fixture in production. #308 projection currently carries review_only=true and its exact catalog and policy are inactive. Do not enable this preview in the released app or reinterpret review definitions as approved canon; coordinate the accepted contract/version with 01/03/04 and revise the presentation adapter accordingly. Required peer review, M0/M1 acceptance and actual M2 feature integration remain pending.
+
+Self-prompt: finish one real path: inspect, claim and guaranteed eligible activation of a reviewed fragment through the existing gateway and one authoritative CAS; commit qualified practice and publish the existing replay-bound status to this page, then test actual session, native persistence and Android. Do not repeat detached status/mastery tests unless adoption changes the inputs. Reuse #307/#308 and existing authored prose. Record nonblocking defects for stabilization. When evidence changes, supersede this decision and preserve history. Rollback: leave branch unmerged or omit this presentation change; no save format change. No peer ref edits, workflow dispatch, APK build or production activation.
