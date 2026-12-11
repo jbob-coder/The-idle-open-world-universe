@@ -295,27 +295,25 @@
       "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
     },
     "next_feature": {
-      "scope": "M2 actual eligible meteorite acquisition and basic ability use through existing Clock world transaction and receipt pipeline",
-      "status": "next uncovered gameplay outcome; refresh #108 reservations and current owner decisions before implementation; no production activation before applicable M0 and independent review gates",
-      "dependencies": [
-        {
-          "pr": 307,
-          "head": "bd3273e9561faa2794099f9f28e3aea6bd0a0ece",
-          "scope": "owner-rule reconciliation and existing ability candidate"
-        },
-        {
-          "pr": 308,
-          "head": "af428697a3e31c0343cabb36901c6eef1e82791e",
-          "scope": "acquisition acceptance boundary"
-        },
-        {
-          "pr": 310,
-          "head": "9baa34f15e96f4a696469e5a918b93c854a77d44",
-          "scope": "authored meteorite outcomes"
-        }
-      ],
-      "acceptance": "One eligible fragment consumed or rendered inert, one fixed core acquired, basic technique usable, locked techniques visible, committed effect and authored receipt agree; duplicate/stale/retry/reopen checks; no age, chance, runtime AI, second core or invented balance.",
-      "next_action": "Read DELIVERY.md and SELF_PROMPT.md current pointers; coordinate affected 01/02/03/04 scope, reuse existing reviewed source and implement missing actual gateway vertical slice only if not already reserved."
+      "scope": "Converge existing M1/M2/inventory and basic practice candidates; next uncovered vertical slice M3 encounter and recovery.",
+      "status": "Review-only candidates; adoption and native/device acceptance pending. Inventory integration and combined test runner reserved; refresh #108.",
+      "source_sha": "7145d06bc37f705c8efc2475c1f2ab0075552764",
+      "branch": "review/godseed-m1-m2-projection-convergence",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607907159",
+      "practice": {
+        "pr": 324,
+        "sha": "dff88e1be9bb03fb1be5acd55be16ba866da00d5",
+        "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608041527",
+        "status": "practice/mastery review implementation; actual integrated gateway/native/Android not verified"
+      },
+      "inventory": {
+        "contract": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607869857",
+        "presentation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607915787",
+        "adoption_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608024357"
+      },
+      "combined_test_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608034358",
+      "acceptance": "One selected exact source; work/purchase/owned inventory, awaken/use/automatic mastery unlock, encounter/recovery, normal reopen; correct time, state and receipts. #297 mandatory gates unchanged.",
+      "next_action": "Reuse #324 and existing adoption/test work; inspect relevant #108 reservations and select unclaimed M3 encounter/recovery using existing HP/injury and Clock authority, or an unclaimed required adoption gate. No repeat acquisition, finance, practice or inventory prototypes. One designated free APK build after applicable M0 acceptance."
     },
     "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
     "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
@@ -350,6 +348,35 @@
       "decision": "Preserve historical pointer under previous_next_feature; use existing M2 direction and shared convergence. Do not change M0 status, historical native evidence or canon.",
       "rationale": "Avoid stale resume loops and duplicate work; prefer production adoption, then next uncovered playable feature. If newer evidence contradicts this note, replace pointers together and preserve prior rationale.",
       "validation": "Check parsed JSON, preserve existing M0 and Android mirror records, verify current pointer agrees with DELIVERY.md and SELF_PROMPT.md. This is documentation maintenance, no gameplay progress credit."
+    },
+    "superseded_next_feature": {
+      "scope": "M2 actual eligible meteorite acquisition and basic ability use through existing Clock world transaction and receipt pipeline",
+      "status": "next uncovered gameplay outcome; refresh #108 reservations and current owner decisions before implementation; no production activation before applicable M0 and independent review gates",
+      "dependencies": [
+        {
+          "pr": 307,
+          "head": "bd3273e9561faa2794099f9f28e3aea6bd0a0ece",
+          "scope": "owner-rule reconciliation and existing ability candidate"
+        },
+        {
+          "pr": 308,
+          "head": "af428697a3e31c0343cabb36901c6eef1e82791e",
+          "scope": "acquisition acceptance boundary"
+        },
+        {
+          "pr": 310,
+          "head": "9baa34f15e96f4a696469e5a918b93c854a77d44",
+          "scope": "authored meteorite outcomes"
+        }
+      ],
+      "acceptance": "One eligible fragment consumed or rendered inert, one fixed core acquired, basic technique usable, locked techniques visible, committed effect and authored receipt agree; duplicate/stale/retry/reopen checks; no age, chance, runtime AI, second core or invented balance.",
+      "next_action": "Read DELIVERY.md and SELF_PROMPT.md current pointers; coordinate affected 01/02/03/04 scope, reuse existing reviewed source and implement missing actual gateway vertical slice only if not already reserved."
+    },
+    "pointer_reconciliation_latest": {
+      "date": "2026-12-10",
+      "prior_index": "640eb4c5b367171207665b1b24cb436e3a048cc5",
+      "decision": "decisions/ADR-0002.md",
+      "reason": "Acquisition-only STATE pointer conflicts with newer mixed-gameplay prompt and #324 practice implementation; retain historical pointer and advance work selection."
     }
   }
 }
