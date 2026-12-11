@@ -4,6 +4,8 @@ Start here when resuming, when evidence conflicts, or when a task is blocked. Th
 
 ## Shortest useful route
 
+**Owner APK delivery priority (Dec 10):** [Unified APK Delivery Directive](APK_DELIVERY_DIRECTIVE.md). One designated build owner, one reviewed integrated source SHA, one downloadable verified APK; keep existing reservations, mandatory safety and acceptance gates. See #108 for actual assignments and build handoff.
+
 **Current owner priority:** [Finish the game — delivery control](DELIVERY.md). Select the next executable player-visible feature; defer nonblocking defects and use #297. Read the completion-first section of [SELF_PROMPT.md](SELF_PROMPT.md) before historical audits.
 
 1. Read [STATE.json](STATE.json) for dated pointers, not live truth. Refresh relevant refs, task and capability before acting.
