@@ -17,7 +17,7 @@ import {newAgeFreeDraft} from './age_free_creation.mjs';
 
 const C={bg:'#111',title:'#111',ink:'#eee',muted:'#ccc',violet:'#aaa',amber:'#ddd',line:'#777'};
 function Control({label,onPress,disabled=false,selected=false,primary=false,compact=false,story=false}){
- return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:primary?'#ffffff30':'#b38be733',borderless:false}} style={({pressed})=>[styles.control,compact&&styles.compact,story&&styles.storyControl,primary&&styles.primary,story&&primary&&styles.storyPrimary,selected&&styles.selected,pressed&&!disabled&&styles.pressed,disabled&&styles.disabled]}>
+ return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={onPress} android_ripple={disabled?undefined:{color:primary?'#ffffff30':'#ffffff33',borderless:false}} style={({pressed})=>[styles.control,compact&&styles.compact,story&&styles.storyControl,primary&&styles.primary,story&&primary&&styles.storyPrimary,selected&&styles.selected,pressed&&!disabled&&styles.pressed,disabled&&styles.disabled]}>
   <Text style={[styles.controlText,story&&styles.storyControlText,primary&&styles.primaryText]}>{label}</Text>
  </Pressable>;
 }
@@ -39,6 +39,7 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newAgeFreeDraft),[step,setStep]=useState(0);
+ const [historyOpen,setHistoryOpen]=useState(false);
  const [reviewState,setReviewState]=useState('checking'),[profile,setProfile]=useState(null);
  const reviewRef=useRef(null),sessionRef=useRef(null),lock=useRef(false),actionRecovery=useRef(false);
  const [actionRecoveryRequired,setActionRecoveryRequired]=useState(false);
@@ -90,7 +91,7 @@ function App(){
   const first=opened.model,nextProfile=opened.profile;
   actionRecovery.current=false;setActionRecoveryRequired(false);
     statusUiMemory.current=createStatusUiMemory();
-    setProfile(nextProfile);setPhoneScreen('story');setReviewState('active');
+    setProfile(nextProfile);setPhoneScreen('story');setHistoryOpen(false);setReviewState('active');
   const intro=opened.status==='recovery'?null:startIntroduction(worldMode,nextProfile,first);setIntroIndex(intro);
   setIntroPresented(intro!==null||introductionPages(nextProfile.background).length>0);
   setModel(first);setScreen(intro===null?'game':'intro');
@@ -157,6 +158,7 @@ function App(){
  const isGame=screen==='game'||(screen==='intro'&&!introPage);
  const openingText=storyOpening(introPresented);
  const availableActions=Array.isArray(model?.view?.choices)?model.view.choices:[];
+ const passages=model?.passages??[],latest=passages[passages.length-1],selectedAction=availableActions.find(c=>c.id===model?.selected);
  const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
  function advanceIntro(expected){
   if(busy||lock.current||screen!=='intro'||!introPage)return;
@@ -181,9 +183,9 @@ function App(){
   </FrontScreen>;
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
-  {screen==='clock-preview'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>V4 test world</Text><Text style={styles.note}>Consolidated isolated Clock review. No production saves or automatic recovery takeover.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart} onPress={startCreation}/><Control label="Resume NPC-enabled world" disabled={!canResume} onPress={()=>openReview('open')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></View>}
-  {screen==='settings'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Text style={styles.note}>Artwork and animation are disabled in this layout review. Preferences do not affect game time or saves.</Text><Control label="Saved characters" onPress={()=>setScreen('saves')}/><Control label="Test worlds (development)" onPress={()=>setScreen('clock-preview')}/>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></View>}
-  {screen==='saves'&&<View style={styles.preview}><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>V4 Clock review</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified review character. Open to continue.':reviewState==='missing'?'No review character saved.':'Review unavailable or active. No reset performed.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></View>}
+  {screen==='clock-preview'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>V4 test world</Text><Text style={styles.note}>Consolidated isolated Clock review. No production saves or automatic recovery takeover.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart} onPress={startCreation}/><Control label="Resume NPC-enabled world" disabled={!canResume} onPress={()=>openReview('open')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></ScrollView>}
+  {screen==='settings'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Text style={styles.note}>Artwork and animation are disabled in this layout review. Preferences do not affect game time or saves.</Text><Control label="Saved characters" onPress={()=>setScreen('saves')}/><Control label="Test worlds (development)" onPress={()=>setScreen('clock-preview')}/>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></ScrollView>}
+  {screen==='saves'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>V4 Clock review</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified review character. Open to continue.':reviewState==='missing'?'No review character saved.':'Review unavailable or active. No reset performed.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></ScrollView>}
   {screen==='preview'&&<AgeFreeCharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onProfile={chosen=>openReview('create',chosen)} busy={busy} error={error}/>}
   {screen==='intro'&&introPage&&<View style={styles.game}>
     <View style={styles.toolbar}><Text style={styles.small}>Introduction</Text><Control label="Menu" compact disabled={busy} onPress={showMenu}/></View>
@@ -194,26 +196,24 @@ function App(){
   </View>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
-    <Text accessibilityRole="header" style={styles.skeletonTitle}>GODSEED</Text>
-    <View style={[styles.header,styles.storyHeader]}>
-      <View style={styles.headerCol}><Text style={styles.storyMeta}>DATE & TIME</Text><Text style={styles.storyValue}>{model?.view?.date??'—'}</Text></View>
-      <View style={[styles.headerCol,styles.storyHeaderCenter]}><Text style={styles.storyValue}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text><Text style={styles.storyMeta}>HP {status.health??'—'}</Text><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text></View>
-      <View style={[styles.headerCol,{alignItems:'flex-end'}]}><Text style={styles.storyMeta}>LOCATION</Text><Text style={[styles.storyValue,{textAlign:'right'}]}>{model?.view?.location??'Refresh required'}</Text></View>
-    </View>
-    <View style={[styles.toolbar,styles.storyToolbar]}>
+    <View style={[styles.toolbar,styles.storyToolbar,{flexWrap:'wrap',borderBottomWidth:1,borderColor:C.line}]}>
+      <Control label={historyOpen?'Current':'History'} story compact disabled={storyOverlay} onPress={()=>setHistoryOpen(v=>!v)}/>
       <Control label="Status" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('direct-status')}/>
       <Control label="Phone" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('open')}/>
-      <View style={{flex:1}}/>
       <Control label="Menu" story compact disabled={storyOverlay||busy} onPress={showMenu}/>
     </View>
-    <View style={{flex:1}}><FlatList scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={model?.passages??[]} keyExtractor={item=>item.key}
+    <FlatList key={historyOpen?'history':'current:'+String(latest?.key??'opening')} scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={historyOpen?passages:latest?[latest]:[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<View>
-        <AssetSlot label={'Location artwork slot: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/>
-        <Text style={styles.storySectionTitle}>Output / Story</Text>
-        {openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
+        <Text accessibilityRole="header" style={styles.skeletonTitle}>{historyOpen?'Action history':model?.view?.location??'Location unavailable'}</Text>
+        <Text style={styles.small}>{model?.view?.date??'Time unavailable'} · {model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text>
+        <Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text>
+        {!historyOpen&&<AssetSlot label={'Location artwork slot: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/>}
+        <Text style={styles.storySectionTitle}>{historyOpen?'Earlier and current outcomes':'Latest outcome'}</Text>
+        {(historyOpen||!latest)&&openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
+        {historyOpen&&!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}
       </View>}
-      ListFooterComponent={<View style={styles.storyActions}>
+      ListFooterComponent={historyOpen?<Control label="Return to current actions" onPress={()=>setHistoryOpen(false)}/>:<View style={styles.storyActions}>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
@@ -222,13 +222,14 @@ function App(){
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         <Text style={styles.storySectionTitle}>Input / Available actions</Text>
-        {availableActions.map(c=><Control key={c.id} label={c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
-        {!model?.pending&&model?.view?.choices.find(c=>c.id===model.selected)?.consequence&&<Text style={styles.note}>{model.view.choices.find(c=>c.id===model.selected).consequence}</Text>}
-        {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!model?.selected} onPress={()=>act('continue')}/>}
+        {availableActions.map(c=><Control key={c.id} label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
+        {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
+        {!model?.pending&&!availableActions.length&&<Text style={styles.note}>No available actions.</Text>}
+        {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
         {busy&&<ActivityIndicator color={C.amber}/>}
         <Text style={styles.note}>V4 CLOCK REVIEW · LOCAL SAVE</Text>
-      </View>}/></View>
+      </View>}/>
     </View>
     {storyOverlay&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel statusMemory={statusUiMemory.current} route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={null} onMenu={!locked?showMenu:null}/></SafeAreaView></SafeAreaProvider></Modal>}
   </View>}
