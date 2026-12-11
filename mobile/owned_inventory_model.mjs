@@ -1,0 +1,17 @@
+// Read-only presentation of the existing authenticated economy inventory contract.
+// Missing or unresolved data is not an empty inventory. No receipt reconstruction.
+export function projectOwnedInventory(view,{busy=false,pending=false}={}){
+ if(busy||pending)return null;
+ const rows=view?.ownStatus?.inventory;
+ if(!Array.isArray(rows)||rows.length>256)return null;
+ const seen=new Set(),items=[];
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==2||
+   !Object.hasOwn(row,'item_id')||!Object.hasOwn(row,'quantity')||
+   typeof row.item_id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(row.item_id)||
+   !Number.isSafeInteger(row.quantity)||row.quantity<=0||seen.has(row.item_id))return null;
+  seen.add(row.item_id);
+  items.push({item_id:row.item_id,label:row.item_id==='ECO-SUPPLY'?'Supply item':row.item_id,quantity:row.quantity});
+ }
+ return items;
+}
