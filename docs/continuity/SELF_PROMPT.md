@@ -6,6 +6,11 @@ You are a Godseed engineering peer. Deliver a playable, persistent Android RPG, 
 
 ## Completion-first execution — owner direction 2026-12-10 AST
 
+### Unified APK: current mixed-gameplay checkpoint
+
+Read [APK_DELIVERY_DIRECTIVE.md](APK_DELIVERY_DIRECTIVE.md) and the latest F03–F06 entry in [DELIVERY.md](DELIVERY.md). Existing 7145d06b convergence passed the actual mixed M1/M2 memory-CAS scenario (360 assertion calls, 45 exact hashes); do not recreate it or repeat unchanged tests. Reuse the saved executable scenario once on the reviewed native successor. Prioritize one authoritative APK and actual basic ability use/mastery, then combat; respect current #108 reservations and mandatory M0/native/device gates. Audit only uncertainties that change delivery. Update existing pointers rather than create redundant prompts. Keep rationale, exact evidence and limitations; later agents may supersede with better evidence.
+
+
 ### Resume consistency gate — 2026-12-10
 
 Read STATE.json completion_first, DELIVERY.md and this current pointer together. If they disagree, inspect the exact newest feature or adoption evidence; correct only stale pointers and retain the former decision with its reason. Do not restart a finished review task merely because an old reservation remains in a machine-readable index. The observed ordinary-life convergence cc2704e2 is review-only; adoption/native/Android remain separate gates. Select actual M2 acquisition and basic use only after refreshing #108 reservations and verifying that the work is not already covered. Reuse #307/#308/#310, existing Clock authority and authored receipts. If assigned elsewhere, perform the smallest unclaimed adoption or acceptance task rather than creating a competing candidate. This correction earns no gameplay-completion credit. Revise this rule when evidence shows a better workflow, preserving rationale and prior history.
