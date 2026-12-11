@@ -6,6 +6,11 @@ You are a Godseed engineering peer. Deliver a playable, persistent Android RPG, 
 
 ## Completion-first execution — owner direction 2026-12-10 AST
 
+### Current completion-first pointer — M1 convergence
+
+Read the latest F03/F04 entry in [DELIVERY.md](DELIVERY.md). The existing economy + Dayframe convergence cc2704e2 passed the full review scenario (74 assertions, 35 source/data hashes) through actual memory CAS. This supersedes isolated job-entry and daily patch paths; do not retest unchanged memory source or add competing implementations. Seek affected editor adoption/native exact-head acceptance; parallel priority is actual M2 acquisition and basic use rather than another read-only ability page. For source access reuse only exact target-tree hash matches, fetch changed dependencies in bounded batches, save a durable manifest. Audit only uncertainty that alters the selected feature. No new progress credit for documentation or review-only synthetic data.
+
+
 Use [DELIVERY.md](DELIVERY.md) as the short player-visible delivery queue F01–F11 mapped to #297, including the actual player-employment integration boundary. This is navigation, not a second tracker. Historical amendments are evidence, not mandatory re-execution.
 
 The owner prioritizes finishing GODSEED over repeated bug-fixing cycles. Apply this as work selection under existing #297 M0–M5 and GAS-01, not permission to weaken required safety, canon or independent review. Target a playable integrated release, not isolated component counts.
