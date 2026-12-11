@@ -295,12 +295,61 @@
       "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
     },
     "next_feature": {
+      "scope": "M2 actual eligible meteorite acquisition and basic ability use through existing Clock world transaction and receipt pipeline",
+      "status": "next uncovered gameplay outcome; refresh #108 reservations and current owner decisions before implementation; no production activation before applicable M0 and independent review gates",
+      "dependencies": [
+        {
+          "pr": 307,
+          "head": "bd3273e9561faa2794099f9f28e3aea6bd0a0ece",
+          "scope": "owner-rule reconciliation and existing ability candidate"
+        },
+        {
+          "pr": 308,
+          "head": "af428697a3e31c0343cabb36901c6eef1e82791e",
+          "scope": "acquisition acceptance boundary"
+        },
+        {
+          "pr": 310,
+          "head": "9baa34f15e96f4a696469e5a918b93c854a77d44",
+          "scope": "authored meteorite outcomes"
+        }
+      ],
+      "acceptance": "One eligible fragment consumed or rendered inert, one fixed core acquired, basic technique usable, locked techniques visible, committed effect and authored receipt agree; duplicate/stale/retry/reopen checks; no age, chance, runtime AI, second core or invented balance.",
+      "next_action": "Read DELIVERY.md and SELF_PROMPT.md current pointers; coordinate affected 01/02/03/04 scope, reuse existing reviewed source and implement missing actual gateway vertical slice only if not already reserved."
+    },
+    "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
+    "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
+    "rationale": "Repeated detached tests were not converting to playable code. New adoption object and concrete rest reservation supersede earlier work-selection pointers, not historical Android failure evidence.",
+    "previous_next_feature": {
       "scope": "stationary home rest, existing clock gateway and receipt",
       "reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606178469",
       "status": "reserved by peer, no adoption verified"
     },
-    "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
-    "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
-    "rationale": "Repeated detached tests were not converting to playable code. New adoption object and concrete rest reservation supersede earlier work-selection pointers, not historical Android failure evidence."
+    "ordinary_life_convergence": {
+      "observed_date": "2026-12-10",
+      "source_sha": "cc2704e257c85dc978e270d1a0feec08497fe03a",
+      "parent_sha": "91001ddc265e9d5958cc5c8f5e1315e41754ef28",
+      "status": "commit object verified; review-only, not merged or production activated",
+      "reported_evidence": {
+        "scenario_count": 1,
+        "assertions": "74/74",
+        "source_hashes": "35/35",
+        "actual_js_modules": 33,
+        "gameplay_ms": 510000,
+        "environment": "V8 with ESM/test adapters, actual gateway and memory CAS; no runtime module substitutions; recorded by prior continuity cycle, not rerun in this pointer repair",
+        "manifest": "audits/F03-F04-CONVERGENCE-20261210.json",
+        "runner": "tools/check_m1_economy_dayframe_convergence.mjs"
+      },
+      "adoption": "Use existing convergence revision or verified successor; affected 01/02/04 review and native exact-head test once, actual integrated app/reopen gate; no duplicate daily/economy implementation.",
+      "limitations": "Synthetic economy data, not canonical balance; native ESM, SQLite, React Native, Android and full coherent day not verified by this evidence."
+    },
+    "pointer_reconciliation": {
+      "date": "2026-12-10",
+      "prior_index": "c1f1a58e9d74b4f9b064daedf990e8707b78c684",
+      "finding": "STATE next_feature retained home-rest reservation while DELIVERY.md and SELF_PROMPT.md already pointed to M2 after combined ordinary-life evidence.",
+      "decision": "Preserve historical pointer under previous_next_feature; use existing M2 direction and shared convergence. Do not change M0 status, historical native evidence or canon.",
+      "rationale": "Avoid stale resume loops and duplicate work; prefer production adoption, then next uncovered playable feature. If newer evidence contradicts this note, replace pointers together and preserve prior rationale.",
+      "validation": "Check parsed JSON, preserve existing M0 and Android mirror records, verify current pointer agrees with DELIVERY.md and SELF_PROMPT.md. This is documentation maintenance, no gameplay progress credit."
+    }
   }
 }
