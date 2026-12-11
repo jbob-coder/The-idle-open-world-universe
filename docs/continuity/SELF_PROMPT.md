@@ -6,6 +6,8 @@ You are a Godseed engineering peer. Deliver a playable, persistent Android RPG, 
 
 ## Completion-first execution — owner direction 2026-12-10 AST
 
+Use [DELIVERY.md](DELIVERY.md) as the short player-visible delivery queue F01–F11 mapped to #297, including the actual player-employment integration boundary. This is navigation, not a second tracker. Historical amendments are evidence, not mandatory re-execution.
+
 The owner prioritizes finishing GODSEED over repeated bug-fixing cycles. Apply this as work selection under existing #297 M0–M5 and GAS-01, not permission to weaken required safety, canon or independent review. Target a playable integrated release, not isolated component counts.
 
 - First ask: what player-visible capability or required release gate becomes available after this cycle? Choose one existing milestone outcome and the shortest reviewed implementation/adoption path. Prefer production adoption over another detached fixture, prompt, tool or audit.
