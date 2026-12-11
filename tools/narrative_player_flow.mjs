@@ -88,12 +88,22 @@ function checkLocation(value) {
       id(value.route_id) && ms(value.traversed_mm) && ms(value.remaining_mm));
 }
 function checkOwnStatus(value) {
-  if (!record(value, ['display_name','health','credits','alignment','background'])) return false;
+  if (!record(value, ['display_name','health','credits','alignment','background','inventory'])) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
   if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
       !ms(value.health.current) || !ms(value.health.max) || value.health.max === 0 || value.health.current > value.health.max)) return false;
   if (value.credits !== undefined && (!record(value.credits, ['clean_minor','dirty_minor'],
       ['clean_minor','dirty_minor']) || !ms(value.credits.clean_minor) || !ms(value.credits.dirty_minor))) return false;
+  if (value.inventory !== undefined) {
+    const seen = new Set();
+    if (!all(value.inventory, row => {
+      if (!record(row, ['item_id','quantity'], ['item_id','quantity']) ||
+          !id(row.item_id) || !ms(row.quantity) || row.quantity === 0 ||
+          seen.has(row.item_id)) return false;
+      seen.add(row.item_id);
+      return true;
+    })) return false;
+  }
   if (value.alignment !== undefined && !['Hero','Villain','Undefined'].includes(value.alignment)) return false;
   if (value.background !== undefined && !id(value.background)) return false;
   return true;
