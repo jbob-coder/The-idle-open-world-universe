@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "feature": "F04",
+  "repository": "jbob-coder/The-idle-open-world-universe",
+  "review_pr": 321,
+  "tested_commit": "d7db5894fd961c10af0a77979841eaf347c08211",
+  "entrypoint": "tools/check_m1_dayframe_activity_review.mjs",
+  "environment": "V8; all 29 JavaScript modules loaded with ESM import/export adaptation; test registration/assertion and JSON fixture file-read adapters; actual gateway, controller, session and memory CAS; no runtime dependency stubs",
+  "hash_verification": {
+    "algorithm": "git blob SHA-1 over UTF-8 bytes",
+    "matched": 31,
+    "mismatches": 0
+  },
+  "results": [
+    {
+      "name": "Dayframe separates committed rest, wait and practice across midnight",
+      "status": "PASS",
+      "assertions": 16
+    },
+    {
+      "name": "actual gateway and session expose only committed activity, retained on reopen",
+      "status": "PASS",
+      "assertions": 17
+    }
+  ],
+  "native_esm": "NOT_RUN",
+  "sqlite": "NOT_RUN",
+  "android": "NOT_RUN",
+  "react_native_render": "NOT_RUN",
+  "source_blobs": {
+    "tools/check_m1_dayframe_activity_review.mjs": "ced5002de17a174cb6672618a861b142e719adae",
+    "data/npcs/m1a_synthetic_agefree.review.json": "345d499c0cdd6170c6253828421f828b4f11d504",
+    "data/world/local_route_design.json": "1213d7db3dbbbfef43ed3ed77cc376dcbd0b7e83",
+    "tools/m1a_player_session.mjs": "38d706f489809d51b062adcada1b17ebffdba645",
+    "tools/m1a_demo_gateway.mjs": "686c11b9ced449bd10ef509b053e9b59a1998b19",
+    "tools/world_persistence_reference.mjs": "351280acb8b1ff6bae5deec4133ce3bb658d3894",
+    "tools/b2_daily_activity_candidate.mjs": "95c60701bd693dea19f87f32263adc20c2c0c89f",
+    "tools/world_calendar.mjs": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826",
+    "tools/narrative_player_flow.mjs": "4f2b6ada1ab2db819e7b281db1deb0cca8e01635",
+    "tools/b2_chronicle.mjs": "e01745a5e70ba380de7b3d35e11f3761742fab74",
+    "tools/b2_practice_history.mjs": "774da70b68d7b802f7a2f4f92744a6a5236f9b71",
+    "tools/b2_whisper.mjs": "ad9580d7993f0e9ccdd40c2b40a58b0cef5f7ea2",
+    "tools/b2_contacts.mjs": "84c68aff19bf0d387a042e06f070ade6211412b2",
+    "tools/b2_observation_objective.mjs": "bc40e87342a33c2428de0b9e54dc36a860836aa2",
+    "tools/local_route_design.mjs": "714194b72e0156e99510f2722ce0d8805f01737c",
+    "tools/local_travel_interval.mjs": "032545f641d29ac4446a9ea0e102cf1afa9dfbbc",
+    "tools/m1a_travel_work_boundary.mjs": "d7a0eb6f1aec37ebfafd006d62964b9b2ed3bc00",
+    "tools/npc_life_m1a.mjs": "d3e99bcdd39cccf37be2c74fef10f4f484876e76",
+    "tools/m1a_npc_intents.mjs": "88061e750723992e5d367e7775e9ce0f213aa45a",
+    "tools/m1a_npc_clock_windows.mjs": "dabcabd84c57727117e3b785cd964016c8a38849",
+    "tools/m1a_npc_clock_audit.mjs": "e458679348d434e4ccf12fd12f8edceb1b5cc9cd",
+    "tools/m1a_greeting.mjs": "70c9937f132aabcc02386a31e2a1ac2e781d023e",
+    "tools/m1a_encounter_memory.mjs": "f33dae5c2218b7005be5e55fdcc53b92d2a7fd1e",
+    "tools/m1a_conversation.mjs": "4b149f2e841ae08e7fc56656a0796215a31e43d4",
+    "tools/m1a_relationship.mjs": "0e09a5e4decf73128341134b9b2b5b456ed85c51",
+    "tools/m1a_name_disclosure.mjs": "ab864a2bf94df40c22b1d145f22834476f18470c",
+    "tools/m1a_contact.mjs": "87a21447e1b2df680a5130231df00c68b6e5a82f",
+    "tools/b2_training.mjs": "7672c57c9a519a27e34857667fa6f16998fe1b90",
+    "tools/b2_wait.mjs": "7caae00ac847ed8d62325219e7e2a5f0bfd8a90d",
+    "tools/quest_lifecycle_reference.mjs": "ea8825cd9108805682389546f9ef6b1986c354e5",
+    "tools/npc_cognition_reference.mjs": "fa6fbada18f89efa10f013dccd66f49d226ae697"
+  },
+  "source_transport": {
+    "method": "bounded connector batches; unreferenced Git blobs used only as intermediate transfer; regenerate from commit and manifest, do not rely on temporary blobs",
+    "final_bundle": "6b039fcf996d0b661e6bd9af0b3d0c2996fcc84e"
+  },
+  "decision": "Adopt one reviewed #321 implementation, superseding earlier F04 daily-activity patch. Do not apply both. No new game code or runtime changes in this verification cycle.",
+  "next": "Existing editors review/adopt exact feature lineage; execute original Node native scenario on disposable exact checkout when authorized environment available. Employment and purchase currently reserved by other agents."
+}
