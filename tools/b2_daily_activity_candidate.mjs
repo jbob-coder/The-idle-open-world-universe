@@ -6,6 +6,7 @@ import {isTrainingPractice} from './b2_training.mjs';
 import {isMinuteWait,isHomeRest} from './b2_wait.mjs';
 import {isB2Message} from './b2_whisper.mjs';
 import {fromTick} from './world_calendar.mjs';
+import {isDrillRow} from './b2_m2_receipt_contract.mjs';
 const DAY=86400000;
 const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms','awakening_ms','ability_practice_ms'];
 const empty=()=>Object.fromEntries(fields.map(k=>[k,0]));
@@ -20,7 +21,7 @@ function category(row){
  if(row==='APPLY_JOB'||row==='ACCEPT_JOB')return 'employment_ms';
  if(row==='WORK_SHIFT')return 'work_ms';
  if(row==='BUY_SUPPLY')return 'purchase_ms';
- if(row==='TRAIN_CONTACT_BIAS')return 'ability_practice_ms';
+ if(isDrillRow(row))return 'ability_practice_ms';
  if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(row))return 'awakening_ms';
  if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
  return null;
