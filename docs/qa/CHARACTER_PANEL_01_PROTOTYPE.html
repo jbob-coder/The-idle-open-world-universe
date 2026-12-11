@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GODSEED — Character panel 01, approved design reconstruction</title>
+<style>
+*{box-sizing:border-box}
+html{background:#222;color:#eee;font:16px/1.45 system-ui,sans-serif}
+body{margin:0}
+main{max-width:580px;margin:auto;background:#111;padding:12px;min-height:100vh}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:19px}
+button{font:inherit;color:inherit;background:transparent;border:0;text-align:left;cursor:pointer;min-height:48px;padding:0}
+button:focus-visible{outline:2px solid #eee;outline-offset:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stack{display:grid;gap:12px}
+.small{font-size:14px;color:#bbb}.caption{font-size:12px;color:#aaa}
+.bar{height:6px;background:#333;overflow:hidden}.fill{height:100%;background:#ccc}
+.statbar{height:4px}.statbar .fill{background:#999}
+.core{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{display:grid;gap:4px;min-width:0}.tile strong{font-size:23px}
+.detail{display:flex;width:100%;min-height:52px;align-items:center;justify-content:space-between;gap:8px}
+.detail span{min-width:0;overflow-wrap:anywhere}.arrow{color:#999;font-size:21px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tabs button{text-align:center;border:1px solid #333;border-radius:6px;overflow-wrap:anywhere}
+.tabs button[aria-pressed=true]{background:#ddd;color:#111}
+.expanded{background:#202020;padding:8px;display:grid;gap:4px}
+.statrow{display:grid;gap:4px;width:100%;min-height:52px}
+.notice{font-size:12px;color:#aaa;padding:12px 0}
+@media(max-width:300px){main{padding:8px}.row{gap:4px}.core{gap:8px}}
+</style>
+</head>
+<body>
+<main id="panel" class="stack"></main>
+<script>
+"use strict";
+// Review fixture only. Not a game runtime, balance contract, save or production asset.
+const stats=[["Strength",6,"Physical","Physical force; lifting, carrying, pushing and pulling."],["Agility",5,"Physical","Controlled movement and changes in posture or direction."],["Endurance",4,"Physical","Sustained physical exertion."],["Movement speed",5,"Physical","Straight-line locomotion and pursuit."],["Durability",4,"Physical","Resistance to physical tissue damage."],["Dexterity",5,"Physical","Precise hand and finger control."],["Flexibility",4,"Physical","Usable joint mobility."],["Coordination",5,"Physical","Synchronization of body movements."],["Balance",4,"Physical","Maintaining a stable posture."],["Recovery",4,"Physical","Eligible natural physiological recovery."],["Intelligence",6,"Mental","Understanding complex concepts."],["Perception",5,"Mental","Detecting accessible sensory information."],["Willpower",5,"Mental","Sustaining intentional effort under pressure."],["Awareness",4,"Mental","Understanding immediate surroundings."],["Composure",4,"Mental","Maintaining control under stress."],["Memory",5,"Mental","Retrieving acquired information."],["Concentration",4,"Mental","Sustaining attention."],["Reasoning",6,"Mental","Drawing supported conclusions."],["Creativity",4,"Mental","Recognizing alternative approaches."],["Adaptability",5,"Mental","Adjusting to changed circumstances."],["Charisma",4,"Social","Interpersonal presentation."],["Persuasion",4,"Social","Communicating reasons for cooperation."],["Empathy",5,"Social","Interpreting emotional signals."],["Leadership",3,"Social","Organizing willing participants."],["Deception",4,"Social","Presenting plausible misleading accounts."],["Intimidation",3,"Social","Communicating credible interpersonal pressure."],["Negotiation",5,"Social","Finding mutually acceptable terms."],["Social awareness",4,"Social","Recognizing social context and roles."]];
+const metrics=[["Health",85,100],["General XP",65,100],["Ability XP",120,200],["Ability-use points",75,100]];
+const cores=["Strength","Agility","Endurance","Intelligence","Perception","Charisma"];
+const routes=[["Attributes","Physical, mental and social stats"],["Abilities","Core ability, techniques and mastery"],["Inventory","Owned items and equipment"],["Development","Experience and progression"],["Field mastery","Skills and practical expertise"],["Public standing","Alignment and reputation"],["Finances & employment","Currency, work and income"],["Personal details","Identity, condition and injuries"]];
+const detailFields={"Abilities":["Core ability","Mastery","Unlocked techniques","Locked techniques","Evolution"],"Development":["Level","General experience","Available attribute points"],"Field mastery":["Learned skills","Discipline","Proficiency"],"Public standing":["Alignment","Recognition","Reputation","Affiliation"],"Finances & employment":["Clean credits","Dirty credits","Employment","Income"],"Personal details":["Identity","Background","Occupation","Condition","Injuries","Status effects"]};
+const groups=["Physical","Mental","Social"];
+const state={page:"Overview",group:"Physical",expanded:""};
+const root=document.getElementById("panel");
+const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+function add(parent,...nodes){parent.append(...nodes);return parent}
+function button(text,cls,fn){const b=make("button",cls,text);b.type="button";b.addEventListener("click",fn);return b}
+function row(a,b){return add(make("div","row"),a,b)}
+function percent(value,max){return Number.isFinite(value)&&Number.isFinite(max)&&max>0&&value>=0&&value<=max?Math.round(100*value/max):null}
+function bar(label,value,max,small=false){const b=make("div","bar"+(small?" statbar":""));const p=percent(value,max);if(p===null)return make("span","caption","Unavailable");b.setAttribute("role","progressbar");b.setAttribute("aria-label",label);b.setAttribute("aria-valuemin","0");b.setAttribute("aria-valuemax",String(max));b.setAttribute("aria-valuenow",String(value));const f=make("div","fill");f.style.width=(100*value/max)+"%";return add(b,f)}
+function go(page){state.page=page;render();window.scrollTo(0,0)}
+function openStat(s){state.group=s[2];state.expanded=s[0];go("Attributes")}
+function overview(){root.append(make("h2","","Core stats"));const grid=make("div","core");for(const s of stats.filter(s=>cores.includes(s[0]))){const b=button(undefined,"tile",()=>openStat(s));add(b,make("span","small",s[0]),row(add(make("span"),make("strong","",String(s[1])),make("span","caption"," / 20")),make("span","caption",s[1]*5+"%")),bar(s[0],s[1],20,true));grid.append(b)}root.append(grid,make("h2","","Character details"));for(const [name,description] of routes){const b=button(undefined,"detail",()=>{state.expanded="";go(name)});add(b,add(make("span"),make("span","",name),make("br"),make("span","caption",description)),make("span","arrow","›"));root.append(b)}}
+function attributes(){const tabs=make("div","tabs");for(const g of groups){const b=button(g,"",()=>{state.group=g;state.expanded="";render()});b.setAttribute("aria-pressed",String(state.group===g));tabs.append(b)}root.append(tabs,make("p","caption","Percentage represents the current value relative to the attribute maximum."));for(const s of stats.filter(s=>s[2]===state.group)){const selected=state.expanded===s[0];const b=button(undefined,"statrow",()=>{state.expanded=selected?"":s[0];render()});b.setAttribute("aria-expanded",String(selected));add(b,row(make("span","",s[0]),make("span","",s[1]+"/20 · "+s[1]*5+"% "+(selected?"⌃":"⌄"))),bar(s[0],s[1],20,true));root.append(b);if(selected)root.append(add(make("div","expanded"),make("p","",s[3]),make("span","caption","Current value: "+s[1]),make("span","caption","Maximum: 20"),make("span","caption","Training toward next increase: unavailable")))}}
+function render(){root.replaceChildren();root.append(row(make("span","caption","CHARACTER"),button(state.page==="Story"?"Character":"Close","small",()=>go(state.page==="Story"?"Overview":"Story"))));if(state.page==="Story"){root.append(make("h2","","Apartment B2"),make("p","","Morning light enters through the apartment window. Outside, the neighborhood continues its ordinary routine."),button("Character","",()=>go("Overview")));return}root.append(row(make("h1","","Jack Wilson"),make("span","small","Level 1")));for(const [label,value,max] of metrics){root.append(add(make("div"),row(make("span","small",label),make("span","small",value+" / "+max+" · "+percent(value,max)+"%")),bar(label,value,max)))}if(state.page==="Overview")overview();else{root.append(row(make("h2","",state.page),button("Back","small",()=>go("Overview"))));if(state.page==="Attributes")attributes();else if(state.page==="Inventory"){for(const name of ["Wallet","Keys"])root.append(row(make("span","",name),make("span","caption","×1")));root.append(make("p","caption","Illustrative inventory. Item ownership and usage are not connected in this prototype."))}else for(const name of detailFields[state.page]||[])root.append(row(make("span","",name),make("span","caption","Unavailable")))}root.append(make("p","notice","Approved layout reconstruction. All example values are illustrative. No gameplay execution or save connection."))}
+render();
+</script>
+</body>
+</html>
