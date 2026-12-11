@@ -19,6 +19,12 @@ export function run({purchase,calendar,test}){
  const lines=test.split("\n").filter(l=>l.startsWith("const fresh=")||l.startsWith("const fact="));
  insist(lines.length===2,"original fixture constructors changed");
  const {fresh,fact}=new Function(lines.join("\n")+"\nreturn {fresh,fact}")();
+ // Create a malformed historical record with the original reducer, independently
+ // of the variant under test. The current snapshot then has a valid clock/offer.
+ const originalBuy=new Function(purchase.replace(/^export /gm,"")+"\nreturn stageM1aPurchaseCandidate")();
+ const malformed=fresh();malformed.offer.expires_ms=M+1;
+ const malformedFact=fact(malformed),malformedHistory=originalBuy(malformed,malformedFact).state;
+ malformedHistory.offer.expires_ms=M;malformedHistory.now_ms=2000;
  const results=[];
  for(const [name,source] of [["original",purchase],["calendar-guarded",fixed]]){
   const {buy,stageEffect,own}=new Function("MAX_TICK",source.replace(/^export /gm,"")+"\nreturn {buy:stageM1aPurchaseCandidate,stageEffect:stageM1aPurchaseWithOwnEffectCandidate,own:projectM1aOwnBalanceCandidate}")(M);
@@ -31,7 +37,7 @@ export function run({purchase,calendar,test}){
   check("ordinary expired quote",()=>deny(s(2000,2000)));
   check("reject future calendar overflow",()=>deny(s(M+1,M+2)));
   check("reject expiry outside calendar while current time valid",()=>deny(s(M-1,M+1)));
-  check("reject unrepresentable historical quote fingerprint",()=>{const a=s(1000,M+1),f=fact(a);try{const b=buy(a,f).state;b.offer.expires_ms=M;b.now_ms=2000;return deny(b,f)}catch{return true}});
+  check("reject unrepresentable historical quote fingerprint",()=>{return deny(malformedHistory,malformedFact)});
   check("reject malformed current tick on balance projection",()=>reject(()=>own(s(M+1,M+2),"FIX-P")));
   check("reject malformed offer expiry on balance projection",()=>reject(()=>own(s(1000,M+1),"FIX-P")));
   check("valid retry after expiry and later price",()=>{const a=s(M-2,M-1),f=fact(a),b=buy(a,f).state;b.now_ms=M;b.offer.version=2;b.offer.expires_ms=M;b.offer.unit_price_minor=200;const before=JSON.stringify(b),r=stageEffect(b,f);return r.replayed&&r.own_effect===null&&JSON.stringify(r.state)===before});
@@ -42,3 +48,19 @@ export function run({purchase,calendar,test}){
  insist(summary.original===7&&summary["calendar-guarded"]===12,JSON.stringify({summary,results}));
  return {summary,results,changes};
 }
+
+ // Node CLI wrapper; exact sources checked before execution.
+ if(typeof process!=="undefined" && process.argv[1]?.endsWith("check_purchase_calendar.mjs")){
+  (async()=>{
+   const {readFileSync}=await import("node:fs"),{createHash}=await import("node:crypto"),{join}=await import("node:path");
+   const root=process.argv[2];if(!root)throw Error("exact candidate checkout path required");
+   const pins={purchase:["tools/m1a_purchase_stage_candidate.mjs","844a966d094a334f993f4f99849517261005ef36"],calendar:["tools/world_calendar.mjs","0ff8c58a413f2d6dd99de7b41a3efc9fd960e826"],test:["tools/check_m1a_purchase_stage_candidate.mjs","369391903915c37c91f165175f36713472cceab3"]};
+   const sources={};
+   for(const [name,[path,sha]] of Object.entries(pins)){
+    const b=readFileSync(join(root,path)),actual=createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex");
+    if(actual!==sha)throw Error("source hash mismatch: "+path);
+    sources[name]=b.toString("utf8");
+   }
+   console.log(JSON.stringify(run(sources),null,2));
+  })().catch(error=>{console.error(error);process.exitCode=1});
+ }
