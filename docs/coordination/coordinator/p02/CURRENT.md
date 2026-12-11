@@ -1,4 +1,4 @@
-# P02 — current execution entry point (v3.1, 2026-12-10)
+# P02 — current execution entry point (v3.5, 2026-12-10)
 
 This is a navigation and execution pointer, not an approval record. Read it before the historical [README](README.md). Refresh current PR metadata and reservations; this snapshot is not live. Preserve owner rules and peer ownership.
 
@@ -6,7 +6,7 @@ This is a navigation and execution pointer, not an approval record. Read it befo
 - Candidate [#319](https://github.com/jbob-coder/The-idle-open-world-universe/pull/319) draft/unmerged head abf19ed97a4a256719d44c40fc6f2984f958b619; P02 base 32602196508dd91b6866609ca6476770d1f01ba7. Existing editor owns runtime adoption.
 - Safety blocker: retained raw settings handle bypasses later authority loss. Prior two-method facade is insufficient because actual full-app gate calls close() twice. Prefer guarded read/write/close or separately reviewed equivalent lifecycle. Keep raw bootstrap private, preserve transaction and close-failure behavior. Do not remove acceptance assertions to make a patch pass. Denied closure leaves unresolved resource ownership; do not claim leak-free shutdown.
 - Presentation issue UI-PREF-01: stage initial preference/guide reads before publishing defaults-related state, or report partial fallback accurately. Minor, not an independent architecture gate.
-- Environment: laptop historically verified online; approved workspace remains unavailable in latest actual diagnostic. Private QA workflow now pins abf19ed9 (previous stale-pin observation superseded), but latest change-triggered run skipped; no tests. Process-terminating watchdogs remain in reviewed workflow. No redundant dispatch, arbitrary volume, additional permanent clone or real-save changes. Existing private QA owner handles recovery; use approved alternate test lane if available. Keep private evidence in private bridge.
+- Environment: **workspace restored and verified during latest actual laptop QA** (Dec 10 AST; exact abf19ed9; Node22.23.4; native 29/29, caller 10/10, primitive exit 0). See v3.5 below for evidence. Recheck mount before next run. Current APK/Android module and device acceptance are still unverified. Existing QA owner retains execution; do not repeat unchanged baseline. Prior timeout-wrapper review remains applicable until explicitly resolved. Use [APK_ACCEPTANCE.md](APK_ACCEPTANCE.md) for deployment and [M1 index](../m1/README.md) for distinct ordinary-life preparation.
 - M0 status: open; no Android compilation, native registration or actual gameplay acceptance for this revision. Respect [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) and earlier gates.
 
 ## Evidence navigation
