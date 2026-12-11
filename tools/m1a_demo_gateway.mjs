@@ -24,7 +24,7 @@ import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,
 import {openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
-import {createH1HealthReview} from './h1_health_review.mjs';
+import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
 import {createM3EncounterReview,encounterRows,isEncounterRow} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
@@ -58,13 +58,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
  ok(awakeningReview===null||(fresh&&npcClock&&['open','choices','advance','capabilities'].every(k=>typeof awakeningReview[k]==='function')),'awakening requires explicit age-free review');
  // Explicit disposable health fixture only. No health assumed for legacy saves.
- ok(healthReview===null||(fresh&&npcClock&&exact(healthReview,['policy','subjects'])),'health requires explicit age-free review');
  const healthConfig=healthReview===null?null:copy(healthReview);
- const healthStage=healthConfig===null?null:createH1HealthReview(healthConfig.policy);
+ const healthBinding=healthConfig===null?null:validateH1ClockReview(healthConfig);
+ ok(healthBinding===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
+ const healthStage=healthBinding?.domainStage??null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage);
- const worldVersion=npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
+ const worldVersion=healthBinding?'m1a-clock-h1-review-v1':npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
@@ -79,16 +80,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(economyReview)initial.economy=openB2EconomyReview(initial);
  if(awakeningReview)initial.awakening=awakeningReview.open(initial);
  if(healthStage){
-   const subjects=healthConfig.subjects;
-   ok(Array.isArray(subjects)&&subjects.length===2&&subjects.some(a=>a.actor_id===playerId)&&subjects.some(a=>a.actor_id===initial.npc.actor_id)&&subjects.every(a=>a.current_hp>0),'explicit living review subjects required');
    initial.health_review_config=copy(healthConfig);
-   initial.health=healthStage.open(initial,subjects);
+   initial.health=healthBinding.open(initial);
    if(encounterStage){initial.encounter_review_config=copy(encounterConfig);initial.encounter=encounterStage.open(initial);}
  }
  // This initial review lane admits only positive-HP, damage-free recovery.
  // Each committed interval is evaluated once for both explicit subjects.
- const healthEligible=()=>healthConfig.subjects.map(a=>({actor_id:a.actor_id,allowed:true}));
- const advanceHealth=(world,state,end)=>healthStage.advance(world,state,{end_ms:end,eligible:healthEligible(),damage:[]}).state;
+ const healthEligible=()=>copy(healthConfig.eligible);
+ const advanceHealth=(world,state,end)=>healthBinding.advance(world,state,end).state;
  // Explicit synthetic consent is not production NPC consent. Require a complete
  // free five-second NPC clock window, with no concurrent recorded work.
  function encounterAvailability(w,clockAfter=null){
@@ -214,7 +213,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(isAwakeningRow(r.source_row_id))ok(awakeningReview,'awakening review not enabled');
       if(awakeningReview){const a=awakeningReview.advance({...initial,player,revision:i,now_ms:r.start_ms},awakening,r.source_row_id,r.command_id,r.end_ms);awakening=a.state;economyEffects.push(...a.effects);awakeningFacts=a.facts;}
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
-       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthStage.ownHealth(before,health).health_dependent_actions||['WAIT','WAIT_MINUTE','REST_HOME','M3_WITHDRAW'].includes(r.source_row_id),'health-dependent replay action denied');
+       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&r.source_row_id==='M3_WITHDRAW'),'health-dependent replay action denied');
          if(encounterStage){const nextClock=stageNpcClockWindows(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts);
      foundation=advanceFoundation(foundation,r.source_row_id);
@@ -288,7 +287,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
    if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
-   return healthStage&&!healthStage.ownHealth(world,world.health).health_dependent_actions?choices.filter(c=>['WAIT','WAIT_MINUTE','REST_HOME'].includes(c.row_id)):[...choices,...encounterChoices];
+   return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];
  }
  function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
    const t=world.player.transit;
@@ -299,7 +298,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(healthStage?{health:healthStage.ownHealth(world,world.health).health}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
+     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
      choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};

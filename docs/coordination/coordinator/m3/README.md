@@ -15,3 +15,5 @@ Avoid creating further Health or encounter variants. Adopt these exact compatibl
 ## Integrated successor v4.7
 
 [Gateway adoption and decision record](../../../qa/M3_ENCOUNTER_GATEWAY_ADOPTION.md). Existing M1/M2/H1 convergence 25dae5171 plus released M3 encounter. Native runner `node --test tools/check_m3_encounter_gateway_review.mjs`; do not infer Android acceptance from review-stage tests.
+
+Selected stronger peer foundation: 4b9b82ab actual combined memory-CAS scenario, with separate M3 extension. Current exact commit must pass combined native and Android gates. See adoption note; earlier H1 variants remain historical.
