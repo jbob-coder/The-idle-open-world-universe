@@ -57,7 +57,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
  ok(awakeningReview===null||(fresh&&npcClock&&['open','choices','advance','capabilities'].every(k=>typeof awakeningReview[k]==='function')),'awakening requires explicit age-free review');
  // Explicit disposable review configuration, never a legacy default.
- const health=healthReview===null?null:validateH1ClockReview(healthReview);
+ const healthConfig=healthReview===null?null:copy(healthReview);
+ const health=healthConfig===null?null:validateH1ClockReview(healthConfig);
  ok(health===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
  const worldVersion=health?'m1a-clock-h1-review-v1':npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
@@ -73,7 +74,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
  if(economyReview)initial.economy=openB2EconomyReview(initial);
  if(awakeningReview)initial.awakening=awakeningReview.open(initial);
- if(health)initial.health=health.open(initial);
+ if(health){initial.health_review_config=copy(healthConfig);initial.health=health.open(initial);}
  // Validate every claimed NPC state against deterministic replay. Reuse only
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
@@ -161,6 +162,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
    // A record's digest proves byte integrity, not its journal envelope semantics.
    const commands = new Set();
+   ok(health?equal(root.world.health_review_config,healthConfig):!Object.hasOwn(root.world,'health_review_config'),'health review config mismatch');
    let economy=initial.economy,awakening=initial.awakening,h1=initial.health;
    let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
    for (const [i, item] of root.receipts.entries()) {
@@ -258,12 +260,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
    const t=world.player.transit;
    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
+   const abilityPage=awakeningReview?.status?.(world,world.awakening)??null;
    const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
      {anchor_id:world.player.location_id,label:graph.location(world.player.location_id)?.name};
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(health?{health:health.ownHealth(world,world.health)}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
+     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(health?{health:health.ownHealth(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
      choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};

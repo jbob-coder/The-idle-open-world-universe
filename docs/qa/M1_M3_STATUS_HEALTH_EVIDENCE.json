@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "base": "bc39ee9f8d27c5773680bf9635df64b0bf5fe2b8",
+  "status_peer": "2f252a04c23b8ef5569137fbed2409c3a0f7dfd7",
+  "superseded_health_binding": "bb34cf3e36db14d1e8c36aae10f492dcd65483d0",
+  "reservation": 7608330505,
+  "source_pins": {
+    "tools/m1a_player_session.mjs": "96a2e14195fe05c9acf8416c0ff84ef92a80e3d0",
+    "tools/world_persistence_reference.mjs": "351280acb8b1ff6bae5deec4133ce3bb658d3894",
+    "tools/b2_awakening_review.mjs": "d84dd015952548c972f7a85f6a990eab3d69a36f",
+    "tools/meteorite_encounter_review.mjs": "ee56ed5af4339ec737a47225ad1d2eac0892379f",
+    "tools/pilot_mastery_review.mjs": "9bead56529966cb69ad395e9e72156207c345d11",
+    "docs/qa/core_acquisition_review.mjs": "4fb6aa6d5cd58767c31ff3b8ded2efb5cdeca92f",
+    "mobile/b2_novel.mjs": "ca5ca118c979a23370c99ef576e4b4cf89ff79cd",
+    "tools/b2_chronicle.mjs": "dddd704bf2b4a5935723b63e629953c51ba4348a",
+    "tools/b2_practice_history.mjs": "37b98ff145971c63bf478aeed17c11da72e994d3",
+    "tools/b2_daily_activity_candidate.mjs": "7c55e078f8dc11babca73e171a6c0621c9db7aca",
+    "tools/b2_finance_history.mjs": "958c3bb2e729fbad067c3448c72c5f48e7d433cd",
+    "tools/world_calendar.mjs": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826",
+    "tools/local_route_design.mjs": "714194b72e0156e99510f2722ce0d8805f01737c",
+    "tools/local_travel_interval.mjs": "032545f641d29ac4446a9ea0e102cf1afa9dfbbc",
+    "tools/m1a_travel_work_boundary.mjs": "d7a0eb6f1aec37ebfafd006d62964b9b2ed3bc00",
+    "tools/npc_life_m1a.mjs": "d3e99bcdd39cccf37be2c74fef10f4f484876e76",
+    "tools/m1a_npc_intents.mjs": "88061e750723992e5d367e7775e9ce0f213aa45a",
+    "tools/m1a_npc_clock_windows.mjs": "dabcabd84c57727117e3b785cd964016c8a38849",
+    "tools/m1a_npc_clock_audit.mjs": "e458679348d434e4ccf12fd12f8edceb1b5cc9cd",
+    "tools/m1a_greeting.mjs": "70c9937f132aabcc02386a31e2a1ac2e781d023e",
+    "tools/m1a_encounter_memory.mjs": "f33dae5c2218b7005be5e55fdcc53b92d2a7fd1e",
+    "tools/m1a_conversation.mjs": "4b149f2e841ae08e7fc56656a0796215a31e43d4",
+    "tools/m1a_relationship.mjs": "0e09a5e4decf73128341134b9b2b5b456ed85c51",
+    "tools/m1a_name_disclosure.mjs": "ab864a2bf94df40c22b1d145f22834476f18470c",
+    "tools/m1a_contact.mjs": "87a21447e1b2df680a5130231df00c68b6e5a82f",
+    "tools/b2_whisper.mjs": "ad9580d7993f0e9ccdd40c2b40a58b0cef5f7ea2",
+    "tools/b2_training.mjs": "7672c57c9a519a27e34857667fa6f16998fe1b90",
+    "tools/b2_wait.mjs": "7caae00ac847ed8d62325219e7e2a5f0bfd8a90d",
+    "tools/b2_contacts.mjs": "84c68aff19bf0d387a042e06f070ade6211412b2",
+    "tools/b2_observation_objective.mjs": "bc40e87342a33c2428de0b9e54dc36a860836aa2",
+    "tools/quest_lifecycle_reference.mjs": "ea8825cd9108805682389546f9ef6b1986c354e5",
+    "tools/npc_cognition_reference.mjs": "fa6fbada18f89efa10f013dccd66f49d226ae697",
+    "tools/m1a_player_agreement_admission_candidate.mjs": "c0c5a2f6cfc1e20aa8922f977ca69a25b2ac28b4",
+    "tools/m1a_purchase_stage_candidate.mjs": "844a966d094a334f993f4f99849517261005ef36",
+    "data/npcs/m1a_synthetic_agefree.review.json": "345d499c0cdd6170c6253828421f828b4f11d504",
+    "data/world/local_route_design.json": "1213d7db3dbbbfef43ed3ed77cc376dcbd0b7e83",
+    "data/abilities/meteorite_encounter_v01.review.json": "097a939fe2badf8bb19f6556ddbb32cc732bfabe",
+    "data/abilities/pilot_owner_rules_v03.review.json": "3b21da26985707e284441ca394f5f8b7b0904dfd",
+    "data/abilities/pilot_mastery_calibration_v01.review.json": "ff99ff77703f577031f61bd735cb1f78329ce9e9",
+    "tools/b2_m2_receipt_contract.mjs": "234f258d7efdcc451b93bc7585380a41c3d66caf",
+    "tools/contact_bias_review.mjs": "06af1315166a22693da8e7c9fe4c20d2c97020fb",
+    "tools/contact_drill_review.mjs": "8c045fef4d0365ff8ea6c76c1c882415d8c72e73",
+    "docs/qa/m2_mastery_day_slice_review.mjs": "cec836239c7d74a2ee75a119387a02b94551511b",
+    "tools/h1_health_review.mjs": "993054a703afd5dbbe00126e7f73ce28c94e4d01",
+    "data/health/h1_synthetic_policy.review.json": "9f133127ec0ee2be284ef5974a82ad17598e1e7a",
+    "tools/check_h1_health_review.mjs": "a72c686f4bc945bd6e50dc3fc6dc42586c5fef68",
+    "docs/qa/M3_H1_HEALTH_REVIEW.md": "f86135e8d5ef8b3b8c62c6dac99ceb3551e4ce07",
+    "tools/h1_clock_binding_review.mjs": "9c6e4b5176c9cafc6e50c6a1f4f15a58819d509a",
+    "mobile/owned_inventory_model.mjs": "e779b456ba8db844f09f9f01a7869313bc640123",
+    "docs/qa/M2_ABILITY_STATUS_ADOPTION.md": "c001f476a1b0965007b040d6f5b699555eefad8e",
+    "docs/qa/m2_ability_status_review.mjs": "e89122b33b38a632084c286b072f32b5d8113f90",
+    "tools/b2_verified_ability_page.mjs": "390b67c42b0a5cd1df729e6f0a675bd218151b4a",
+    "tools/check_m2_verified_ability_page.mjs": "fc5e16d479a54a2ac1f17264fa2d198db9ba9460",
+    "tools/m2_ability_status_presentation.mjs": "61d5348ca26c2fea6cac74f30a1289e91d39d3d9"
+  },
+  "modified_paths": [
+    "tools/m1a_demo_gateway.mjs",
+    "tools/b2_economy_review.mjs",
+    "tools/narrative_player_flow.mjs",
+    "mobile/ApprovedStatusPanel.js",
+    "mobile/DayframePanel.js"
+  ],
+  "exact_reused_paths": [
+    {
+      "path": "docs/qa/M2_ABILITY_STATUS_ADOPTION.md",
+      "sha": "c001f476a1b0965007b040d6f5b699555eefad8e"
+    },
+    {
+      "path": "docs/qa/m2_ability_status_review.mjs",
+      "sha": "e89122b33b38a632084c286b072f32b5d8113f90"
+    },
+    {
+      "path": "tools/b2_awakening_review.mjs",
+      "sha": "d84dd015952548c972f7a85f6a990eab3d69a36f"
+    },
+    {
+      "path": "tools/b2_verified_ability_page.mjs",
+      "sha": "390b67c42b0a5cd1df729e6f0a675bd218151b4a"
+    },
+    {
+      "path": "tools/check_m2_verified_ability_page.mjs",
+      "sha": "fc5e16d479a54a2ac1f17264fa2d198db9ba9460"
+    },
+    {
+      "path": "tools/m1a_player_session.mjs",
+      "sha": "96a2e14195fe05c9acf8416c0ff84ef92a80e3d0"
+    },
+    {
+      "path": "tools/m2_ability_status_presentation.mjs",
+      "sha": "61d5348ca26c2fea6cac74f30a1289e91d39d3d9"
+    }
+  ],
+  "execution": {
+    "scenario_passed": 1,
+    "assertion_calls": 1855,
+    "loaded_modules": 47,
+    "failures": 0,
+    "environment": "V8 with ESM/test/assert/fs fixture and JSON structuredClone adapters; actual gameplay modules, controller, session and memory CAS; base blob identities matched tree, no independent byte hashing"
+  },
+  "results": [
+    "6/10 to 7/10 wait to 10/10 rest",
+    "purchase retained as actual owned inventory",
+    "30 paid, 20 spent, 10 balance",
+    "E potential awakening and locked Release Bias",
+    "20 Contact Bias sessions unlock Release Bias",
+    "Release Bias independent partial mastery",
+    "1260000 ms ability practice, 15000 ms awakening",
+    "selection inert",
+    "exact retry and reconstructed frame/state/prose/bytes identical",
+    "changed health config and disabling health denied"
+  ],
+  "limitations": [
+    "synthetic review policies, no canonical data",
+    "no combat encounter in this candidate",
+    "React rendering, native ESM, file SQLite, Android, APK not run",
+    "assertion calls include internal replay, not independent test count"
+  ],
+  "decision": "Select peer distinct H1 world version and eligibility binding over earlier overlapping adoption; retain exact previous commit in history. Accept only explicit old and H1 Clock world versions in economy initializer; pin health config to checkpoint; adopt exact released status source and preserve inventory/health/ability in one scoped view. No new engine. Next integrate released authored encounter c8258871 on this or designated equivalent."
+}

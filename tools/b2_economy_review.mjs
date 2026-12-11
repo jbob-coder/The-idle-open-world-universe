@@ -16,7 +16,7 @@ const employer={entity_id:'ECO-EMPLOYER',account_id:'ECO-EMPLOYER-ACCOUNT',accou
 const worksite='LOC-0003',price=20,rate=1800;
 const labels={APPLY_JOB:'Apply for the maintenance job',ACCEPT_JOB:'Accept the maintenance offer (18 CR/hour)',WORK_SHIFT:'Work for one minute',BUY_SUPPLY:'Buy one supply item (0.20 CR)'};
 export function openB2EconomyReview(world){
- ok(world?.version==='m1a-clock-review-v1'&&world.player?.actor_id==='FIX-P'&&world.epoch_id!=='E1'&&tick(world.now_ms),'requires age-free Clock review');
+ ok(['m1a-clock-review-v1','m1a-clock-h1-review-v1'].includes(world?.version)&&world.player?.actor_id==='FIX-P'&&world.epoch_id!=='E1'&&tick(world.now_ms),'requires age-free Clock review');
  const t=world.now_ms,closes=Math.min(MAX_TICK,t+86400000);
  return {world_id:world.world_id,epoch_id:world.epoch_id,opening_ms:t,application:null,jobOffer:null,
   vacancy:{id:'ECO-JOB',version:1,world_id:world.world_id,epoch_id:world.epoch_id,status:'open',role_id:'ECO-MAINTENANCE',worksite_id:worksite,task_id:'ECO-TASK',employer_entity_id:employer.entity_id,employer_account_id:employer.account_id,closes_ms:closes},
