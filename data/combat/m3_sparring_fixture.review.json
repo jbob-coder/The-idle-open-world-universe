@@ -1,0 +1,12 @@
+{
+  "version": "m3-sparring-fixture-v1",
+  "status": "review_only",
+  "location_id": "LOC-0003",
+  "partner_id": "FIX-W",
+  "duration_ms": 5000,
+  "max_exchanges": 2,
+  "player_exchange_loss": 2,
+  "partner_exchange_loss": 1,
+  "player_injury_kind": "fixture-leg-bruise",
+  "authority": "synthetic consenting training partner; no production NPC consent or balance admission"
+}
