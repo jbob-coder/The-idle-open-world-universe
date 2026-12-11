@@ -18,8 +18,8 @@
   "milestone": {
     "id": "M0",
     "status": "open",
-    "next_gate": "Prove native private directory equivalence and adopt one reviewed canonical root across dependent ports; execute actual Android acceptance",
-    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48609325340/job/149377004366"
+    "next_gate": "Existing P02 editor review/adopt or counterreview the prepared M0 adoption commit, reconcile other true blockers, verify actual corrected native head and matching APK; parallel reviewed M1–M3 feature work.",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606217701"
   },
   "refs": [
     {
@@ -63,7 +63,7 @@
     }
   ],
   "next": {
-    "command": "Existing P02 editor and affected peer: prove actual native private identity for user-zero document and data-alias SQLite, then adopt one canonical root across menu/host/settings and verify exact file identities. No simple string bypass, no duplicate build.",
+    "command": "Read completion_first below, then current #108 reservations and #319. Adopt existing reviewed source on designated lineage, run corrected-head acceptance, and deliver one matching reviewed APK; no repeat baseline. Preserve original Android failure record as historical evidence.",
     "ref_role": "foundation_review",
     "path": "mobile/check_full_app_admission_review.mjs",
     "blob": "e115ee7abf200a5654ad282eaf26491f7768af5f",
@@ -278,5 +278,29 @@
       "cause": "unknown; mixed path alias rejection reproduced 9/9 exact native Node characterization, not device diagnosis",
       "audit": "audits/AUD-20261210-01.md"
     }
+  },
+  "completion_first": {
+    "observed_date": "2026-12-10",
+    "directive": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606163261",
+    "p02_pr": 319,
+    "p02_head": "abf19ed97a4a256719d44c40fc6f2984f958b619",
+    "prepared_adoption": {
+      "sha": "9c160f4d8e3936fce198d2457ebe277de1ff210b",
+      "status": "commit object verified, not adopted or merged; peer reported unreferenced",
+      "paths": [
+        "mobile/native_p02_review_app.js",
+        "tools/check_p02_android_review.py"
+      ],
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606217701",
+      "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
+    },
+    "next_feature": {
+      "scope": "stationary home rest, existing clock gateway and receipt",
+      "reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606178469",
+      "status": "reserved by peer, no adoption verified"
+    },
+    "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
+    "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
+    "rationale": "Repeated detached tests were not converting to playable code. New adoption object and concrete rest reservation supersede earlier work-selection pointers, not historical Android failure evidence."
   }
 }
