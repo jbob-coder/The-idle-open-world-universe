@@ -130,7 +130,9 @@ function checkPreview(value) {
     (value.warning_text === undefined || safeText(value.warning_text, 256));
 }
 function checkEffect(value) {
-  return (record(value, ['kind','location_label'], ['kind','location_label']) &&
+  return (record(value,['kind','rate_minor_per_hour'],['kind','rate_minor_per_hour'])&&['job_offer','job_accepted'].includes(value.kind)&&ms(value.rate_minor_per_hour)&&value.rate_minor_per_hour>0)||
+    (record(value,['kind','earned_minor','paid_minor','payable_minor'],['kind','earned_minor','paid_minor','payable_minor'])&&value.kind==='work_wage'&&['earned_minor','paid_minor','payable_minor'].every(k=>ms(value[k])))||
+    (record(value,['kind','item_id','quantity','currency','unit_price_minor','clean_spent_minor','dirty_spent_minor'],['kind','item_id','quantity','currency','unit_price_minor','clean_spent_minor','dirty_spent_minor'])&&value.kind==='purchase'&&id(value.item_id)&&ms(value.quantity)&&value.quantity>0&&value.currency==='CR'&&ms(value.unit_price_minor)&&value.unit_price_minor>0&&ms(value.clean_spent_minor)&&ms(value.dirty_spent_minor)&&BigInt(value.clean_spent_minor)+BigInt(value.dirty_spent_minor)===BigInt(value.quantity)*BigInt(value.unit_price_minor))|| (record(value, ['kind','location_label'], ['kind','location_label']) &&
     value.kind === 'arrival' && safeText(value.location_label, 128)) ||
     (record(value, ['kind','traversed_mm','remaining_mm'],
       ['kind','traversed_mm','remaining_mm']) && value.kind === 'travel_progress' &&

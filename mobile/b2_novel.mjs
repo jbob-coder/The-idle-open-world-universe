@@ -32,6 +32,13 @@ function baseVariant(r){
  const rev=r.resulting_public_head?.actor_visible_revision;
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
+ const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.outcome==='completed'&&eco){
+  if(r.source_row_id==='APPLY_JOB'&&eco.kind==='job_offer'&&positive(eco.rate_minor_per_hour))return {id:'economy.offer.v1',text:'You apply for the maintenance job. The representative offers the position at '+eco.rate_minor_per_hour/100+' CR per hour.'};
+  if(r.source_row_id==='ACCEPT_JOB'&&eco.kind==='job_accepted')return {id:'economy.accept.v1',text:'You accept the maintenance position.'};
+  if(r.source_row_id==='WORK_SHIFT'&&eco.kind==='work_wage'&&[eco.earned_minor,eco.paid_minor,eco.payable_minor].every(time))return {id:'economy.work.v1',text:'You complete a minute of maintenance work. Paid: '+(eco.paid_minor/100).toFixed(2)+' CR. Outstanding wages: '+(eco.payable_minor/100).toFixed(2)+' CR.'};
+  if(r.source_row_id==='BUY_SUPPLY'&&eco.kind==='purchase'&&positive(eco.quantity)&&time(eco.clean_spent_minor)&&time(eco.dirty_spent_minor))return {id:'economy.purchase.v1',text:'You buy a supply item for '+((eco.clean_spent_minor+eco.dirty_spent_minor)/100).toFixed(2)+' CR.'};
+ }
  if(validTrainingReceipt(r))return isBalancePractice(r.source_row_id)?{id:'practice.balance.v1',text:'You spend a minute practising balance in the apartment, shifting your weight slowly and concentrating on steady movement. Your practice is recorded.'}:{id:'practice.control.v1',text:'You work through a sequence of controlled weight shifts, moving deliberately and pausing between positions. Your controlled practice is recorded.'};
  if(isB2Message(r.source_row_id)&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'message.'+r.source_row_id,text:'You send Mara a message: '+b2MessageText(r.source_row_id)+' No delivery or reply has been recorded.'};
  if(r.source_row_id==='ASK_CONTACT'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'contact.'+r.outcome,text:'You ask whether you can exchange contact information.'};
