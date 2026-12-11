@@ -20,16 +20,18 @@ test('one Clock world: employment, purchase, awakening, twenty drills, automatic
  const view=()=>gw.readView(),act=async row=>{const c=(await view()).choices.find(x=>x.row_id===row);assert.ok(c,row);const bytes=store.read();await flow.refresh();flow.select(c.choice_id);assert.equal(store.read(),bytes);assert.equal((await flow.continueSelection()).status,'committed');return (await gw.readFrame()).receipts.at(-1);};
  const go=async(location,direction)=>{for(let i=0;i<12&&(await view()).location.anchor_id!==location;i++)await act((await view()).location.route_id?'RESUME':direction);assert.equal((await view()).location.anchor_id,location);};
  assert.ok(!(await view()).choices.some(c=>c.row_id==='TRAIN_CONTACT_BIAS'));
+ assert.deepEqual((await view()).own_status.inventory,[]);
  await go('LOC-0003','TRAVEL');for(const row of ['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY'])await act(row);
+ const owned=[{item_id:'ECO-SUPPLY',quantity:1}];assert.deepEqual((await view()).own_status.inventory,owned);
  await go('LOC-0002','RETURN');for(const row of ['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'])await act(row);
  assert.ok(!(await view()).choices.some(c=>c.row_id==='TRAIN_CONTACT_BIAS'));await go('LOC-0001','RETURN');
  let last;
- for(let i=1;i<=20;i++){last=await act('TRAIN_CONTACT_BIAS');assert.equal(last.own_effects[0].mastery_delta,120000);assert.deepEqual(last.own_effects[0].unlocked,i===20?['AB-00001-N02']:[]);}
+ for(let i=1;i<=20;i++){last=await act('TRAIN_CONTACT_BIAS');assert.deepEqual((await view()).own_status.inventory,owned);assert.equal(last.own_effects[0].mastery_delta,120000);assert.deepEqual(last.own_effects[0].unlocked,i===20?['AB-00001-N02']:[]);}
  const frame=await gw.readFrame(),world=JSON.parse(store.read()).world;
  assert.equal(world.awakening.progression.core,2400000);assert.equal(world.awakening.masteryHistory.length,120);assert.equal(world.npc_clock.observed_ms,frame.view.now_ms);assert.deepEqual(frame.view.known_capabilities.map(x=>x.technique_id),['AB-00001-N01','AB-00001-N02']);
  const segs=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r),text:'fallback'})),daily=projectB2DailyActivity(frame.view,segs,'M2-DRILL'),finance=projectB2FinanceHistory(frame.view,segs,'M2-DRILL');
- assert.equal(daily.total.ability_practice_ms,1200000);assert.equal(daily.total.practice_ms,0);assert.equal(finance.paid_minor,30);assert.equal(finance.clean_spent_minor,20);assert.equal(frame.view.own_status.credits.clean_minor,10);
+ assert.equal(daily.total.ability_practice_ms,1200000);assert.equal(daily.total.practice_ms,0);assert.equal(finance.paid_minor,30);assert.equal(finance.clean_spent_minor,20);assert.equal(frame.view.own_status.credits.clean_minor,10);assert.deepEqual(frame.view.own_status.inventory,owned);
  assert.match(resolveNovelPassage(segs.at(-1)).text,/Release Bias/);
  const bytes=store.read();assert.deepEqual((await gw.submit({choice_id:last.source_choice_id,command_id:last.command_id})).receipt,last);assert.equal(store.read(),bytes);
- assert.deepEqual(await createM1aDemoGateway(opts).readFrame(),frame);assert.throws(()=>createM1aDemoGateway({...opts,awakeningReview:createB2AwakeningReview(config)}));
+ const reopened=await createM1aDemoGateway(opts).readFrame();assert.deepEqual(reopened,frame);assert.deepEqual(reopened.view.own_status.inventory,owned);assert.throws(()=>createM1aDemoGateway({...opts,awakeningReview:createB2AwakeningReview(config)}));
 });

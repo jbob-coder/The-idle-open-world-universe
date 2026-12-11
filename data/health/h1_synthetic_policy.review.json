@@ -1,0 +1,34 @@
+{
+  "version": "H1-synthetic-policy-v1",
+  "hp_period_ms": 60000,
+  "injury_rules": [
+    {
+      "kind": "fixture-leg-bruise",
+      "site": "left-leg",
+      "severity": "minor",
+      "limits": [
+        "sprint"
+      ],
+      "natural_ms": 120000
+    },
+    {
+      "kind": "fixture-leg-severe",
+      "site": "left-leg",
+      "severity": "severe",
+      "limits": [
+        "sprint",
+        "jump"
+      ],
+      "natural_ms": null
+    },
+    {
+      "kind": "fixture-arm-bruise",
+      "site": "right-arm",
+      "severity": "minor",
+      "limits": [
+        "grip"
+      ],
+      "natural_ms": 180000
+    }
+  ]
+}
