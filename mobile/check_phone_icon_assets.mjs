@@ -10,6 +10,6 @@ const icons={
   "chronicle": "3e959bc20f5e6081967d534e458f2929e8bbc83d"
 };
 const src=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');
-test('each existing app has one image mapping',()=>{assert.deepEqual(Object.keys(icons),PHONE_APPS.map(x=>x.id));for(const id of Object.keys(icons))assert.equal(src.split("require('./assets/ui/phone/"+id+".webp')").length,2);});
-for(const [id,expected] of Object.entries(icons))test('exact WebP '+id,()=>{const b=readFileSync(new URL('./assets/ui/phone/'+id+'.webp',import.meta.url));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),expected);});
-test('native app routing and accessibility kept',()=>{assert.ok(src.includes("onPress={()=>dispatch('app',a.id)}"));assert.ok(src.includes('accessibilityLabel={a.name+'));assert.ok(src.includes('phoneAvailabilityLabel(a.availability,a.id'));assert.ok(src.includes('source={icons[a.id]}'));assert.ok(src.includes('accessible={false}'));assert.ok(src.includes('minHeight:126'));assert.ok(!src.includes('symbols[a.id]'));});
+test('each existing app has one text tile',()=>{assert.deepEqual(Object.keys(icons),PHONE_APPS.map(x=>x.id));assert.ok(src.includes('PHONE_APPS.map(a=>'));assert.ok(src.includes('>Artwork</Text>'));assert.doesNotMatch(src,/<Image|require\([^)]*assets/);});
+
+test('native app routing and accessibility kept',()=>{assert.ok(src.includes("onPress={()=>dispatch('app',a.id)}"));assert.ok(src.includes('accessibilityLabel={a.name+'));assert.ok(src.includes('phoneAvailabilityLabel(a.availability,a.id'));assert.ok(src.includes('accessible={false}'));assert.ok(src.includes('minHeight:126'));assert.ok(src.includes("symbol:{width:64,minHeight:48,maxWidth:'100%'"));assert.doesNotMatch(src,/<Image|source=\{icons/);});

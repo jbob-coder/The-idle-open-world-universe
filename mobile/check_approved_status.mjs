@@ -13,7 +13,7 @@ test('actual empty own_status never invents HP, stats, XP, condition, injury abs
 test('no valid identity is not fabricated and legacy baseline never used',()=>{const d=projectApprovedStatus({actor:'FIX-P',ownStatus:{}},{...profile,age:999});assert.equal(d.name,null);assert.equal(d.alias,null);assert.equal(d.background,null);assert.ok(d.attributes.every(a=>a.value===null));});
 test('zero HP remains zero; no death inference; malformed health unavailable',()=>{const v={ownStatus:{health:{current:0,max:100},credits:{clean_minor:0,dirty_minor:50},display_name:'Player',alignment:'Undefined'}};let d=projectApprovedStatus(v,null);assert.deepEqual(d.health,{current:0,max:100});assert.equal(d.condition,null);assert.equal(d.clean,'0');assert.equal(d.dirty,'0.50');assert.equal(d.name,'Player');for(const h of [null,{current:101,max:100},{current:1,max:0},{current:-1,max:100},{current:1,max:100,extra:true}])assert.equal(projectApprovedStatus({ownStatus:{health:h}},null).health,null);});
 test('actual age-free creation identity; no age dependency or stat derivation',()=>{const {age,...rest}=profile;const p={...rest,version:2};const d=projectApprovedStatus({ownStatus:{}},p);assert.equal(d.name,'Review Character');assert.ok(d.attributes.every(a=>a.value===null));assert.equal(Object.hasOwn(d,'age'),false);});
-test('approved-home icon crop asset matches local verified artifact',()=>{const b=readFileSync(new URL('./assets/ui/status-icons-review.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),'34f4f942173ac6e88628e0f3d2f2d48d9e97ff3fb04ba57dac830d4390a54cd2');});
+test('approved-home icon crop asset matches local verified artifact',()=>{const b=readFileSync(new URL('../quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/status-icons-review.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),'34f4f942173ac6e88628e0f3d2f2d48d9e97ff3fb04ba57dac830d4390a54cd2');});
 test('actual App route consumes new component and retains story host',()=>{const phone=readFileSync(new URL('./PhonePanel.js',import.meta.url),'utf8');const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.ok(phone.includes('<ApprovedStatusPanel'));assert.ok(phone.includes('statusRouteParts(route)'));assert.ok(app.includes('onMenu={!locked?showMenu:null}'));assert.ok(app.includes("pointerEvents={phoneScreen==='story'?'auto':'none'}"));assert.ok(app.includes("onRequestClose={()=>dispatchPhone('back')}"));});
 
 test('approved detail HUD is distinct from the compact home HUD',()=>{
@@ -23,7 +23,7 @@ test('approved detail HUD is distinct from the compact home HUD',()=>{
  assert.match(ui,/<View style=\{s.detailNav\}>\{buttons\}<\/View>/);
  assert.match(ui,/compact=\{!detail\}/);
  assert.match(ui,/detailNavButton:\{flex:1,minWidth:80/);
- assert.match(ui,/compact:\{width:48,height:48/);
+ assert.match(ui,/compact:\{minWidth:48,minHeight:48/);
 });
 test('return treatment follows home or detail without changing the back action',()=>{
  const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
@@ -36,12 +36,12 @@ test('native modal isolates the underlying mounted story and owns Android Back',
  const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');
  assert.match(app,/<Modal visible animationType="none" transparent=\{false\}[\s\S]*?onRequestClose=\{\(\)=>dispatchPhone\('back'\)\}/);
  assert.match(app,/pointerEvents=\{phoneScreen==='story'\?'auto':'none'\}/);
- assert.match(app,/<FlatList scrollEnabled=\{!storyOverlay\}/);
+ assert.match(app,/<FlatList[^>]*scrollEnabled=\{!storyOverlay\}/);
  assert.match(app,/const select=id=>\{if\(!storyOverlay&&!lock.current\)/);
  for(const label of ['Status','Phone'])assert.ok(app.includes('label="'+label+'" story compact disabled={storyOverlay}'));
  assert.ok(app.includes('label="Menu" story compact disabled={storyOverlay||busy}'));
- assert.ok(app.includes("disabled={storyOverlay||(a.kind==='choice'&&!!locked)}"));
- assert.ok(app.includes('disabled={storyOverlay||!!locked||!model?.selected}'));
+ assert.ok(app.includes("disabled={storyOverlay||!!locked}"));
+ assert.ok(app.includes('disabled={storyOverlay||!!locked||!selectedAction}'));
  assert.doesNotMatch(app,/setPhoneScreen\(old=>transitionPhone\(old,'back'\)\)/);
 });
 
@@ -61,13 +61,7 @@ test('home row retains native targets, readable descriptions and font scaling',(
  assert.doesNotMatch(ui,/allowFontScaling=\{false\}|maxFontSizeMultiplier=\{1\}|numberOfLines=/);
  assert.match(ui,/pointerEvents="none" accessible=\{false\} importantForAccessibility="no-hide-descendants" style=\{s.homeRowInset\}/);
 });
-test('64px icon atlas matches verified source crop bytes and active require',()=>{
- const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');
- const b=readFileSync(new URL('./assets/ui/status-icons-64-review.webp',import.meta.url));
- assert.equal(createHash('sha256').update(b).digest('hex'),'8a5e72c6ee5e270c0c6e69be82627a9663395482f2abc6821a3c044a2ffe60aa');
- assert.ok(ui.includes("require('./assets/ui/status-icons-64-review.webp')"));
- assert.ok(ui.includes('width:size*4,height:size*3'));
-});
+test('64px atlas is preserved in quarantine and not rendered',()=>{const ui=readFileSync(new URL('./ApprovedStatusPanel.js',import.meta.url),'utf8');const b=readFileSync(new URL('../quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/status-icons-64-review.webp',import.meta.url));assert.equal(createHash('sha256').update(b).digest('hex'),'8a5e72c6ee5e270c0c6e69be82627a9663395482f2abc6821a3c044a2ffe60aa');assert.doesNotMatch(ui,/<Image|require\([^)]*assets/);assert.ok(ui.includes("borderStyle:'dashed'"));assert.ok(ui.includes('<Text style={s.buttonText}>{label}</Text>'));});
 
 test('status presentation memory survives detail remount without mixing worlds or categories',async()=>{
  const {createStatusUiMemory,statusScrollKey,rememberStatusGroup,readStatusGroup,rememberStatusOffset,readStatusOffset,restoredStatusOffset}=await import('./status_ui_memory.mjs');
