@@ -22,7 +22,7 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1'});
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -33,6 +33,11 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version==='m2-contact-drill-review-v1'){
+  if(r.source_row_id!=='TRAIN_CONTACT_BIAS'||r.outcome!=='completed'||eco?.kind!=='contact_drill'||eco.qualifying_ms!==30000||!time(eco.mastery_delta)||!Array.isArray(eco.unlocked)||eco.unlocked.some(x=>!['AB-00001-N02','AB-00001-N03'].includes(x)))return null;
+  const names={'AB-00001-N02':'Release Bias','AB-00001-N03':'Grip Bias level 2'};
+  return {id:'M2-CONTACT-DRILL-01',text:'You practise Grip Bias through six controlled contact holds. Thirty seconds qualify as ability practice. '+(eco.mastery_delta>0?'Your mastery advances.':'No additional mastery is earned.')+(eco.unlocked.length?' New technique available: '+eco.unlocked.map(x=>names[x]).join(', ')+'.':'')};
+ }
  if(r.content_version==='m2-awakening-review-v1'){
   if(r.outcome!=='completed'||!eco||eco.fragment!=='M2-REVIEW-FRAGMENT-01')return null;
   if(r.source_row_id==='M2_INSPECT'&&eco.kind==='inspected')return {id:'M2-METEORITE-INSPECT-01',text:'You examine the dark stone. Examining it has not awakened an ability.'};
