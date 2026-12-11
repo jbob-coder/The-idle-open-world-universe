@@ -1,5 +1,8 @@
 # GODSEED — 10,000-ability catalog and skill-tree requirements
 
+> **Current owner scope (2026-12-10 AST): 50 mechanically distinct core abilities, implemented in the delivered APK.** See [latest owner decision](OWNER_DECISIONS.md#owner-decision--initial-50-core-ability-apk-scope-2026-12-10-ast). The historical 10,000-record and proposed 100-pilot counts below are not current delivery gates; do not expand the catalog at the expense of integrating and testing the 50. Historical age/chance/preselection statements are superseded by later owner rules. Preserve stable IDs, one core per actor, executable progression and actual gameplay effects; catalog entries alone are not implementation.
+
+
 Status: owner-requested deliverable (Q12, Q13, Q20, Q26), specification only. 10,000 actual ability records, trees and hidden conditions are NOT yet generated or verified. Existing original-IP, one-core-ability, technique levels, mastery and acquisition rules remain authoritative. No final rarity or balance constants are chosen here.
 
 ## Catalog definition
