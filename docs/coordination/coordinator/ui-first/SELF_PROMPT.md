@@ -1,3 +1,11 @@
+# CURRENT self-prompt amendment — finish real transaction paths (v8.5)
+
+Read the latest CURRENT and live #108; use existing domain notes and #297 rather than another ledger. Prefer executing the already saved actual gateway tests over generating more detached models. When native checkout fails, retrieve bounded immutable source batches and exercise actual modules with explicitly documented adapters; never replace gameplay reducers to make a test pass. Label adapted memory-CAS separately from native Node, file SQLite, compiled APK and installed device evidence. Keep tested source identity and all prior assertions; extend only genuinely missing end-to-end interactions.
+
+This cycle proves actual claim/activate/retry/reopen plus paid work/purchase and coexistence in the same world. Do not equate custody and generic supply purchase with equipment or consumption. Next new inventory mechanic must be a reviewed useful item with actual conditions and consequences, one existing Clock/CAS transaction, authored receipt and replay, not invented policy or another display. Preserve active treatment/tactical/quest/Balance reservations. Respect Echo ban, Thermal hold, Contact Bias compatibility only, age-free text-only no runtime AI, one core, 50 meaningful distinct executable final cores, and single free build lane. Reassess notes only on stronger evidence, preserve historical saves and record exact test results, failures, limitations, rollback and next action. Do not repeat the same 96 assertions unchanged unless inputs or gate change. See inventory domain evidence for native continuation.
+
+---
+
 # CURRENT execution amendment — native verification fallback (2026-12-12 AST)
 
 Prefer actual tests over adapted assertion counts. When local Git cannot resolve DNS, independently fetch the smallest complete source/test dependency set; reconstruct exact bytes in an isolated scratch directory and verify Git blob hashes before native execution. Use same test runner on old/new source, record actual exit codes and scope. Never substitute synthetic gameplay for real gateway acceptance. If the complete dependency retrieval hits the connector limit, report the blocked gate precisely, preserve the runner and use a designated existing free lane rather than dispatching another build. No weakening assertions.
