@@ -29,8 +29,8 @@ const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
 const fixture=load('../data/npcs/m1a_synthetic.json'),freshFixture=load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=load('../data/world/local_route_design.json');
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const definition=load('../data/abilities/meteorite_encounter_v01.review.json');
-const catalog=load('../data/abilities/pilot_owner_rules_v03.review.json');
-const policy=load('../data/abilities/pilot_mastery_calibration_v01.review.json');
+const catalog=load('../data/abilities/contact_bias_playtest_catalog_v01.review.json');
+const policy=load('../data/abilities/contact_bias_playtest_mastery_v01.review.json');
 const healthPolicy=load('../data/health/h1_synthetic_policy.review.json');
 const encounterDefinition=load('../data/combat/m3_sparring_fixture.review.json');
 // Execute the actual Expo binding body with explicit SDK-shaped ports; no Expo runtime claim.
