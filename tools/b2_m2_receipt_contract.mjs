@@ -1,6 +1,6 @@
 // Shared exact row/version dispatch for the Clock review lineage, not authorization.
-import {encounterRows,encounterVersion,isEncounterRow} from './m3_encounter_review.mjs';
-export {encounterRows,encounterVersion,isEncounterRow};
+import {encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt} from './m3_encounter_review.mjs';
+export {encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt};
 export const fragmentRows=Object.freeze(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE']);
 export const drillRow='TRAIN_CONTACT_BIAS';
 export const techniqueRows=Object.freeze(['TRAIN_RELEASE_BIAS','TRAIN_GRIP_BIAS_2']);
@@ -10,4 +10,4 @@ export const drillTechniques=Object.freeze({[drillRow]:'AB-00001-N01',TRAIN_RELE
 export const techniqueVersion='m2-contact-technique-review-v1';
 export const m2Rows=Object.freeze([...fragmentRows,...drillRows]);
 export const m2Duration=row=>isDrillRow(row)?60000:fragmentRows.includes(row)?5000:null;
-export const clockContentVersion=row=>isEncounterRow(row)?encounterVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
+export const clockContentVersion=row=>isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';

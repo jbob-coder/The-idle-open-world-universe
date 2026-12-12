@@ -9,8 +9,30 @@ const ok=(v,msg='invalid M3 encounter review input')=>{if(!v)throw Error(msg);};
 const copy=x=>JSON.parse(JSON.stringify(x));
 export const encounterRows=Object.freeze(['M3_ENTER','M3_EXCHANGE','M3_GUARD','M3_WITHDRAW']);
 export const encounterVersion='m3-sparring-review-v1';
-export const isEncounterRow=row=>encounterRows.includes(row);
+export const tacticalRows=Object.freeze(['M3_TACTICAL_ENTER','M3_TACTICAL_STRIKE','M3_TACTICAL_GUARD','M3_TACTICAL_WITHDRAW']);
+export const tacticalVersion='m3-tactical-review-v1';
+export const isTacticalRow=row=>tacticalRows.includes(row);
+export const allEncounterRows=Object.freeze([...encounterRows,...tacticalRows]);
+export const isEncounterRow=row=>allEncounterRows.includes(row);
+export const isEncounterWithdrawal=row=>row==='M3_WITHDRAW'||row==='M3_TACTICAL_WITHDRAW';
+const tacticalScope=r=>r.world_id==='M1A-FIX'&&['M3-TACTICAL-A','M3-TACTICAL-B'].includes(r.epoch_id)&&r.actor_id==='FIX-P';
+const threatLoss=Object.freeze({light:1,heavy:3,opening:0});
+export const tacticalCue=Object.freeze({light:'Your partner raises a hand for a quick strike.',heavy:'Your partner sets their feet for a stronger strike.',opening:'Your partner lowers their guard during recovery.'});
+const physical=t=>t==='light'||t==='heavy';
+export function validTacticalEffect(e){
+ if(!exact(e,['kind','action','threat','next_threat','exchange_count','ending','own_hp_lost','own_injury_added','landed_strike'])||e.kind!=='m3_tactical'||!isTacticalRow(e.action)||!nat(e.exchange_count)||e.exchange_count>3||typeof e.own_injury_added!=='boolean'||typeof e.landed_strike!=='boolean')return false;
+ const n=e.exchange_count;
+ if(e.action==='M3_TACTICAL_ENTER')return n===0&&e.threat===null&&physical(e.next_threat)&&e.ending===null&&e.own_hp_lost===0&&!e.own_injury_added&&!e.landed_strike;
+ if(e.action==='M3_TACTICAL_WITHDRAW')return n<3&&(n===2?e.threat==='opening':physical(e.threat))&&e.next_threat===null&&e.ending==='withdrawn'&&e.own_hp_lost===0&&!e.own_injury_added&&!e.landed_strike;
+ if(n<1||(n===3?e.threat!=='opening'||e.next_threat!==null||e.ending!=='completed':!physical(e.threat)||e.ending!==null||(n===1?e.next_threat!==(e.threat==='light'?'heavy':'light'):e.next_threat!=='opening')))return false;
+ const strike=e.action==='M3_TACTICAL_STRIKE';
+ return e.landed_strike===strike&&e.own_hp_lost===(strike?threatLoss[e.threat]:0)&&e.own_injury_added===(strike&&e.threat==='heavy');
+}
+export function validTacticalReceipt(r){
+ return !!r&&tacticalScope(r)&&isTacticalRow(r.source_row_id)&&r.content_version===tacticalVersion&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
+}
 export function createM3EncounterReview(definition,health){
+ if(definition?.version==='m3-tactical-fixture-v1')return createTacticalEncounterReview(definition,health);
  ok(exact(definition,['version','status','location_id','partner_id','duration_ms','max_exchanges','player_exchange_loss','partner_exchange_loss','player_injury_kind','authority'])&&definition.version==='m3-sparring-fixture-v1'&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&definition.max_exchanges===2&&definition.player_exchange_loss===2&&definition.partner_exchange_loss===1&&definition.player_injury_kind==='fixture-leg-bruise'&&typeof definition.authority==='string');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
@@ -66,6 +88,59 @@ export function createM3EncounterReview(definition,health){
   const ownEffects=result.effects.filter(x=>x.actor_id===w.player.actor_id);
   const outcome=publicOutcome===null?null:{kind:'m3_encounter',action:row_id,result:publicOutcome,exchange_count:n.exchanges,ending:n.ending,own_hp_lost:ownEffects.filter(x=>x.kind==='hp_damaged').reduce((sum,x)=>sum+x.amount,0),own_injury_added:ownEffects.some(x=>x.kind==='injury_added')};
   return {encounter:n,health:result.state,ownHealth:own,ownEffects,outcome};
+ }
+ return Object.freeze({open,choices,advance});
+}
+
+// Explicit alternate ordinary practice fixture. Not native feature admission or general hostile AI.
+// No second writer. Every interval uses the same existing H1 advance.
+function createTacticalEncounterReview(definition,health){
+ ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority'])&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
+ ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
+ const d=copy(definition);
+ const worldOk=w=>w&&tacticalScope({...w,actor_id:w.player?.actor_id})&&nat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&nat(w.now_ms)&&w.now_ms<=MAX_TICK&&Object.hasOwn(w.player,'transit')&&(id(w.player.location_id)||(w.player.location_id===null&&w.player.transit!==null));
+ const open=w=>{ok(worldOk(w),'tactical review requires disposable scope');return {version:tacticalVersion,world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,phase:'offered',exchanges:0,ending:null};};
+ function validate(w,s,h,a){
+  ok(worldOk(w)&&exact(s,['version','world_id','epoch_id','revision','through_ms','phase','exchanges','ending'])&&s.version===tacticalVersion&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&nat(s.exchanges)&&s.exchanges<=3);
+  ok((s.phase==='offered'&&s.exchanges===0&&s.ending===null)||(s.phase==='active'&&s.exchanges<3&&s.ending===null)||(s.phase==='ended'&&((s.ending==='completed'&&s.exchanges===3)||(s.ending==='withdrawn'&&s.exchanges<3))));
+  const own=health.ownHealth(w,h),partner=h.actors.find(x=>x.actor_id==='FIX-W');ok(partner);
+  ok(exact(a,['world_id','epoch_id','revision','actor_id','partner_id','location_id','present','consented','contact_available'])&&a.world_id===w.world_id&&a.epoch_id===w.epoch_id&&a.revision===w.revision&&a.actor_id==='FIX-P'&&a.partner_id==='FIX-W'&&a.location_id==='LOC-0003'&&['present','consented','contact_available'].every(k=>typeof a[k]==='boolean'));
+  return {own,partner,local:w.player.transit===null&&w.player.location_id==='LOC-0003'&&a.present&&a.consented&&a.contact_available};
+ }
+ function choices(w,s,h,a){
+  const {own,partner,local}=validate(w,s,h,a),list=[],add=(row,label)=>list.push({row_id:row,choice_id:row+'-'+w.revision,duration_ms:5000,label});
+  if(s.phase==='ended'||w.now_ms>MAX_TICK-5000)return list;
+  const t=d.threats[s.exchanges],canAct=local&&own.health_dependent_actions&&partner.current_hp>0;
+  if(s.phase==='offered'){if(canAct&&partner.current_hp>1)add('M3_TACTICAL_ENTER','Accept a three-exchange practice bout');return list;}
+  add('M3_TACTICAL_WITHDRAW','End the practice bout');
+  if(canAct){add('M3_TACTICAL_GUARD',t==='opening'?'Keep your guard during the opening':t==='heavy'?'Guard against the stronger strike':'Guard against the quick strike');
+   if(own.health.current>threatLoss[t]&&partner.current_hp>1&&!own.limits.includes('grip'))add('M3_TACTICAL_STRIKE',t==='opening'?'Strike during the exposed opening':t==='heavy'?'Exchange a strike against the stronger attack':'Exchange a strike against the quick attack');}
+  return list;
+ }
+ function advance(w,s,h,{row_id,end_ms,availability,eligible}){
+  validate(w,s,h,availability);ok(typeof row_id==='string'&&nat(end_ms)&&end_ms>w.now_ms&&end_ms<=MAX_TICK&&Array.isArray(eligible));
+  const n=copy(s),damage=[],t=s.phase==='active'?d.threats[s.exchanges]:null;
+  let effect=null;
+  if(isEncounterRow(row_id)){
+   ok(isTacticalRow(row_id)&&end_ms-w.now_ms===5000&&choices(w,s,h,availability).some(c=>c.row_id===row_id),'tactical choice no longer available');
+   if(row_id==='M3_TACTICAL_ENTER')n.phase='active';
+   else if(row_id==='M3_TACTICAL_WITHDRAW'){n.phase='ended';n.ending='withdrawn';}
+   else {
+    n.exchanges++;
+    if(row_id==='M3_TACTICAL_STRIKE'){
+     if(threatLoss[t]>0)damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id:'FIX-P',at_ms:end_ms,hp_loss:threatLoss[t],injury_kind:t==='heavy'?'fixture-leg-bruise':null});
+     damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id:'FIX-W',at_ms:end_ms,hp_loss:1,injury_kind:null});
+    }
+    if(n.exchanges===3){n.phase='ended';n.ending='completed';}
+   }
+   effect={kind:'m3_tactical',action:row_id,threat:t,next_threat:n.phase==='active'?d.threats[n.exchanges]:null,exchange_count:n.exchanges,ending:n.ending,own_hp_lost:0,own_injury_added:false,landed_strike:false};
+  }else ok(s.phase!=='active','finish or withdraw from encounter first');
+  const coverage=eligible.map(x=>effect&&['FIX-P','FIX-W'].includes(x.actor_id)?{...x,allowed:false}:x);
+  const result=health.advance(w,h,{end_ms,eligible:coverage,damage});
+  n.revision++;n.through_ms=end_ms;
+  const next={...w,revision:n.revision,now_ms:end_ms},ownEffects=result.effects.filter(x=>x.actor_id==='FIX-P');
+  if(effect){effect.own_hp_lost=ownEffects.filter(x=>x.kind==='hp_damaged').reduce((sum,x)=>sum+x.amount,0);effect.own_injury_added=ownEffects.some(x=>x.kind==='injury_added');effect.landed_strike=result.effects.some(x=>x.kind==='hp_damaged'&&x.actor_id==='FIX-W');ok(validTacticalEffect(effect),'resolved tactical effect mismatch');}
+  return {encounter:n,health:result.state,ownHealth:health.ownHealth(next,result.state),ownEffects,outcome:effect};
  }
  return Object.freeze({open,choices,advance});
 }
