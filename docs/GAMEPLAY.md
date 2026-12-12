@@ -1,3 +1,40 @@
+# CURRENT v8.2 — medical treatment review (2026-12-12 AST)
+
+Reservation #108 7659776555. Exact combined base 876c918201fc9c79f4ac61465adc2715deb01165; source/test 1a84098f51715d296d0bd0421bb8bcbb4aa989bf. Review only, not native activation or selected APK. Latest owner decision supersedes old artwork, age and phone-era guidance below. Q9 in OWNER_DECISIONS.md authorizes natural recovery, medical treatment and applicable superhuman healing; exact treatment rules remain open. This is a bounded engineering proposal, not medical realism or canonical balance.
+
+## Current decision and source map
+
+| Authority | Current reference |
+|---|---|
+| Owner-approved health/treatment direction | docs/OWNER_DECISIONS.md Q9; localized injury and biological condition sections below |
+| Existing health and recovery | tools/h1_health_review.mjs; tools/h1_clock_binding_review.mjs; data/health/h1_synthetic_policy.review.json |
+| Inventory and use | docs/qa/OWN_INVENTORY_CUSTODY_COMPLETION.md at 326fa1a8; tools/own_inventory_custody.mjs; tools/b2_economy_review.mjs |
+| Tactical encounter peer | docs/qa/M3_AUTHORED_ENCOUNTER_REVIEW.md at 8bb7038f; preserve peer work |
+| Current ordinary-life integration | docs/LOCAL_LIFE.md at 876c9182; employment gate b0735772 |
+
+H1 previously accepts only damage and natural recovery. Introduce explicitly different H1-treatment-review-v1 policy; legacy policy, old API and state shape unchanged. New advanceTreatment on existing H1 instance consumes one quantity of the explicitly configured test-only item from a scoped inventory snapshot, calls existing natural recovery once for the actual elapsed interval, adds capped HP gain only when positive, returns resulting health and inventory together, preserves all local injury semantics. No full-HP use, self-treatment at zero HP, free items, revival, injury cure, generic supply substitution or new meter. Fixture 5s/3 HP/FIX-MEDICAL-SUPPLY are hypothetical test inputs, not production item, price, duration or balance. No treatment when natural recovery has already reached full HP within the interval; no committed elapsed time or consumption on denial.
+
+Host must derive actual custody and item use from same current root, authenticate actor/access/health/action conditions, reserve event globally, bind policy/version and actual interval, replay against trusted historical facts, commit both health and existing economy inventory via sole CAS. Returned inventory is not its own store. No new gateway row, clinic offer, equipment or actual item admission in this cycle. No changes to native factory, selected APK, old receipt reader, peer branch, real saves or build. No second health engine. Request affected health/economy/gateway/narrative review before integration; do not add another detached helper.
+
+## Execution evidence
+
+Actual existing H1/Clock/calendar/receipt/encounter modules with ESM/test/assert/fs adapter. Exact source/test 1a84098f51715d296d0bd0421bb8bcbb4aa989bf; baseline 9/13 groups (eight original plus new legacy check), corrected 13/13, 115 executed assertion calls; exact readback rerun 13/13. Eight old groups retained. New tests: capped HP 8→10 with one-item consumption (2→1), other items and NPC unchanged, single elapsed interval, severe injury remains, no item/full/zero HP/foreign/stale/duplicate or malformed rows rejected, deterministic staging, no effect after natural full recovery, legacy policy rejects treatment. Source and test exact readback verified. Synthetic scoped custody, not actual gateway authority, and no real SQLite/Android. Actual local Node v22.16.0; git ls-remote failed DNS exit128 in this cycle. Native runner node --test tools/check_h1_health_review.mjs NOT RUN. Rollback omit two source/test edits and this note; no migration.
+
+## Next integration acceptance (pending)
+
+T01: explicit reviewed disposable medical item acquisition through existing finite economy, no free creation.
+T02: actually injured player sees feasible treatment with clear cost, item count, time and conditional limits; reading/select no mutation.
+T03: existing Clock stages one interval, actual natural and treatment HP effects, custody decrement, no duplicate/invented funds; visible own receipt/narration.
+T04: deny absent/stale/foreign/colliding item or action, full/zero HP, unavailable treatment, no natural double-credit; no new harm or injury cure implied.
+T05: exact retry and CAS conflict do not consume twice; cold SQLite reopen reconstructs identical health/inventory/receipt, old policy replay unchanged.
+T06: actual designated Android flow purchase/obtain→use→reopen after integration, no competing build.
+
+## Self-prompt v8.2
+
+Read latest #108, owner overrides and exact designated integration source. Finish meaningful gameplay through existing authority, not isolated subsystem expansion. Use current reference sections and distinguish test fixtures from canon. Treatment is approved in principle, not numerical balance; require actual item custody and effect, no generic supply reinterpretation. Preserve one Clock/CAS, historical replay, text-only/no age/no runtime AI, one core, Echo ban and design-first final 50 executable cores. Reuse existing engine and commit all effects once. Do not repeat detached tests unless source changes. Next: affected review then integrate one real medical item/action T01–T06 on compatible source after first APK gate; if reserved or blocked, move to a distinct approved gameplay increment. Record exact changes, tests, limits, rollback and correct prior notes when better evidence exists.
+
+---
+
 # GODSEED — Narrative gameplay
 
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
