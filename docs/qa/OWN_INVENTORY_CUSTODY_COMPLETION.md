@@ -1,4 +1,33 @@
-# Own inventory — current meteorite custody completion
+# Own inventory — current meteorite custody completion (CURRENT v7.1)
+2026-12-12 AST. Correction reservation #108 7658540750. Previous review 3b82cc88 is superseded for inert ownership. Current source/test head 38b96695a2e155a58beb57966a360b4bbac9c392 on the same isolated branch. Not the selected APK.
+
+## Decision correction: activation does not destroy the physical stone
+The owner stated "Inert stone" on 2026-12-02; single-use awakening consumes the power, not the physical object. Recovered owner context agrees with the actual current repository, not merely an old design: docs/qa/core_acquisition_review.mjs f7f5c0df sets inert=true without changing custodian; data/abilities/meteorite_encounter_v01.review.json 097a939f and mobile/b2_novel.mjs dc9d7e99 explicitly say the spent stone remains in possession; docs/qa/M2_AWAKENING_GATEWAY_DELIVERY.md 12d3f98a records the retained inert identity. The previous active-only inventory projection incorrectly hid an owned physical item. Correct the projection, not acquisition or narrative. Do not treat "consumed" as deletion or grant another ability.
+
+| State | Own inventory |
+|---|---|
+| Unclaimed/inspected only | Neither fragment nor inert stone |
+| Claimed, unused | METEORITE-FRAGMENT, displayed as Meteorite fragment |
+| Activated, still held | METEORITE-INERT, displayed as Inert stone |
+| Foreign custody | Neither |
+| Multiple owned active and inert objects | Separate counts; existing shop items preserved |
+
+Delegated engineering decision: separate reserved presentation IDs preserve the existing item_id/quantity transport schema and avoid falsely presenting an inert stone as usable. Neither ID is a new canonical item registry or action capability. The same authoritative fragment remains owned. Reject collision with either reserved ID and nonboolean inert state for an owned fragment. No new canonical items, transfer/consumption mechanics, acquisition condition, receipt, writer, host, asset, or balance change. No changes to shared full-app test or active mixed runner.
+
+## Evidence
+Native local Node 22.16.0: node --test tools/check_own_inventory_custody.mjs, 8/8 groups pass, 0 fail/skip/cancel/todo. Exact local Git blob hashes match committed helper da0e281de7b09d9daa5241a96ba968601a23e159, UI model 766d5c492c75501efc004329ce2b4ba2b161ccf8, runner b93558591d18dd8bd1f80244f17d840ab466d655. Includes foreign/inert, active/inert coexistence, collision, malformed state, serialized roundtrip, label and visibility. Supersedes prior 7/7, not additive.
+Actual committed tools/check_meteorite_inventory_lifecycle.mjs bd0449afe95d47039fa1b071ff5c80505d7738c3 executed 1/1 group, 19 assertion calls with V8 ESM/test/assert adapters and actual acquisition reducer, canonical JSON, helper and UI model. Synthetic fixture/scope; claim -> activate -> serialize/reconstruct -> exact retry -> new activation denial; no mocked reducer. This is not native Node execution or actual world save/load. Earlier inline 16 checks were exploratory, not additive. Saved focused real gateway/session runner tools/check_meteorite_inventory_gateway.mjs for memory-CAS reconstruction before and after activation, selection inert, exact retry and actual authored passage resolution; NOT RUN here. Direct git ls-remote failed DNS, so full native dependency graph/SQLite/Android remains unverified. Run both lifecycle and gateway runners after compatible affected review; then existing app-entrypoint disposable SQLite claim/reopen/activate/reopen gate. Do not force a rebuild. Preserve parallel gateway NPC performance/cache review; adoption must reconcile its separate hunks and preserve CP-B4.
+Rollback: omit/revert only inventory packet paths; no data migration. Do not revert to the active-only projection as if it were owner-approved. Full inventory transfer/use/equipment remain missing.
+
+## Current self-prompt v7.1
+Start with newest owner wording, exact selected source, and current coordination reservations. Reconcile the simulation, authored narrative, UI and persisted ownership before implementation; if two layers disagree, do not infer canon from a label or historical summary. Distinguish consumed capability from destroyed property. Follow the actual owner decision and authoritative state. Replace inaccurate current guidance with explicit supersession, keep prior evidence historical. Complete an unreserved playable vertical slice through existing transaction authority, test meaningful actions and reopen, then advance rather than audit unchanged systems. Maintain artwork elimination, no age, no runtime AI, 50 executable cores, one designated free APK lane, peer review and save preservation. The mixed trace 2e84a9e2 identified growing real read/Continue latency; existing diagnostic/cache owners handle it, do not duplicate or weaken authority. The current inventory packet remains review-only until exact combined gateway/SQLite acceptance. Next independent unreserved feature after handoff, not repeated inventory audit.
+
+---
+
+## Historical v7.0 record — superseded active-only ownership mapping
+The original checkpoint follows for traceability. Its active-only exclusion of owned inert fragments is incorrect and must not be used as a current requirement. Earlier test counts only apply to that revision.
+
+### Own inventory — current meteorite custody completion
 2026-12-12 AST. Reservation #108 7658410127. Exact base 7b061c1ec6bf491dd97d7d2788fd4c0513e51dc6, runtime/test head e66bdec2a016d0569cb6368c124066fe55af8237. Isolated review branch; not selected APK or production activation. Existing domain inventory findings in #326 at b2f5dcfd1590eda3ecc7de6fe1e53ac01c374c00. Use the existing CURRENT integration index and #297, not another master ledger.
 
 ## Verified gap and implementation
