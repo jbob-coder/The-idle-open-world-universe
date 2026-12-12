@@ -37,3 +37,10 @@ test('scope, interruption, invalid policy and malformed status fail closed',()=>
  for(const patch of [{value:21},{credit:4},{required:0},{revision:1},{actor_id:'N'},{age:12}])assert.equal(validOwnBalanceProgress({...p,...patch},scope),false);
  assert.equal(JSON.stringify(x),before);
 });
+
+test('admitted policy is immutable even if caller changes its input object',()=>{
+ const supplied={...BALANCE_REVIEW_POLICY},stage=createBalanceProgressReview(supplied);
+ supplied.initial=20;supplied.control_min=7;supplied.steps_per_increase=1;
+ const s=stage.open(w0);assert.equal(stage.own(w0,s).value,7);assert.equal(stage.allowsControl(w0,s),false);
+ const a=stage.advance(w0,s,receipt(w0,'TRAIN_BALANCE'),0,null);assert.equal(a.value,7);assert.equal(a.credit,1);
+});
