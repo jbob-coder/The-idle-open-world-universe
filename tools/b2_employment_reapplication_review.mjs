@@ -21,6 +21,10 @@ export function stageB2ExpiredJobReapplicationReview(source,p,request,decision){
    a.decided_ms===o.prepared_ms&&o.candidate_actor_id===r.actor_id&&o.world_id===r.world_id&&o.epoch_id===r.epoch_id&&
    v.world_id===r.world_id&&v.epoch_id===r.epoch_id&&o.id===r.offer_id&&o.version===r.offer_version&&
    v.version===r.vacancy_version&&o.status==='offered'&&v.status==='open'&&r.start_ms>=o.expires_ms&&r.end_ms<v.closes_ms,'expired offer or vacancy mismatch');
+ const w=source.worker;
+ ok(w.world_id===r.world_id&&w.epoch_id===r.epoch_id&&w.actor_id===r.actor_id&&w.condition?.life_status==='living'&&
+   w.accounts?.worker?.owner_id===r.actor_id&&w.accounts?.worker?.id===o.terms?.worker_account_id&&
+   w.accounts?.employer?.owner_id===v.employer_entity_id&&w.accounts?.employer?.id===v.employer_account_id,'employment account or worker scope mismatch');
  const version=source.employment_lifecycle_version,history=source.employment_history;
  ok((version===undefined&&history===undefined)||(version===B2_EMPLOYMENT_REAPPLICATION_VERSION&&Array.isArray(history)),'unsupported employment history');
  // This adapter operates on authenticated state. Full history/ID audit belongs to the coordinator.
@@ -34,7 +38,7 @@ export function stageB2ExpiredJobReapplicationReview(source,p,request,decision){
  const released=stageM1aExpiredPositionReleaseCandidate(position,r.start_ms,v.version);
  const {reservation,filled_agreement_id,...vacancy}=released.vacancy;
  ok(vacancy.status==='open'&&reservation===null&&filled_agreement_id===null,'vacancy no longer available');
- const player={actor_id:r.actor_id,control:'player',life_status:'living',account_id:source.worker.accounts.worker.id,account_owner_id:source.worker.accounts.worker.owner_id};
+ const player={actor_id:r.actor_id,control:'player',life_status:w.condition.life_status,account_id:source.worker.accounts.worker.id,account_owner_id:source.worker.accounts.worker.owner_id};
  const employer={entity_id:v.employer_entity_id,account_id:v.employer_account_id,account_owner_id:source.worker.accounts.employer.owner_id,representative_actor_id:o.representative_actor_id};
  const scope={world_id:r.world_id,epoch_id:r.epoch_id,actor_id:r.actor_id};
  const ctx={version:'m1a-job-application-review-v1',world_id:r.world_id,epoch_id:r.epoch_id,revision:r.revision-1,now_ms:r.end_ms,player,employer,vacancy,application:null};
