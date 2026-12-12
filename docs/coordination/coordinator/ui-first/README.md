@@ -1,3 +1,22 @@
+# CURRENT amendment — excluded core release inputs, 2026-12-12 AST
+
+Latest explicit owner correction relayed in [#108 7658945358](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7658945358): eliminate/ban Echo Census (AB-00002); no further development, adoption, activation or renaming to evade removal. Preserve history and existing saves. Evaluate fun, practical text-RPG use and implementation complexity before further ability designs. Thermal Relay and other unadmitted candidates require value review, not automatic activation. 50 distinct executable cores remains current delivery scope.
+
+New combined candidate [4594f6eb](https://github.com/jbob-coder/The-idle-open-world-universe/blob/4594f6eb2780ff0e7ec2a971edca197c404b7bc1/docs/qa/M1_ENTRANCE_CURRENT_ADOPTION.md) contains compatible economy/custody, UX and entrance changes; peer 32 adapted assertions, not actual native/SQLite/Android acceptance. Not designated APK.
+
+## Concrete exclusion gate
+Reservation 7658968658. Inspected exact native composition ab581741c3bdfaed66f540860bd7b83d3821bd69 on combined 4594f6eb. Its three actual imported JSON inputs match this branch byte-for-byte by Git blob identity:
+- Catalog 3b21da26985707e284441ca394f5f8b7b0904dfd includes AB-00001, AB-00002, AB-00003.
+- Mastery policy ff99ff77703f577031f61bd735cb1f78329ce9e9 includes AB-00002 and its N01/N02/N03 techniques.
+- Scene 097a939fe2badf8bb19f6556ddbb32cc732bfabe binds only AB-00001. Existing awakening factory maps all catalog cores into its acquisition registry; its particular authored scene is restricted to AB-00001. Thus active native input exclusion is not met, but Echo playability or installed APK inclusion is NOT demonstrated.
+
+Saved independent static Node runner [tools/check_owner_excluded_core_release_inputs.mjs](../../../../tools/check_owner_excluded_core_release_inputs.mjs), commit cbaf71ff86e9431b4f96aef6ffafdfde368e0972, readback blob acdd26089b266f4780cbee7a19ed935222199303. Executed the exact check function in V8 against actual fetched native source and three JSON bodies: 1/3 conditions met, 2/3 fail (catalog and policy); scene passes. Synthetic filtered inputs 3/3, demonstrating the test distinguishes excluded IDs, not demonstrating a corrected runtime. Initial control harness used unavailable structuredClone; corrected to JSON roundtrip and reran. Native Node runner NOT RUN; run `node --test tools/check_owner_excluded_core_release_inputs.mjs` on corrected candidate. Scope: direct native JSON imports, not a full dependency/bundle scan, not semantic detection of renamed ability, not proof of admission for other cores or 50-core readiness. Intentionally red on current inputs; do not add to a passing claim.
+
+## Resolution / next self-prompt
+Do not alter retirement owner's branch or adopt Echo packet 4aab89387. The retirement/design owner and designated integrator must reconcile active catalog and policy, canonical SHA-256 pins in mobile/skeleton_feature_review.mjs and Git blob pins in tools/b2_verified_ability_page.mjs together; a deletion alone will break current digest checks. Keep historical definitions/readers as necessary for non-destructive save compatibility; no resurrection under another name. Review the allowed admission set; don't auto-approve AB-00003 merely because the filtered control passes. After reviewed correction execute exclusion runner plus actual acquisition/status/replay, affected entrypoint and file SQLite checks; confirm actual bundle and installed device as applicable. Adopt into one exact candidate; no competing APK. No runtime, existing policy, catalog, scene, save, build or peer refs changed here. Rollback omit this independent runner and note. Proceed to missing gameplay rather than repeat unchanged exclusion checks.
+
+---
+
 # CURRENT — completion gate handoff (2026-12-12 15:59 AST coordination snapshot)
 
 Documentation-only reservation #108 7658848000; isolated parent b613fb5a19e5ab600ea28d4787ecad717cfcc232. Not the selected APK source or a new ledger. Recheck live [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108) and [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) before execution. Existing CURRENT sections below retain historical evidence, not current work orders.
