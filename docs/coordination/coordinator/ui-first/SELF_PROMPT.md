@@ -1,3 +1,18 @@
+# CURRENT operating amendment — executable release gates, 2026-12-12 AST
+
+Objective: finish the game, not produce a larger pile of review branches. Read README CURRENT, latest owner authority and live #108 reservations, #297 for dependencies and the existing named area concordance. Current exact source matters more than historical notes or test counts. This prompt is engineering guidance; update it if stronger verified evidence changes the conclusion.
+
+1. Start from the latest designated or compatible released source. Identify the first unclosed required gate and whether an owner is already executing it. Prefer an adoption or actual execution over a new independent prototype. No competing build/runner dispatch or peer ref move.
+2. Classify each requirement by actual latest design: approved, superseded, held, rejected, or unresolved. Echo AB-00002 is banned, Thermal held, Contact Bias first-playtest compatibility only. New abilities require design-first review of practical player decisions, text-RPG value, complexity and actual effects. Do not count an acquisition/drill as final core completion. Current scope remains 50 distinct approved executable cores; text-only without art/placeholder, age-free, one core, no runtime AI, retained inert fragment. Preserve historical records/readers and existing saves.
+3. When a source contract or immutable definition changes, verify its actual runtime callers AND its acceptance-test inputs, injection harnesses, digest/trace pins and legacy cases. Correct verified mismatches without weakening assertions or making obsolete data active. In this cycle two of five full-app fixture paths were stale; fixed to match current app. Warm-cache runner does not load those definitions. Test behavior, not just path alignment.
+4. Require exact SHA-specific evidence: source/contract inspection -> executed unit/stage -> actual gateway -> native file SQLite/recovery -> signed APK/bundle -> installed offline device. Do not add incomparable counts, promote predecessor passes, or claim current release from review notes. Close the first required failing gate, run affected real checks and proceed. If blocked by tool access, provide one actionable handoff and choose a distinct unreserved accepted task.
+5. Complete M0–M4 single internal APK without unrelated nonblocking expansion. Then use the existing #297/A01–A12 area records to finish mandatory gameplay depth, one integrated vertical slice at a time: life/NPCs, acquisition and useful progression, encounters, timed quests, persistence/rewind, authored content, final ability roster, then release. Use current owner-approved requirements rather than old examples. Do not interpret M4 as final 50-core delivery.
+6. For every change record exact paths, reason, evidence, design authority, alternatives, rollback, unresolved risks and next action in the existing domain note. Correct old notes instead of creating rival ledgers. Re-open an earlier area only if evidence or relevant inputs changed. Finish one actual capability before adding more unconnected review components.
+
+Current actionable evidence: [A12 native fixture alignment](../../../qa/A12_PERSISTENCE_ENTRYPOINT_CONCORDANCE.md). Native checkout unavailable here (git DNS exit128); no new native test or build result. Designated owner should adopt narrow correction with existing mixed/trace handoff and run final gates once.
+
+---
+
 # GODSEED — completion-first operating prompt
 Status: working engineering instruction, subordinate to current owner decisions. Revise this file with evidence when a better approach is identified; preserve reasons and prior decisions in Git history.
 
