@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolveNovelPassage,novelPassage} from './b2_novel.mjs';
-import {clockContentVersion,m2Rows,drillRows,drillTechniques,encounterRows,echoFragmentRows,echoPracticeRows} from '../tools/b2_m2_receipt_contract.mjs';
+import {clockContentVersion,m2Rows,drillRows,drillTechniques,encounterRows} from '../tools/b2_m2_receipt_contract.mjs';
 import {economyRows} from '../tools/b2_economy_review.mjs';
 import {messageRows,b2MessageText} from '../tools/b2_whisper.mjs';
 import {trainingRows,BALANCE_PRACTICE_ROW,CONTROL_PRACTICE_ROW} from '../tools/b2_training.mjs';
@@ -32,15 +32,13 @@ const cases=[
  ['M2_CLAIM',effect('M2_CLAIM',{kind:'claim',fragment}),'M2-METEORITE-CLAIM-01',/has not awakened/],
  ['M2_ACTIVATE',effect('M2_ACTIVATE',{kind:'awakened',fragment,core:'AB-00001',potential:'E',basicUnderstanding:true}),'M2-METEORITE-ACTIVATE-01',/power is spent/],
  ...drillRows.flatMap((r,i)=>[0,30000].map(delta=>[r,effect(r,{kind:'contact_drill',...(i?{technique_id:drillTechniques[r]}:{}),qualifying_ms:30000,mastery_delta:delta,unlocked:[],coefficient_permille:[500,300,700][i],patch_mm2:[1000,1000,2000][i]},{end_ms:61000}),['M2-CONTACT-DRILL-01','M2-RELEASE-DRILL-01','M2-GRIP-2-DRILL-01'][i],delta?/Your mastery advances/:/No additional mastery is earned/])),
- ...echoFragmentRows.map((r,i)=>[r,effect(r,i===2?{kind:'awakened',fragment:'ECHO-REVIEW-FRAGMENT',core:'AB-00002',potential:'E',basicUnderstanding:true}:{kind:i===0?'inspected':'claim',fragment:'ECHO-REVIEW-FRAGMENT'},{epoch_id:'ECHO-REVIEW',...(i===0?{observed_facts:[{fact_id:'FACT-ECHO',source_id:'FIX-P',as_of_ms:6000,text:'Echo Census; potential rank E.',certainty:'observed'}]}:{})}),['M2-ECHO-INSPECT-01','M2-ECHO-CLAIM-01','M2-ECHO-ACTIVATE-01'][i],i===2?/power is spent/:/has not awakened/]),
- ...echoPracticeRows.flatMap((r,i)=>[false,true].map(none=>[r,effect(r,{kind:'echo_drill_review',technique_id:'AB-00002-N0'+(i+1),qualifying_ms:none?0:30000,mastery_delta:none?0:120000,unlocked:[],measurements:Array.from({length:6},(_,slot)=>({slot,start_ms:1000+slot*10000,end_ms:6000+slot*10000,estimates:none?[]:[{distanceMm:1020,uncertaintyMm:i===2?150:300},...(i===1?[{distanceMm:2040,uncertaintyMm:300}]:[])],unresolved:false}))},{epoch_id:'ECHO-REVIEW',end_ms:61000}),'M2-ECHO-'+r+'-01',none?/No resolvable return/:/Your mastery advances/])),
  ...encounterRows.map((r,i)=>[r,effect(r,{kind:'m3_encounter',action:r,result:['entered','exchanged','guarded','withdrawn'][i],exchange_count:i===0?0:1,ending:i===3?'withdrawn':null,own_hp_lost:i===1?2:0,own_injury_added:i===1}), 'M3-'+r.slice(3)+'-01',/^You /])
 ];
 test('every current declared row has deterministic authored receipt projection',()=>{
  const gateway=readFileSync(new URL('../tools/m1a_demo_gateway.mjs',import.meta.url),'utf8');
  const declared=[...gateway.matchAll(/makeChoice\(world,'([A-Z_]+)'/g)].map(m=>m[1]);
  const rows=new Set([...declared,'TRAVEL','RETURN','GREET','GREET_AGAIN',...messageRows,...trainingRows,MINUTE_WAIT_ROW,HOME_REST_ROW,...economyRows,...m2Rows,...encounterRows]);
- assert.equal(rows.size,37);
+ assert.equal(rows.size,31);
  assert.deepEqual([...new Set(cases.map(c=>c[0]))].sort(),[...rows].sort());
  for(const [row,r,variant,pattern] of cases){
   const before=JSON.stringify(r),v=render(r);

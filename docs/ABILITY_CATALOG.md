@@ -1,3 +1,8 @@
+# CURRENT AUTHORITY — 2026-12-12 AST
+This file contains historical 10,000-core and old acquisition proposals below. The current final target is 50 mechanically distinct executable cores; eligible authored meteorite activation, one acquired core, no age/chance/preselection, all own technique locks visible and automatic mastery unlock. No runtime AI or artwork. The owner has banned Echo Census (AB-00002) and directed design-first gameplay-value review before further ability implementation. Use [ABILITY_DESIGN_CURRENT.md](ABILITY_DESIGN_CURRENT.md) and [current design register](../data/abilities/ability_design_register_v01.json). Historical pilot definitions and notes are not new admission authority. No new ability candidate is approved for implementation by this record.
+
+---
+
 # GODSEED — 10,000-ability catalog and skill-tree requirements
 
 Status: owner-requested deliverable (Q12, Q13, Q20, Q26), specification only. 10,000 actual ability records, trees and hidden conditions are NOT yet generated or verified. Existing original-IP, one-core-ability, technique levels, mastery and acquisition rules remain authoritative. No final rarity or balance constants are chosen here.

@@ -1,0 +1,320 @@
+{
+  "version": "godseed-ability-design-register-v1",
+  "status": "design_only",
+  "runtimeAdmission": false,
+  "ownerDirective": "Eliminate and ban Echo Census; review fun, practical text gameplay and complexity before further ability implementation.",
+  "finalTarget": 50,
+  "approvedForNewImplementation": [],
+  "banned": [
+    {
+      "id": "AB-00002",
+      "name": "Echo Census",
+      "mechanism": "self-emitted sound return boundary/distance estimation",
+      "status": "banned",
+      "allowAliasOrReskin": false,
+      "reason": "Weak player decisions and low practical value relative to acoustic geometry/observation/receipt complexity; owner explicitly rejected.",
+      "ordinaryHearingUnaffected": true
+    }
+  ],
+  "existing": [
+    {
+      "id": "AB-00001",
+      "name": "Contact Bias",
+      "status": "legacy_playtest_only_pending_value_review",
+      "reason": "Keep current tested playtest and historical saves; limited player value and fine-grained traction simulation require review before final roster."
+    },
+    {
+      "id": "AB-00003",
+      "name": "Thermal Relay",
+      "status": "hold_pending_value_review",
+      "reason": "Two-target thermal accounting is costly relative to current gameplay; no new implementation/adoption until concrete use cases pass."
+    }
+  ],
+  "criteria": [
+    {
+      "name": "fun_and_agency",
+      "weight": 25
+    },
+    {
+      "name": "practical_use",
+      "weight": 25
+    },
+    {
+      "name": "text_fit",
+      "weight": 20
+    },
+    {
+      "name": "development_simplicity",
+      "weight": 15
+    },
+    {
+      "name": "progression",
+      "weight": 10
+    },
+    {
+      "name": "counterplay",
+      "weight": 5
+    }
+  ],
+  "hardGates": [
+    "Not banned or a renamed equivalent",
+    "At least two distinct consequential applications within actual game systems; a narrow combat-only core may qualify only with multiple meaningful tactical choices",
+    "Understandable in text without a separate visualization",
+    "Existing effects reused or minimal justified new state",
+    "Distinct mechanical identity, not a technique or cosmetic variant",
+    "Clear limits and opponent/world response",
+    "Demonstrate a short paper-play decision loop before code",
+    "No runtime AI, artwork, extra core, age/chance/preselection or speculative new resource meter",
+    "Affected review and verified implementation plan before runtime admission"
+  ],
+  "candidates": [
+    {
+      "id": "D01",
+      "name": "Vector Pulse",
+      "priority": "first_review",
+      "mechanic": "Apply a brief directed force to a reachable target; push and pull are techniques of one core.",
+      "combat": "Displace an opponent or interrupt an approach when eligible.",
+      "life": "Move an obstruction or assist a physical task.",
+      "exploration": "Clear a blocked route using an eligible movable object.",
+      "limit": "Mass, distance, resistance, access and counterforce; never free damage or teleportation.",
+      "progression": [
+        "Push",
+        "Pull",
+        "Controlled impulse"
+      ],
+      "dependencies": [
+        "target eligibility",
+        "position/contact resolution",
+        "existing combat/action effects"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D02",
+      "name": "Ironhide",
+      "priority": "first_review",
+      "mechanic": "Temporarily harden the user's exterior to reduce qualifying physical damage.",
+      "combat": "Choose defense before a predicted attack; trade offense for protection.",
+      "life": "Reduce injury risk on hazardous physical work where eligibility exists.",
+      "exploration": "Protect against a known physical hazard.",
+      "limit": "Limited duration and body coverage; not invulnerability, not healing, nonphysical threats bypass it.",
+      "progression": [
+        "Harden",
+        "Focused guard",
+        "Sustained guard"
+      ],
+      "dependencies": [
+        "existing health/injury",
+        "attack resolution",
+        "fictional time"
+      ],
+      "effort": "low"
+    },
+    {
+      "id": "D03",
+      "name": "Burst Step",
+      "priority": "first_review",
+      "mechanic": "Short controlled acceleration along an accessible path; no teleportation.",
+      "combat": "Close distance or withdraw if route and reaction permit.",
+      "life": "Reach a time-sensitive appointment more quickly.",
+      "exploration": "Reduce eligible short travel time without bypassing access.",
+      "limit": "Obstacles, acceleration, injury, safe stopping and route access; no free fictional time.",
+      "progression": [
+        "Burst",
+        "Controlled stop",
+        "Extended burst"
+      ],
+      "dependencies": [
+        "existing travel",
+        "combat range/position",
+        "time"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D04",
+      "name": "Tetherbind",
+      "priority": "first_review",
+      "mechanic": "Constrain movement between two valid anchors using a temporary energy tether.",
+      "combat": "Restrict a target's movement or escape; opponent can resist/break it.",
+      "life": "Stabilize an object during repair or rescue.",
+      "exploration": "Secure a loose object or temporary crossing when actual anchors exist.",
+      "limit": "Requires valid endpoints, bounded tension/range/time; no universal paralysis.",
+      "progression": [
+        "Bind",
+        "Reinforce",
+        "Release and redirect"
+      ],
+      "dependencies": [
+        "target/anchor eligibility",
+        "movement restriction",
+        "expiry"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D05",
+      "name": "Mend",
+      "priority": "first_review",
+      "mechanic": "Accelerate the user's existing biological recovery, not direct resurrection or guaranteed instant repair.",
+      "combat": "Choose recovery when an opportunity exists instead of attacking.",
+      "life": "Reduce recovery time after work or injury.",
+      "exploration": "Recover after an encounter while managing time and safety.",
+      "limit": "Only eligible own injuries, recovery caps and time; cannot reverse death or bypass treatment for unsupported injuries.",
+      "progression": [
+        "Recovery focus",
+        "Localized recovery",
+        "Sustained recovery"
+      ],
+      "dependencies": [
+        "existing health/injury recovery",
+        "fictional time"
+      ],
+      "effort": "low"
+    },
+    {
+      "id": "D06",
+      "name": "Matter Stitch",
+      "priority": "first_review",
+      "mechanic": "Restore integrity of damaged nonliving objects through contact.",
+      "combat": "Restore damaged equipment when supported; not a direct attack.",
+      "life": "Earn legitimate repair work through actual task eligibility and completed output.",
+      "exploration": "Repair a damaged usable object or access mechanism.",
+      "limit": "Requires existing damage, compatible material and contact; no new matter, no free currency.",
+      "progression": [
+        "Seal crack",
+        "Rejoin",
+        "Reinforce repair"
+      ],
+      "dependencies": [
+        "object integrity",
+        "employment task eligibility",
+        "inventory custody"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D07",
+      "name": "Burden Shift",
+      "priority": "later_review",
+      "mechanic": "Temporarily alter effective weight of one touched nonliving object.",
+      "combat": "Make a movable object harder or easier to reposition.",
+      "life": "Carry or move eligible cargo with less effective load.",
+      "exploration": "Move a heavy obstacle within limits.",
+      "limit": "Mass itself unchanged; custody, carrying limits and duration; no crushing damage inferred from weight alone.",
+      "progression": [
+        "Lighten",
+        "Weigh down",
+        "Sustained shift"
+      ],
+      "dependencies": [
+        "object weight",
+        "carry/task eligibility"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D08",
+      "name": "Ward Plane",
+      "priority": "later_review",
+      "mechanic": "Create a temporary bounded defensive plane protecting a chosen direction or nearby valid subject.",
+      "combat": "Block an eligible incoming attack or protect another actor.",
+      "life": "Shield a person during a hazardous task.",
+      "exploration": "Provide temporary cover against a known hazard.",
+      "limit": "Direction, range, duration and strength; bypass from other directions, no guaranteed protection.",
+      "progression": [
+        "Ward",
+        "Shared ward",
+        "Reinforced ward"
+      ],
+      "dependencies": [
+        "combat target and direction",
+        "protection state"
+      ],
+      "effort": "medium"
+    },
+    {
+      "id": "D09",
+      "name": "Charge Relay",
+      "priority": "later_review",
+      "mechanic": "Transfer a bounded electrical charge to or from compatible devices.",
+      "combat": "Disrupt an eligible electronic device; no universal stun.",
+      "life": "Power compatible equipment or perform an authorized repair task.",
+      "exploration": "Operate an eligible powerless device when sufficient source charge exists.",
+      "limit": "Conserved charge, compatible device states, contact and safety; no arbitrary access bypass.",
+      "progression": [
+        "Transfer",
+        "Metered transfer",
+        "Controlled discharge"
+      ],
+      "dependencies": [
+        "device energy state",
+        "object access",
+        "conservation"
+      ],
+      "effort": "high"
+    },
+    {
+      "id": "D10",
+      "name": "Veilskin",
+      "priority": "later_review",
+      "mechanic": "Reduce visual conspicuousness under eligible conditions; not literal removal from NPC awareness.",
+      "combat": "Break visual contact if the opponent cannot otherwise track the player.",
+      "life": "Avoid unwanted notice in appropriate contexts, not automatic social success.",
+      "exploration": "Attempt to pass a watched area with actual concealment and access rules.",
+      "limit": "Movement, proximity, light, sound, prior knowledge; never erase witnesses or memories.",
+      "progression": [
+        "Conceal",
+        "Moving concealment",
+        "Sustained concealment"
+      ],
+      "dependencies": [
+        "NPC perception",
+        "witness/memory",
+        "environment visibility"
+      ],
+      "effort": "high"
+    },
+    {
+      "id": "D11",
+      "name": "Impact Reserve",
+      "priority": "later_review",
+      "mechanic": "Store a bounded portion of actual incoming mechanical impact and release it later as a force effect.",
+      "combat": "Choose between absorbing eligible impact and spending stored energy.",
+      "life": "Use captured energy for an eligible physical task.",
+      "exploration": "Release energy to move an obstruction where allowed.",
+      "limit": "Conservation, maximum storage, leakage, actual incoming damage; no energy generation from harmless repetition.",
+      "progression": [
+        "Absorb",
+        "Release",
+        "Controlled storage"
+      ],
+      "dependencies": [
+        "combat impact accounting",
+        "energy ledger",
+        "target effects"
+      ],
+      "effort": "high"
+    },
+    {
+      "id": "D12",
+      "name": "Frost Touch",
+      "priority": "later_review",
+      "mechanic": "Remove bounded heat from a compatible touched object with an accounted sink.",
+      "combat": "Affect eligible object conditions, not automatic freezing or stun of living actors.",
+      "life": "Assist a cooling or preservation task with measurable output.",
+      "exploration": "Cool a hazardous hot object if supported.",
+      "limit": "Conservation, material compatibility, contact and time; no arbitrary instant temperature change.",
+      "progression": [
+        "Cool",
+        "Hold temperature",
+        "Controlled sink"
+      ],
+      "dependencies": [
+        "thermal targets and energy sink",
+        "task/output rules"
+      ],
+      "effort": "high"
+    }
+  ]
+}
