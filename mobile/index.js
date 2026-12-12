@@ -195,7 +195,7 @@ function App(){
     <MenuOption key="settings" number={3} label="Settings" disabled={busy} onPress={()=>setScreen('settings')}/>,
     <MenuOption key="exit" number={4} label="Exit" disabled={!!locked||reviewState==='active'} onPress={exitMenu}/>
   ]}>
-    <Text style={styles.bookNote}>New Game opens the consolidated P02 Clock review. Existing installations are not imported.</Text>
+    <Text style={styles.bookNote}>New game creates a local review character. Existing installations are not imported.</Text>
     {reviewState==='unavailable'&&<><Text style={styles.bookNote}>{app.startupDiagnosticText()}</Text><Text style={styles.bookNote}>{app.nativeIdentityDiagnosticText()}</Text></>}
     {!!error&&<Text accessibilityRole="alert" style={styles.bookNote}>{error}</Text>}
   </FrontScreen>;
