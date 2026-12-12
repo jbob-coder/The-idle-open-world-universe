@@ -20,7 +20,7 @@ import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
-import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining} from './b2_training.mjs';
+import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining,createBalanceProgressReview} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
 import {projectOwnInventory} from './own_inventory_custody.mjs';
@@ -47,7 +47,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,balanceReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -67,6 +67,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage);
+ const balanceConfig=balanceReview===null?null:copy(balanceReview);
+ const balanceStage=balanceConfig===null?null:createBalanceProgressReview(balanceConfig);
+ ok(balanceStage===null||(fresh&&npcClock&&expectedEpoch==='BALANCE-REVIEW-A'&&!economyReview&&!awakeningReview&&!healthStage&&!encounterStage),'Balance requires isolated age-free review');
  const worldVersion=healthBinding?'m1a-clock-h1-review-v1':npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
@@ -79,6 +82,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
+ if(balanceStage){initial.balance_review_config=copy(balanceConfig);initial.balance_progress=balanceStage.open(initial);}
  if(economyReview)initial.economy=openB2EconomyReview(initial);
  if(awakeningReview)initial.awakening=awakeningReview.open(initial);
  if(healthStage){
@@ -201,6 +205,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const commands = new Set();
    ok(healthStage?equal(root.world.health_review_config,healthConfig):!Object.hasOwn(root.world,'health_review_config'),'health review config mismatch');
    ok(encounterStage?equal(root.world.encounter_review_config,encounterConfig):!Object.hasOwn(root.world,'encounter_review_config'),'encounter review config mismatch');
+   ok(balanceStage?equal(root.world.balance_review_config,balanceConfig):!Object.hasOwn(root.world,'balance_review_config'),'Balance review config mismatch');
+   let balance=initial.balance_progress;
    let economy=initial.economy,awakening=initial.awakening,health=initial.health,encounter=initial.encounter;
    let historicalClock=encounterStage?{npc:initial.npc,cursor:initial.npc_clock}:null;
    let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
@@ -227,6 +233,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
        if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&r.source_row_id==='M3_WITHDRAW'),'health-dependent replay action denied');
          if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
+      if(balanceStage)balance=balanceStage.advance({...initial,player,revision:i,now_ms:r.start_ms},balance,r,foundation,lastControlEnd);
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts);
      foundation=advanceFoundation(foundation,r.source_row_id);
      if(r.source_row_id===CONTROL_PRACTICE_ROW)lastControlEnd=r.end_ms;
@@ -247,6 +254,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(awakeningReview?equal(awakening,root.world.awakening):!Object.hasOwn(root.world,'awakening'),'awakening replay mismatch');
    ok(healthStage?equal(health,root.world.health):!Object.hasOwn(root.world,'health'),'health replay mismatch');
    ok(encounterStage?equal(encounter,root.world.encounter):!Object.hasOwn(root.world,'encounter'),'encounter replay mismatch');
+   ok(balanceStage?equal(balance,root.world.balance_progress):!Object.hasOwn(root.world,'balance_progress'),'Balance replay mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd};
@@ -256,7 +264,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(Number.isSafeInteger(durationMs)&&durationMs>0&&durationMs<=MAX_TICK-world.now_ms?{expected_duration_ms:durationMs}:{}),...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(Number.isSafeInteger(durationMs)&&durationMs>0&&durationMs<=MAX_TICK-world.now_ms?{expected_duration_ms:durationMs}:{}),...(isBalancePractice(row)?{warning_text:balanceStage?'One minute of Balance practice. This review requires the foundation course and natural Balance 8 for controlled practice.':'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:balanceStage?'One minute of controlled practice. Review progression requires qualifying sessions; repeat spacing is one minute.':'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
  // Only a boolean policy decision is authoritative, at availability and final admission.
  const routeAllowed=query=>{
@@ -293,7 +301,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)choices.push(makeChoice(world,'END_CONTACT','Withdraw contact permission',5000));
    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)for(const row of messageRows)if(!sentMessages.has(row))choices.push(makeChoice(world,row,b2MessageText(row),5000));
    if(canPracticeBalance(p,npcClock)&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,BALANCE_PRACTICE_ROW,'Practise balance for one minute',BALANCE_PRACTICE_MS));
-   if(canPracticeTraining(p,npcClock,CONTROL_PRACTICE_ROW,foundation)&&controlSpacingRemaining(lastControlEnd,world.now_ms)===0&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,CONTROL_PRACTICE_ROW,'Practise controlled weight shifts for one minute',BALANCE_PRACTICE_MS));
+   if(canPracticeTraining(p,npcClock,CONTROL_PRACTICE_ROW,foundation)&&(!balanceStage||balanceStage.allowsControl(world,world.balance_progress))&&controlSpacingRemaining(lastControlEnd,world.now_ms)===0&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,CONTROL_PRACTICE_ROW,'Practise controlled weight shifts for one minute',BALANCE_PRACTICE_MS));
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    if(canWaitMinute(p,npcClock)&&world.now_ms+MINUTE_WAIT_MS<=MAX_TICK)choices.push(makeChoice(world,MINUTE_WAIT_ROW,'Wait here for one minute',MINUTE_WAIT_MS));
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
@@ -310,7 +318,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:projectOwnInventory(world,awakeningReview!==null)}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
+     location,own_status:{...(balanceStage?{balance_progress:balanceStage.own(world,world.balance_progress)}:{}),...(economyReview?{credits:economyBalance(world.economy),inventory:projectOwnInventory(world,awakeningReview!==null)}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
      choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};
@@ -440,6 +448,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
+   if(balanceStage)result.state.balance_progress=balanceStage.advance(root.world,root.world.balance_progress,receipt,foundation,lastControlEnd);
    const replayEconomy=isEconomyRow(choice.row_id)?stageB2EconomyReview(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision):null;
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
    const replayAwakening=awakeningReview?awakeningReview.advance(root.world,root.world.awakening,choice.row_id,command.command_id,receipt.end_ms):null;
