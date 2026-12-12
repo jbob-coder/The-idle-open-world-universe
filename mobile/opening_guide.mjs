@@ -19,5 +19,5 @@ export function openingGuide(view,journal=null){
    :choice;
  return Object.freeze({objective:movement?'Explore the building lobby at your own pace.':null,
   action:movement?movement.label:null,
-  instructions:'Select an available action, then press Continue to confirm it. You can change your selection before confirming. The phone opens your status and other available information. Reading or using the phone does not advance game time.'});
+  instructions:'Select an available action, then press Continue to confirm it. You can change your selection before confirming. Open Character for your status, or open Journal from the Menu for your records. Reading or opening these panels does not advance game time.'});
 }
