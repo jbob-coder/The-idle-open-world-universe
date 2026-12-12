@@ -5,7 +5,8 @@ import {ActivityIndicator,BackHandler,FlatList,Modal,Pressable,ScrollView,Status
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {scenePanelHeight} from './story_reference_layout.mjs';
 import {getP02ReviewApp} from './native_p02_review_app.js';
-import {DEFAULT_PREFS,TEXT_SIZES,readPrefs,changePrefs,readingStyle,statusFields} from './player_preferences.mjs';
+import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,statusFields} from './player_preferences.mjs';
+import {SettingsPanel} from './SettingsPanel';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
@@ -57,15 +58,16 @@ function App(){
   setError(null);setDraft(newAgeFreeDraft());setStep(0);setScreen('preview');
  }
  const [prefs,setPrefs]=useState(()=>({...DEFAULT_PREFS})),[prefsError,setPrefsError]=useState(null);
- function updatePrefs(patch){if(lock.current)return;try{const store=app.settings();if(!store)throw Error('settings unavailable');const next=changePrefs(prefs,patch);store.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to verify saved preferences. Further writes may be blocked.');}}
+ const prefsRef=useRef(prefs);
+ function updatePrefs(patch){if(lock.current)return;try{const store=app.settings();if(!store)throw Error('settings unavailable');const next=changePrefs(prefsRef.current,patch);store.setItemSync('godseed-ui-preferences-v1',JSON.stringify(next));prefsRef.current=next;setPrefs(next);setPrefsError(null);}catch{setPrefsError('Unable to verify saved preferences. Further writes may be blocked.');}}
  const [introIndex,setIntroIndex]=useState(null),[introPresented,setIntroPresented]=useState(false);
  const [guideDismissed,setGuideDismissed]=useState(null),[guideError,setGuideError]=useState(null);
  function skipGuide(){setGuideDismissed(true);try{const store=app.settings();if(!store)throw Error('settings unavailable');store.setItemSync(GUIDE_KEY,'dismissed');setGuideError(null);}catch{setGuideError('Tutorial hidden for this session. Local preference could not be verified.');}}
  const guide=guideDismissed===false&&!model?.pending&&!busy?openingGuide(model?.view,model?.journal):null;
- const storyStyle=readingStyle(prefs),status=statusFields(model?.view,profile);
+ const storyStyle={...readingStyle(prefs),...readingColors(prefs)},status=statusFields(model?.view,profile);
  useEffect(()=>{
   refreshSaves();
-  try{const store=app.settings();if(!store)throw Error('settings unavailable');setPrefs(readPrefs(store.getItemSync('godseed-ui-preferences-v1')));setGuideDismissed(readGuideDismissed(store.getItemSync(GUIDE_KEY)));}catch{setPrefsError(app.settingsError()??'Preferences unavailable. Defaults in use.');setGuideDismissed(true);}
+  try{const store=app.settings();if(!store)throw Error('settings unavailable');const restored=readPrefs(store.getItemSync('godseed-ui-preferences-v1'));prefsRef.current=restored;setPrefs(restored);setGuideDismissed(readGuideDismissed(store.getItemSync(GUIDE_KEY)));}catch{setPrefsError(app.settingsError()??'Preferences unavailable. Defaults in use.');setGuideDismissed(true);}
   return ()=>{
    // Only clean closure. Never discard an unresolved action or take over a stale lease.
    if(reviewRef.current.state()==='active'&&reviewRef.current.retained()&&!lock.current){
@@ -187,7 +189,7 @@ function App(){
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
   {screen==='clock-preview'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>V4 test world</Text><Text style={styles.note}>Consolidated isolated Clock review. No production saves or automatic recovery takeover.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart} onPress={startCreation}/><Control label="Resume NPC-enabled world" disabled={!canResume} onPress={()=>openReview('open')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={showMenu}/></ScrollView>}
-  {screen==='settings'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Settings</Text><Text style={styles.small}>Story text size</Text><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View><Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text><Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/><Text style={styles.note}>Artwork and animation are disabled in this layout review. Preferences do not affect game time or saves.</Text><Control label="Saved characters" onPress={()=>setScreen('saves')}/><Control label="Test worlds (development)" onPress={()=>setScreen('clock-preview')}/>{!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}<Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/><Control label="Back" onPress={showMenu}/></ScrollView>}
+   {screen==='settings'&&<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={showMenu} onSavedCharacters={()=>setScreen('saves')} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true} disabled={busy} error={prefsError}/>}
   {screen==='saves'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>V4 Clock review</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified review character. Open to continue.':reviewState==='missing'?'No review character saved.':'Review unavailable or active. No reset performed.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></ScrollView>}
   {screen==='preview'&&<AgeFreeCharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onProfile={chosen=>openReview('create',chosen)} busy={busy} error={error}/>}
   {screen==='intro'&&introPage&&<View style={styles.game}>
@@ -253,17 +255,8 @@ function App(){
           </>}
         </ScrollView>
       </View>:<View style={styles.shellPage} accessibilityViewIsModal>
-        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:<ScrollView style={styles.list} contentContainerStyle={styles.drawerContent}>
-          <Text accessibilityRole="header" style={styles.heading}>Settings</Text>
-          <Text style={styles.small}>Story text size</Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View>
-          <Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/>
-          <Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text>
-          <Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/>
-          {!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}
-          <Text style={styles.note}>Saved characters and test worlds are managed from the title. Reading preferences do not advance game time.</Text>
-        </ScrollView>}
-        <Control label="Return to game" onPress={()=>{setHistoryOpen(false);setShellOverlay(null);}}/>
+        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>}
+        {historyOpen&&<Control label="Return to game" onPress={()=>{setHistoryOpen(false);setShellOverlay(null);}}/>}
       </View>}
     </SafeAreaView></SafeAreaProvider>
   </Modal>}

@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DEFAULT_PREFS,changePrefs,readPrefs,readingStyle,readingColors} from './player_preferences.mjs';
+const source=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+const panel=readFileSync(new URL('./SettingsPanel.js',import.meta.url),'utf8');
+test('actual App preference callback writes only local settings and preserves rapid changes',()=>{
+ const start=source.indexOf(' function updatePrefs(patch)'),end=source.indexOf('\n const [introIndex',start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end);
+ let saved=null,visible=null,error=null,writes=0,fail=false,available=true;
+ const lock={current:false},prefsRef={current:{...DEFAULT_PREFS}};
+ const app={settings:()=>available?{setItemSync:(key,value)=>{assert.equal(key,'godseed-ui-preferences-v1');if(fail)throw Error('storage blocked');saved=value;writes++;}}:null};
+ const update=new Function('lock','app','changePrefs','prefsRef','setPrefs','setPrefsError',body+'\nreturn updatePrefs;')(lock,app,changePrefs,prefsRef,v=>{visible=v;},v=>{error=v;});
+ update({textSize:22});update({theme:'paper'});update({spacing:'wide'});update({alignment:'left'});
+ assert.equal(writes,4);assert.deepEqual(readPrefs(saved),visible);
+ assert.equal(visible.textSize,22);assert.equal(visible.theme,'paper');assert.equal(visible.spacing,'wide');assert.equal(visible.alignment,'left');
+ assert.equal(readingStyle(visible).lineHeight,41);assert.equal(readingColors(visible).backgroundColor,'#f2efe7');
+ const prior=visible;lock.current=true;update({theme:'dark'});assert.equal(writes,4);assert.equal(visible,prior);
+ lock.current=false;fail=true;update({theme:'dark'});assert.equal(writes,4);assert.equal(visible,prior);assert.equal(prefsRef.current,prior);assert.ok(error);
+ fail=false;available=false;update({theme:'dark'});assert.equal(writes,4);assert.equal(visible,prior);
+ available=true;update(DEFAULT_PREFS);assert.equal(writes,5);assert.deepEqual(visible,DEFAULT_PREFS);assert.equal(error,null);
+});
+test('one shared panel, real narrative colors, passive contextual routes and stable action shell',()=>{
+ assert.equal((source.match(/<SettingsPanel /g)||[]).length,2);
+ assert.ok(source.includes("onBack={showMenu} onSavedCharacters={()=>setScreen('saves')} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true}"));
+ assert.ok(source.includes('<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>'));
+ assert.ok(source.includes('const storyStyle={...readingStyle(prefs),...readingColors(prefs)}'));
+ assert.ok(source.includes('prefsRef.current=restored;setPrefs(restored)'));
+ assert.equal((source.match(/styles\.paragraph,storyStyle/g)||[]).length,5);
+ assert.ok(source.includes("key={'current:'+String(latest?.key??'opening')}"));
+ assert.ok(source.includes('data={latest?[latest]:[]}'));assert.ok(source.includes('data={passages}'));
+ assert.ok(source.includes('disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act(\'continue\')}'));
+ assert.ok(source.includes('onRequestClose={()=>{if(historyOpen)setHistoryOpen(false);else setShellOverlay(shellOverlay===\'confirm-title\'?\'drawer\':null);}}'));
+ assert.ok(panel.includes('allowDevelopment===true'));assert.ok(!panel.includes('setItemSync'));assert.ok(!panel.includes('sessionRef'));
+ assert.ok(!source.includes('TEXT_SIZES.map'));assert.ok(!source.includes('Story text size</Text>'));
+});

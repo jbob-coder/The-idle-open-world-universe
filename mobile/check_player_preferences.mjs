@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,formatMinor,statusFields} from './player_preferences.mjs';
+import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,validatePrefs,formatMinor,statusFields} from './player_preferences.mjs';
 test('settings restore exact valid values, safely handle missing or corrupt preferences',()=>{
  const p=changePrefs(DEFAULT_PREFS,{textSize:24,alignment:'left',motion:false});
  assert.deepEqual(readPrefs(JSON.stringify(p)),p);
@@ -41,4 +41,29 @@ test('health display rejects zero maximum and malformed or private nested fields
  assert.equal(statusFields({ownStatus:{health:{current:10,max:10}}}).health,'10/10');
  assert.equal(statusFields({ownStatus:{},health:{current:1,max:10}},{health:{current:1,max:10}}).health,null);
  assert.equal(statusFields({ownStatus:{health:{current:Number.MAX_SAFE_INTEGER,max:Number.MAX_SAFE_INTEGER}}}).health,Number.MAX_SAFE_INTEGER+'/'+Number.MAX_SAFE_INTEGER);
+});
+
+test('legacy preferences remain valid for storage and migrate in memory without losing values',()=>{
+ const old={version:1,textSize:24,alignment:'left',motion:false};
+ assert.equal(validatePrefs(old),true);
+ const migrated=readPrefs(JSON.stringify(old));
+ assert.deepEqual(migrated,{...old,version:2,spacing:'normal',theme:'dark'});
+ assert.deepEqual(old,{version:1,textSize:24,alignment:'left',motion:false});
+ assert.deepEqual(changePrefs(old,{theme:'paper'}),{...migrated,theme:'paper'});
+ assert.deepEqual(readingStyle(old),{fontSize:24,lineHeight:38,textAlign:'left'});
+});
+test('all approved size, spacing and theme choices round-trip and apply immediately',()=>{
+ for(const size of [16,18,20,22,24])for(const spacing of ['compact','normal','wide'])for(const theme of ['dark','light','paper']){
+  const p=changePrefs(DEFAULT_PREFS,{textSize:size,spacing,theme});
+  assert.deepEqual(readPrefs(JSON.stringify(p)),p);
+  assert.equal(readingStyle(p).lineHeight,Math.round(size*({compact:1.35,normal:1.6,wide:1.85}[spacing])));
+  assert.equal(readingColors(p).backgroundColor,({dark:'#111',light:'#fff',paper:'#f2efe7'})[theme]);
+ }
+});
+test('reject invalid, missing or private fields and version downgrades; reset only preferences',()=>{
+ for(const patch of [{theme:'neon'},{spacing:'huge'},{version:1},{motion:1},{world:42},null,[]])assert.throws(()=>changePrefs(DEFAULT_PREFS,patch));
+ for(const raw of [{...DEFAULT_PREFS,theme:'neon'},{...DEFAULT_PREFS,spacing:null},{...DEFAULT_PREFS,world:1},{version:2,textSize:18,alignment:'justify',motion:true}])assert.equal(validatePrefs(raw),false);
+ const changed=changePrefs(DEFAULT_PREFS,{theme:'paper',spacing:'wide',textSize:22});
+ assert.deepEqual(changePrefs(changed,DEFAULT_PREFS),DEFAULT_PREFS);
+ const c=readingColors(changed);c.color='bad';assert.notEqual(readingColors(changed).color,'bad');
 });

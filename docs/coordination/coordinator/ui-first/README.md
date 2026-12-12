@@ -56,3 +56,6 @@ Next concrete work: adopt UI01 through designated integrator, then reserve UI02 
 
 ## UI02 adoption successor (2026-12-12 AST)
 Reservation 7656976781; parent 6bfcda6bbf1207bda5d50678a5e4794410a15fb6. See [UI02 evidence, diagram and revised self-prompt](../../../qa/UI02_GAME_NAVIGATION_ADOPTION.md). Approved drawer and Character launcher implemented in review source, legacy phone launcher unreachable, provisional record links retained. Native/device acceptance pending. Next UI03/04, not another title/drawer redesign. Host default review activation remains OFF; preserve explicit isolation.
+
+## UI04 binding successor (2026-12-12 AST)
+See [Settings 01](../../../qa/UI04_SETTINGS_01.md) and [UI04 binding evidence/self-prompt](../../../qa/UI04_SETTINGS_BINDING.md). Both title and active game share SettingsPanel; reading style and theme reach actual narrative surfaces. Review checks passed; native/device acceptance pending. UI03 reservation remains separate; integrate its released child and this one without replacing either. Owner UI-first sequencing and artwork lock remain.
