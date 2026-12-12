@@ -1,3 +1,8 @@
+# CURRENT — v8.0 relationship feedback review (2026-12-12 AST)
+Exact source b62410c46b6d8cdd5199334e406af8b87a1eece7, parent f13c2b3ebfb79e93090f9c3cf57f920ea437cc79. Isolated candidate, no selected source or APK change. See [narrative concordance](../../../../qa/NARRATIVE_CURRENT_CONCORDANCE.md) for evidence and [self-prompt](SELF_PROMPT.md). Actual memory gateway 98/98, legacy/current session 167/167, relationship reducer 44/44, native SQLite/React/Android not run. Existing base peer inventory/Balance work preserved, no new reward or world writer. Next affected review and compatible adoption, not forced rebuild.
+
+---
+
 # CURRENT — v8.4 inventory and Balance adoption (2026-12-12 AST)
 
 Reservation #108 7660253987. Exact combined review 686c342f86432ab70d8599acaff2c18c0c0f0170, parents b4b6439c2fe365710ff7cd1b0976bf13468e53fd (native-alignment + owner-ban + activity reporting + entrance), 326fa1a87f77727deac7a8cbe03abbd2ecdec3f6 (item-use) and 541f57554b48f69cd82949536aa67eb86b8a2573 (Balance course). Own existing item-use branch advanced non-force; no changes to either peer branch or selected APK. Exactly eight paths relative to base, all exact released blob pins read back. Panel inverse comparison: replacing the single Balance evidence line returns byte-identical base; retained rest/work elapsed rows and all other status routes. No new gameplay engine or policy.
