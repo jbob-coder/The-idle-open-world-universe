@@ -94,20 +94,30 @@ class Device:
         return bool(nodes(tree, self.package, label))
 
     def press(self, label, scroll=False, kind='android.widget.Button'):
-        for _ in range(12):
-            tree = self.capture('locate')
-            found = nodes(tree, self.package, label, kind, True)
-            require(len(found) <= 1, 'Ambiguous native control: '+label)
-            if found:
-                self.adb('shell', 'input', 'tap', *center(found[0]))
-                return
-            if scroll:
+        # Search from the current viewport in both directions; never guess a target.
+        # The reverse budget covers the first leg plus the same distance above it.
+        legs = ((1, 12), (-1, 24)) if scroll else ((0, 11),)
+        for direction, moves in legs:
+            for attempt in range(moves+1):
+                tree = self.capture('locate')
+                found = nodes(tree, self.package, label, kind, True)
+                require(len(found) <= 1, 'Ambiguous native control: '+label)
+                if found:
+                    self.adb('shell', 'input', 'tap', *center(found[0]))
+                    return
+                if attempt == moves:
+                    break
+                if not scroll:
+                    time.sleep(.5)
+                    continue
                 boxes = [n for n in tree.iter('node') if n.get('package') == self.package and n.get('class') == 'android.widget.ScrollView']
                 require(len(boxes) == 1, 'Unique scroll viewport required: '+label)
+                center(boxes[0])  # Validate native bounds before any gesture.
                 x, y, r, b = map(int, re.findall(r'\d+', boxes[0].get('bounds', '')))
-                self.adb('shell', 'input', 'swipe', str((x+r)//2), str(y+(b-y)*4//5), str((x+r)//2), str(y+(b-y)//5), '400')
-            else:
-                time.sleep(.5)
+                top, bottom = y+(b-y)//5, y+(b-y)*4//5
+                require(top < bottom, 'Scroll viewport too small: '+label)
+                start, end = (bottom, top) if direction == 1 else (top, bottom)
+                self.adb('shell', 'input', 'swipe', str((x+r)//2), str(start), str((x+r)//2), str(end), '400')
         raise AssertionError('Missing control: '+label)
 
     def back(self):
