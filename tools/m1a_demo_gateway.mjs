@@ -8,6 +8,7 @@ import {stageLocalTravelInterval} from './local_travel_interval.mjs';
 import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
+import {initializeActorAttributes,validAttributePolicy} from './actor_attributes.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
 import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
@@ -45,7 +46,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,attributeReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -76,6 +77,17 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     world_id:admission.world_id,epoch_id:admission.epoch_id,revision:0,now_ms:opening,
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
+ if(attributeReview!==null){
+   ok(fresh&&npcClock&&exact(attributeReview,['player','npc'])&&
+     validAttributePolicy(attributeReview.player)&&validAttributePolicy(attributeReview.npc),'invalid attribute review configuration');
+   const scope=actor_id=>({world_id:initial.world_id,epoch_id:initial.epoch_id,actor_id});
+   initial.actor_attributes={
+     player:initializeActorAttributes({scope:scope(playerId),policy:attributeReview.player,existing:null}),
+     npc:initializeActorAttributes({scope:scope(initial.npc.actor_id),policy:attributeReview.npc,existing:null})
+   };
+   // Snapshot the exact configuration through the same canonical world representation.
+   initial.attribute_review_config=copy(attributeReview);
+ }
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
  if(economyReview)initial.economy=openB2EconomyReview(initial);
  if(awakeningReview)initial.awakening=awakeningReview.open(initial);
@@ -231,6 +243,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    ok(end===root.world.now_ms,'fixture receipt head time mismatch');
    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
+   // Baseline only: no growth yet. Exact committed values and policy must match genesis.
+   ok(attributeReview===null
+     ?!Object.hasOwn(root.world,'actor_attributes')&&!Object.hasOwn(root.world,'attribute_review_config')
+     :equal(root.world.attribute_review_config,initial.attribute_review_config)&&equal(root.world.actor_attributes,initial.actor_attributes),
+     'attribute review genesis mismatch');
    ok(economyReview?equal(economy,root.world.economy):!Object.hasOwn(root.world,'economy'),'economy replay mismatch');
    ok(awakeningReview?equal(awakening,root.world.awakening):!Object.hasOwn(root.world,'awakening'),'awakening replay mismatch');
    ok(healthStage?equal(health,root.world.health):!Object.hasOwn(root.world,'health'),'health replay mismatch');
@@ -298,7 +315,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
+     location,own_status:{...(attributeReview===null?{}:{attributes:copy(world.actor_attributes.player)}),...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
      choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};
