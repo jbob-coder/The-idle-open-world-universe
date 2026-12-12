@@ -1,3 +1,8 @@
+# CURRENT SELF-PROMPT — v7.1, 2026-12-12 AST
+Complete the actual game, not the review count. Begin with #108 current reservations and #297 master ledger, latest explicit owner decisions and exact selected-source evidence. Artwork is eliminated from design; preserve archival bytes only. No runtime AI, one acquired core, 50 mechanically distinct executable cores in final APK. Older placeholder/phone/age/chance instructions are historical. Read the v7.1 M2 entry in docs/qa/GODSEED_DESIGN_CONCORDANCE.md; use existing Echo/Thermal peer modules rather than rewriting. Keep design, staged effect, integrated, native and Android acceptance separate. Resolve one missing vertical gameplay slice at a time: reviewed eligible fragment -> trusted observation/target -> current revision action -> atomic world effect/time/mastery/receipt -> narrative -> retry/reopen. Do not invent canonical balance or treat review fixtures as live mechanics. Preserve UI-first acceptance and existing single build lane; do not duplicate active reservations or rerun unchanged tests. Record exact source, reason, alternatives, tests, limitations and rollback in current folders. Next: designated integration adopts compatible released packets and finishes actual mixed acceptance; after that, implement end-to-end Echo then Thermal through existing Clock authority, not a second host. Extend remaining gameplay breadth and the 50-core roster. Historical prompts below are retained for provenance only.
+
+---
+
 # GODSEED — completion-first operating prompt
 Status: working engineering instruction, subordinate to current owner decisions. Revise this file with evidence when a better approach is identified; preserve reasons and prior decisions in Git history.
 
