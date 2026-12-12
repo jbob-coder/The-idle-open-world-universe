@@ -12,6 +12,7 @@ import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
 import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
 import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
+import {createHistoricalNpcClockReplay} from './historical_npc_clock_replay.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
 import {conversationWindow,resolveM1aConversation,replayM1aConversation} from './m1a_conversation.mjs';
@@ -103,6 +104,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // Validate every claimed NPC state against deterministic replay. Reuse only
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
+ const replayHistoricalClock=encounterStage?createHistoricalNpcClockReplay():null;
  const nextLeg=(location,row)=>row==='RETURN'?
    (location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
    row==='TRAVEL'?(location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
@@ -214,7 +216,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(awakeningReview){const a=awakeningReview.advance({...initial,player,revision:i,now_ms:r.start_ms},awakening,r.source_row_id,r.command_id,r.end_ms);awakening=a.state;economyEffects.push(...a.effects);awakeningFacts=a.facts;}
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
        if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&r.source_row_id==='M3_WITHDRAW'),'health-dependent replay action denied');
-         if(encounterStage){const nextClock=stageNpcClockWindows(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
+         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts);
      foundation=advanceFoundation(foundation,r.source_row_id);
      if(r.source_row_id===CONTROL_PRACTICE_ROW)lastControlEnd=r.end_ms;
