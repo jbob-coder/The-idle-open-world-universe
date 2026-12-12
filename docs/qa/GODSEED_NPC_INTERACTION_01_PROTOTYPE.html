@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GODSEED — NPC UI 01 review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font:17px system-ui,sans-serif}main{max-width:540px;margin:auto;padding:16px 16px 28px}header{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #777;padding-bottom:8px}h1,h2{font-size:1rem;margin:0}small,.note{color:#ccc;font-size:.8rem}p.story{font:1.3rem/1.5 Georgia,serif;text-align:justify;margin:24px 0;overflow-wrap:anywhere}button,select{font:inherit;color:inherit;background:#1e1e1e;border:1px solid #7e7e7e;border-radius:4px;padding:12px;white-space:normal;overflow-wrap:anywhere}button:focus-visible,select:focus-visible{outline:3px solid #ddd;outline-offset:2px}button:disabled{opacity:.4}button.row{display:block;width:100%;min-height:52px;margin:6px 0}button[aria-pressed=true]{background:#444;border-color:#eee}button.primary{min-height:56px;background:#aaa;color:#111;font-weight:700;margin-top:12px}button.character{min-height:48px}#menu{min-height:48px;min-width:48px}#drawer,#character{border:1px solid #aaa;padding:16px;margin:12px 0}#drawer[hidden],#character[hidden],#game[hidden]{display:none}.review{border-top:1px solid #777;margin-top:28px;padding-top:12px}.review label{display:block;margin:8px 0}.review button{min-height:48px}.status{font-size:.8rem;min-height:1.5em;color:#ddd}hr{border:0;border-top:1px solid #777}
+</style><main><header><div><h1 id="location">Residential street</h1><small>08:30 AM · illustrative</small></div><button id="menu" aria-label="Menu" aria-expanded="false">☰</button></header>
+<aside id="drawer" hidden><h2>Menu</h2><p class="note">Reference only. Production reuses the approved drawer.</p><button id="resume" class="row">Resume game</button></aside>
+<section id="game"><small id="role"></small><p class="story" id="story"></p><hr><h2>Available actions</h2><div id="actions"></div><p id="selection" class="status" aria-live="polite"></p><button id="continue" class="row primary" disabled>Continue</button><button id="openCharacter" class="row character">Character</button></section>
+<section id="character" hidden><h2>Character</h2><p class="note">Reference route only. Production uses the approved Character panel and authoritative data.</p><button id="closeCharacter" class="row">Return to interaction</button></section>
+<section class="review"><small>DESIGN REVIEW CONTROLS — not part of game UI. All examples are noncanonical. No engine, clock or save connected.</small><label for="sample">Sample NPC role</label><select id="sample"><option value="neighbor">Neighbor</option><option value="shop">Shopkeeper</option></select> <button id="reset">Reset sample</button></section></main>
+<script>
+"use strict";
+const samples={neighbor:{place:"Residential street",role:"Neighbor",story:"Your neighbor notices you approaching and briefly stops what they are doing. They appear available for a conversation.",choices:[["Greet","You exchange a brief greeting."],["Ask about the neighborhood","Your neighbor offers a brief account of the neighborhood."],["Offer assistance","Your neighbor considers your offer."]]},shop:{place:"Grocery shop",role:"Shopkeeper",story:"The shopkeeper looks up from the counter. Several goods are arranged nearby, and the shopkeeper appears ready to speak.",choices:[["Ask about goods","The shopkeeper describes the goods."],["Ask about work","The shopkeeper considers your question about work."],["Talk","You exchange a few words."]]}};
+const el=id=>document.getElementById(id);
+let role="neighbor",selected=null,result=null,panel="story";
+function reset(roleKey=role){role=roleKey;selected=null;result=null;panel="story";render();}
+function render(){
+ const sample=samples[role];el("location").textContent=sample.place;el("role").textContent="INTERACTION — "+sample.role.toUpperCase();
+ el("story").textContent=result===null?sample.story:"Illustrative result: "+result+" This is not a game receipt.";
+ el("drawer").hidden=panel!=="menu";el("character").hidden=panel!=="character";el("game").hidden=panel==="character";el("menu").setAttribute("aria-expanded",String(panel==="menu"));
+ const actions=el("actions");actions.replaceChildren();sample.choices.forEach(([label],i)=>{const btn=document.createElement("button");btn.className="row";btn.textContent=label;btn.disabled=panel!=="story";btn.setAttribute("aria-pressed",String(selected===i));btn.addEventListener("click",()=>{selected=i;render();el("actions").children[i]?.focus();});actions.append(btn);});
+ el("selection").textContent=selected===null?"Select an action.":"Selected: "+sample.choices[selected][0]+" · duration and consequence not connected.";
+ el("continue").disabled=selected===null||panel!=="story";el("openCharacter").disabled=panel!=="story";
+}
+el("continue").addEventListener("click",()=>{if(selected===null||panel!=="story")return;result=samples[role].choices[selected][1];selected=null;render();});
+el("menu").addEventListener("click",()=>{if(panel==="character")return;panel=panel==="menu"?"story":"menu";render();if(panel==="menu")el("resume").focus();});
+el("resume").addEventListener("click",()=>{panel="story";render();el("menu").focus();});
+el("openCharacter").addEventListener("click",()=>{if(panel!=="story")return;panel="character";render();el("closeCharacter").focus();});
+el("closeCharacter").addEventListener("click",()=>{panel="story";render();el("openCharacter").focus();});
+el("sample").addEventListener("change",e=>reset(e.target.value));el("reset").addEventListener("click",()=>reset());
+render();
+</script></html>
