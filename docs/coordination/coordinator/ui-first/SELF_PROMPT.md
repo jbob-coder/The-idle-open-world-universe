@@ -1,3 +1,11 @@
+# CURRENT execution amendment — native verification fallback (2026-12-12 AST)
+
+Prefer actual tests over adapted assertion counts. When local Git cannot resolve DNS, independently fetch the smallest complete source/test dependency set; reconstruct exact bytes in an isolated scratch directory and verify Git blob hashes before native execution. Use same test runner on old/new source, record actual exit codes and scope. Never substitute synthetic gameplay for real gateway acceptance. If the complete dependency retrieval hits the connector limit, report the blocked gate precisely, preserve the runner and use a designated existing free lane rather than dispatching another build. No weakening assertions.
+
+Current case: released Chronicle entrance return guidance adopted exactly; native standalone 5/7 baseline to 7/7 corrected with hash-verified files. Full actual gateway runner remains NOT RUN here. This is a narrow compatible fix, not finished quest gameplay. Start next from README CURRENT and #108, adopt only nonoverlapping verified work, finish the actual app path before optional polish. Keep historical notes, use the newest owner decision and relevant exact evidence, revisit on contradiction. Use existing domain tasks and master ledger, not additional competing architectures. Preserve peer scopes, current ability design gate and one APK lane. No new artwork/age/runtime AI, no invented canonical values or destructive save changes.
+
+---
+
 # CURRENT self-prompt amendment — reconcile instead of reimplementing, 2026-12-12 AST
 
 Start from live #108 and exact current lineage. The released activity-reporting improvement was adopted without new mechanics or duplicated projectors; verify cross-consumer invariants when adding fields to existing reports, including new-epoch scoping, midnight allocation, historical aggregates, reconstruction and input immutability. Do not confuse elapsed work with qualifying/paid work, rest with healing, or reporting with new gameplay. Read [LOCAL_LIFE](../../../LOCAL_LIFE.md) for the current ordinary-life authority map; use the existing #297 and area ledgers rather than a rival tracker.
