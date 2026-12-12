@@ -1,3 +1,9 @@
+# CURRENT — actual inventory/economy gateway acceptance v8.5
+
+Exact combined review f13c2b3e and test-only child de5450481: existing item discovery and Balance course improvements plus current owner-ban inputs. Actual memory gateway/session extended test 96/96 adapted V8 assertions, 12 committed actions, 55 executed modules. Inert stone and purchased supply survive reconstruction; activation guidance/retry verified. Read [inventory evidence](../../../qa/OWN_INVENTORY_CUSTODY_COMPLETION.md). No native Node/SQLite/Android/APK evidence or new mechanic. Native Git DNS failed; bounded exact source retrieval succeeded. Latest #108 7660320582 scope is test-only, not selected source. Preserve active natural Balance, tactical, treatment, appointment and native/build owners; one APK lane. Next actual native acceptance, or distinct approved gameplay action rather than another passive display audit.
+
+---
+
 # CURRENT — v8.4 inventory and Balance adoption (2026-12-12 AST)
 
 Reservation #108 7660253987. Exact combined review 686c342f86432ab70d8599acaff2c18c0c0f0170, parents b4b6439c2fe365710ff7cd1b0976bf13468e53fd (native-alignment + owner-ban + activity reporting + entrance), 326fa1a87f77727deac7a8cbe03abbd2ecdec3f6 (item-use) and 541f57554b48f69cd82949536aa67eb86b8a2573 (Balance course). Own existing item-use branch advanced non-force; no changes to either peer branch or selected APK. Exactly eight paths relative to base, all exact released blob pins read back. Panel inverse comparison: replacing the single Balance evidence line returns byte-identical base; retained rest/work elapsed rows and all other status routes. No new gameplay engine or policy.
