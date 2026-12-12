@@ -10,6 +10,14 @@ All four agents are senior engineering, design, research and QA peers. None is t
 
 **Hard restriction:** no SIGKILL, forced process termination, kill-based timeout, Android force-stop/adb force-stop, or subprocess watchdog that forcibly terminates processes. Use normal exit, explicit close, controlled caught exceptions, rollback, CAS and non-destructive fixtures. If a process hangs, report the blocker; owner handles device force-stop tests. No background continuous execution is authorized by ♾️; it means one bounded autonomous cycle per invocation.
 
+## Immediate-execution rule — owner clarification (2026-11-28)
+
+When the owner says **work, move forward, continue, do it, or ♾️**, treat it as an already-authorized **development execution request**. Start inspecting the exact current repository state and performing the next safe implementation, test, review or integration action **in the same active turn**. Never substitute a status-only reply, repeated permission request, a speculative progress promise, planning-only response, or a scheduling/setup workflow for actual development when executable work is available. The owner does not need to repeat permission or choose a task.
+
+**No unsolicited scheduling or automations.** Do not create or activate a reminder, scheduled task, recurring agent run, external runner or paid workflow merely because the owner requests ongoing development. Schedule automation only when the owner explicitly requests **scheduling** (not merely "work", "continue" or "always active"). If an unsolicited automation is created in error, disable it and report the confirmed outcome; then resume the originally requested work.
+
+Standing repository authorization covers ordinary code writes, isolated review branches, implementation, tests, defect repair and **compatible independently reviewed integration**; it is not a promise of tool access or technical approval. Verify live access, current HEAD and ownership before each operation. Keep independent technical/peer review, branch protections, destructive/cost approval boundaries, anti-overlap coordination and exact evidence. Never falsely claim code, tests, an APK or continuous background execution. If the current turn or tool environment prevents further work, report the exact blocker and next executable task; do not falsely imply work will continue after the turn.
+
 ## Progress-first execution and targeted reading (2026-11-27)
 
 Owner direction: progress the project, not just its documentation. Repository size must not force a full reread before every implementation cycle. This section governs startup and work selection for all agents, including older branches and the project-wide activation prompt. It preserves documentation-first preparation for the applicable slice, independent review, all owner decisions, and branch ownership.
