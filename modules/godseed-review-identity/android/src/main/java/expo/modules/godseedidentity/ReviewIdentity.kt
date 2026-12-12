@@ -31,7 +31,7 @@ internal class ReviewIdentitySession {
 
 internal object ReviewIdentity {
   const val PACKAGE = "com.godseed.p02review"
-  private val roots = listOf("/data/user/0/$PACKAGE/files", "/data/data/$PACKAGE/files")
+  const val SKELETON_PACKAGE = "com.godseed.skeletonreview"
 
   fun prove(
     packageName: String, appUid: Int, processUid: Int, dataDir: String,
@@ -49,7 +49,8 @@ internal object ReviewIdentity {
     packageName: String, appUid: Int, processUid: Int, dataDir: String,
     stat: (String, Boolean) -> Identity?, canonical: (String) -> String
   ): Observation? {
-    if (packageName != PACKAGE || appUid < 10000 || appUid != processUid) return null
+    if (packageName !in listOf(PACKAGE, SKELETON_PACKAGE) || appUid < 10000 || appUid != processUid) return null
+    val roots = listOf("/data/user/0/$packageName/files", "/data/data/$packageName/files")
     val contextRoot = "$dataDir/files"
     if (contextRoot !in roots) return null
     val chosen = canonical(contextRoot)

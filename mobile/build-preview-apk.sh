@@ -24,7 +24,7 @@ mkdir -p godseed-preview-output
 "$build_tools/zipalign" -c -v 4 "$apk" > godseed-preview-output/alignment.txt
 "$build_tools/apksigner" verify --verbose --print-certs "$apk" > godseed-preview-output/signature.txt
 "$build_tools/aapt" dump badging "$apk" > godseed-preview-output/apk-info.txt
-grep -F "package: name='com.godseed.p02review'" godseed-preview-output/apk-info.txt
+grep -F "package: name='com.godseed.skeletonreview'" godseed-preview-output/apk-info.txt
 # This branch is isolated review-only; no shared UID, no backup restore of legacy data.
 "$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml > godseed-preview-output/android-manifest.txt
 if grep -q 'android:sharedUserId' godseed-preview-output/android-manifest.txt; then echo 'Unexpected shared UID' >&2; exit 1; fi

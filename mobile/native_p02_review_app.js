@@ -36,7 +36,10 @@ export function getP02ReviewApp(){
   return !proofLost;
  };
  let settings=null,attempted=false,settingsError=null;
- const platform=createAndroidPlatformComposition({documentUri:canonicalDocumentUri,assertLegacyRetired:authority,preparePreferences:ports=>{
+ // Only the newly isolated, physically proved skeleton package opts in. The
+ // historical P02 root stays default-off; never infer mode from a save.
+ const enableSkeletonFeatureReview=canonicalDocumentUri==='file:///data/user/0/com.godseed.skeletonreview/files/'||canonicalDocumentUri==='file:///data/data/com.godseed.skeletonreview/files/';
+ const platform=createAndroidPlatformComposition({documentUri:canonicalDocumentUri,assertLegacyRetired:authority,enableSkeletonFeatureReview,preparePreferences:ports=>{
   if(attempted)return;attempted=true;
   try{settings=createAndroidUiPreferences({documentUri:canonicalDocumentUri,assertExclusive:ports.assertExclusive,assertSourceAbsent:ports.assertSourceAbsent});settings.prepare(ports.sourceMode);}
   catch{settingsError='Local preferences unavailable. Defaults in use; saved values were not reset.';}

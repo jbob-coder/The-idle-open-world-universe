@@ -10,13 +10,18 @@ import kotlin.io.path.ExperimentalPathApi
 
 @OptIn(ExperimentalPathApi::class)
 fun main() {
+  for (packageName in listOf(ReviewIdentity.PACKAGE, ReviewIdentity.SKELETON_PACKAGE)) runIdentityTests(packageName)
+}
+
+@OptIn(ExperimentalPathApi::class)
+fun runIdentityTests(packageName: String) {
   val temp = Files.createTempDirectory("gs-identity-")
   val real = temp.resolve("real").createDirectory()
   val root = real.resolve("files").createDirectory()
   val alias = temp.resolve("alias")
   Files.createSymbolicLink(alias, real)
-  val u = "/data/user/0/${ReviewIdentity.PACKAGE}"
-  val d = "/data/data/${ReviewIdentity.PACKAGE}"
+  val u = "/data/user/0/${packageName}"
+  val d = "/data/data/${packageName}"
   val uid = 10209
   fun path(p: String): Path = when {
     p == u || p.startsWith("$u/") -> alias.resolve(p.removePrefix(u).trimStart('/'))
@@ -34,7 +39,7 @@ fun main() {
     val actual = path(p).toFile().canonicalFile.toPath()
     return if (actual.startsWith(real)) d + "/" + real.relativize(actual).toString() else "foreign"
   }
-  fun prove(pkg: String = ReviewIdentity.PACKAGE, appUid: Int = uid, processUid: Int = uid, dataDir: String = u,
+  fun prove(pkg: String = packageName, appUid: Int = uid, processUid: Int = uid, dataDir: String = u,
             probe: (String, Boolean) -> Identity? = ::stat, canon: (String) -> String = ::canonical) =
     ReviewIdentity.prove(pkg, appUid, processUid, dataDir, probe, canon)
   var count = 0
@@ -45,8 +50,9 @@ fun main() {
     val sql = root.resolve("SQLite").createDirectory()
     checkCase("alias and existing real child", prove() == Proof("$d/files", "directory"))
     checkCase("wrong package", prove(pkg = "com.godseed.preview") == null)
+    checkCase("cross-review package", prove(pkg = if (packageName == ReviewIdentity.PACKAGE) ReviewIdentity.SKELETON_PACKAGE else ReviewIdentity.PACKAGE) == null)
     checkCase("wrong process uid", prove(processUid = uid + 1) == null)
-    checkCase("wrong data directory", prove(dataDir = "/data/user/10/${ReviewIdentity.PACKAGE}") == null)
+    checkCase("wrong data directory", prove(dataDir = "/data/user/10/${packageName}") == null)
     checkCase("foreign uid", prove(probe = { p, f -> stat(p, f)?.copy(uid = uid + 1) }) == null)
     checkCase("distinct inode", prove(probe = { p, f -> stat(p, f)?.let { if (p == "$u/files") it.copy(inode = it.inode + 1) else it } }) == null)
     checkCase("native error", prove(probe = { _, _ -> error("denied") }) == null)
@@ -63,7 +69,7 @@ fun main() {
     checkCase("changed root during proof", prove(probe = { p, f -> stat(p, f)?.let { if (p == "$u/files" && ++reads > 1) it.copy(inode = it.inode + 1) else it } }) == null)
     checkCase("one child absent, other present", prove(probe = { p, f -> if (p == "$u/files/SQLite") Identity(1, 2, uid, true) else stat(p, f) }) == null)
     fun observe(probe: (String, Boolean) -> Identity? = ::stat) =
-      ReviewIdentity.observe(ReviewIdentity.PACKAGE, uid, uid, u, probe, ::canonical)
+      ReviewIdentity.observe(packageName, uid, uid, u, probe, ::canonical)
     val session = ReviewIdentitySession()
     checkCase("session initial absent", session.prove { observe() } == Proof("$d/files", "absent"))
     checkCase("session stable absent", session.prove { observe() } == Proof("$d/files", "absent"))
@@ -98,6 +104,6 @@ fun main() {
     val failure = ReviewIdentitySession()
     checkCase("native observation throws", failure.prove { error("denied") } == null)
     checkCase("exception failure sticky", failure.prove { observe() } == null)
-    println("$count/$count JVM filesystem/model cases passed; NOT Android SDK execution")
+    println("$packageName: $count/$count JVM filesystem/model cases passed; NOT Android SDK execution")
   } finally { temp.deleteRecursively() }
 }

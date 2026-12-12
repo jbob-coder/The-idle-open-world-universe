@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Godseed P02 Review",
+    "name": "Godseed Skeleton Review",
     "slug": "godseed-native-preview",
-    "version": "0.2.15-p02-review",
+    "version": "0.2.16-skeleton-review",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "com.godseed.p02review",
+      "package": "com.godseed.skeletonreview",
       "versionCode": 1,
       "allowBackup": false
     }

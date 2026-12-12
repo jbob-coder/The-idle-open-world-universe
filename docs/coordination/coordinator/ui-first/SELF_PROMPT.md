@@ -19,3 +19,6 @@ Do not mistake a generic save-screen label for lack of save functionality: reuse
 
 ## Current execution correction — UI07/08 convergence
 Both released UI07 and UI08 are now combined on one compatible source. Stop producing alternative screen implementations or redundant audits. Verify latest exact successor, then prioritize isolated native feature admission and actual integrated UI09 acceptance through the existing writer/build lane; never activate fixture config against historical user saves. Do not claim APK readiness without actual device/build evidence. Existing attribute foundation requires reviewed baseline and real genesis/replay before live values. Keep owner design gates and final 50-core requirement; no new art or speculative mechanics. Update only the existing CURRENT record on new evidence.
+
+## Native admission successor
+Use the current isolated package review note, not an unconditional toggle on historical P02. Require exact native package/UID/root proof, immutable feature config and existing writer; actual native/full-app/Android acceptance and one selected build before installed functionality claims. No old-save deletion or migration. Review the proposed identity with the designated build/native owner and revise only on evidence.

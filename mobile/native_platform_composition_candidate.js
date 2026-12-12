@@ -47,9 +47,9 @@ export function createAndroidPlatformComposition({assertLegacyRetired,preparePre
  };
  const platform=createPlatformComposition({sqlite:SQLite,documentUri:uri,exists,identityFor:previewIdentity,
   assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,openUnifiedHost:openUnifiedPreviewHostCandidate,
-  makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage,
+  makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:!enableSkeletonFeatureReview,routeCatalog,renderPassage:novelPassage,
   featureReview:reviewOptions,makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
- const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state,preparePreferences,featureReview:reviewOptions});
+ const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:!enableSkeletonFeatureReview,platformState:platform.state,preparePreferences,featureReview:reviewOptions});
  return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,menuDiagnostic:menu.diagnostic,
   createFreshClock:(...args)=>{menu.assertUsable();return platform.createFreshClock(...args);},open:(...args)=>{menu.assertUsable();return platform.open(...args);}});
 }
