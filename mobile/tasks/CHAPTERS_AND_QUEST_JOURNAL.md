@@ -1,6 +1,6 @@
 # GS-QUEST-001 — Chapter journal, side quests and deadlines
 
-**Status: PARTIAL — Chronicle exploration journal.** Owner discussion 2026-11-30. Suggested leads: narrative/player experience and NPC/world peers. Extends [GS-STORY-001](STORY_PROGRESSION.md) and [GS-PHONE-001](SMARTPHONE_AND_COMMUNICATION.md). No code in this documentation session.
+**Status: PARTIAL — Chronicle exploration journal; timed opportunity implementation pending independent contract review.** Owner discussion 2026-11-30. Suggested leads: narrative/player experience and NPC/world peers. Extends [GS-STORY-001](STORY_PROGRESSION.md) and [GS-PHONE-001](SMARTPHONE_AND_COMMUNICATION.md). No code in this documentation session.
 
 ## Confirmed owner requirements
 - Phone journal records completed story tasks and chapter progress: short task description, actual player decision, actual outcome, and known consequences (for example a changed relationship). Do not expose secret effects until discovered.
@@ -16,7 +16,7 @@
 - Expiry is evaluated on authoritative fictional time, including long actions crossing a deadline. Review inclusive/exclusive boundary and whether a timely accepted quest has a distinct completion deadline. Reading, UI browsing and wall-clock waiting do not expire quests. Show only known deadlines. Do not imply a deadline exists if none is defined.
 - Recommended compact top notification, with multiple deadlines ordered by urgency and a nonblocking overflow indication. Full details remain accessible in the phone. Preserve accessibility, readability and existing header/Continue. Notification does not interrupt or advance story by itself. Notification frequency/grouping and warning lead time remain delegated, subject to device review.
 - Journal derives summaries from actual committed choices/effects and permitted observations. No guessed choices, fabricated outcome, hidden relationship motives, enemy plans, or private NPC knowledge. Preserve prior text and append later discovered consequences with provenance rather than rewriting history. Use authored bundled variants, no runtime AI.
-- Recurrence eligibility uses real progression, age, capability, location, known relationships, event chronology, past outcomes and current world state. Author multiple mechanically/contextually distinct quest opportunities, not superficial text swaps. Support finite curated content and reusable rules without promising infinite unique stories. Cooldowns, caps, reward rules and balance need review; prevent repeat farming. Preserve irreversible consequences under applicable save/rewind policy.
+- Recurrence eligibility uses real progression, actual qualifications, capability, location, known relationships, event chronology, past outcomes and current world state. Author multiple mechanically/contextually distinct quest opportunities, not superficial text swaps. Support finite curated content and reusable rules without promising infinite unique stories. Cooldowns, caps, reward rules and balance need review; prevent repeat farming. Preserve irreversible consequences under applicable save/rewind policy.
 
 ## Example (illustrative, not canon)
 A known NPC offers to meet before 18:00 today. The phone explains who, where and available contact/visit options. A top notice displays the deadline. The player may train first, text to request a different time, attend, or ignore it. The NPC may refuse or reschedule. If the opportunity expires, retain the missed record; a later independently eligible meeting may be offered with a new identity and context, not a reset of the original.
@@ -54,3 +54,48 @@ Status: PARTIAL. Receiving implementation increment recorded below. Receiving ag
 - Base #137 `58a4a1b4b4115d6bd8d31b78531922ecf2bed326`, isolated branch `work/godseed-quest001-chronicle`, reservation #108 comment 7297409747. Chronicle now reads the existing scoped B2 receipt history and available movement; marks the optional lobby exploration complete only from actual committed arrival. Reopening derives the same record from existing history. No new state authority, reward, chapter, fake quest or deadline; no invented NPC interactions.
 - Files: mobile/b2_journal.mjs, mobile/check_b2_journal.mjs, mobile/PhonePanel.js, mobile/phone_navigation.mjs, mobile/index.js, tools/m1a_player_session.mjs, this task. Optional host projection leaves existing consumers unchanged.
 - Exact committed implementation `e81f088ae97e3fd81879442c1f2751f1d0602823`: 3/3 journal tests passed in V8 import/test adapter using actual B2 gateway modules and fixtures, including selection immutability, wait/travel/arrival, repeat wait, identical reopen, and foreign epoch rejection. 16/16 existing phone navigation groups passed in V8. Native Node/SQLite, React layout, Expo bundle and device NOT RUN. Independent 01/04 review required. No device test or complete quest lifecycle. Timed opportunity, expiry, recurrence, contact eligibility and persistent chapter objectives require reviewed world/NPC authority. Do not mark COMPLETE.
+
+
+## CURRENT — v7.3 timed opportunity / appointment slice (2026-12-12 AST)
+
+Reservation #108 7659008890; exact combined review base `4594f6eb2780ff0e7ec2a971edca197c404b7bc1`, not a designated APK. Actual PhonePanel.js blob 68f6845b explicitly states chapter quests and timed opportunities are not connected. Existing journal_record_actions.mjs 47e344c9 binds existing authoritative exploration/observation/contact choices, not appointments. Existing exploration milestone remains valid. Corrected the obsolete recurrence age criterion above: no biological age input, storage, inference or proxy. Current #103 D3 and #108 age-free direction supersede older questionnaire language. Artwork remains eliminated; no runtime AI. No gameplay code changed.
+
+### Minimal contract proposed for independent 01/02/04 review — not new owner canon
+
+- First playable increment: one noncanonical review appointment offered by a known, eligible NPC through an existing prepared interaction, with a future fictional-time attendance window. No new canonical person, invented relationship, reward, world writer, phone application or forced time skip. Reuse an existing reviewed NPC/location when the affected owners identify the exact fixture. Keep the initial exploration objective unchanged.
+- Reuse existing authoritative Clock transaction, NPC availability and actor-scoped receipt. Definition version + world/epoch + stable opportunity instance ID binds the original offer. State stored in authoritative checkpoint/replay, never inferred from screen navigation. Existing saves without this version have no appointment state; no implicit migration or activation.
+- Proposed states: offered, scheduled, completed, expired, canceled. Refusal leaves the offer unchanged or closes it only by explicit authored policy; an early meeting is a separate ordinary encounter, not automatic completion. Reschedule creates a revised window for the same unresolved instance via actual NPC consent and committed action; retain prior schedule evidence. Recurrence remains a later separate instance; never reset a terminal record.
+- Proposed attendance window uses integer fictional milliseconds in the existing clock unit, start inclusive/end exclusive. Final interaction must resolve before the end; if an action crosses expiry, settle deadline by actual clock progression before granting completion. Use established ordered world events and CAS; do not create a second timer. UI reading, selecting, or background wall time does not advance it. Exact boundary is a delegated engineering proposal; review before implementation.
+- Eligibility requires current actor/world/epoch/revision, actual known NPC, authorized location or contact method, NPC independent availability, and valid authored interaction; no age, hidden NPC schedule disclosure or fabricated invitation. Only accepted known window, known meeting place, actual status and actionable current choices are visible. The story notice is passive; Journal reads the same committed view. No separate UI mutation, automatic travel, automatic NPC consent or fabricated completion.
+- First increment has no monetary or item reward; prove the lifecycle and nonblocking ordinary play first. Later rewards need typed existing transaction effects with one terminal resolution identity. Preserve single Continue authority, receipt-driven second-person authored narrative, recover/reopen and deterministic replay.
+
+```mermaid
+flowchart TD
+ A[Existing NPC interaction] --> B[Committed offer / consent]
+ B --> C[One authoritative scheduled instance]
+ C --> D[Ordinary play advances Clock]
+ D --> E{Actual encounter and window valid?}
+ E -->|Yes| F[Commit completion and authored receipt]
+ E -->|No / expired| G[Remain scheduled or close by policy]
+ F --> H[Scoped Journal and passive story notice]
+ G --> H
+```
+
+### First executable acceptance cases
+
+| ID | Scenario | Required observation |
+|---|---|---|
+| Q01 | Accept a future appointment via prepared action | One committed instance; known deadline/location visible |
+| Q02 | Read Journal, select/cancel, then do unrelated work/training | No time/state from reads or selection; ordinary activity advances Clock |
+| Q03 | Attempt early encounter | NPC actual availability decides; no automatic completion |
+| Q04 | Arrive and resolve within window | Exactly one completion receipt; no duplicate on retry |
+| Q05 | NPC refuses or cancels | No forced attendance, invented outcome or inaccessible contact |
+| Q06 | Long action crosses deadline; exact end boundary | Expired once by fictional clock; no late completion |
+| Q07 | Save/reopen after schedule and terminal outcome | Same ID/window/status and receipt; no extra writer or duplicated effect |
+| Q08 | Unauthorized/stale/foreign request and unseen NPC information | Denied without mutation; no private schedule facts exposed |
+
+Implementation gate: independent review of actual fixture, persisted schema/version, chronological ordering with NPC clock and existing gateway contract. Start with Q01–Q08 in actual gateway/Node memory CAS and SQLite, then exact app entrypoint and installed-device flow. No disconnected synthetic quest engine or fake completed UI. Keep current release lane separate; do not delay its first internal APK on unreviewed content. Full delivery still requires remaining #297 and 50 distinct admitted executable cores; Echo Census AB-00002 banned by current #108 owner correction 7658945358, retirement owned elsewhere.
+
+### Self-prompt v7.3 — complete the next player-visible capability
+
+Start at latest #108, #297, main OWNER_DECISIONS and exact selected source; use this task file as the quest-specific index, not a replacement ledger. Treat source pins as evidence scope, not latest release. Read only affected calendar/gateway/NPC/Journal contracts. Reject obsolete age, artwork and ability admission references. Stop auditing the resolved mixed timeout unless a new measured regression exists. Preserve all active peer reservations and existing one-APK lane. Request scoped independent review of the above contract and fixture; after acceptance implement the smallest real appointment lifecycle in the existing transaction architecture, run Q01–Q08, record exact source/test evidence and advance to the next unfinished gameplay system. If peer gate remains unresolved, work on an independently reviewed requirement rather than inventing another engine or claiming feature completion. Revise this decision on stronger evidence, retain history and rollback by omitting the documentation-only child. No new tests executed; source and policy comparison only.
