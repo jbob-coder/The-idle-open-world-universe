@@ -672,7 +672,7 @@
       "M3-TACTICAL-A",
       "M3-TACTICAL-B"
     ],
-    "status": "affected_review_and_native_gateway_pending",
+    "status": "memory_gateway_pass_native_sqlite_and_affected_review_pending",
     "fixture": "data/combat/m3_tactical_fixture.review.json",
     "evidence": "docs/qa/M3_AUTHORED_ENCOUNTER_REVIEW.md",
     "actualStageComparison": [
@@ -709,6 +709,24 @@
     ],
     "ironhide": "hold",
     "newAbilityImplementationApproved": [],
-    "next": "affected review and exact compatible ordinary encounter gateway/SQLite test; first APK unaffected"
+    "next": "Affected review and exact compatible native/SQLite runner, preserve first APK; if blocked, another unreserved meaningful gameplay area, no repeated memory tests or new power.",
+    "gatewayAcceptance": {
+      "sourceCommit": "68c58bffe39c5184b47f26f33d7a60806cec451c",
+      "runnerBlob": "2e543229b2c8ab4f5dfedf10eb227fb548278fd2",
+      "baselineAssertions": 85,
+      "finalAssertions": 108,
+      "moduleCount": 53,
+      "sourceFilesVerified": 57,
+      "actualMemoryGateway": true,
+      "failedCas": true,
+      "lostAcknowledgement": true,
+      "exactRetry": true,
+      "coldReconstruction": true,
+      "causalTamperDenied": true,
+      "nativeNode": false,
+      "sqlite": false,
+      "android": false,
+      "affectedConcurrence": false
+    }
   }
 }
