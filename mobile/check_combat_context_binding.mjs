@@ -17,5 +17,5 @@ test('actual App context gate, no separate action or commit authority',()=>{
  for(const choices of [[{id:'M3_ENTER-3',label:'Enter'}],[{id:'WAIT-3',label:'Wait'}],[{id:'M3_WITHDRAW-2',label:'Withdraw'}],[]])assert.equal(read(combatContext,{view:{...view,choices}},false,false).activeEncounter,false);
  assert.equal(read(combatContext,null,false,false).activeEncounter,false);
  assert.equal((source.match(/<CombatContext view=/g)||[]).length,1);
- for(const token of ['{activeEncounter?<><Text','<CombatContext view={model?.view} {...encounterFlags}/>','</>:<><Text style={styles.small}>HP','<AssetSlot label=',"key={'current:'+String(latest?.key??'opening')}","{shortcuts.map(c=>","onPress={()=>act('continue')}","label=\"Character\" story","actionTimeLabel(selectedAction)"])assert.ok(source.includes(token),token);
+ for(const token of ['{activeEncounter?<><Text','<CombatContext view={model?.view} {...encounterFlags}/>','</>:<><Text style={styles.small}>HP',"key={'current:'+String(latest?.key??'opening')}","{shortcuts.map(c=>","onPress={()=>act('continue')}","label=\"Character\" story","actionTimeLabel(selectedAction)"])assert.ok(source.includes(token),token);
 });

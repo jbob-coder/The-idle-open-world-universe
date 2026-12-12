@@ -23,5 +23,5 @@ export function projectB2Whisper(view,segments,contacts,expectedEpoch='E1'){
  if(active!==(contacts.length===1))return null;
  const choices=view.choices.filter(c=>isB2Message(c.row_id));
  if(choices.some(c=>!active||used.has(c.row_id)||c.label!==b2MessageText(c.row_id)))return null;
- return {active,history,choices:choices.map(c=>({id:c.choice_id,label:b2MessageText(c.row_id)}))};
+ return {active,history,choices:choices.map(c=>({id:c.choice_id,label:b2MessageText(c.row_id),...(Number.isSafeInteger(c.preview?.expected_duration_ms)&&c.preview.expected_duration_ms>0?{expected_duration_ms:c.preview.expected_duration_ms}:{})}))};
 }

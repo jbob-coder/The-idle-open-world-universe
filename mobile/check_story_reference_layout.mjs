@@ -11,13 +11,13 @@ test('latest scoped action approval supersedes historical apartment/phone refere
  assert.doesNotMatch(source,/import.*story_reference_layout|storyActionRows\(/);
  assert.doesNotMatch(story,/Check your phone|Prepare for work|Practice an ability|label="Phone"|label="World"/);
 });
-test('one compact location/time header and shallow wrapping placeholder, no artwork geometry',()=>{
+test('one compact location/time header, no artwork or reserved space',()=>{
  assert.ok(story.length>0);
  assert.equal(story.split("model?.view?.location??'Location unavailable'").length,2);
  assert.equal(story.split("model?.view?.date??'Time unavailable'").length,2);
- assert.ok(story.includes('label="Location artwork — quarantined" style={{minHeight:48}}'));
+ assert.doesNotMatch(story,/AssetSlot|artwork/i);
  assert.doesNotMatch(source,/scenePanelHeight|sceneHeight/);
- assert.ok(source.includes("assetSlot:{width:'100%',maxWidth:540,alignSelf:'center'"));
+ assert.doesNotMatch(source,/assetSlot|sceneFrame|sceneArt|storyWordmark/);
  assert.doesNotMatch(source,/<Image|scrollTo(?:Index|End|Offset)/);
  assert.ok(story.includes('accessibilityRole="header" style={styles.storySectionTitle}>Available actions'));
  assert.doesNotMatch(story,/Input \/ Available actions/);

@@ -200,3 +200,14 @@ Godseed is exclusively a text RPG. Narrative tells the story of the world, but i
 - Acceptance scenario (illustrative, not canonical story): establish a future meeting, play several independent activities that advance actual fictional time, then attempt an early encounter or attend the scheduled meeting; verify different feasible outcomes, real progression, NPC independence, persistence, no forced time skip, and no double completion. Also verify that finishing a storyline does not arbitrarily disable unrelated RPG actions.
 
 This records confirmed owner direction and proposed implementation boundaries. It does not activate a storyline, establish a canonical appointment, or claim implementation/test completion.
+
+
+## Owner decision — artwork eliminated from GODSEED design (2026-12-12 15:00 AST)
+
+The owner explicitly corrected the previous interface work: "You are working on old ui check the latest and change the art work from blocked to eliminated from the design of the game". This is the latest authority, superseding the earlier outlined/labeled future artwork allowance, temporary disablement language and any future artwork slot or restoration assumption in prior UI designs.
+
+- GODSEED is a text-only game by design, not an artwork-disabled game awaiting illustrations. No images, reserved image space, artwork labels, future artwork placeholders, decorative icon assets, artwork-derived control geometry, decorative animations, or image import controls in the game interface. Text, ordinary navigation controls, functional progress bars and structural layout are allowed.
+- Preserve historical asset bytes in the existing quarantine as archival records only. Do not delete originals or restore them into the game. Archival files are not part of the current UI, active asset catalog or future design backlog. Existing system-required Android packaging resources are not game artwork and do not authorize decorative screens. A later explicit owner decision would be required to change the text-only design.
+- Keep the latest approved book title, phone-free navigation, story/scoped actions, Character, Settings and Combat interface; preserve actual world data, records, movement, action authority and saves. Do not use obsolete phone-era layouts or artwork geometry as current acceptance criteria.
+- Check areas individually against latest decisions and exact current source, correct verified mismatches, record evidence and reasons, continue toward a complete game. Preserve UI-first sequencing, final 50 executable core scope, no runtime AI and one designated APK lane. No redundant build or production merge implied.
+- Owner instruction relayed in coordination #108 comment 7657932243. Previous records remain historical; latest instruction controls.

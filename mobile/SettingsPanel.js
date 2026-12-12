@@ -25,7 +25,7 @@ export function SettingsPanel({prefs,onChange,onBack,onSavedCharacters,onDevelop
   {(titleContext||showDevelopment)&&<Text accessibilityRole="header" style={s.heading}>Game management</Text>}
   {titleContext&&<Choice text="Saved characters" disabled={disabled} onPress={onSavedCharacters}/>}
   {showDevelopment&&<Choice text="Development test worlds" disabled={disabled} onPress={onDevelopmentWorlds}/>}
-  <Text style={s.note}>Reading preferences do not advance game time or change world saves. Artwork remains disabled.</Text>
+  <Text style={s.note}>Reading preferences do not advance game time or change world saves.</Text>
   <Choice text={titleContext?'Return to title':'Return to game'} onPress={onBack}/>
  </ScrollView>;
 }

@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "base": "8d6f3fecd868ccceb3ba67054f6b03d30ac3a4fe",
+  "peer": "5c38ba6c551ff0898c794e4fa5bc9457196ed1ce",
+  "reservation": 7657932243,
+  "initial": {
+    "passed": 10,
+    "groups": 12,
+    "skips": [
+      "original owner PNG byte identity"
+    ],
+    "calls": 221,
+    "catCalls": 54,
+    "results": [
+      {
+        "n": "every current mobile JavaScript screen has no artwork, future artwork placeholders or art-sized controls",
+        "calls": 27,
+        "pass": true
+      },
+      {
+        "n": "latest scoped action approval supersedes historical apartment/phone reference",
+        "calls": 6,
+        "pass": true
+      },
+      {
+        "n": "one compact location/time header, no artwork or reserved space",
+        "calls": 10,
+        "pass": true
+      },
+      {
+        "n": "current receipt and history stay separate; actual select/Continue and shared dimensions retained",
+        "calls": 15,
+        "pass": true
+      },
+      {
+        "n": "latest book title: four numbered actions, no artwork geometry",
+        "calls": 15,
+        "pass": true
+      },
+      {
+        "n": "guarded exit and menu admission unchanged",
+        "calls": 40,
+        "pass": true
+      },
+      {
+        "n": "phone-free current journal records replace historical icon launcher",
+        "calls": 6,
+        "pass": false,
+        "error": "Error: unexpected /PHONE_APPS\\.map|MapArtworkSlot|<Image|>Artwork<|symbol:\\{/ symbol:{"
+      },
+      {
+        "n": "the active Android story does not imperatively scroll after selection or Continue",
+        "calls": 1,
+        "pass": true
+      },
+      {
+        "n": "approved current outcome and separate append-only history use stable keys",
+        "calls": 5,
+        "pass": true
+      },
+      {
+        "n": "actual App preference callback writes only local settings and preserves rapid changes",
+        "calls": 26,
+        "pass": true
+      },
+      {
+        "n": "one shared panel, real narrative colors, passive contextual routes and stable action shell",
+        "calls": 16,
+        "pass": true
+      }
+    ],
+    "error": null,
+    "scannedJS": 14
+  },
+  "affectedRetest": {
+    "passed": 2,
+    "calls": 34,
+    "results": [
+      {
+        "n": "every current mobile JavaScript screen has no artwork, future artwork placeholders or art-sized controls",
+        "calls": 27,
+        "pass": true
+      },
+      {
+        "n": "phone-free current journal records replace historical icon launcher",
+        "calls": 7,
+        "pass": true
+      }
+    ],
+    "scanned": [
+      "mobile/ActionCatalogPanel.js",
+      "mobile/ApprovedMapPanel.js",
+      "mobile/ApprovedStatusPanel.js",
+      "mobile/CharacterPanels.js",
+      "mobile/CombatContext.js",
+      "mobile/DayframePanel.js",
+      "mobile/OwnedInventoryPanel.js",
+      "mobile/PhonePanel.js",
+      "mobile/SettingsPanel.js",
+      "mobile/index.js",
+      "mobile/native_p02_review_app.js",
+      "mobile/native_platform_composition_candidate.js",
+      "mobile/native_preview_store.js",
+      "mobile/native_ui_preferences_candidate.js"
+    ],
+    "reason": "Removed four unused legacy launcher style declarations after one phone source check failed. Reran both affected checks; all other tested inputs unchanged.",
+    "otherChecksUnaffected": true
+  },
+  "finalEffective": {
+    "groupsPassed": 11,
+    "groupsExecuted": 11,
+    "skipped": 1,
+    "assertionCalls": 222,
+    "catalogAssertions": 54,
+    "mobileJsScanned": 14,
+    "archivedArtIdentities": 15
+  },
+  "adoptedPeer": [
+    {
+      "path": "mobile/check_design_concordance_a04.mjs",
+      "sha": "abf4e42163670dc1ec7860c73ef626fd773115be"
+    },
+    {
+      "path": "mobile/journal_record_actions.mjs",
+      "sha": "47e344c9a326e6244696ba4eb9a340e2b558470b"
+    },
+    {
+      "path": "tools/b2_whisper.mjs",
+      "sha": "2b102ff177776dd3ac12c6ab01ffe87a4eb7b4c7"
+    }
+  ],
+  "limitations": [
+    "adapted V8, not native Node or JSX rendering",
+    "original PNG native byte hash test skipped; all 15 Git blob identities matched",
+    "peer message suite not rerun, combat/quarantine native runners not executed",
+    "no native app/SQLite/Android/APK",
+    "historical helper files remain archived by status, not removed"
+  ],
+  "decision": "Eliminate art and placeholders from design; preserve archive only."
+}

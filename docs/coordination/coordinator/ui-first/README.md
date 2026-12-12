@@ -1,3 +1,6 @@
+# CURRENT OWNER CORRECTION — 2026-12-12 15:00 AST
+Artwork is ELIMINATED FROM DESIGN, not blocked. No art placeholders or reserved art space. The latest approved UI09 source lineage is the basis; historical #325 and old UI references are not work orders. See [owner decision](../../../OWNER_DECISIONS.md) and [artwork elimination evidence](../../../qa/ARTWORK_ELIMINATED_DESIGN.md). Preserve archival assets only. The designated build integrator must adopt this corrected compatible packet before claiming owner-compliant APK; no competing build. The remaining index is historical/ongoing evidence.
+
 # GODSEED — UI-first current index
 
 ## CURRENT — converged native review + build/device gates (2026-12-12 AST)
