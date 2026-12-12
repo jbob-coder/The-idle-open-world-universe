@@ -23,6 +23,7 @@ import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePra
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
+import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
 import {createM3EncounterReview,encounterRows,isEncounterRow} from './m3_encounter_review.mjs';
@@ -298,7 +299,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {version:'ActorViewM1A-v1',world_id:world.world_id,epoch_id:world.epoch_id,
      actor_visible_revision:world.revision,actor_id:playerId,now_ms:world.now_ms,
      calendar_version:CALENDAR_VERSION,display_date:formatDate(world.now_ms),
-     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:world.economy.shop.inventory.filter(row=>row.quantity>0).map(row=>({item_id:row.item_id,quantity:row.quantity}))}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
+     location,own_status:{...(economyReview?{credits:economyBalance(world.economy),inventory:projectOwnInventory(world,awakeningReview!==null)}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
      choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};
