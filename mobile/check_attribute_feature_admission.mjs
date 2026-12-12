@@ -1,0 +1,41 @@
+// CP-B4 optional native admission gate. Synthetic policies only; no APK or save writes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ATTRIBUTE_CATALOG} from '../tools/actor_attributes.mjs';
+import {normalizeClockFeatureReview,selectClockFeatureReview,clockFeatureOptions} from './clock_feature_review_options.mjs';
+const makePolicy=(id,min,max)=>({id,ranges:Object.fromEntries(ATTRIBUTE_CATALOG.map(a=>[a.id,{min,max}]))});
+const noop=()=>null;
+const baseline=()=>({economyReview:true,awakeningReview:{open:noop,choices:noop,advance:noop,capabilities:noop,status:noop},healthReview:{policy:{},subjects:[],eligible:[]},encounterReview:{status:'review_only'}});
+const pair=()=>({player:makePolicy('TEST-PLAYER',7,9),npc:makePolicy('TEST-NPC',4,6)});
+const fresh={worldMode:'clock',fixture:{version:'npc-m1a-synthetic-v0.3',status:'review_only'},expectedEpoch:'ATTR-REVIEW'};
+test('optional policy preserves existing four-feature admission',()=>{
+ assert.equal(normalizeClockFeatureReview(),null);
+ assert.deepEqual(Object.keys(normalizeClockFeatureReview(baseline())).sort(),['awakeningReview','economyReview','encounterReview','healthReview']);
+ assert.deepEqual(clockFeatureOptions(fresh),{});
+ const config={...baseline(),attributeReview:pair()};
+ const result=normalizeClockFeatureReview(config);
+ assert.deepEqual(result.attributeReview,config.attributeReview);
+ assert.ok(Object.isFrozen(result.attributeReview));
+ assert.ok(Object.isFrozen(result.attributeReview.player.ranges.strength));
+ config.attributeReview.player.ranges.strength.min=0;
+ assert.equal(result.attributeReview.player.ranges.strength.min,7);
+ assert.deepEqual(normalizeClockFeatureReview(result).attributeReview,result.attributeReview);
+ assert.deepEqual(clockFeatureOptions({...fresh,featureReview:result}).attributeReview,result.attributeReview);
+ assert.deepEqual(selectClockFeatureReview(result,'clock','ATTR-REVIEW').attributeReview,result.attributeReview);
+ assert.equal(selectClockFeatureReview(result,'clock','E1'),null);
+ assert.equal(selectClockFeatureReview(result,'legacy','E1'),null);
+ assert.throws(()=>clockFeatureOptions({...fresh,expectedEpoch:'E1',featureReview:result}));
+ assert.throws(()=>clockFeatureOptions({...fresh,worldMode:'legacy',featureReview:result}));
+ assert.throws(()=>clockFeatureOptions({...fresh,fixture:{version:'npc-m1a-synthetic-v0.2',status:'review_only'},featureReview:result}));
+});
+test('malformed or age-bearing policy fails closed before gateway admission',()=>{
+ const invalid=[null,{}, {player:pair().player}, {...pair(),age:20}, {...pair(),npc:{...pair().npc,age:20}}];
+ const missing=pair();delete missing.player.ranges.strength;invalid.push(missing);
+ const bad=pair();bad.npc.ranges.strength.max=21;invalid.push(bad);
+ const reverse=pair();reverse.player.ranges.strength.min=10;invalid.push(reverse);
+ const accessor=pair();Object.defineProperty(accessor,'player',{enumerable:true,get(){throw Error('unexpected getter');}});invalid.push(accessor);
+ for(const attributeReview of invalid)assert.throws(()=>normalizeClockFeatureReview({...baseline(),attributeReview}),/invalid explicit attribute review/);
+ const config=baseline();Object.defineProperty(config,'attributeReview',{enumerable:true,get(){throw Error('unexpected getter');}});
+ assert.throws(()=>normalizeClockFeatureReview(config),/invalid explicit attribute review/);
+ assert.throws(()=>normalizeClockFeatureReview({...baseline(),attributeReview:pair(),extra:true}));
+});
