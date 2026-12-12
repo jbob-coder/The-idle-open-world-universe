@@ -1,3 +1,55 @@
+# CURRENT — executed acceptance convergence (2026-12-12 AST)
+
+Read latest #108 before choosing work. The following v6.9 index remains the authority/ancestry record; the current QA convergence is 4ce463f00ef0fac5fec72552e7412da74bea531f, with actual receipt [UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Two new file SQLite entrypoint tests, eight dependency/art checks and seven Python helper tests passed; mixed scenario timed out at 60s and bounded retry was dispatched, no mixed verdict yet. No source selection/build approval implied. Do not restart older audits. Preserve latest artwork-elimination and one designated build lane.
+
+# CURRENT — v6.9 convergence handoff (2026-12-12 AST)
+
+**Read this section first.** All other CURRENT headings below are historical checkpoints. This is an adoption pointer in the existing UI index, not a new master ledger, final selected source, or release approval. Live coordination [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108), master milestones [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) and latest owner decisions remain authoritative. Reservation: #108 7658299718.
+
+## Current authority and conflict resolution
+
+- Artwork is eliminated from game design, including placeholders and reserved image space. The explicit 2026-12-12 owner correction and [#108 7657932243](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7657932243) supersede the older 2026-12-10 placeholder allowance still present in main docs/OWNER_DECISIONS.md and historical #325. Preserve archival bytes only. No restoration backlog.
+- One persistent world, one Clock transaction authority, one deterministic receipt-grounded narrative, one Android application; no runtime AI. UI-first remains binding. A review skeleton APK is not the requested final delivery: 50 mechanically distinct executable core abilities remain required by the 2026-12-10 owner decision.
+- The designated integrator selects the exact compatible source after live reservation/ancestry review. Do not use this index's documentation branch as the production or build branch by default.
+
+## Released packets and verified ancestry
+
+Comparisons executed through GitHub against Journal base `35f674ead03894fe5fcfef9291888fb7722499b0` (descendant of artwork-eliminated `2e9dd86b14335fe59e9cf473c8f574e8bc7fc504`). No file-level conflict-free merge or execution is implied by ancestry alone.
+
+| Packet | Exact head and evidence | Required next step |
+|---|---|---|
+| Journal + Character recovery guard | [35f674ea](https://github.com/jbob-coder/The-idle-open-world-universe/commit/35f674ead03894fe5fcfef9291888fb7722499b0), #108 7658110686 | Preserve message duration, recovery guard, current routes and text-only layout. |
+| Narrative | [326601ec](https://github.com/jbob-coder/The-idle-open-world-universe/blob/326601ec06e4ae8c562a123c7603764888dc35d3/docs/qa/NARRATIVE_CURRENT_CONCORDANCE.md), 2 ahead/0 behind Journal, 5 paths | Adopt coverage runner/evidence if needed. No runtime changes; do not repeat 477 adapted assertions or rewrite conformant renderer. |
+| File SQLite and smoke | [4de194d0](https://github.com/jbob-coder/The-idle-open-world-universe/blob/4de194d0a3f683f99f35d4d4fc496cbf5aecdf90/docs/qa/UI09_ARTWORK_FREE_SMOKE_ALIGNMENT.md), 2 ahead/4 behind Journal, merge base 2e9dd86b | Adopt narrow tools/check_godseed_ui09_smoke.py, tools/test_godseed_ui09_smoke.py and evidence; do not replace Journal. Actual SQLite 28/28 on predecessor 2e9dd86b only; Python smoke 7/7 mocked ADB only. |
+| A12 entrypoint acceptance | [fa45d14e](https://github.com/jbob-coder/The-idle-open-world-universe/blob/fa45d14e60b040d02a81ab7fba7a2ff00ce71b48/docs/qa/A12_PERSISTENCE_ENTRYPOINT_CONCORDANCE.md), 2 ahead/0 behind Journal, sibling to narrative | Review and adopt narrow mobile/check_full_app_admission_review.mjs hunk plus note; preserve CP-B4 runner additions. Two new full SQLite scenarios NOT RUN. |
+| CP-B4 / progression | [a2230614](https://github.com/jbob-coder/The-idle-open-world-universe/blob/a22306146e5bde6d8f62a70c873ded7aad1528a1/docs/qa/AGE_FREE_ACTOR_ATTRIBUTES.md), #108 7658186154 | Separate domain review. Fresh Balance projector port tested with adapters; no live progression or approved rates. Do not silently activate. |
+| Economy/inventory | [b2f5dcfd](https://github.com/jbob-coder/The-idle-open-world-universe/blob/b2f5dcfd1590eda3ecc7de6fe1e53ac01c374c00/docs/qa/DESIGN_CONCORDANCE.md), #108 7658165526 | Review released economy ca15d744 adoption with owner; no fake equipment/item use or history-derived ownership. |
+
+## Critical path and exit criteria
+
+```mermaid
+flowchart TD
+ A[Live owner decisions and reservations] --> B[Designated integrator selects one exact source]
+ B --> C[Adopt compatible released corrections and required encounter]
+ C --> D[Exact entrypoint and mixed receipt native tests]
+ D --> E[One free APK build with SHA and digest]
+ E --> F[Installed Android UI offline play and reopen]
+ F --> G[Missing gameplay depth in existing architecture]
+ G --> H[50 usable core abilities and final acceptance]
+```
+
+Before build: compare chosen head, review released encounter and integration reservations in #108, reconcile exact test and runtime hunks without replacing newer peer work. Execute actual native entrypoint scenarios (proved skeleton app entrypoint; mixed synthetic package scope), integrated mixed M1–M3 receipts and actual adopted-source acceptance using the designated runner. Confirm source/toolchain, package, dependency lock and build inputs; one free build. Device acceptance must use disposable save: launch, New Game, contextual action and Continue, Character/Journal/Settings/return, offline close/reopen, then broader multi-day M0–M4 gameplay. Follow the existing smoke tool and #297, not a parallel acceptance ledger. No real save migration or unapproved costs.
+
+After UI/app gate: implement missing approved playable systems sequentially, using #297 and existing domain register, not historical UI numbering as a gameplay roadmap. Prioritize meaningful world/NPC activities, actual attribute progression with replay, executable core abilities and mastery, encounter/recovery, item use and equipment, treatment, appointments/news and authored multi-day content. Reorder within existing dependency/owner constraints when evidence requires it. Three-slot rewind and external Judgement remain tracked for full release. No placeholder mechanics or fabricated values count as complete.
+
+## Self-prompt v6.9 — completion rather than recurring audit
+
+Start from this pointer, recheck #108 for successors and reservations, read latest applicable owner approval, select one unresolved deliverable and verify the exact source. Adopt released work rather than recreate it. If an area is already conformant, advance; audit only the blocking question. For each change, record rationale, alternatives, exact paths, source SHA, executed tests and limitations, rollback and next action in the existing area note. Do not promote historical examples or test fixtures into canon. Label adapted source tests, native integration, compiled Android and installed-device evidence separately. A new assertion count is not progress if it closes no gate. Do not start a competing build or change peer refs. If blocked by a designated runner or active reservation, provide one actionable handoff, then take a different unreserved task only if the current sequence permits. Update this top pointer only when facts or actionable dependencies change. Preserve prior notes below as history.
+
+**This cycle's decision and limitations:** Correct stale discovery/precedence and packet lookup, not gameplay. Compared three exact heads, read main owner decisions, #297, live #108 and the current index. No native tests, APK or merge in this cycle. Rollback: remove this prefixed block; all older text remains unchanged. No new release scope or source designation.
+
+---
+
 # CURRENT OWNER CORRECTION — 2026-12-12 15:00 AST
 Artwork is ELIMINATED FROM DESIGN, not blocked. No art placeholders or reserved art space. The latest approved UI09 source lineage is the basis; historical #325 and old UI references are not work orders. See [owner decision](../../../OWNER_DECISIONS.md) and [artwork elimination evidence](../../../qa/ARTWORK_ELIMINATED_DESIGN.md). Preserve archival assets only. The designated build integrator must adopt this corrected compatible packet before claiming owner-compliant APK; no competing build. The remaining index is historical/ongoing evidence.
 
