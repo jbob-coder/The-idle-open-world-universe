@@ -1,3 +1,35 @@
+# CURRENT — completion gate handoff (2026-12-12 15:59 AST coordination snapshot)
+
+Documentation-only reservation #108 7658848000; isolated parent b613fb5a19e5ab600ea28d4787ecad717cfcc232. Not the selected APK source or a new ledger. Recheck live [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108) and [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) before execution. Existing CURRENT sections below retain historical evidence, not current work orders.
+
+## Read first: design precedence
+- Read main [owner decisions](https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md), plus the newer explicit artwork elimination decision [review source 2e9dd86b](https://github.com/jbob-coder/The-idle-open-world-universe/blob/2e9dd86b14335fe59e9cf473c8f574e8bc7fc504/docs/OWNER_DECISIONS.md) and live #108. Main blob ff81735a still ends at Dec 10 placeholder allowance; candidate blob b7347b1d contains Dec 12 superseding elimination. No art slots or future restoration backlog; preserve archive bytes. Root README blob 40c1747f on parent contains historical age/chance/preselection and 10,000-ability claims; not current requirements. #297 historical phone/consumed-fragment wording must likewise be read against newer authority.
+- One Clock/writer, no active age or runtime AI, one acquired core, guaranteed eligible activation; current APK target 50 distinct executable cores (not 10,000, not merely catalog names). Retained inert meteorite custody replaces deletion interpretation (released corrected packet below); no new balance or mechanics established here. Preserve phone-free latest UI, text-only authored receipts and actual NPC/world rules.
+- Use existing [area concordance](../../../qa/GODSEED_DESIGN_CONCORDANCE.md), [self-prompt](SELF_PROMPT.md), #326 domain register and #297 milestone ledger. Do not create another backlog. Archive older references; designated integrator should reconcile active startup wording after adoption without erasing provenance.
+
+## Latest packets (observed #108, exact evidence pointers)
+| Scope | Evidence and action |
+|---|---|
+| Optimized native M1–M3 | Existing reported run 49018240158, source 44d6cf0756639f4f744109663ca374abcfc5f798, 1/1, 60 commits, 59.4s. No repeat on unchanged source; not final APK. |
+| Warm-cache adversarial | [b613fb5a runner](https://github.com/jbob-coder/The-idle-open-world-universe/blob/b613fb5a19e5ab600ea28d4787ecad717cfcc232/tools/check_warm_encounter_cache_integrity.mjs), released 7658763436; actual native runner NOT RUN in this audit. Active warm-cache/scroll adoption reservation [7658780768](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7658780768) owns execution. |
+| Economy and retained custody | [5e3780cd](https://github.com/jbob-coder/The-idle-open-world-universe/blob/5e3780cd926200f715a5d24f82aa218285fe322d/docs/qa/ECONOMY_INVENTORY_CURRENT_CONVERGENCE.md), released 7658788293; reported 28/28 adapted V8, not gateway/native. Adopt exact compatible hunks; retain private provenance, finite stock, inert ownership. |
+| Character scale and recovery UX | [8c320355](https://github.com/jbob-coder/The-idle-open-world-universe/blob/8c3203556144754169950b402928c19d3608f0f1/docs/qa/PLAYER_FLOW_APK_ACCEPTANCE.md), released 7658785026; reported 25+11 adapted assertions, not rendered Android. |
+| CP-B4, entrance, host, entrypoint/SQLite | Separate reservations; follow live coordination and earlier exact index entries below; do not infer activation or bypass unresolved genesis/replay or single-writer gates. |
+| M4 / 50-core delivery | Exact converged source not designated by this audit. Installed Android D01–D12 and 50 real executable cores not evidenced here. A smaller internal APK is not final delivery. |
+
+## Warm-cache test review (static findings, not demonstrated runtime defects)
+Inspected actual runner blob c50983743f8bb214c7e3d2e0d5db153d1c23d2f6 and gateway blob 73dad6c97def01efd4c541c618a66b89e0d721ff at parent. Seven corruptions, alternate valid branch, lost CAS, exact duplicate and cold reopen are useful. However:
+1. The only identity mutation of world envelope is epoch_id; no explicit root.world_id or world.world_id mutation. Receipt actor mutation is not player head impersonation. Gateway read() checks both world IDs and player actor; add explicit negative cases when claiming that coverage.
+2. Duplicate REST_HOME checks receipt idempotency and unchanged persisted bytes, not a reward-bearing action with observed credits/ownership/mastery. Keep this test scoped; verify real reward once under the converged economy/acquisition gateway, without inventing a new mechanic.
+3. denied() catches any error. It does not distinguish expected integrity denial from unrelated exceptions. submit() currently calls read() before available-choice lookup, so hard-coded WAIT-2 is not proof of a defect; nevertheless capture an actual legal prepared choice and use a positive control on a disposable branch, verify the denial category where stable and bytes unchanged. Do not weaken existing corruption or recovery assertions.
+4. Cache-hit behavior inferred from warmed reads, not directly measured by this runner. Existing helper tests cover cache reuse; only instrument exact path if a new measured problem requires it.
+These are evidence-scope gaps, not proof the optimized engine is broken. No runtime/test files changed. Ask the active runner owner to incorporate verified fixture-only adjustments as needed; do not dispatch duplicate tests.
+
+## Next ordered gate
+One designated integrator: reconcile latest released and required packets on exact source; run affected native integrity/entrypoint/file SQLite and changed integrated mixed receipt test once; one free APK build with exact source and SHA-256; authorized disposable Android D01–D12. After app gate, advance missing world/NPC, economy/item interactions, actual replay-safe attributes, ability breadth, mastery, encounters/health, narrative/records and full-release persistence under #297. Close gates with exact evidence, not assertions accumulated across incompatible heads. No competing build, runtime edit, user-save operation or source designation in this documentation cycle.
+
+---
+
 # CURRENT — mixed gameplay acceptance PASSED (2026-12-12 AST)
 
 Actual Jack-Server run 49018240158 on optimized 44d6cf0: unchanged mixed scenario 1/1, 60 committed actions, 59.4s; historical reducer33 checks, gateway29/29, NPC audit5/5, trace helper4/4. Same rev32 readView1886→135ms; rev27 Continue4136→1457ms. Cold open4.73s and late replay growth/capacity remain, no Android claim. [Current evidence/self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Before/after timing JSON](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). Adopt compatible approved corrections through designated integrator; exact final gateway affected SQLite/entrypoint + one APK/device acceptance, then missing approved gameplay depth. Preserve latest artwork elimination and 50 executable cores. Older CURRENT blocks below historical.
