@@ -30,5 +30,5 @@ test('actual Clock memory CAS Echo acquisition, practice, receipt, chronology an
  assert.throws(()=>createM1aDemoGateway({...opts,awakeningReview:createB2EchoClockReview(changed)}));
  assert.throws(()=>createM1aDemoGateway({...opts,awakeningReview:null}));
  const bad=JSON.parse(bytes);bad.receipts.at(-1).receipt.own_effects[0].measurements[0].estimates[0].distanceMm=999;
- assert.ok(store.compareAndSwap(bytes,canonicalWorldJson(bad)));assert.throws(()=>gateway.readFrame());assert.ok(store.compareAndSwap(store.read(),bytes));
+ assert.ok(store.compareAndSwap(bytes,canonicalWorldJson(bad)));await assert.rejects(()=>gateway.readFrame());assert.ok(store.compareAndSwap(store.read(),bytes));
 });
