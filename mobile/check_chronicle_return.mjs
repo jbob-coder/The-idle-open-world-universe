@@ -11,7 +11,7 @@ test('stationary objective guidance offers only the actual forward travel leg',(
  }
 });
 test('paused travel must resume its actual committed direction, even when returning from lobby',()=>{
- for(const destination of ['Apartment B2','Upper-floor landing','Building lobby']){
+ for(const destination of ['Apartment B2','Upper-floor landing','Building lobby','Building entrance']){
   const resume=c('RESUME','Resume toward '+destination);
   assert.deepEqual(chronicleAction(state('In transit',[resume]),'observation'),resume);
  }
@@ -38,4 +38,16 @@ test('existing exploration behavior preserved and no return row is staged',()=>{
  const action=c('TRAVEL','Walk toward Building lobby'),s=state('Upper-floor landing',[action]);s.journal.objective={status:'available',instruction:action.label};
  assert.deepEqual(chronicleAction(s,'exploration'),action);
  s.view.choices=[c('RETURN',action.label)];assert.equal(chronicleAction(s,'exploration'),null);
+});
+
+test('entrance expansion preserves actual route guidance and selection is read-only',()=>{
+ const out=c('RESUME','Resume toward Building entrance'),back=c('RETURN','Return toward Building lobby'),resume=c('RESUME','Resume toward Building lobby');
+ let s=state('In transit',[out]),selected=0;const session={state:()=>s,select:id=>{selected++;return {...s,selected:id}},continue:()=>assert.fail('must not commit')};
+ for(const [location,choice] of [['In transit',out],['Building entrance',back],['In transit',resume]]){
+  s=state(location,[choice]);const before=JSON.stringify(s);
+  assert.deepEqual(chronicleAction(s,'observation'),choice);
+  assert.equal(stageChronicleAction(session,'observation',choice.id).selected,choice.id);assert.equal(JSON.stringify(s),before);
+ }
+ assert.equal(selected,3);
+ for(const invalid of [state('In transit',[c('RESUME',out.label,6)]),state('In transit',[out,out]),state('In transit',[c('TRAVEL',out.label)]),state('In transit',[out],{pending:true}),state('Building entrance',[c('TRAVEL','Walk toward Building lobby')])])assert.equal(chronicleAction(invalid,'observation'),null);
 });
