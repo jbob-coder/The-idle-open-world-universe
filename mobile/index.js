@@ -142,7 +142,7 @@ function App(){
   if(lock.current||actionRecovery.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='threadline'||!sessionRef.current)return;
   try{
    const next=stageContactAction(sessionRef.current,id);
-   if(next){setModel(next);dispatchPhone('close');}
+   if(next){setModel(next);setHistoryOpen(false);dispatchPhone('close');}
    else setModel(sessionRef.current.state());
   }catch{reportActionFailure();}
  }
@@ -150,7 +150,7 @@ function App(){
   if(lock.current||actionRecovery.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='chronicle'||!sessionRef.current)return;
   try{
    const next=stageChronicleAction(sessionRef.current,kind,id);
-   if(next){setModel(next);dispatchPhone('close');}
+   if(next){setModel(next);setHistoryOpen(false);dispatchPhone('close');}
    else setModel(sessionRef.current.state());
   }catch{reportActionFailure();}
  }
