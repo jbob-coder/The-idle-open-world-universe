@@ -1,5 +1,5 @@
 # CURRENT — v8.0 relationship feedback review (2026-12-12 AST)
-Exact source b62410c46b6d8cdd5199334e406af8b87a1eece7, parent f13c2b3ebfb79e93090f9c3cf57f920ea437cc79. Isolated candidate, no selected source or APK change. See [narrative concordance](../../../../qa/NARRATIVE_CURRENT_CONCORDANCE.md) for evidence and [self-prompt](SELF_PROMPT.md). Actual memory gateway 98/98, legacy/current session 167/167, relationship reducer 44/44, native SQLite/React/Android not run. Existing base peer inventory/Balance work preserved, no new reward or world writer. Next affected review and compatible adoption, not forced rebuild.
+Exact source b62410c46b6d8cdd5199334e406af8b87a1eece7, parent f13c2b3ebfb79e93090f9c3cf57f920ea437cc79. Isolated candidate, no selected source or APK change. See [narrative concordance](../../../qa/NARRATIVE_CURRENT_CONCORDANCE.md) for evidence and [self-prompt](SELF_PROMPT.md). Actual memory gateway 98/98, legacy/current session 167/167, relationship reducer 44/44, native SQLite/React/Android not run. Existing base peer inventory/Balance work preserved, no new reward or world writer. Next affected review and compatible adoption, not forced rebuild.
 
 ---
 
