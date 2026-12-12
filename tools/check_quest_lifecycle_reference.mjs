@@ -95,7 +95,7 @@ const opening=toTick(fx.opening_civil),start=opening+60000,end=opening+120000;
 const npc={opening_ms:opening,actor_id:fx.actor.id,world_id:scope.world_id,epoch_id:scope.epoch_id,location_id:fx.actor.initial_location_id,condition:fx.actor.condition,goals:fx.actor.goals,allocations:[]};
 const greeting={world_id:npc.world_id,epoch_id:npc.epoch_id,recipient_id:npc.actor_id,visitor:'LOBBY-VISITOR',heard_action:'greeting',acquired_ms:opening};
 const meetingOffer={...offer,offered_ms:opening,accept_by_ms:opening+30000};
-const consent={...accept,at_ms:opening+10000,complete_by_ms:end};
+const consent={...accept,kind:'appointment_accept',version:'appointment-review-v1',at_ms:opening+10000,complete_by_ms:end,counterparty_id:npc.actor_id,location_id:npc.location_id,starts_ms:start};
 const schedule={...scope,version:'appointment-review-v1',accept_event_id:consent.event_id,consent_evidence_id:consent.evidence_id,counterparty_id:npc.actor_id,location_id:npc.location_id,starts_ms:start,ends_ms:end};
 const attemptAt=t=>({...scope,kind:'appointment-attend',event_id:'ATTEND-1',evidence_id:'ACTUAL-MEETING-1',counterparty_id:npc.actor_id,location_id:npc.location_id,request_ms:t,resolution_ms:conversationWindow(opening,t).end});
 const run=(attempt,subject=npc,prior=greeting,s=schedule,facts=[consent])=>attend(meetingOffer,facts,s,attempt,subject,prior);
@@ -124,4 +124,35 @@ test('NPC work reservation refuses without completing or closing the appointment
  assert.equal(result.conversation.outcome,'refused');assert.equal(result.fact,null);assert.equal(result.projection.status,'accepted');
  assert.equal(result.projection.active_deadline_ms,end);assert.equal(project(meetingOffer,[consent],end).status,'expired');
  const later=run(attemptAt(start+10000));assert.equal(later.projection.status,'completed');
+});
+
+test('accepted schedule is reconstructed from consent; unapproved changes fail closed',()=>{
+ const a=attemptAt(start),p=project(meetingOffer,[consent],start);
+ assert.deepEqual(p.appointment,schedule);assert.ok(Object.isFrozen(p.appointment));
+ assert.throws(()=>run(attemptAt(start-5000),npc,greeting,{...schedule,starts_ms:start-5000}),/consent/);
+ assert.throws(()=>run(attemptAt(start+5000),npc,greeting,{...schedule,starts_ms:start+5000}),/consent/);
+ for(const field of ['counterparty_id','location_id']){
+  const other='OTHER',s={...schedule,[field]:other},at={...a,[field]:other},n={...npc,[field==='counterparty_id'?'actor_id':'location_id']:other};
+  assert.throws(()=>run(at,n,greeting,s),/consent/);
+ }
+ const legacy={...accept,at_ms:consent.at_ms,complete_by_ms:end};
+ assert.throws(()=>run(a,npc,greeting,schedule,[legacy]),/consent/);
+ assert.throws(()=>project(meetingOffer,[consent,{...consent,starts_ms:start+1}],start),/divergent/);
+ assert.throws(()=>project(meetingOffer,[{...consent,starts_ms:consent.at_ms-1}],start),/appointment acceptance/);
+ assert.throws(()=>project(meetingOffer,[{...consent,version:'OTHER'}],start),/appointment acceptance/);
+ assert.deepEqual(project(meetingOffer,[consent,consent],start),p);
+ assert.equal(project(meetingOffer,[legacy],start).appointment,undefined);
+});
+test('generic resolution cannot bypass versioned appointment attendance',()=>{
+ const a=run(attemptAt(start)),fact=a.fact;
+ assert.equal(fact.kind,'appointment_resolve');assert.equal(a.projection.status,'completed');
+ const generic={...scope,event_id:'BYPASS-1',kind:'resolve',at_ms:start+5000,evidence_id:'OTHER',outcome:'completed'};
+ assert.throws(()=>project(meetingOffer,[consent,generic],start+5000),/appointment resolution/);
+ for(const patch of [{accept_event_id:'OTHER'},{location_id:'OTHER'},{counterparty_id:'OTHER'},{request_ms:start-1},{occupied_start_ms:start-1},{version:'OTHER'},{outcome:'refused'}])
+  assert.throws(()=>project(meetingOffer,[consent,{...fact,...patch}],start+5000),/appointment resolution/);
+ assert.throws(()=>project(meetingOffer,[consent,{...fact,at_ms:end}],end),/terminal/);
+ assert.deepEqual(project(meetingOffer,[consent,fact,fact],end),project(meetingOffer,[consent,fact],end));
+ const cancelled={...scope,event_id:'CANCEL-1',kind:'close',at_ms:start,evidence_id:'NPC-CANCEL',reason:'cancelled'};
+ assert.equal(project(meetingOffer,[consent,cancelled],end).status,'closed');
+ assert.deepEqual(project(meetingOffer,[consent,cancelled],end).appointment,schedule);
 });
