@@ -1,0 +1,15 @@
+{
+  "scope": "isolated-review-only",
+  "androidPackage": "com.godseed.skeletonreview",
+  "entrypoint": "mobile/index.js",
+  "historicalPackagesDenied": true,
+  "requireDeviceAcceptance": true,
+  "allowBackup": false,
+  "reviewAbis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "emulatorAcceptance": "tools/check_godseed_ui09_smoke.py",
+  "normalExitOnly": true,
+  "skeletonFeatureReview": true
+}
