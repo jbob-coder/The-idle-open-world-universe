@@ -411,5 +411,257 @@
     "approvedForNewImplementation": [],
     "contactBiasEvidence": "e5e644b527012969e8c690387b52dd5d90481296",
     "firstPlaytestInputCommit": "6ce179714129e6be651dfa264e4023a15e38baa9"
+  },
+  "ironhidePaperReview": {
+    "version": "v0.1-paper-only",
+    "runtimeAdmission": false,
+    "decision": "hold_until_shared_threat_window_review",
+    "candidateId": "D02",
+    "actualBaseline": {
+      "commit": "4594f6eb2780ff0e7ec2a971edca197c404b7bc1",
+      "moduleBlobs": {
+        "m3": "be0a67a30f38eb6df165c9fcf9916092a4997121",
+        "h1": "a1c8da253c6166ab90ddfef32fd334e4bec92cd8",
+        "calendar": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826"
+      },
+      "runs": [
+        {
+          "actions": "guard, guard",
+          "playerHp": 10,
+          "partnerHp": 10,
+          "injuries": 0,
+          "elapsedMs": 15000
+        },
+        {
+          "actions": "guard, exchange",
+          "playerHp": 8,
+          "partnerHp": 9,
+          "injuries": 1,
+          "elapsedMs": 15000
+        },
+        {
+          "actions": "exchange, guard",
+          "playerHp": 8,
+          "partnerHp": 9,
+          "injuries": 1,
+          "elapsedMs": 15000
+        },
+        {
+          "actions": "exchange, exchange",
+          "playerHp": 6,
+          "partnerHp": 8,
+          "injuries": 2,
+          "elapsedMs": 15000
+        },
+        {
+          "actions": "withdraw",
+          "playerHp": 10,
+          "partnerHp": 10,
+          "injuries": 0,
+          "elapsedMs": 10000
+        }
+      ]
+    },
+    "paperAssumptions": {
+      "note": "Not balance, runtime, or human enjoyment evidence. Guard avoids all hypothetical modeled loss; not a universal combat guarantee. Strike count is a proxy, not a victory condition. No injuries or death modeled.",
+      "slotMs": 5000,
+      "illustrativeCooldownMs": 10000,
+      "armorRule": "ceil(incomingPhysicalLoss/2), no immunity; ordinary strike damage unchanged",
+      "actions": {
+        "G": "guard",
+        "A": "ordinary strike",
+        "I": "armored strike"
+      }
+    },
+    "results": [
+      {
+        "id": "P01",
+        "hits": [
+          2,
+          2
+        ],
+        "types": [
+          "physical",
+          "physical"
+        ],
+        "budget": 3,
+        "minStrikes": 2,
+        "normal": {
+          "paths": 4,
+          "feasible": 0,
+          "best": []
+        },
+        "unlimited": {
+          "paths": 9,
+          "feasible": 3,
+          "best": [
+            {
+              "sequence": "I I",
+              "loss": 2,
+              "strikes": 2
+            }
+          ]
+        },
+        "timed": {
+          "paths": 8,
+          "feasible": 2,
+          "best": [
+            {
+              "sequence": "A I",
+              "loss": 3,
+              "strikes": 2
+            },
+            {
+              "sequence": "I A",
+              "loss": 3,
+              "strikes": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "P02",
+        "hits": [
+          2,
+          4,
+          0
+        ],
+        "types": [
+          "physical",
+          "physical",
+          "opening"
+        ],
+        "budget": 4,
+        "minStrikes": 3,
+        "normal": {
+          "paths": 8,
+          "feasible": 0,
+          "best": []
+        },
+        "unlimited": {
+          "paths": 18,
+          "feasible": 2,
+          "best": [
+            {
+              "sequence": "I I A",
+              "loss": 3,
+              "strikes": 3
+            }
+          ]
+        },
+        "timed": {
+          "paths": 16,
+          "feasible": 1,
+          "best": [
+            {
+              "sequence": "A I A",
+              "loss": 4,
+              "strikes": 3
+            }
+          ]
+        }
+      },
+      {
+        "id": "P03",
+        "hits": [
+          4,
+          2,
+          0
+        ],
+        "types": [
+          "physical",
+          "physical",
+          "opening"
+        ],
+        "budget": 4,
+        "minStrikes": 3,
+        "normal": {
+          "paths": 8,
+          "feasible": 0,
+          "best": []
+        },
+        "unlimited": {
+          "paths": 18,
+          "feasible": 2,
+          "best": [
+            {
+              "sequence": "I I A",
+              "loss": 3,
+              "strikes": 3
+            }
+          ]
+        },
+        "timed": {
+          "paths": 16,
+          "feasible": 1,
+          "best": [
+            {
+              "sequence": "I A A",
+              "loss": 4,
+              "strikes": 3
+            }
+          ]
+        }
+      },
+      {
+        "id": "P04",
+        "hits": [
+          0,
+          3,
+          4
+        ],
+        "types": [
+          "opening",
+          "bypass",
+          "physical"
+        ],
+        "budget": 5,
+        "minStrikes": 3,
+        "normal": {
+          "paths": 8,
+          "feasible": 0,
+          "best": []
+        },
+        "unlimited": {
+          "paths": 12,
+          "feasible": 1,
+          "best": [
+            {
+              "sequence": "A A I",
+              "loss": 5,
+              "strikes": 3
+            }
+          ]
+        },
+        "timed": {
+          "paths": 12,
+          "feasible": 1,
+          "best": [
+            {
+              "sequence": "A A I",
+              "loss": 5,
+              "strikes": 3
+            }
+          ]
+        }
+      }
+    ],
+    "totalEnumeratedPaths": 137,
+    "requiredSharedFoundation": [
+      "Distinct authored, actor-observable threat windows with causal NPC intent",
+      "Existing Clock staged/replayed effect and fictional-time authority",
+      "Damage classification and eligibility before H1 resolved damage, not a new health system",
+      "Withdraw/guard/strike preserve actual choices and consent; versioned receipts",
+      "No new combat stat, meter, physics engine or runtime AI"
+    ],
+    "acceptance": [
+      "Nonpowered combat meaningful and can finish or withdraw",
+      "Threat ordering changes useful response; exposed or nonqualifying attack offers no armor bonus",
+      "No always-superior action; cooldown expires by committed fictional time, not reopening",
+      "Qualifying loss and injury consequence resolved by H1, no invented prose or guaranteed immunity",
+      "Same prepared/commit/replay outcome; stale/refused/duplicate/failed CAS no extra effect",
+      "Native and file SQLite acceptance of shared baseline before new core admission"
+    ],
+    "next": "Affected combat/world/narrative review of general authored threat windows, then one ordinary nonpowered vertical encounter on existing Clock. Re-review Ironhide after that. Do not delay first APK."
   }
 }
