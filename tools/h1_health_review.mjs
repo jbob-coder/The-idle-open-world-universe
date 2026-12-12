@@ -23,8 +23,11 @@ export function validOwnInjuryList(rows){
 }
 // Explicit reviewed test policy only: all numeric parameters are passed by the caller.
 export function createH1HealthReview(policy){
- ok(exact(policy,['version','hp_period_ms','injury_rules'])&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
+ const treatmentPolicy=policy?.version==='H1-treatment-review-v1';
+ const policyKeys=['version','hp_period_ms','injury_rules',...(treatmentPolicy?['treatment']:[])];
+ ok(exact(policy,policyKeys)&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
  const p=copy(policy),rules=new Map();
+ if(treatmentPolicy)ok(exact(p.treatment,['item_id','hp_gain','duration_ms'])&&id(p.treatment.item_id)&&pos(p.treatment.hp_gain)&&pos(p.treatment.duration_ms)&&p.treatment.duration_ms<=MAX_TICK,'invalid treatment review policy');
  for(const r of p.injury_rules){
   ok(exact(r,['kind','site','severity','limits','natural_ms'])&&id(r.kind)&&id(r.site)&&severities.includes(r.severity)&&Array.isArray(r.limits)&&r.limits.length>0&&r.limits.length<=16&&r.limits.every(id)&&new Set(r.limits).size===r.limits.length&&(r.natural_ms===null||(pos(r.natural_ms)&&r.natural_ms<=MAX_TICK))&&!rules.has(r.kind));
   // No automatic severe/critical injury restoration in this first slice.
@@ -134,5 +137,38 @@ export function createH1HealthReview(policy){
   // Private effects for host audit; do not publish NPC health or injury internals.
   return {state:n,effects};
  }
- return Object.freeze({open,advance,ownHealth,ownInjuries});
+ // Optional explicit treatment review. No new writer: the caller must derive
+ // custody from the same authenticated world root, reserve the causal identity,
+ // and commit both returned roots and receipt with the existing world CAS.
+ function advanceTreatment(w,s,input,custody){
+  validate(w,s);
+  ok(treatmentPolicy,'treatment policy not admitted');
+  const t=p.treatment;
+  ok(exact(input,['world_id','epoch_id','actor_id','expected_revision','event_id','item_id','end_ms','eligible'])&&
+    input.world_id===w.world_id&&input.epoch_id===w.epoch_id&&input.actor_id===w.player.actor_id&&
+    input.expected_revision===w.revision&&input.event_id==='H1-TREAT-'+(w.revision+1)&&input.item_id===t.item_id&&
+    tick(input.end_ms)&&input.end_ms-w.now_ms===t.duration_ms,'invalid treatment intent');
+  ok(exact(custody,['world_id','epoch_id','actor_id','revision','items'])&&custody.world_id===w.world_id&&
+    custody.epoch_id===w.epoch_id&&custody.actor_id===w.player.actor_id&&custody.revision===w.revision&&
+    Array.isArray(custody.items)&&custody.items.length<=256,'invalid treatment custody scope');
+  const seen=new Set();
+  for(const item of custody.items){
+   ok(exact(item,['item_id','quantity'])&&id(item.item_id)&&nat(item.quantity)&&!seen.has(item.item_id),'invalid treatment inventory');
+   seen.add(item.item_id);
+  }
+  const held=custody.items.find(i=>i.item_id===t.item_id);
+  const before=s.actors.find(a=>a.actor_id===w.player.actor_id);
+  ok(held&&held.quantity>0&&before.current_hp>0&&before.current_hp<before.max_hp,'treatment unavailable');
+  // One real elapsed interval; no separate recovery clock or local injury cure.
+  const next=advance(w,s,{end_ms:input.end_ms,eligible:input.eligible,damage:[]});
+  const actor=next.state.actors.find(a=>a.actor_id===w.player.actor_id);
+  const gain=Math.min(t.hp_gain,actor.max_hp-actor.current_hp);
+  ok(gain>0,'no effective treatment after elapsed recovery');
+  actor.current_hp+=gain;
+  if(actor.current_hp===actor.max_hp)actor.carry_ms=0;
+  const items=copy(custody.items);items.find(i=>i.item_id===t.item_id).quantity--;
+  validate({...w,revision:next.state.revision,now_ms:next.state.through_ms},next.state);
+  return {...next,inventory:items,treatment:{kind:'medical_treatment',item_id:t.item_id,quantity:1,hp_gain:gain}};
+ }
+ return Object.freeze({open,advance,ownHealth,ownInjuries,...(treatmentPolicy?{advanceTreatment}:{})});
 }
