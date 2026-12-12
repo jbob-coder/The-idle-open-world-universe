@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {createSkeletonFeatureReview,SKELETON_REVIEW_PINS} from './skeleton_feature_review.mjs';
+import {createCoreAcquisitionReview} from '../docs/qa/core_acquisition_review.mjs';
+import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
+import {encodeUtf8} from './preview_store.mjs';
+import {toTick} from '../tools/world_calendar.mjs';
+const paths={
+ definition:['../data/abilities/meteorite_encounter_v01.review.json','097a939fe2badf8bb19f6556ddbb32cc732bfabe'],
+ catalog:['../data/abilities/pilot_owner_rules_v03.review.json','3b21da26985707e284441ca394f5f8b7b0904dfd'],
+ policy:['../data/abilities/pilot_mastery_calibration_v01.review.json','ff99ff77703f577031f61bd735cb1f78329ce9e9'],
+ healthPolicy:['../data/health/h1_synthetic_policy.review.json','9f133127ec0ee2be284ef5974a82ad17598e1e7a'],
+ encounterDefinition:['../data/combat/m3_sparring_fixture.review.json','e3a92cf2aa1ae1697771095eb8a261d3e78b45d9']
+};
+const digest=b=>createHash('sha256').update(b).digest('hex');
+const inputs=()=>Object.fromEntries(Object.entries(paths).map(([k,[p]])=>[k,JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'))]));
+test('raw definition Git blobs and canonical digests are exact',()=>{
+ for(const [k,[p,pin]] of Object.entries(paths)){
+  const raw=readFileSync(new URL(p,import.meta.url));
+  assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),pin,k);
+  assert.equal(digest(encodeUtf8(canon(JSON.parse(raw.toString('utf8'))))),SKELETON_REVIEW_PINS[k],k);
+ }
+});
+test('actual portable acquisition stage and pinned configuration progress one core',()=>{
+ const original=inputs(),cfg=createSkeletonFeatureReview(original,digest);
+ assert.equal(cfg.economyReview,true);assert.equal(cfg.healthReview.subjects.length,2);assert.equal(cfg.encounterReview.status,'review_only');
+ assert.equal(Object.isFrozen(cfg.healthReview.policy.injury_rules),true);
+ original.definition.initialAllocation.coreId='FORGED';original.healthPolicy.hp_period_ms=1;
+ assert.equal(cfg.healthReview.policy.hp_period_ms,60000);
+ assert.throws(()=>createSkeletonFeatureReview(original,digest));
+ assert.throws(()=>createSkeletonFeatureReview(inputs(),()=> '0'.repeat(64)));
+ const A=cfg.awakeningReview;let w={world_id:'M1A-FIX',epoch_id:'NATIVE-REVIEW',revision:0,now_ms:toTick({year:2026,month:9,day:7,hour:8,minute:0,second:0,millisecond:0}),player:{actor_id:'FIX-P',location_id:'LOC-0002',transit:null}},s=A.open(w);
+ const step=(row,ms=5000)=>{const t=A.advance(w,s,row,'NATIVE-'+w.revision,w.now_ms+ms);w={...w,revision:w.revision+1,now_ms:w.now_ms+ms};s=t.state;return t;};
+ assert.equal(A.capabilities(w,s).length,0);
+ step('M2_INSPECT');step('M2_CLAIM');assert.equal(A.capabilities(w,s).length,0);
+ const a=step('M2_ACTIVATE');assert.equal(a.effects[0].core,'AB-00001');assert.equal(A.capabilities(w,s).length,1);
+ w={...w,player:{...w.player,location_id:'LOC-0001'}};
+ for(let i=0;i<20;i++)step('TRAIN_CONTACT_BIAS',60000);
+ assert.equal(A.capabilities(w,s).length,2);assert(A.choices(w,s).some(c=>c.rowId==='TRAIN_RELEASE_BIAS'));
+ assert.equal(step('TRAIN_RELEASE_BIAS',60000).effects[0].coefficient_permille,300);
+});
+test('portable acquisition command retry and altered proof rejection',()=>{
+ const a=createCoreAcquisitionReview([{core:'AB-00001',potentials:['E']}]);
+ const root={world:'W',epoch:'E',revision:0,actors:{P:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{F:{id:'F',core:'AB-00001',potential:'E',custodian:null,inert:false}},ops:[],evidence:[]};
+ const command={actor:'P',epoch:'E',expected:0,fragment:'F',id:'C',kind:'claim',proof:'PR',world:'W'},proof={id:'PR',actor:'P',kind:'claim',fragment:'F',eligible:true,world:'W',epoch:'E',expected:0,commandId:'C'};
+ const first=a.stage(root,command,proof);assert.equal(first.next.fragments.F.custodian,'P');assert.equal(root.fragments.F.custodian,null);
+ assert.deepEqual(a.stage(first.next,command,proof).receipt,first.receipt);
+ assert.throws(()=>a.stage(first.next,{...command,proof:'ALTERED'},proof));
+ assert.throws(()=>a.stage(root,command,{...proof,eligible:false}));
+ assert.throws(()=>a.stage(root,command,proof,true));assert.equal(root.ops.length,0);
+});

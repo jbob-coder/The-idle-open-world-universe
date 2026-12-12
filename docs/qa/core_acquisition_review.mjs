@@ -2,8 +2,11 @@
 // Trusted coordinator must authenticate exact definitions, scene/custody facts,
 // actor/world scope, current revision, full retained history and clock bounds.
 // Commit through the existing host; this stage neither advances time nor writes.
-import assert from 'node:assert/strict';
-const copy=structuredClone;
+import {canonicalWorldJson} from '../../tools/world_persistence_reference.mjs';
+// JSON-only review state: preserve the existing assertions without Node built-ins.
+const assert=(condition,message='invalid acquisition review state')=>{if(!condition)throw Error(message);};
+assert.deepEqual=(a,b)=>assert(canonicalWorldJson(a)===canonicalWorldJson(b),'acquisition replay mismatch');
+const copy=value=>JSON.parse(JSON.stringify(value));
 export function createCoreAcquisitionReview(definitions) {
   assert(Array.isArray(definitions)&&definitions.length>0,'empty review registry');
   const registry=new Map();
