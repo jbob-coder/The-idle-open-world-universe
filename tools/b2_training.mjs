@@ -52,6 +52,7 @@ export function validOwnBalanceProgress(p,scope){
 }
 export function createBalanceProgressReview(policy){
  balanceOk(balanceExact(policy,Object.keys(BALANCE_REVIEW_POLICY))&&Object.keys(BALANCE_REVIEW_POLICY).every(k=>policy[k]===BALANCE_REVIEW_POLICY[k]),'unreviewed Balance policy');
+ policy=Object.freeze({...policy}); // Retain the exact admitted config, not a caller-owned mutable object.
  const scope=w=>({world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,revision:w.revision});
  const worldOk=w=>w?.world_id==='M1A-FIX'&&w.epoch_id==='BALANCE-REVIEW-A'&&w.player?.actor_id==='FIX-P'&&balanceNat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&balanceNat(w.now_ms);
  function open(w){balanceOk(worldOk(w)&&w.revision===0);return {version:policy.version,...scope(w),through_ms:w.now_ms,value:policy.initial,credit:0};}
