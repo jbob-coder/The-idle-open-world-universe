@@ -20,8 +20,7 @@ def require(ok, message):
 
 def identity(serial, package, sha):
     require(re.fullmatch(r'emulator-[0-9]+', serial), 'Explicit emulator serial required')
-    require(re.fullmatch(r'com\.godseed\.[a-z0-9]+review', package) and
-            package not in {'com.godseed.p02review', 'com.godseed.ui01review'}, 'New isolated review package required')
+    require(package == 'com.godseed.skeletonreview', 'Exact isolated skeleton review package required')
     require(re.fullmatch(r'[a-f0-9]{64}', sha), 'Exact APK SHA256 required')
 
 
@@ -30,7 +29,7 @@ def nodes(tree, package, label, kind=None, enabled=None):
             label in (n.get('text'), n.get('content-desc')) and
             (kind is None or n.get('class') == kind) and
             (enabled is None or n.get('enabled') == str(enabled).lower()) and
-            (kind != 'android.widget.Button' or n.get('clickable') == 'true')]
+            (kind != 'android.widget.Button' or enabled is False or n.get('clickable') == 'true')]
 
 
 def clock(tree, package):
@@ -39,9 +38,19 @@ def clock(tree, package):
         if n.get('package') != package:
             continue
         for label in (n.get('text', ''), n.get('content-desc', '')):
-            values.update(re.findall(r'(?<!\d)\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?!\d)', label))
+            if re.fullmatch(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', label):
+                values.add(label)
     require(len(values) == 1, 'Story must expose one consistent fictional clock')
     return datetime.fromisoformat(values.pop())
+
+
+def assert_artwork_free(tree, package):
+    for n in tree.iter('node'):
+        if n.get('package') != package:
+            continue
+        for label in (n.get('text', ''), n.get('content-desc', '')):
+            require(not re.search(r'(?:location|regional map) artwork|artwork remains disabled|artwork.{0,30}quarantined|art(?:work)? placeholder|icon slot', label, re.I),
+                    'Obsolete artwork UI: '+label)
 
 
 def center(node):
@@ -70,6 +79,7 @@ class Device:
         stem.with_suffix('.png').write_bytes(self.adb('exec-out', 'screencap', '-p', binary=True))
         tree = ET.fromstring(raw)
         require(any(n.get('package') == self.package for n in tree.iter('node')), 'Wrong foreground package')
+        assert_artwork_free(tree, self.package)
         return tree
 
     def wait(self, label, predicate, attempts=12):
@@ -126,12 +136,14 @@ def scenario(d):
     title = d.wait('fresh-title', lambda t: d.has(t, 'New game'))
     require(bool(nodes(title, d.package, 'New game', 'android.widget.Button', True)), 'New Game unavailable')
     require(not nodes(title, d.package, 'Continue', 'android.widget.Button', True), 'Save already exists; abort without reset')
-    require(d.has(title, 'Continue'), 'Continue control missing')
-    d.press('Settings'); d.press('24'); d.press('Left'); d.press('Wide'); d.press('Paper')
-    d.back(); d.wait('title-back', lambda t: d.has(t, 'New game'))
+    require(len(nodes(title, d.package, 'Continue', 'android.widget.Button', False)) == 1, 'Fresh title requires one disabled Continue')
+    d.press('Settings')
+    for label in ('24', 'Left', 'Wide', 'Paper', 'Return to title'):
+        d.press(label, scroll=True)
+    d.wait('title-back', lambda t: d.has(t, 'New game'))
     d.press('New game'); d.press('Name', kind='android.widget.EditText')
-    d.adb('shell', 'input', 'text', 'UI09%sReview'); d.back()
-    d.press('Continue'); d.press('No alias')
+    d.adb('shell', 'input', 'text', 'UI09%sReview')
+    d.press('Continue', scroll=True); d.press('No alias', scroll=True)
     d.press('Choose: Raised around machinery', scroll=True); d.press('Continue', scroll=True)
     d.press('Science and research · 0', scroll=True)
     for _ in range(6):
@@ -153,14 +165,14 @@ def scenario(d):
     t = d.story('initial-story'); before = clock(t, d.package)
     require(not d.has(t, 'Phone') and not d.has(t, 'Status'), 'Removed launchers exposed')
     d.press('Other actions', scroll=True); d.press('Search available actions', kind='android.widget.EditText')
-    d.adb('shell', 'input', 'text', 'Wait%shere'); d.back()
+    d.adb('shell', 'input', 'text', 'Wait%shere')
     d.press('Wait here', scroll=True)
     d.story('selection-no-time', before)
     d.press('Continue', scroll=True)
     after = before+timedelta(seconds=5); d.story('wait-committed', after)
-    d.press('Character'); d.wait('character', lambda t: d.has(t, 'Character details')); d.back()
+    d.press('Character'); d.wait('character', lambda t: d.has(t, 'CHARACTER') and d.has(t, 'Close')); d.press('Close')
     d.story('character-back', after)
-    d.press('☰ Menu'); d.press('Journal'); d.wait('journal', lambda t: d.has(t, 'Journal')); d.back()
+    d.press('☰ Menu'); d.press('Journal'); d.wait('journal', lambda t: d.has(t, 'Journal') and d.has(t, 'Close')); d.press('Close')
     d.story('journal-back', after)
     d.press('☰ Menu'); d.press('Return to title'); d.press('Confirm return to title')
     d.wait('closed-title', lambda t: bool(nodes(t, d.package, 'Continue', 'android.widget.Button', True)))
