@@ -1,3 +1,7 @@
+# CURRENT — historical clock optimization v6.1 (2026-12-12 AST)
+
+Exact reviewed cache adoption 44d6cf0, actual native verification run 49018240158 initiated; result pending at preparation. Existing measured baseline and owner artwork elimination apply. Known LRU capacity thrash beyond 16 long intervals; no claim final scalability. See [current acceptance evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve designated one APK lane and latest compatible design; older CURRENT blocks below are historical.
+
 # CURRENT — measured mixed gameplay performance (2026-12-12 AST)
 
 Actual trace run 49017521508 completed (diagnostic exit124 at 90s, helper4/4 PASS). Frame read 42ms→1900ms across action-start revisions0→33; 34 Continue operations completed, last unfinished M3_EXCHANGE at revision34. Mixed acceptance NOT passed. Peer deterministic historical clock memoization reservation 7658523526; measure before/after on same workload, preserve all assertions and authority. [Evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Timing samples](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). No repeated old UI audits, blind timeout increase or competing APK. Earlier CURRENT blocks below are historical.
