@@ -33,8 +33,9 @@ test('actual Clock CAS persists natural Balance and changes prepared control eli
  assert.equal(denied.status,'rejected');assert.equal(store.read(),at8);
  await action('TRAIN_BALANCE');assert.equal(val().value,8);assert.equal(val().training,'1 / 4 qualifying sessions (review)');
  for(let i=0;i<3;i++){
+  const prior=val().training;
   if(!s.view.choices.some(x=>x.id.startsWith('TRAIN_CONTROL-')))await action('WAIT_MINUTE');
-  const prior=val().training;assert.equal(val().value,8);assert.equal(val().training,prior);
+  assert.equal(val().value,8);assert.equal(val().training,prior);
   await action('TRAIN_CONTROL');
  }
  assert.equal(val().value,9);assert.equal(val().training,'0 / 4 qualifying sessions (review)');
