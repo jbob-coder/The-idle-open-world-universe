@@ -1,3 +1,7 @@
+# CURRENT — mixed acceptance diagnosis v6.0 (2026-12-12 AST)
+
+Two actual mixed-test timeouts on 4ce463f0 (60s and 181s elapsed). Entry/art 8/8, A12 2/2, smoke helpers 7/7 remain passed. Actual bounded trace on unchanged runtime 5c7e56a6: run 49017521508, result pending at preparation. Peer historical NPC transition memoization reservation 7658523526; no competing runtime work. See [current evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve newest owner artwork-elimination direction, one selected build lane, 50-core final scope; prior CURRENT blocks below historical.
+
 # CURRENT — executed acceptance convergence (2026-12-12 AST)
 
 Read latest #108 before choosing work. The following v6.9 index remains the authority/ancestry record; the current QA convergence is 4ce463f00ef0fac5fec72552e7412da74bea531f, with actual receipt [UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Two new file SQLite entrypoint tests, eight dependency/art checks and seven Python helper tests passed; mixed scenario timed out at 60s and bounded retry was dispatched, no mixed verdict yet. No source selection/build approval implied. Do not restart older audits. Preserve latest artwork-elimination and one designated build lane.
