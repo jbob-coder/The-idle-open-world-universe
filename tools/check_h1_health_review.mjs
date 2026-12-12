@@ -5,6 +5,8 @@ import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
 import {drillRows} from './b2_m2_receipt_contract.mjs';
 import {MAX_TICK} from './world_calendar.mjs';
 import {readFileSync} from 'node:fs';
+import {stageM1aPurchaseWithOwnEffectCandidate} from './m1a_purchase_stage_candidate.mjs';
+import {projectOwnInventory} from './own_inventory_custody.mjs';
 const policy=JSON.parse(readFileSync(new URL('../data/health/h1_synthetic_policy.review.json',import.meta.url),'utf8'));
 const H=createH1HealthReview(policy);
 const W={world_id:'W',epoch_id:'E',revision:0,now_ms:0,player:{actor_id:'P'}};
@@ -82,7 +84,7 @@ test('Clock contact drill admission respects own grip impairment until actual re
 test('opt-in treatment resolves only targeted persistent injury with one owned item',()=>{
  const care={version:'H1-treatment-review-v1',injury_kind:'fixture-leg-severe',item_id:'FIX-CARE-SUPPLY',provider_id:'FIX-CARE-PROVIDER',location_id:'FIX-CLINIC',duration_ms:5000};
  const medical=createH1HealthReview(policy,care);
- const w={...W,player:{...W.player,location_id:'FIX-CLINIC',transit:null},economy:{world_id:'W',epoch_id:'E',worker:{actor_id:'P',accounts:{worker:{owner_id:'P'}}},shop:{inventory:[{item_id:'FIX-CARE-SUPPLY',quantity:2},{item_id:'ECO-SUPPLY',quantity:3}]}}};
+ const w={...W,player:{...W.player,location_id:'FIX-CLINIC',transit:null},economy:{world_id:'W',epoch_id:'E',worker:{world_id:'W',epoch_id:'E',actor_id:'P',accounts:{worker:{owner_id:'P'}}},shop:{revision:0,inventory:[{item_id:'FIX-CARE-SUPPLY',quantity:2},{item_id:'ECO-SUPPLY',quantity:3}]}}};
  const init=medical.open(w,subjects);
  const injured=medical.advance(w,init,{end_ms:1000,eligible:eligible(),damage:[hit({w},0,1000,1,'fixture-leg-severe'),hit({w},1,1000,1,'fixture-leg-severe')]});
  const w1={...w,now_ms:1000,revision:1},t={event_id:'H1-TREAT-2',world_id:'W',epoch_id:'E',actor_id:'P',expected_revision:1,injury_id:'H1-1-0',item_id:care.item_id,provider_id:care.provider_id,consent_event_id:'CARE-CONSENT-1',at_ms:6000};
@@ -108,12 +110,12 @@ test('treatment fails closed on missing stock, generic supply, incompatible inju
  const care={version:'H1-treatment-review-v1',injury_kind:'fixture-leg-severe',item_id:'FIX-CARE-SUPPLY',provider_id:'FIX-CARE-PROVIDER',location_id:'FIX-CLINIC',duration_ms:5000};
  for(const item_id of ['ECO-SUPPLY','METEORITE-FRAGMENT','METEORITE-INERT'])assert.throws(()=>createH1HealthReview(policy,{...care,item_id}));
  const medical=createH1HealthReview(policy,care);
- const w={...W,player:{...W.player,location_id:care.location_id,transit:null},economy:{world_id:'W',epoch_id:'E',worker:{actor_id:'P',accounts:{worker:{owner_id:'P'}}},shop:{inventory:[{item_id:care.item_id,quantity:1}]}}};
+ const w={...W,player:{...W.player,location_id:care.location_id,transit:null},economy:{world_id:'W',epoch_id:'E',worker:{world_id:'W',epoch_id:'E',actor_id:'P',accounts:{worker:{owner_id:'P'}}},shop:{revision:0,inventory:[{item_id:care.item_id,quantity:1}]}}};
  const injured=medical.advance(w,medical.open(w,subjects),{end_ms:1000,eligible:eligible(),damage:[hit({w},0,1000,1,'fixture-leg-severe'),hit({w},1,1000,1,'fixture-leg-bruise'),hit({w},2,1000,1,'fixture-leg-severe','N')]});
  const w1={...w,now_ms:1000,revision:1},t={event_id:'H1-TREAT-2',world_id:'W',epoch_id:'E',actor_id:'P',expected_revision:1,injury_id:'H1-1-0',item_id:care.item_id,provider_id:care.provider_id,consent_event_id:'CONSENT',at_ms:6000},input={end_ms:6000,eligible:eligible(),damage:[],treatment:t};
  const before=JSON.stringify([w1,injured.state,input]);
  for(const patch of [{world_id:'OTHER'},{epoch_id:'OTHER'},{actor_id:'N'},{expected_revision:0},{event_id:'OTHER'},{injury_id:'H1-1-1'},{injury_id:'H1-1-2'},{item_id:'ECO-SUPPLY'},{provider_id:'OTHER'},{consent_event_id:''},{at_ms:5999}])assert.throws(()=>medical.advance(w1,injured.state,{...input,treatment:{...t,...patch}}));
- for(const inventory of [[],[{item_id:care.item_id,quantity:0}],[{item_id:care.item_id,quantity:-1}],[{item_id:care.item_id,quantity:1},{item_id:care.item_id,quantity:1}],[{item_id:'ECO-SUPPLY',quantity:5}]])assert.throws(()=>medical.advance({...w1,economy:{...w1.economy,shop:{inventory}}},injured.state,input));
+ for(const inventory of [[],[{item_id:care.item_id,quantity:0}],[{item_id:care.item_id,quantity:-1}],[{item_id:care.item_id,quantity:1},{item_id:care.item_id,quantity:1}],[{item_id:'ECO-SUPPLY',quantity:5}]])assert.throws(()=>medical.advance({...w1,economy:{...w1.economy,shop:{...w1.economy.shop,inventory}}},injured.state,input));
  assert.throws(()=>medical.advance({...w1,player:{...w1.player,location_id:'OTHER'}},injured.state,input));
  assert.throws(()=>medical.advance({...w1,player:{...w1.player,transit:{}}},injured.state,input));
  assert.throws(()=>medical.advance({...w1,economy:{...w1.economy,epoch_id:'OTHER'}},injured.state,input));
@@ -125,4 +127,41 @@ test('treatment fails closed on missing stock, generic supply, incompatible inju
  assert.equal(medical.ownHealth(w2,natural.state).health.current,10);
  assert.deepEqual(medical.ownHealth(w2,natural.state).limits,['jump','sprint']);
  assert.equal(Object.hasOwn(natural,'economy'),false);
+});
+
+test('purchase-backed treatment advances existing custody revision and rejects a stale purchase',()=>{
+ const care={version:'H1-treatment-review-v1',injury_kind:'fixture-leg-severe',item_id:'FIX-CARE-SUPPLY',provider_id:'FIX-CARE-PROVIDER',location_id:'FIX-CLINIC',duration_ms:5000};
+ const medical=createH1HealthReview(policy,care);
+ const buyer={id:'P-ACCOUNT',owner_id:'P',lots:[{id:'CASH',class:'clean',amount_minor:20,origin_kind:'fixture',origin_event_id:'OPEN'}]};
+ const seller={id:'S-ACCOUNT',owner_id:'SHOP',lots:[]};
+ const offer={id:'OFFER',version:1,seller_account_id:seller.id,location_id:care.location_id,item_id:care.item_id,unit_price_minor:5,currency:'CR',expires_ms:100000,stock:4,open:true};
+ const purchaseSource={version:'m1a-purchase-stage-review-v3',world_id:'W',epoch_id:'E',revision:0,now_ms:0,buyer,seller,buyer_location_id:care.location_id,buyer_in_transit:false,offer,inventory:[{item_id:'ECO-SUPPLY',quantity:2}],processed:{}};
+ const buy={world_id:'W',epoch_id:'E',causal_event_id:'BUY-1',actor_id:'P',buyer_account_id:buyer.id,seller_account_id:seller.id,offer_id:offer.id,offer_version:1,item_id:care.item_id,quantity:1,quote_unit_price_minor:5,quote_currency:'CR',quote_expires_ms:100000,funding:[{source_lot_id:'CASH',transfer_lot_id:'SALE-1',amount_minor:5}],expected_subject_revision:0};
+ const q=stageM1aPurchaseWithOwnEffectCandidate(purchaseSource,buy).state;
+ const economy={world_id:'W',epoch_id:'E',worker:{world_id:'W',epoch_id:'E',actor_id:'P',accounts:{worker:q.buyer}},shop:{revision:q.revision,seller:q.seller,offer:q.offer,inventory:q.inventory,processed:q.processed}};
+ const w={...W,player:{...W.player,location_id:care.location_id,transit:null},economy};
+ const h=medical.advance(w,medical.open(w,subjects),{end_ms:1000,eligible:eligible(),damage:[hit({w},0,1000,1,'fixture-leg-severe'),hit({w},1,1000,1,'fixture-leg-severe')]});
+ const w1={...w,revision:1,now_ms:1000},input={end_ms:6000,eligible:eligible(),damage:[],treatment:{event_id:'H1-TREAT-2',world_id:'W',epoch_id:'E',actor_id:'P',expected_revision:1,injury_id:'H1-1-0',item_id:care.item_id,provider_id:care.provider_id,consent_event_id:'CONSENT',at_ms:6000}};
+ const before=JSON.stringify([w1,h.state,input]);
+ const result=medical.advance(w1,h.state,input),w2={...w1,revision:2,now_ms:6000,economy:result.economy},shop=result.economy.shop;
+ const afterPurchaseSource={...purchaseSource,revision:shop.revision,now_ms:6000,buyer:result.economy.worker.accounts.worker,seller:shop.seller,offer:shop.offer,inventory:shop.inventory,processed:shop.processed};
+ const stale={...buy,causal_event_id:'BUY-2',funding:[{source_lot_id:'CASH',transfer_lot_id:'SALE-2',amount_minor:5}],expected_subject_revision:q.revision};
+ assert.throws(()=>stageM1aPurchaseWithOwnEffectCandidate(afterPurchaseSource,stale),/stale offer or revision/);
+ assert.equal(shop.revision,q.revision+1);
+ assert.deepEqual(projectOwnInventory(w),[{item_id:'ECO-SUPPLY',quantity:2},{item_id:care.item_id,quantity:1}]);
+ assert.deepEqual(projectOwnInventory(w2),[{item_id:'ECO-SUPPLY',quantity:2}]);
+ assert.equal(medical.ownHealth(w2,result.state).health.current,8);
+ assert.deepEqual(medical.ownHealth(w2,result.state).limits,['jump','sprint']);
+ assert.equal(medical.ownInjuries(w2,result.state)[0].injury_id,'H1-1-1');
+ assert.deepEqual(shop.offer,q.offer);assert.deepEqual(shop.seller,q.seller);assert.deepEqual(shop.processed,q.processed);assert.deepEqual(result.economy.worker.accounts.worker,q.buyer);
+ assert.equal(JSON.stringify([w1,h.state,input]),before);
+ assert.deepEqual(medical.advance(JSON.parse(JSON.stringify(w1)),JSON.parse(JSON.stringify(h.state)),input),result);
+ const fresh=stageM1aPurchaseWithOwnEffectCandidate(afterPurchaseSource,{...stale,expected_subject_revision:shop.revision});
+ assert.equal(fresh.state.revision,shop.revision+1);assert.equal(fresh.state.inventory.find(i=>i.item_id===care.item_id).quantity,1);
+ const replay=stageM1aPurchaseWithOwnEffectCandidate(afterPurchaseSource,buy);
+ assert.equal(replay.replayed,true);assert.equal(replay.own_effect,null);assert.deepEqual(replay.state.inventory,shop.inventory);
+ for(const change of [e=>{e.worker.world_id='OTHER';},e=>{e.worker.epoch_id='OTHER';},e=>{e.shop.revision=-1;},e=>{e.shop.revision=Number.MAX_SAFE_INTEGER;}]){
+  const bad=JSON.parse(JSON.stringify(w1));change(bad.economy);const bytes=JSON.stringify(bad);
+  assert.throws(()=>medical.advance(bad,h.state,input),/invalid treatment custody/);assert.equal(JSON.stringify(bad),bytes);
+ }
 });
