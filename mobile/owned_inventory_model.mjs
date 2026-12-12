@@ -1,3 +1,4 @@
+import {catalogRows} from './scoped_action_catalog.mjs';
 // Read-only presentation of the existing authenticated own inventory contract.
 // Missing or unresolved data is not an empty inventory. No receipt reconstruction.
 export function projectOwnedInventory(view,{busy=false,pending=false}={}){
@@ -14,4 +15,12 @@ export function projectOwnedInventory(view,{busy=false,pending=false}={}){
   items.push({item_id:row.item_id,label:row.item_id==='ECO-SUPPLY'?'Supply item':row.item_id==='METEORITE-FRAGMENT'?'Meteorite fragment':row.item_id==='METEORITE-INERT'?'Inert stone':row.item_id,quantity:row.quantity});
  }
  return items;
+}
+
+// Read-only guidance, not command or activation authority.
+export function projectOwnedItemUse(view,options={}){
+ const items=projectOwnedInventory(view,options);
+ if(items===null||!items.some(i=>i.item_id==='METEORITE-FRAGMENT'))return null;
+ const row=catalogRows(view).find(c=>c.id==='M2_ACTIVATE-'+view.revision&&c.scope==='current'&&c.category==='Training and abilities');
+ return row?{label:row.label}:null;
 }
