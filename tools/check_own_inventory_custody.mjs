@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectOwnInventory, METEORITE_ITEM_ID} from './own_inventory_custody.mjs';
+const shop = [{item_id:'ECO-SUPPLY',quantity:2}];
+const fragment = {id:'hidden-id',core:'hidden-core',potential:'hidden-rank',custodian:null,inert:false};
+const world = () => ({world_id:'W',epoch_id:'E',revision:7,player:{actor_id:'P'},economy:{shop:{inventory:[...shop,{item_id:'EMPTY',quantity:0}]}},awakening:{acquisition:{world:'W',epoch:'E',revision:7,actors:{P:{}},fragments:{F:{...fragment}}}}});
+const own = [...shop,{item_id:METEORITE_ITEM_ID,quantity:1}];
+test('unclaimed and inspected are not possession',()=>{const w=world();assert.deepEqual(projectOwnInventory(w,true),shop);w.awakening.known='hidden-id';assert.deepEqual(projectOwnInventory(w,true),shop);});
+test('claim projects only current owned active count',()=>{const w=world();w.awakening.acquisition.fragments.F.custodian='P';const before=JSON.stringify(w);assert.deepEqual(projectOwnInventory(w,true),own);assert.equal(JSON.stringify(w),before);assert.deepEqual(projectOwnInventory(w,true),own);});
+test('foreign and consumed custody are excluded',()=>{const w=world(),f=w.awakening.acquisition.fragments.F;f.custodian='N';assert.deepEqual(projectOwnInventory(w,true),shop);f.custodian='P';f.inert=true;assert.deepEqual(projectOwnInventory(w,true),shop);});
+test('disabled review preserves shop projection',()=>{const w=world();delete w.awakening;assert.deepEqual(projectOwnInventory(w),shop);assert.throws(()=>projectOwnInventory(w,true),/scope/);});
+test('scope mismatches and missing actor fail closed',()=>{for(const [key,value] of [['world','OTHER'],['epoch','OTHER'],['revision',6]]){const w=world();w.awakening.acquisition[key]=value;assert.throws(()=>projectOwnInventory(w,true),/scope/);}const w=world();delete w.awakening.acquisition.actors.P;assert.throws(()=>projectOwnInventory(w,true),/scope/);});
+test('reserved display identity cannot merge with shop stock',()=>{const w=world();w.economy.shop.inventory.push({item_id:METEORITE_ITEM_ID,quantity:3});assert.throws(()=>projectOwnInventory(w,true),/collision/);});
