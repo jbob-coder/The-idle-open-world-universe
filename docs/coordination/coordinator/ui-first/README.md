@@ -1,3 +1,19 @@
+# CURRENT amendment — first-play instructions corrected (2026-12-12 AST)
+
+Reservation #108 7659035698, own completion-index branch from e8742a02. Actual current combined review 4594f6eb (not designated APK) has identical original four source/test blobs and two dependencies to this branch. The first-run introduction and tutorial still explicitly told the player to check/use the removed phone UI. Actual mobile/index.js a6d585d4 displays Character and a Journal destination in Menu; passive navigation has no clock/action writer. Latest owner phone-free decision supersedes old phone copy. Corrected only two strings: common location introduction and guide instructions now name Character, Menu > Journal; Continue still commits choices. Retain existing reading-only page IDs, guide preference key, selection, movement validation and time behavior. No change to receipt renderer, state, saves, art, App, routes or gameplay rules. Alternative rejected: restore phone or add tutorial systems to compensate for outdated text. Nonblocking copy: do not delay/rebuild an already selected APK solely for this.
+
+Exact source/test commit cd2e21952ccfec4a9c84f26d4dc7f3cc046892e3; four changed blobs read back:
+- mobile/b2_introduction.mjs cf603651ec38c9cddd65d9cedff0f17c9b4fd9ac
+- mobile/opening_guide.mjs 957ea2d73e7a3c160eadfb7c8fdea90a4484ddb2
+- mobile/check_b2_introduction.mjs 186c46c6d5d8f972088338df94b9dc33878d85ba
+- mobile/check_opening_guide.mjs b92c0307164310f3fdbaf8ecfe9f01064a23a9f9
+
+Actual existing two runners plus two new regression groups executed with fetched source in V8 (ESM/test/assert adapters, JSON clone for plain fixture, actual StreetHop functions and actual extracted OPENING literal): baseline 25/27 groups, 161 assertion calls, both new tests fail; corrected 27/27 groups, 182 assertion calls. Reverse each string substitution restores original exact source. Native Node runner, React Native render, Android, actual save and APK NOT RUN. Command for designated integration: `node --test mobile/check_b2_introduction.mjs mobile/check_opening_guide.mjs`. Rollback omit four paths/hunks only, no save migration.
+
+Other live progress: retirement owner released d55da33c (#108 7659002522), removed Echo review implementation from own branch, but legacy pinned pilot data unchanged; release-input exclusion gate below still unresolved until current native input/pins corrected. Contact Bias value review, interrupted work and quest design have separate owners (7659012152, 7659014200, 7659008890); do not duplicate. Quest proposal 451b7063 is documentation, not implemented. No new skill accepted merely from design register. Next: designated integrator may adopt two copy hunks and runners on compatible source, complete pending actual native/integrity/Android gates; move to first unreserved mandatory capability, not more conformant UI audits. Preserve earlier records and no competing build.
+
+---
+
 # CURRENT amendment — excluded core release inputs, 2026-12-12 AST
 
 Latest explicit owner correction relayed in [#108 7658945358](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7658945358): eliminate/ban Echo Census (AB-00002); no further development, adoption, activation or renaming to evade removal. Preserve history and existing saves. Evaluate fun, practical text-RPG use and implementation complexity before further ability designs. Thermal Relay and other unadmitted candidates require value review, not automatic activation. 50 distinct executable cores remains current delivery scope.
