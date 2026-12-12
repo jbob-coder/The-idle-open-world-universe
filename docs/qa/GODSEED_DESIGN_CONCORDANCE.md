@@ -1,4 +1,48 @@
 # GODSEED sequential design concordance
+
+## CURRENT AUTHORITY CORRECTION — 2026-12-12 15:02 AST
+**STOP: the A01–A11 queue below is historical evidence, not authority to continue the old UI.** The owner explicitly corrected the assistant for using an old UI direction. The newest coordination owner update [#108 7657932243](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7657932243), 15:01 AST, reports that artwork is eliminated from game design, including empty slots, labels, reserved artwork space and active design dependencies. This supersedes the previous text-only skeleton's permission for outlined placeholders. Preserve original quarantined asset bytes as archival material, not future layout dependencies. This audit did not recover the separate verbatim artwork instruction independently; use the coordination update as the latest recorded directive and the owner's present correction as a hard stop on stale design work. Do not infer any additional layout approval from it.
+
+### Authority register (resolve before each area)
+| Reference | Status / use |
+|---|---|
+| Owner's present correction, 15:02 AST | Stop old UI work; verify newest direction before any edit. |
+| #108 7657932243 | New recorded artwork elimination; reserved removal editor owns runtime, active QA, owner decision changes. |
+| #325 7647482392 | UI/application-first sequencing, not permission to revive superseded elements. |
+| #325 7610006477, 7610180523, 7610233661, 7621365157, 7621446814 | Earlier book title/drawer, phone-free, Character, Settings and Combat approvals; retain only compatible behaviors; do not treat these as a newly approved full layout or substitute older mockups. |
+| #325 7609820840 and scoped catalog aeb9f2a6 | Earlier catalog behavior; phone/world controls superseded by 7610180523, artwork allowance superseded by 7657932243. |
+| 37f8dc53 UI-first blueprint | Historical screen ledger and pending proposals, not latest visual authority. |
+| Main 73a5cf49 | Older indefinite artwork lock/placeholder policy; superseded where inconsistent. Do not use branch age or file title as evidence of latest design. |
+| #297 master delivery | Delivery requirements including actual native acceptance and eventual 50 distinct executable cores remain; no release claim. |
+
+### Verified source conflicts
+Exact inspected UI09 candidate `33a537bba0f1b713cd0d10d4d350bcacf4986d33`. No final source designation inferred.
+| Actual path / anchor | Finding |
+|---|---|
+| mobile/index.js blob 7c048881 lines 6,30,177,226 | scenePanelHeight import, AssetSlot component, height calculation and visible Location artwork placeholder reserve reading space. |
+| mobile/ApprovedMapPanel.js blob 87891462 lines 4–5,9 | MapArtworkSlot, dashed placeholder and active panel use. |
+| mobile/PhonePanel.js blob 0ced1b03 lines 8,52 | Active Journal explored-locations route imports/renders MapArtworkSlot. |
+| mobile/SettingsPanel.js blob 07592d4e line 26 | Player-facing Artwork remains disabled text reflects retired policy. |
+| mobile/story_reference_layout.mjs blob ea41ea29 lines 15–17 | Explicit reserved scene height even without artwork; remove active dependency, preserve only useful text geometry. |
+| mobile/ApprovedStatusPanel.js blob 6b34bce1 | No artwork-related anchors found in targeted source scan; not complete UI acceptance. |
+
+A peer earlier release 8d6f3fec reduced the scene placeholder to 48dp; that remains nonconforming under the new elimination direction. Do not adopt its placeholder behavior or its old layout tests as current design. Own A02–A04 changes at c5342138 / 5c38ba6c are only candidate historical evidence until reviewed against the corrected successor. The message duration change is a compatible functional improvement in principle, not grounds to certify the UI. Character recovery-only forwarding at b4131b96 is separate compatible functional evidence; preserve exact hunks during designated convergence, never overwrite peer changes.
+
+### Next gate
+1. Read the newest #108 releases, explicit owner decisions and exact approved references; confirm what changed beyond artwork rather than assume old screens are current.
+2. Wait for the reserved removal packet to be released before adopting it (no background work claim). Verify actual successor has no live art slots, art labels, artificial reserved art space or active asset imports; original asset blobs unchanged. Review exact diff and active tests; do not repeat a full old-layout checklist.
+3. Continue only on the corrected compatible source, by named capability rather than conflicting Axx numbering; reconcile domain register #326 and the existing CURRENT index. Preserve gameplay action authority, age-free state, no runtime AI, one build lane and old saves. If a newer explicit layout is unavailable, record unresolved design instead of inventing one; pursue existing functional acceptance without adding new UI design.
+4. Actual full-host/Android execution and exact APK remain unverified. Laptop inventory run 49011825788 is supporting evidence only; no emulator use or build in this correction.
+
+### Self-prompt v5.7 — latest design authority gate
+Before every implementation cycle, resolve latest direct owner correction, latest recorded coordination decisions, exact design reference and actual source ancestry. Do not use historical approval alone as proof that a design remains current. If owner says old UI, stop current checklist, invalidate prior UI acceptance for superseded elements, audit exact live source and active QA dependencies, and record a dated precedence update in the existing ledger. Remove obsolete artwork dependencies, including blank slots and labels, not just images. Preserve archival bytes; never restore art without a new explicit decision. Do not recreate the old design in text or offer obsolete mockups. Do not invent a new screen layout from a negative instruction. Coordinate with existing owner of the removal, adopt verified compatible work once, and then continue remaining gameplay/application capability checks. Prioritize delivery and native testing over redundant source-only audits. Record evidence, limits, decision and rollback; revise notes when evidence changes. No competing APK, no destructive edits or fake test claims.
+
+**Evidence level:** six actual source files inspected and latest owner coordination, #325, main and open PR state checked; no executable tests or runtime edits in this documentation correction. Existing peer reservation 7657932243 and Character release 7657956055 preserved. Reservation for this own-ledger correction: #108 7657963952. Rollback: retain this historical correction and revise authority with a newer explicit owner decision; do not re-enable placeholders merely to revert a documentation change.
+
+---
+
+## Historical evidence — prior A01–A11 sequence (not current work order)
+
 2026-12-12 AST. Owner directive: verify each area against latest approved reference and correct confirmed discrepancies. Base 33a537bba0f1b713cd0d10d4d350bcacf4986d33, #108 7657776719. A01 separately reserved 7657758865. Native/build lane and CP-B4 unchanged.
 
 ## Reference precedence and progress
