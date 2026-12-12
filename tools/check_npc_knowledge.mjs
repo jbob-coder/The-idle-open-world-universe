@@ -15,11 +15,14 @@ export function validate(packet,schema,receipts){
  const errors=checkShape(packet,schema);if(errors.length)return errors;
  const add=(c)=>errors.push(c), same=(a,b)=>a.length===b.length&&a.every((v,i)=>v.key===b[i].key&&v.value===b[i].value);
  const byId=new Map(), used=new Set();
+ // Null marks ambiguous IDs permanently; never allow the last receipt to win.
+ const receiptIndex=new Map();
+ for(const r of receipts)receiptIndex.set(r.id,receiptIndex.has(r.id)?null:r);
  for(const o of packet.observations){
   if(byId.has(o.id))add("duplicate-observation");byId.set(o.id,o);
   if(used.has(o.receipt_id))add("duplicate-receipt");used.add(o.receipt_id);
-  const rs=receipts.filter(r=>r.id===o.receipt_id);const r=rs[0];
-  if(rs.length!==1||r.actor_id!==packet.actor_id||r.world_id!==packet.world_id){add("receipt-scope");continue}
+  const r=receiptIndex.get(o.receipt_id);
+  if(!r||r.actor_id!==packet.actor_id||r.world_id!==packet.world_id){add("receipt-scope");continue}
   if(o.acquired_tick!==r.tick||o.acquired_tick>packet.as_of_tick)add("observation-time");
   if(o.channel!==r.channel||!same(o.claims,r.claims))add("projection-mismatch");
  }
@@ -44,8 +47,19 @@ export function validate(packet,schema,receipts){
  return errors
 }
 function runCases(cases,schema,receipts){return cases.map(c=>{const errors=validate(c.packet,schema,receipts);return {name:c.name,pass:c.expected==="PASS"?errors.length===0:errors.some(e=>e.startsWith(c.expected)),expected:c.expected,errors}})}
+
+function runReceiptIndexChecks(validate,schema){
+ const tests=[],test=(name,fn)=>{try{if(!fn())throw Error("assertion failed");tests.push({name,pass:true})}catch(e){tests.push({name,pass:false,error:String(e)})}};
+ const fixture=(n)=>{const receipts=Array.from({length:n},(_,i)=>({id:"r"+i,world_id:"W",actor_id:"A",tick:i,channel:"direct",claims:[{key:"event",value:String(i)}]}));return {receipts,packet:{schema_version:"0.1-proposal",world_id:"W",actor_id:"A",as_of_tick:n,revision:n,observations:receipts.map((r,i)=>({id:"o"+i,receipt_id:r.id,acquired_tick:r.tick,channel:r.channel,claims:r.claims,confidence:"medium"})),beliefs:[],memories:[]}}};
+ test("duplicate receipt identities fail closed even if payload matches",()=>{const {packet,receipts}=fixture(2);return validate(packet,schema,[...receipts,{...receipts[0]}]).includes("receipt-scope")});
+ test("cross-actor duplicate cannot be selected by ordering",()=>{const {packet,receipts}=fixture(2),foreign={...receipts[0],actor_id:"B"};return validate(packet,schema,[foreign,...receipts]).includes("receipt-scope")&&validate(packet,schema,[...receipts,foreign]).includes("receipt-scope")});
+ test("unreferenced foreign receipts do not affect valid packet",()=>{const {packet,receipts}=fixture(2);return validate(packet,schema,[...receipts,{...receipts[0],id:"other",actor_id:"B"}]).length===0});
+ test("receipt identity lookups remain linear at 1000 observations",()=>{const {packet,receipts}=fixture(1000);let reads=0;const counted=receipts.map(r=>({...r,get id(){reads++;return r.id}}));return validate(packet,schema,counted).length===0&&reads<=3000});
+ return tests;
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-const results=runCases(cases,schema,receipts);
+const results=[...runCases(cases,schema,receipts),...runReceiptIndexChecks(validate,schema)];
 console.log(JSON.stringify(results,null,2));
 console.log(results.filter(r=>r.pass).length+"/"+results.length+" passed");
 if(results.some(r=>!r.pass))process.exitCode=1;
