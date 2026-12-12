@@ -8,7 +8,7 @@ import {economyRows,isEconomyRow,economyDuration} from './b2_economy_review.mjs'
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
 const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
-const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby']);
+const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby','Building entrance']);
 const date=t=>{
  const d=fromTick(t),pad=n=>String(n).padStart(2,'0');
  return String(d.year).padStart(4,'0')+'-'+pad(d.month)+'-'+pad(d.day)+' '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);
@@ -125,11 +125,11 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  if(end!==null&&end!==view.now_ms)return null;
  // A stale or inconsistent public location is not a completed objective.
  const anchor=view.location?.anchor_id;
- const ids=['LOC-0001','LOC-0002','LOC-0003'],routes=['RTE-0001','RTE-0002'];
+ const ids=['LOC-0001','LOC-0002','LOC-0003','LOC-0004'],routes=['RTE-0001','RTE-0002','RTE-0003'];
  if(anchor!==undefined){
   if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
  }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0||view.location.remaining_mm!==remaining||view.location.traversed_mm!==legProgress)return null;
- const completed=entries.length===2;
+ const completed=visited.has(2);
  // The optional lobby objective can only recommend a forward leg.
  // A return in progress remains available on the map, but does not advance this objective.
  const forwardRow=target===null?(position<2?'TRAVEL':null):target>position?'RESUME':null;
