@@ -1,3 +1,26 @@
+# CURRENT v8.1 — existing item-use discovery and equipment boundary (2026-12-12 AST)
+
+Reservation #108 7659681287. Exact combined comparison 7de16399478dc1ccaf8d36f6d138761e2631fea6, source/test 3edc5d9874898db41ecdcfad272dc39b6cae246b. Isolated review, not selected APK. Current owner-ban combined source uses Contact Bias-only native catalog inputs; no new ability approved. Preserve historical custody correction below.
+
+## Current lookup and practical gameplay
+| Area | Authority | Decision |
+|---|---|---|
+| Own custody | tools/own_inventory_custody.mjs, docs/qa/core_acquisition_review.mjs | Actual owned supply, active fragment and retained inert stone |
+| Actual item action | tools/meteorite_encounter_review.mjs, tools/b2_awakening_review.mjs, data/abilities/meteorite_encounter_v01.review.json | Authored location/scope, known owned active fragment, no existing core, explicit activation |
+| Action discovery | mobile/scoped_action_catalog.mjs, mobile/OwnedInventoryPanel.js | Existing revision-filtered authorized rows, selection then Continue |
+| General inventory | tools/m1a_purchase_stage_candidate.mjs, tools/b2_economy_review.mjs | ECO-SUPPLY is generic synthetic stock, no approved use/equipment effect |
+| Equipment/transfer | docs/GAMEPLAY.md, docs/ECONOMY.md persistent assets section | Actual item definitions, slots/effects and custody rules needed; no automatic inherited assets or duplication |
+
+The inventory said item use was not connected here, but M2_ACTIVATE exists in the story catalog. Show guidance only when active ownership and the exact current revision-filtered M2_ACTIVATE row coexist. Reuse catalogRows and duplicate/malformed/stale denial. Return to story > Other actions > Training and abilities > select > Continue. No new command, button, writer, clock, receipt, item or effect. Busy/pending gates suppress guidance (PhonePanel folds recoveryRequired into pending). No prompt for inert stone, supply, absent/malformed inventory or unavailable action. This does not allow activation outside the authored landing fixture; portability requires reviewed policy. Equipment remains unavailable, not empty or implemented.
+
+## Evidence and rollback
+Existing tools/check_own_inventory_custody.mjs extended. Baseline 8/9 groups (new function absent), corrected 9/9, 40 assertion calls, exact readback rerun 9/9. First harness incorrectly compared JSON property order in an existing test; corrected adapter to sort object keys before comparison, no source or test weakening. Actual three module bodies, V8 ESM/test/assert adapters, synthetic views/custody. Existing eight groups preserved. Current/stale/duplicate/blank choice, active/inert/supply, missing ownership, busy/pending, immutability and serialization checked. Three source/test paths verified. JSX inspected, not mounted. No native Node, actual gateway, SQLite or Android executed this cycle. Native command node --test tools/check_own_inventory_custody.mjs. Existing actual gateway runner tools/check_meteorite_inventory_gateway.mjs uses current singleton inputs; next end-to-end acceptance, do not duplicate. Rollback omit two source edits and appended test. No state migration. Nonblocking; no standalone rebuild.
+
+## Self-prompt v8.1
+Start latest owner decisions, #108, designated exact source and existing domain QA. Finish actual gameplay, not labels alone. Distinguish custody, eligibility, availability, use, effect and equipment. Reuse existing authority. Prioritize actual claim/activate/retry/reopen in designated APK; no new ability or generic supply effect by inference. Next new inventory functionality: one approved useful item with consequential action, typed receipt, atomic custody/resource changes, scoped narrative and cold recovery. Prefer practical ordinary-life items over speculative crafting or slot framework; establish identity/use conditions with affected owners before admission. No age/art/runtime AI, no Echo, one core per actor, final 50 distinct meaningful cores. Preserve peer work, historical data, one Clock/CAS, no competing build. Revise this note when evidence changes. If integration blocked, move to another unreserved gameplay area with useful functionality rather than repeating passive audits.
+
+---
+
 # Own inventory — current meteorite custody completion (CURRENT v7.1)
 2026-12-12 AST. Correction reservation #108 7658540750. Previous review 3b82cc88 is superseded for inert ownership. Current source/test head 38b96695a2e155a58beb57966a360b4bbac9c392 on the same isolated branch. Not the selected APK.
 
