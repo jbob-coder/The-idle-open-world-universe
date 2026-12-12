@@ -91,7 +91,7 @@ test('opt-in treatment resolves only targeted persistent injury with one owned i
  const input={end_ms:6000,eligible:eligible(),damage:[],treatment:t};
  const before=JSON.stringify([w1,injured.state,input]);
  const treated=medical.advance(w1,injured.state,input),w2={...w1,revision:2,now_ms:6000,economy:treated.economy};
- assert.equal(treated.state.version,'H1-health-treatment-review-v2');assert.equal(treated.economy.shop.inventory[0].quantity,1);assert.equal(treated.economy.shop.inventory[1].quantity,3);
+ assert.equal(treated.state.version,'H1-health-treatment-review-v3');assert.equal(treated.economy.shop.inventory[0].quantity,1);assert.equal(treated.economy.shop.inventory[1].quantity,3);
  assert.deepEqual(medical.ownHealth(w2,treated.state),{health:{current:8,max:10},limits:['jump','sprint'],health_dependent_actions:true});
  assert.equal(medical.ownInjuries(w2,treated.state).length,1);assert.equal(medical.ownInjuries(w2,treated.state)[0].injury_id,'H1-1-1');
  assert.equal(treated.state.actors[0].injuries[0].treatment_event_id,'H1-TREAT-2');
@@ -164,4 +164,38 @@ test('purchase-backed treatment advances existing custody revision and rejects a
   const bad=JSON.parse(JSON.stringify(w1));change(bad.economy);const bytes=JSON.stringify(bad);
   assert.throws(()=>medical.advance(bad,h.state,input),/invalid treatment custody/);assert.equal(JSON.stringify(bad),bytes);
  }
+});
+
+test('same-version treatment or natural configuration substitution is rejected on existing state',()=>{
+ const care={version:'H1-treatment-review-v1',injury_kind:'fixture-leg-severe',item_id:'FIX-CARE-SUPPLY',provider_id:'FIX-CARE-PROVIDER',location_id:'FIX-CLINIC',duration_ms:5000};
+ const medical=createH1HealthReview(policy,care),w={...W,player:{...W.player,location_id:care.location_id,transit:null},economy:{world_id:'W',epoch_id:'E',worker:{world_id:'W',epoch_id:'E',actor_id:'P',accounts:{worker:{owner_id:'P'}}},shop:{revision:0,inventory:[{item_id:care.item_id,quantity:1}]}}};
+ const opened=medical.open(w,subjects),injured=medical.advance(w,opened,{end_ms:1000,eligible:eligible(),damage:[hit({w},0,1000,1,'fixture-leg-severe')]});
+ const w1={...w,revision:1,now_ms:1000},before=JSON.stringify([w1,injured.state]);
+ for(const patch of [{duration_ms:1000},{item_id:'OTHER-SUPPLY'},{provider_id:'OTHER-PROVIDER'},{location_id:'OTHER-CLINIC'}]){
+  const alternate=createH1HealthReview(policy,{...care,...patch});
+  assert.throws(()=>alternate.ownHealth(w1,injured.state));
+  assert.throws(()=>alternate.advance(w1,injured.state,{end_ms:6000,eligible:eligible(),damage:[]}));
+ }
+ for(const altered of [{...policy,hp_period_ms:1000},{...policy,injury_rules:policy.injury_rules.map(r=>r.kind===care.injury_kind?{...r,limits:['grip']}:r)}]){
+  const alternate=createH1HealthReview(altered,care);
+  assert.throws(()=>alternate.ownHealth(w1,injured.state));
+ }
+ const reversed=Object.fromEntries(Object.entries(care).reverse()),same=createH1HealthReview(Object.fromEntries(Object.entries(policy).reverse()),reversed);
+ assert.deepEqual(same.ownHealth(w1,JSON.parse(JSON.stringify(injured.state))),medical.ownHealth(w1,injured.state));
+ assert.equal(JSON.stringify([w1,injured.state]),before);
+});
+test('complete policy binding survives serialization and fails closed on missing or altered config',()=>{
+ const care={version:'H1-treatment-review-v1',injury_kind:'fixture-leg-severe',item_id:'FIX-CARE-SUPPLY',provider_id:'FIX-CARE-PROVIDER',location_id:'FIX-CLINIC',duration_ms:5000};
+ const mutable=JSON.parse(JSON.stringify(care)),medical=createH1HealthReview(policy,mutable),s=medical.open(W,subjects);
+ mutable.duration_ms=1;
+ assert.deepEqual(medical.ownHealth(W,JSON.parse(JSON.stringify(s))),medical.ownHealth(W,s));
+ assert.equal(s.version,'H1-health-treatment-review-v3');
+ assert.deepEqual(JSON.parse(s.treatment_config),{health:policy,treatment:care});
+ const missing={...s};delete missing.treatment_config;
+ assert.throws(()=>medical.ownHealth(W,missing));
+ assert.throws(()=>medical.ownHealth(W,{...s,treatment_config:'{}'}));
+ assert.throws(()=>medical.ownHealth(W,{...missing,version:'H1-health-treatment-review-v2'}));
+ const legacy=H.open(W,subjects);
+ assert.equal(legacy.version,'H1-health-review-v1');assert.equal(Object.hasOwn(legacy,'treatment_config'),false);
+ assert.throws(()=>H.ownHealth(W,s));
 });
