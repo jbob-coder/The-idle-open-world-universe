@@ -20,7 +20,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  const entries=[],seen=new Set();
  let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null;
  const visited=new Set(), traversed=new Set();
- const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
+ const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,rest_ms:0,work_elapsed_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
@@ -34,6 +34,9 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(['TRAVEL','RETURN','RESUME'].includes(r.source_row_id))activity.movement_ms+=duration;
   else if(r.source_row_id==='WAIT'||isMinuteWait(r.source_row_id)||isHomeRest(r.source_row_id))activity.wait_ms+=duration;
   else activity.other_ms+=duration;
+  // Subcategories of existing elapsed-time totals, not new simulated effects.
+  if(isHomeRest(r.source_row_id))activity.rest_ms+=duration;
+  if(r.source_row_id==='WORK_SHIFT')activity.work_elapsed_ms+=duration;
   if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT'].includes(r.source_row_id)){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
    if(r.source_row_id==='TALK'&&r.outcome==='completed')activity.accepted_conversations++;
