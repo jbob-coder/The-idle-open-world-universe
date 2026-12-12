@@ -11,7 +11,7 @@ export function projectOwnedInventory(view,{busy=false,pending=false}={}){
    typeof row.item_id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(row.item_id)||
    !Number.isSafeInteger(row.quantity)||row.quantity<=0||seen.has(row.item_id))return null;
   seen.add(row.item_id);
-  items.push({item_id:row.item_id,label:row.item_id==='ECO-SUPPLY'?'Supply item':row.item_id==='METEORITE-FRAGMENT'?'Meteorite fragment':row.item_id,quantity:row.quantity});
+  items.push({item_id:row.item_id,label:row.item_id==='ECO-SUPPLY'?'Supply item':row.item_id==='METEORITE-FRAGMENT'?'Meteorite fragment':row.item_id==='METEORITE-INERT'?'Inert stone':row.item_id,quantity:row.quantity});
  }
  return items;
 }
