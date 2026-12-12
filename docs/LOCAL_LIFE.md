@@ -1,3 +1,30 @@
+# CURRENT v8.0 — ordinary-life activity records (2026-12-12 AST)
+
+Reservation #108 7659294818. Exact combined comparison 4594f6eb2780ff0e7ec2a971edca197c404b7bc1; scoped source/test head a17424cc7a635671dffd0cac457cc31d094eed95. Not the selected APK. Latest owner authority: docs/OWNER_DECISIONS.md dated 2026-12-12; docs/ABILITY_DESIGN_CURRENT.md at ef908feb8af0b2d59653741a7ec65b41d7b49518; latest #108. Age fields, old 10,000-core target, phone UI, artwork/placeholder and historical reference schedules are NOT current gameplay requirements. No new needs, HP recovery or wage rules inferred.
+
+## Verified current ordinary-life state and decision
+
+| Capability | Existing authority/path | Current assessment |
+|---|---|---|
+| Stationary wait / rest | tools/b2_wait.mjs 7caae00ac847ed8d62325219e7e2a5f0bfd8a90d, tools/m1a_demo_gateway.mjs | Actual 5s wait, 60s home wait, 300s home rest on review source; longer wait only at home, no needs reducer in rest row |
+| Health | tools/h1_clock_binding_review.mjs | Health may advance with elapsed time when configured; no demonstrated rest-specific healing or new stamina meter |
+| Work | tools/b2_economy_review.mjs 0f733905b8f11b8a982f71c71e89240d3cf88383 | Fixed work fixture; actual interruption pending W01–W07 at b0735772e92c77041c2bc9bd07bb260d4d4b7712 docs/qa/B2_EMPLOYMENT_REAPPLICATION_REVIEW.md |
+| Item ownership | docs/qa/OWN_INVENTORY_CUSTODY_COMPLETION.md; tools/own_inventory_custody.mjs | Existing read-only ownership incl retained inert stone; use/equip/transfer not connected |
+| Daily needs | docs/OWNER_DECISIONS.md older Q8 and separate player/NPC settings | Optional direction, exact current settings/rates/eligibility unresolved; do not fabricate a meter or claim approved numerical policy |
+| Activity evidence | tools/b2_chronicle.mjs and mobile/ApprovedStatusPanel.js | Corrected on this review branch; old aggregate totals retained |
+
+Current issue: development history calls all stationary waiting/rest "Waiting time" and hides actual elapsed work inside "Other action time". These are different player activities, important for future life simulation and progression. Existing Chronicle already validates the receipts and reconstructs elapsed time. Add rest_ms (subset of wait_ms) and work_elapsed_ms (subset of other_ms) in that projection only, and display explicit "Of which" labels. No additional saved counter, duplicate clock, skill gain, compensable-time claim or health effect. Historical totals and receipt schema unchanged. Do not add the subsets to total time. No new writer, UI controls, needs, canonical duration or wage rules.
+
+## Evidence
+
+Exact source/test a17424cc7a635671dffd0cac457cc31d094eed95; changed blobs 350cf540a28261e21fe6bad54bc4c55164e69982, 419ab8a8edc2775e945d2afd19e7975633d15a97, ece52673a965bfd37ba71c1a1edd64a89a76440d. Baseline 1/5 groups; corrected 5/5 groups, 30 executed assertion calls; exact readback 5/5. Actual Chronicle, rest validators, training, whisper, calendar, encounter/receipt contract and exact economy row classifier declarations executed in adapted V8 with synthetic receipt chains. Economy reducers not invoked; readFileSync/test/assert adapted. Actual rest 300s within 365s waiting+rest; actual committed work row elapsed 60s within 70s other; 85s total including 15s movement. No claim of paid work time. Invalid rest duration/effects/chain denied; empty, immutable and serialized reconstruction exercised. Native local Node22.16.0 available, git ls-remote failed DNS exit128 this cycle; saved native runner tools/check_b2_activity_breakdown.mjs NOT RUN in Node, no actual gateway/SQLite/React/Android. No APK, main, peer or real saves changed. Rollback omit three changed source/test paths plus this documentation section. Nonblocking adopt with compatible successor only, not standalone rebuild.
+
+## Self-prompt v8.0 — useful daily-life progression
+
+Start latest #108 and designated exact source, then owner precedence and this LOCAL_LIFE current section. Use existing domain QA notes, do not duplicate the master tracker. Finish playable actions rather than extend passive stats for their own sake. Do not confuse waiting, recovery, elapsed work, qualified work, ownership and equipment. Preserve receipt-derived truth, one clock/CAS, no art/age/runtime AI, one core per actor, Echo ban and design-first 50 distinct core target. Keep first APK lane protected. Next: after compatible gateway review, prove actual employment interruption/recovery and complete existing ordinary-life loop with meaningful actions; then define one useful item-use/equipment scenario using approved actual item identity, custody and effect (generic supply is not food, medicine or equipment; inert stone is not reusable power). Do not add new consumption/crafting/needs rules until current owner authority and peer policy resolved. Check true gameplay, persistence and native device. Reassess these notes when newer evidence contradicts them. Record exact changes/tests/limits/rollback, advance when accepted, do not re-audit unchanged.
+
+---
+
 # GODSEED — Local life and economic baseline
 
 2026-11-26 | Delegated design increment. Reference initialization data for the twelve named adults, not a complete census or a runtime save. Names, location anchors, household arrangements, work windows, reserves and funding assumptions are reviewable design choices. No player balance, rent contract or family is assigned.
