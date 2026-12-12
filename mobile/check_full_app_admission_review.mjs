@@ -18,6 +18,8 @@ import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
+import {ATTRIBUTE_CATALOG} from '../tools/actor_attributes.mjs';
+import {projectApprovedStatus} from './approved_status_model.mjs';
 import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
@@ -77,7 +79,7 @@ function setup(t,withKv){
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog,normalizeClockFeatureReview,createSkeletonFeatureReview,definition,catalog,policy,healthPolicy,encounterDefinition);
- const platform=(preparePreferences=null,enableSkeletonFeatureReview=false)=>createAndroid({assertLegacyRetired:retired,preparePreferences,enableSkeletonFeatureReview});
+ const platform=(preparePreferences=null,enableSkeletonFeatureReview=false,featureReview=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences,enableSkeletonFeatureReview,featureReview});
  const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
  const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','proveReviewDocumentUri','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
  const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:opts.documentUri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
@@ -241,4 +243,52 @@ test('feature review must not reinterpret prior default Clock save',async t=>{
  const f=setup(t,false),old=f.platform();await old.createFreshClock(profile);old.close();
  const before=readFileSync(f.worldPath),newMode=f.platform(null,true);
  assert.equal(newMode.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),before);
+});
+
+// CP-B4 review: use actual pinned factory, exact existing host, disposable SQLite.
+// Synthetic ranges are test data, not approved game balance.
+test('explicit age-free attributes: durable genesis, WAIT, Character, cold reopen and policy denial',async t=>{
+ const f=setup(t,false),makePolicy=(id,min,max)=>({id,ranges:Object.fromEntries(ATTRIBUTE_CATALOG.map(a=>[a.id,{min,max}]))});
+ const base=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const attributeReview={player:makePolicy('TEST-PLAYER',7,9),npc:makePolicy('TEST-NPC',4,6)};
+ const config={...base,attributeReview},platform=f.platform(null,false,config),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ assert.equal(opened.model.view.revision,0);
+ const initial=f.record(),root=JSON.parse(initial.bytes),actors=root.world.actor_attributes;
+ assert.deepEqual(root.world.attribute_review_config,attributeReview);
+ assert.equal(Object.keys(actors.player.values).length,28);
+ assert.equal(Object.keys(actors.npc.values).length,28);
+ assert.equal(actors.player.actor_id,'FIX-P');
+ assert.equal(actors.npc.actor_id,'FIX-W');
+ assert.deepEqual(opened.model.view.attributeStatus,actors.player);
+ const status=view=>Object.fromEntries(projectApprovedStatus(view,profile).attributes.map(a=>[a.id,a.value]));
+ assert.deepEqual(status(opened.model.view),actors.player.values);
+ assert.ok(!JSON.stringify(opened.model.view).includes('TEST-NPC'));
+ const game=ref.current.session;
+ game.select('WAIT-0');assert.deepEqual(f.record(),initial);
+ const state=await game.continue();
+ assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,1);
+ const committed=f.record(),after=JSON.parse(committed.bytes);
+ assert.deepEqual(after.world.actor_attributes,actors);
+ assert.equal(after.world.now_ms,root.world.now_ms+5000);
+ assert.deepEqual(state.view.attributeStatus,actors.player);
+ assert.deepEqual(status(state.view),actors.player.values);
+ platform.close();
+ const bytes=readFileSync(f.worldPath);
+ for(const denied of [base,{...base,attributeReview:{...attributeReview,player:makePolicy('TEST-PLAYER',2,3)}}]){
+  const p=f.platform(null,false,denied);
+  assert.equal(p.inspectAll().clock.state,'unavailable');
+  assert.deepEqual(readFileSync(f.worldPath),bytes);
+ }
+ const cold=f.platform(null,false,config),ref2={current:null};
+ assert.equal(cold.inspectAll().clock.state,'ready');
+ assert.deepEqual(readFileSync(f.worldPath),bytes);
+ const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});
+ assert.equal(reopened.status,'open');assert.equal(reopened.model.view.revision,1);
+ assert.deepEqual(reopened.model.view.attributeStatus,actors.player);
+ assert.deepEqual(status(reopened.model.view),actors.player.values);
+ assert.deepEqual(f.record(),committed);
+ cold.close();assert.equal(f.creates(),1);
 });
