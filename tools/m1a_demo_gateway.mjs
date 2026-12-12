@@ -34,7 +34,7 @@ const ok=(x,message)=>{if(!x)throw Error(message)};
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&
   !['__proto__','prototype','constructor'].includes(x);
 const int=x=>Number.isSafeInteger(x)&&x>=0;
-const accessible=new Set(['RTE-0001','RTE-0002']); // Fixture-only explicit grants, NOT graph authority.
+const accessible=new Set(['RTE-0001','RTE-0002','RTE-0003']); // Fixture-only explicit grants, NOT graph authority.
 const formatDate=instant=>{
  const d=fromTick(instant);
  return `${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')} `+
@@ -104,8 +104,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
  const nextLeg=(location,row)=>row==='RETURN'?
-   (location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
-   row==='TRAVEL'?(location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
+   (location==='LOC-0004'?['RTE-0003','LOC-0003']:location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
+   row==='TRAVEL'?(location==='LOC-0003'?['RTE-0003','LOC-0004']:location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
  // Clock-mode review fixture only: the living worker remains at its opening
  // anchor throughout deterministic clock replay. A shared lobby is the only
  // admitted visibility area. Do not infer general perception from co-location.
@@ -116,13 +116,22 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return [{fact_id:'FIX-LOOK-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,
       text:'Someone else is present in the shared lobby.',certainty:'observed'}];
  };
+ // Fixed fixture speed is 1000 mm/s; one remaining mm requires one ms.
+ const movementDuration=(p,row)=>{
+   const t=p.transit,leg=t===null?nextLeg(p.location_id,row):null;
+   const r=graph.route(t?.route_id??leg?.[0]);
+   ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');
+   const remaining=r.distance_m*1000-(t?.progress_mm??0);
+   ok(int(remaining)&&remaining>0,'invalid remaining distance');
+   return Math.min(3000,remaining);
+ };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT'].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[]){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:isTrainingPractice(r.source_row_id)?BALANCE_PRACTICE_MS:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):isTrainingPractice(r.source_row_id)?BALANCE_PRACTICE_MS:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome='completed';
    if(move){
      let transit=player.transit;
@@ -259,14 +268,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
      if(t.paused&&r&&routeAllowed({actor_id:playerId,route_id:t.route_id,
-          from:t.from,to:t.to,at_ms:world.now_ms})===true)
-       choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));
+          from:t.from,to:t.to,at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,'RESUME')<=MAX_TICK)
+       choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,movementDuration(p,'RESUME')));
    }else {
      for(const row of ['TRAVEL','RETURN']){
        const next=nextLeg(p.location_id,row);
        if(next&&routeAllowed({actor_id:playerId,route_id:next[0],
-            from:p.location_id,to:next[1],at_ms:world.now_ms})===true)
-         choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,3000));
+            from:p.location_id,to:next[1],at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,row)<=MAX_TICK)
+         choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,movementDuration(p,row)));
      }
    }
    if(npcClock&&p.transit===null&&p.location_id==='LOC-0003')choices.push(makeChoice(world,'LOOK','Look around the lobby',5000));
@@ -317,7 +326,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?3000:isTrainingPractice(choice.row_id)?BALANCE_PRACTICE_MS:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):isTrainingPractice(choice.row_id)?BALANCE_PRACTICE_MS:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
    if(isHomeRest(choice.row_id))ok(canHomeRest(world.player,npcClock),'fixture home rest not authorized');
    if(isMinuteWait(choice.row_id))ok(canWaitMinute(world.player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
