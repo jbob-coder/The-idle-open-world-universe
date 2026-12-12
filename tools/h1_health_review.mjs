@@ -2,6 +2,7 @@
 // Resolved damage and recovery eligibility MUST come from trusted host authority.
 // No player-submitted damage, autonomous time, new save store, age or runtime AI.
 import {MAX_TICK} from './world_calendar.mjs';
+import {canonicalWorldJson} from './world_persistence_reference.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const tick=x=>nat(x)&&x<=MAX_TICK;
@@ -34,7 +35,9 @@ export function createH1HealthReview(policy,treatmentPolicy=null){
  // Explicit opt-in synthetic treatment; existing v1 state and callers stay unchanged.
  const care=treatmentPolicy===null?null:copy(treatmentPolicy);
  if(care!==null)ok(exact(care,['version','injury_kind','item_id','provider_id','location_id','duration_ms'])&&care.version==='H1-treatment-review-v1'&&rules.has(care.injury_kind)&&rules.get(care.injury_kind).natural_ms===null&&id(care.item_id)&&!['ECO-SUPPLY','METEORITE-FRAGMENT','METEORITE-INERT'].includes(care.item_id)&&id(care.provider_id)&&id(care.location_id)&&pos(care.duration_ms)&&care.duration_ms<=MAX_TICK,'invalid treatment policy');
- const stateVersion=care?'H1-health-treatment-review-v2':version;
+ // Bind every configuration field, not just a reusable version label.
+ const treatmentConfig=care?canonicalWorldJson({health:p,treatment:care}):null;
+ const stateVersion=care?'H1-health-treatment-review-v3':version;
  const worldOk=w=>w&&id(w.world_id)&&id(w.epoch_id)&&nat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&tick(w.now_ms)&&id(w.player?.actor_id);
  function open(w,subjects){
   ok(worldOk(w)&&Array.isArray(subjects)&&subjects.length>0&&subjects.length<=256);
@@ -45,10 +48,10 @@ export function createH1HealthReview(policy,treatmentPolicy=null){
    return {...copy(x),subject_revision:w.revision,carry_ms:0,injuries:[]};
   });
   ok(ids.has(w.player.actor_id),'missing initialized player health');
-  return {version:stateVersion,policy_version:p.version,...(care?{treatment_policy_version:care.version}:{}),world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,actors};
+  return {version:stateVersion,policy_version:p.version,...(care?{treatment_policy_version:care.version,treatment_config:treatmentConfig}:{}),world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,actors};
  }
  function validate(w,s){
-  ok(worldOk(w)&&exact(s,['version','policy_version','world_id','epoch_id','revision','through_ms','actors',...(care?['treatment_policy_version']:[])])&&s.version===stateVersion&&s.policy_version===p.version&&(!care||s.treatment_policy_version===care.version)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&Array.isArray(s.actors)&&s.actors.length>0&&s.actors.length<=256);
+  ok(worldOk(w)&&exact(s,['version','policy_version','world_id','epoch_id','revision','through_ms','actors',...(care?['treatment_policy_version','treatment_config']:[])])&&s.version===stateVersion&&s.policy_version===p.version&&(!care||(s.treatment_policy_version===care.version&&s.treatment_config===treatmentConfig))&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&Array.isArray(s.actors)&&s.actors.length>0&&s.actors.length<=256);
   const ids=new Set(),injuryIds=new Set(),treatmentIds=new Set();
   for(const a of s.actors){
    ok(exact(a,['actor_id','current_hp','max_hp','initialization_id','subject_revision','carry_ms','injuries'])&&id(a.actor_id)&&!ids.has(a.actor_id)&&id(a.initialization_id)&&a.subject_revision===w.revision&&nat(a.current_hp)&&pos(a.max_hp)&&a.current_hp<=a.max_hp&&nat(a.carry_ms)&&a.carry_ms<p.hp_period_ms&&(a.current_hp<a.max_hp||a.carry_ms===0)&&Array.isArray(a.injuries)&&a.injuries.length<=256);
