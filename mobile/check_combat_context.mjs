@@ -30,3 +30,11 @@ test('passive source has no independent action, storage or invented opponent sta
  for(const token of ['combatContext(view,{busy,pending,recoveryRequired})','accessibilityRole="progressbar"','c.health.ratio*100','Opponent condition and distance unavailable.','Current encounter information awaiting session confirmation.'])assert.ok(source.includes(token),token);
  for(const token of ['Pressable','onPress','sessionRef','setItemSync','Math.random','Image','Animation','ScrollView'])assert.ok(!source.includes(token),token);
 });
+
+test('tactical context uses one exact row family, current revision and existing health projection',()=>{
+ const rows=['M3_TACTICAL_WITHDRAW','M3_TACTICAL_GUARD','M3_TACTICAL_STRIKE'].map(x=>row(x));
+ const next={...v,choices:rows};assert.deepEqual(combatContext(next),combatContext(v));
+ assert.ok(combatContext({...next,choices:[rows[0]]}));
+ for(const choices of [[row('M3_TACTICAL_ENTER')],[rows[0],row('M3_GUARD')],[row('M3_WITHDRAW'),rows[1]],[rows[1]],[row('M3_TACTICAL_WITHDRAW',6)],[rows[0],rows[0]],[rows[0],row('WAIT')]])assert.equal(combatContext({...next,choices}),null);
+ assert.deepEqual(combatContext(next,{pending:true}),{health:null,injuries:null,uncertain:true});
+});
