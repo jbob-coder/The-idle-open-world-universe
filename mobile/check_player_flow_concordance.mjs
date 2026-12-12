@@ -35,4 +35,38 @@ export function runPlayerFlowConcordance(read){
  check(statusFields({}).health===null&&statusFields({}).clean===null,'unknown HP and money not fabricated');
  return n;
 }
+// Execute actual App failure handler and all three notice consumers without React.
+export function runRecoveryNoticeChecks(read){
+ const app=read('mobile/index.js');let n=0;
+ const check=(v,label)=>{if(!v)throw Error(label);n++;};
+ const start=app.indexOf(' function reportActionFailure(){'),end=app.indexOf('\n async function act(',start);
+ check(start>=0&&end>start,'actual failure handler located');
+ const extract=(prefix,suffix)=>{const i=app.indexOf(prefix);if(i<0)throw Error('notice consumer missing');const j=app.indexOf(suffix,i+prefix.length);if(j<0)throw Error('notice consumer end missing');return app.slice(i+prefix.length,j);};
+ // Story alert is specifically the expression immediately after the Continue row.
+ const storyMatch=app.match(/\{!!\(([^\n]+?)\)&&<Text accessibilityRole="alert" style=\{styles.note\}>\{([^\n]+?)\}<\/Text>\}/);
+ check(!!storyMatch,'story notice condition and text located');
+ const panel=extract('actionBlocked={!!locked} notice={','} onChooseObjective');
+ const catalog=extract('disabled={!!locked} notice={','}/>:<SettingsPanel');
+ const expressions=[storyMatch[1],storyMatch[2],panel,catalog];
+ const readNotice=expr=>new Function('model','error','return ('+expr+');');
+ const consumers=expressions.map(readNotice);
+ const previous='Choice is no longer available. Select an available action.';
+ const model={notice:previous,view:{revision:7}};
+ let visibleModel=null,error=null,required=false,reviewState=null;
+ const recovery={current:false};
+ const handle=new Function('actionRecovery','setActionRecoveryRequired','setModel','sessionRef','setReviewState','reviewRef','setError',app.slice(start,end)+'\nreturn reportActionFailure;')(recovery,v=>required=v,v=>visibleModel=v,{current:{state:()=>model}},v=>reviewState=v,{current:{availability:()=> 'active'}},v=>error=v);
+ handle();
+ check(recovery.current&&required,'failure latches recovery');
+ check(visibleModel===model&&reviewState==='active','existing model and review state retained');
+ check(typeof error==='string'&&error.includes('Do not submit another action'),'fresh recovery instruction');
+ check(consumers.every(fn=>fn(visibleModel,error)===error),'fresh recovery error overrides stale session notice in every consumer');
+ check(consumers.every(fn=>fn(model,null)===previous),'normal session notice preserved');
+ check(consumers.every(fn=>fn(null,error)===error),'error shown without model');
+ check(consumers.every(fn=>!fn(null,null)),'no invented message');
+ check(consumers.every(fn=>fn({notice:'Recover the pending action first.'},null)==='Recover the pending action first.'),'engine recovery notice retained');
+ check(app.includes("lock.current=true;setBusy(true);setError(null);"),'refresh clears local error before retry');
+ return n;
+}
+
+console.log('Recovery notice checks: '+runRecoveryNoticeChecks(p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')));
 console.log('Player-flow source checks: '+runPlayerFlowConcordance(p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')));
