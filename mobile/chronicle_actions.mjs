@@ -5,6 +5,7 @@ const returnInstruction='Return to the lobby when you are ready.';
 const returnSteps=Object.freeze({
  'Apartment B2':{row:'TRAVEL',labels:['Walk toward Upper-floor landing']},
  'Upper-floor landing':{row:'TRAVEL',labels:['Walk toward Building lobby']},
+ 'Building entrance':{row:'RETURN',labels:['Return toward Building lobby']},
  'In transit':{row:'RESUME',labels:['Resume toward Apartment B2','Resume toward Upper-floor landing','Resume toward Building lobby']}
 });
 export function chronicleAction(state,kind){
