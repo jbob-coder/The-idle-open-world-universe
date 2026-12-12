@@ -23,7 +23,11 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
   let busy=false,notice=null,recoveryRequired=false;
   function state(){try{
     const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments,expectedEpoch),contacts=projectB2Contacts(v,exploration,expectedEpoch);
-    const feedback=projectB2RelationshipFeedback(v,s.segments,expectedEpoch);
+    // A committed receipt is valid even when its subsequent view refresh fails.
+    // Preserve feedback on already validated passages; do not infer any pending outcome.
+    const last=s.segments.length?JSON.parse(s.segments.at(-1).receipt_bytes):null;
+    const feedbackHead=v??(last?{world_id:last.world_id,epoch_id:last.epoch_id,actor_id:last.actor_id,now_ms:last.end_ms,actor_visible_revision:last.resulting_public_head.actor_visible_revision}:null);
+    const feedback=projectB2RelationshipFeedback(feedbackHead,s.segments,expectedEpoch);
     return {busy,pending:!!s.pending||cleanupBlocked,recoveryRequired,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,worldId:v.world_id,epochId:v.epoch_id,ownStatus:v.own_status,...(Object.hasOwn(v.own_status,'own_injuries')?{injuryStatus:!busy&&!s.pending&&!cleanupBlocked&&!recoveryRequired?v.own_status.own_injuries:null}:{}),abilityStatus:!busy&&!s.pending&&!cleanupBlocked&&!recoveryRequired?v.own_status.ability_page??null:null,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{}),...(c.preview.expected_duration_ms===undefined?{}:{expected_duration_ms:c.preview.expected_duration_ms})})),
