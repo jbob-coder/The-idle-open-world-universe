@@ -17,6 +17,8 @@ import {UI_SETTINGS_DB,UI_PREF_KEY} from './ui_preferences_import_candidate.mjs'
 import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
+import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
+import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
@@ -26,9 +28,14 @@ import {canCreatePreview,canOpenMigratedPreview,openFreshMigratedPreview,openExi
 const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
 const fixture=load('../data/npcs/m1a_synthetic.json'),freshFixture=load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=load('../data/world/local_route_design.json');
 const digest=b=>createHash('sha256').update(b).digest('hex');
+const definition=load('../data/abilities/meteorite_encounter_v01.review.json');
+const catalog=load('../data/abilities/pilot_owner_rules_v03.review.json');
+const policy=load('../data/abilities/pilot_mastery_calibration_v01.review.json');
+const healthPolicy=load('../data/health/h1_synthetic_policy.review.json');
+const encounterDefinition=load('../data/combat/m3_sparring_fixture.review.json');
 // Execute the actual Expo binding body with explicit SDK-shaped ports; no Expo runtime claim.
 const nativeSource=readFileSync(new URL('./native_platform_composition_candidate.js',import.meta.url),'utf8');
-const nativeFactory=new Function('SQLite','File','Paths','randomUUID','sha256','previewIdentity','prepareHostLockCandidate','openUnifiedPreviewHostCandidate','createPlatformComposition','createNativeHostConnections','createNativeMenuInspection','nativeInspectionFileInfo','novelPassage','fixture','freshFixture','routeCatalog',nativeSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createAndroidPlatformComposition;');
+const nativeFactory=new Function('SQLite','File','Paths','randomUUID','sha256','previewIdentity','prepareHostLockCandidate','openUnifiedPreviewHostCandidate','createPlatformComposition','createNativeHostConnections','createNativeMenuInspection','nativeInspectionFileInfo','novelPassage','fixture','freshFixture','routeCatalog','normalizeClockFeatureReview','createSkeletonFeatureReview','definition','catalog','policy','healthPolicy','encounterDefinition',nativeSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn createAndroidPlatformComposition;');
 const draft={...newAgeFreeDraft(),name:'Rowan',background:'family',allocation:{'0:0':6},alignment:'Undefined'},profile=ageFreeProfileFromDraft(draft);
 // Node 22 has no deserialize API. Use real Python SQLite memory deserialization
 // for each query against identical captured bytes; transaction/SDK handle semantics are injected.
@@ -69,8 +76,8 @@ function setup(t,withKv){
   bytesSync(){const bytes=readFileSync(this.path);byteHook?.(this.path);return bytes;}
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
- const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog);
- const platform=(preparePreferences=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences});
+ const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog,normalizeClockFeatureReview,createSkeletonFeatureReview,definition,catalog,policy,healthPolicy,encounterDefinition);
+ const platform=(preparePreferences=null,enableSkeletonFeatureReview=false)=>createAndroid({assertLegacyRetired:retired,preparePreferences,enableSkeletonFeatureReview});
  const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
  const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','proveReviewDocumentUri','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
  const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:opts.documentUri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
@@ -210,4 +217,28 @@ test('menu lock close fault retains quarantine diagnostic without reporting succ
  assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(p.state(),'quarantined');
  assert.deepEqual(p.menuDiagnostic(),{primary:null,cleanup:'lock-close',outcome:'quarantined'});
  const count=f.opens.length;assert.equal(p.inspectAll().clock.state,'unavailable');assert.equal(f.opens.length,count);
+});
+
+// Disposable full-host opt-in; never operate on owner saves.
+test('explicit pinned feature review: fresh roots, WAIT, read-only menu and cold reopen',async t=>{
+ const f=setup(t,false),platform=f.platform(null,true),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');assert.equal(opened.model.view.revision,0);
+ const root=JSON.parse(f.record().bytes);
+ for(const key of ['economy','awakening','health','encounter'])assert.ok(root.world[key],key);
+ const game=ref.current.session,choice=opened.model.view.choices.find(c=>c.id==='WAIT-0');
+ assert.ok(choice);const initial=f.record();game.select(choice.id);assert.deepEqual(f.record(),initial);
+ const state=await game.continue();assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,1);
+ const committed=f.record();platform.close();
+ const before=readFileSync(f.worldPath);
+ const ordinary=f.platform();assert.equal(ordinary.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),before);
+ const cold=f.platform(null,true),ref2={current:null};assert.equal(cold.inspectAll().clock.state,'ready');assert.deepEqual(readFileSync(f.worldPath),before);
+ const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});
+ assert.equal(reopened.status,'open');assert.equal(reopened.model.view.revision,1);assert.deepEqual(reopened.model.passages,state.passages);assert.deepEqual(f.record(),committed);cold.close();
+});
+test('feature review must not reinterpret prior default Clock save',async t=>{
+ const f=setup(t,false),old=f.platform();await old.createFreshClock(profile);old.close();
+ const before=readFileSync(f.worldPath),newMode=f.platform(null,true);
+ assert.equal(newMode.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),before);
 });

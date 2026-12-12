@@ -23,17 +23,20 @@ function Control({label,onPress,disabled=false,selected=false,primary=false,comp
 }
 function AssetSlot({label,style}){return <View style={[styles.assetSlot,style]}><Text style={styles.note}>{label}</Text></View>;}
 function FrontScreen({children,primaryActions=[]}){
- return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
-  <StatusBar barStyle="light-content"/>
-  <ScrollView style={styles.list} contentContainerStyle={styles.skeletonFront} keyboardShouldPersistTaps="handled">
-   <Brand/><AssetSlot label="Menu artwork — quarantined" style={{minHeight:48}}/>
-   <View style={styles.menu}>{primaryActions}</View>
+ return <SafeAreaView style={styles.bookSafe} edges={['top','bottom','left','right']}>
+  <StatusBar barStyle="dark-content"/>
+  <ScrollView style={styles.list} contentContainerStyle={styles.bookFront} keyboardShouldPersistTaps="handled">
+   <Text accessibilityRole="header" style={styles.bookWordmark}>GODSEED</Text>
+   <View style={styles.bookMenu}>{primaryActions}</View>
    {children}
   </ScrollView>
  </SafeAreaView>;
 }
-function MenuOption({label,onPress,disabled=false}){
- return <Control label={label} onPress={onPress} disabled={disabled}/>;
+function MenuOption({number,label,onPress,disabled=false}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[styles.bookOption,pressed&&!disabled&&styles.bookPressed,disabled&&styles.bookDisabled]}>
+  <Text accessible={false} style={styles.bookNumber}>{number}.</Text>
+  <Text style={styles.bookLabel}>{label}</Text>
+ </Pressable>;
 }
 function Brand(){return <View style={styles.brand}><Text accessibilityRole="header" style={styles.wordmark}>GODSEED</Text><View style={styles.underline}/></View>;}
 function App(){
@@ -172,14 +175,14 @@ function App(){
  if(reviewState==='blocked')return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><StatusBar barStyle="light-content"/><View style={styles.preview}><Brand/><Text style={styles.heading}>Saved world unavailable</Text><Text style={styles.paragraph}>Storage authority or closure could not be verified. Existing files and retained state are preserved. No automatic retry or reset is available.</Text><Text style={styles.note}>{app.startupDiagnosticText()}</Text><Text style={styles.note}>{app.nativeIdentityDiagnosticText()}</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}</View></SafeAreaView>;
  if(reviewRef.current.retained()&&(!model||reviewRef.current.initializationPending()))return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><View style={styles.preview}><Brand/><Text style={styles.heading}>Resume retained session</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Retry initialization" primary disabled={busy} onPress={retryRetainedInitialization}/></View></SafeAreaView>;
  if(screen==='menu')return <FrontScreen primaryActions={[
-    <MenuOption label="NEW GAME" kind="new" disabled={!canStart} onPress={startCreation}/>,
-    <MenuOption label="CONTINUE" kind="continue" disabled={!canResume} onPress={()=>openReview('open')}/>,
-    <MenuOption label="SETTINGS" disabled={busy} onPress={()=>setScreen('settings')}/>,
-    <MenuOption label="EXIT" kind="return" disabled={!!locked||reviewState==='active'} onPress={exitMenu}/>
+    <MenuOption key="new" number={1} label="New game" disabled={!canStart} onPress={startCreation}/>,
+    <MenuOption key="continue" number={2} label="Continue" disabled={!canResume} onPress={()=>openReview('open')}/>,
+    <MenuOption key="settings" number={3} label="Settings" disabled={busy} onPress={()=>setScreen('settings')}/>,
+    <MenuOption key="exit" number={4} label="Exit" disabled={!!locked||reviewState==='active'} onPress={exitMenu}/>
   ]}>
-    <Text style={styles.note}>New Game opens the consolidated P02 Clock review. Existing installations are not imported.</Text>
-    {reviewState==='unavailable'&&<><Text style={styles.note}>{app.startupDiagnosticText()}</Text><Text style={styles.note}>{app.nativeIdentityDiagnosticText()}</Text></>}
-    {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
+    <Text style={styles.bookNote}>New Game opens the consolidated P02 Clock review. Existing installations are not imported.</Text>
+    {reviewState==='unavailable'&&<><Text style={styles.bookNote}>{app.startupDiagnosticText()}</Text><Text style={styles.bookNote}>{app.nativeIdentityDiagnosticText()}</Text></>}
+    {!!error&&<Text accessibilityRole="alert" style={styles.bookNote}>{error}</Text>}
   </FrontScreen>;
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
@@ -237,6 +240,7 @@ function App(){
 }
 function Root(){return <SafeAreaProvider><App/></SafeAreaProvider>;}
 const styles=StyleSheet.create({
+ bookSafe:{flex:1,backgroundColor:'#f2efe7'},bookFront:{flexGrow:1,paddingHorizontal:24,paddingVertical:28,justifyContent:'center'},bookWordmark:{color:'#171717',fontFamily:'serif',fontSize:42,fontWeight:'700',letterSpacing:1,textAlign:'center',marginBottom:28},bookMenu:{width:'100%',maxWidth:360,alignSelf:'center'},bookOption:{minHeight:48,paddingVertical:10,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:12},bookNumber:{fontFamily:'serif',fontSize:19,color:'#343434',minWidth:26},bookLabel:{fontFamily:'serif',fontSize:21,color:'#171717',flex:1},bookPressed:{backgroundColor:'#e2ded3'},bookDisabled:{opacity:.48},bookNote:{color:'#343434',fontSize:12,textAlign:'center',padding:6},
  assetSlot:{width:'100%',maxWidth:540,alignSelf:'center',borderWidth:1,borderStyle:'dashed',borderColor:'#777',justifyContent:'center',alignItems:'center',padding:8,marginVertical:8},skeletonFront:{flexGrow:1,padding:16,justifyContent:'center',gap:8},skeletonTitle:{color:C.ink,textAlign:'center',fontSize:22,fontWeight:'700',padding:4},
  storyWordmark:{width:'100%',height:32},storyHeader:{marginHorizontal:8,borderWidth:1,borderColor:'#848484',borderRadius:6,backgroundColor:'#1b1b1b',padding:9},storyHeaderCenter:{alignItems:'center',borderLeftWidth:StyleSheet.hairlineWidth,borderRightWidth:StyleSheet.hairlineWidth,borderColor:'#5c5c5c',paddingHorizontal:6},storyMeta:{fontSize:10,letterSpacing:.4,color:'#bbbbbb'},storyValue:{fontSize:14,color:C.ink},storyToolbar:{paddingHorizontal:12,gap:6,paddingVertical:4},storyControl:{borderWidth:1,borderBottomWidth:1,borderColor:'#7e7e7e',borderRadius:4,backgroundColor:'#1e1e1e',minHeight:52,overflow:'hidden'},storyControlText:{fontSize:17},storyPrimary:{backgroundColor:'#a8a8a8',borderColor:'#d6d6d6',borderBottomWidth:1,minHeight:56,marginTop:12},sceneFrame:{marginTop:6,overflow:'hidden',borderWidth:1,borderColor:'#9d9d9d',borderRadius:8,backgroundColor:'#1b1b1b',justifyContent:'center',alignItems:'center'},sceneArt:{width:'100%',height:'100%'},sceneUnavailable:{fontFamily:'serif',fontSize:14,color:C.muted,textAlign:'center',padding:8},storySectionTitle:{color:'#c6c6c6',fontFamily:'serif',fontSize:19,marginTop:12,paddingBottom:7,borderBottomWidth:1,borderColor:'#5c5c5c'},storyActions:{paddingTop:6,paddingBottom:8},
  safe:{flex:1,backgroundColor:C.bg},frontShell:{flex:1,backgroundColor:C.title,overflow:'hidden'},frontSafe:{flex:1},frontContent:{flexGrow:1,paddingBottom:18},titleScreen:{alignItems:'center',marginTop:8,paddingHorizontal:16,paddingBottom:20},menu:{gap:8,alignSelf:'center',width:'84%',maxWidth:360,marginTop:8,paddingBottom:12},menuItems:{gap:8},enterWrap:{width:'86%',maxWidth:340,borderColor:'#bbbbbb',backgroundColor:'#2c2c2c'},menuOption:{position:'relative',minHeight:56,justifyContent:'center',alignItems:'center',paddingHorizontal:14,paddingVertical:12,backgroundColor:'#1e1e1e',borderWidth:1,borderColor:'#7e7e7e',borderRadius:4,overflow:'hidden'},menuPrimary:{borderColor:'#bbbbbb',backgroundColor:'#2c2c2c'},menuPressed:{backgroundColor:'#454545',borderColor:'#d7d7d7'},menuPressedText:{color:'#f2f2f2'},menuText:{color:'#eaeaea',fontFamily:'serif',fontSize:18,letterSpacing:.5,textAlign:'center'},menuNew:{color:'#e0e0e0',fontWeight:'700'},menuContinue:{color:'#eaeaea'},menuReturn:{fontSize:16},
