@@ -82,8 +82,21 @@ function setup(t,withKv){
  const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','proveReviewDocumentUri','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
  const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:opts.documentUri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
  const makeApp=()=>createApp({OS:'android'},Paths,sqlite,()=>retired(),reviewScopeEvidence,()=>retired()?Paths.document.uri:null,createAndroid,settings,createP02UiController,false);
+ // Test-only split: authenticate the fixed synthetic Android evidence using
+ // the real JS scope and entrypoint. Map only that proved URI at the injected
+ // composition/settings ports to the existing disposable physical directory.
+ // No file or SQLite operation ever targets an Android package directory.
+ const makeScopedApp=(mixed=false)=>{
+  const root='/data/user/0/com.godseed.skeletonreview/files',documentUri='file://'+root+'/';
+  const scopedPaths={document:{uri:documentUri}};
+  const scopedSqlite={defaultDatabaseDirectory:(mixed?'/data/user/0/com.godseed.p02review/files':root)+'/SQLite'};
+  const mapUri=uri=>{assert.ok(uri===documentUri||uri===null,'unexpected synthetic proof URI');return uri===null?null:Paths.document.uri;};
+  const mapCompose=opts=>createAndroid({...opts,documentUri:mapUri(opts.documentUri)});
+  const mapSettings=opts=>settings({...opts,documentUri:mapUri(opts.documentUri)});
+  return createApp({OS:'android'},scopedPaths,scopedSqlite,isolatedReviewScope,reviewScopeEvidence,()=>retired()?documentUri:null,mapCompose,mapSettings,createP02UiController,false);
+ };
  const record=()=>{const p=dbOpen(worldPath,true);try{return p.get('SELECT revision,bytes,digest FROM preview_record WHERE singleton=1');}finally{p.close();}};
- return {platform,makeApp,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
+ return {platform,makeApp,makeScopedApp,record,prefs,kvPath,worldPath,lockPath,creates:()=>creates,dir,opens,lifecycle,held,failClose:path=>{closeFault=path;},denyRetirement:()=>{retirement=false;},raceCreation:()=>{race=true;},faultProbe:fn=>{probeFault=fn;},onBytes:fn=>{byteHook=fn;}};
 }
 for(const withKv of [false,true])test('full native Clock admission, committed WAIT and cold Continue; SDK KV '+(withKv?'present':'absent'),async t=>{
  const f=setup(t,withKv),platform=f.platform(),saves=platform.inspectAll();assert.deepEqual(f.opens,[HOST_LOCK_FILENAME]);assert.equal(saves.legacy.state,'absent');assert.equal(saves.clock.state,'absent');assert.equal(canCreatePreview(saves,'clock'),true);
@@ -241,4 +254,30 @@ test('feature review must not reinterpret prior default Clock save',async t=>{
  const f=setup(t,false),old=f.platform();await old.createFreshClock(profile);old.close();
  const before=readFileSync(f.worldPath),newMode=f.platform(null,true);
  assert.equal(newMode.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),before);
+});
+
+ // Unlike the platform(true) case above, the real app entrypoint must choose
+ // feature admission from proved package scope, and the controller must reopen it.
+test('proved skeleton app entrypoint selects pinned features and cold Continue',async t=>{
+ const f=setup(t,false),getApp=f.makeScopedApp(),app=getApp(),controller=app.controller;
+ assert.equal(app.scope(),true);assert.equal(controller.availability(),'missing');
+ assert.match(app.nativeIdentityDiagnosticText(),/last=verified; retained=yes/);
+ const opened=await controller.create(profile,draft);assert.equal(opened.status,'open');assert.equal(opened.model.view.revision,0);
+ const initial=f.record(),root=JSON.parse(initial.bytes);
+ for(const key of ['economy','awakening','health','encounter'])assert.ok(root.world[key],key);
+ const game=controller.session();game.select('WAIT-0');assert.deepEqual(f.record(),initial);
+ const state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,1);
+ const committed=f.record();assert.equal(controller.close(),true);app.settings()?.close();
+ const before=readFileSync(f.worldPath),cold=f.makeScopedApp()(),again=cold.controller;
+ assert.equal(again.availability(),'present');assert.deepEqual(readFileSync(f.worldPath),before);
+ const reopened=await again.open();assert.equal(reopened.status,'open');assert.equal(reopened.model.view.revision,1);
+ assert.deepEqual(reopened.model.passages,state.passages);assert.deepEqual(f.record(),committed);
+ assert.equal(again.close(),true);cold.settings()?.close();
+ assert.equal(f.creates(),1);
+});
+test('mixed synthetic package scope denies app admission without touching disposable storage',t=>{
+ const f=setup(t,false),app=f.makeScopedApp(true)();
+ assert.equal(app.scope(),false);assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);
+ assert.deepEqual(f.opens,[]);assert.equal(f.creates(),0);
+ assert.equal(existsSync(f.worldPath),false);assert.equal(existsSync(f.lockPath),false);
 });
