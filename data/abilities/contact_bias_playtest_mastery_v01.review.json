@@ -1,0 +1,120 @@
+{
+  "version": "pilot-mastery-calibration-v0.1-review",
+  "status": "inactive_review_only",
+  "runtimeAdmission": false,
+  "source": {
+    "catalogCommit": "67244ba8a6b27455933c7dc4471fb4447233c0a1",
+    "catalogBlob": "3b21da26985707e284441ca394f5f8b7b0904dfd",
+    "ownerRulesCommit": "456ac47212ba3ec22746af67977e8f682fc3dbd7"
+  },
+  "units": {
+    "elapsed": "qualifying fictional milliseconds",
+    "mastery": "quarter-millisecond credits; 240000 credits = one full-credit minute",
+    "day": "authoritative gregorian calendar day; split at civil midnight"
+  },
+  "tiersFullCreditMinutes": [
+    0,
+    10,
+    40,
+    120,
+    360,
+    1080,
+    3240
+  ],
+  "dailyBands": [
+    {
+      "throughMinutes": 30,
+      "creditsPerMs": 4
+    },
+    {
+      "throughMinutes": 90,
+      "creditsPerMs": 2
+    },
+    {
+      "throughMinutes": 180,
+      "creditsPerMs": 1
+    }
+  ],
+  "afterDailyBandsCreditsPerMs": 0,
+  "accounting": {
+    "scope": "actor and acquired core; shared across all techniques and eligible activity kinds",
+    "allocation": "same earned credit to overall core and one actually exercised unlocked technique; one core credit per interval",
+    "eligibleKinds": [
+      "everyday_use",
+      "training",
+      "instruction",
+      "combat"
+    ],
+    "eligibleOutcomes": [
+      "meaningful_success",
+      "meaningful_partial",
+      "meaningful_failure"
+    ],
+    "excluded": [
+      "ordinary_attribute_practice",
+      "passive_elapsed_time",
+      "inspection",
+      "canceled",
+      "duplicate",
+      "unmeaningful_repetition",
+      "locked_technique"
+    ],
+    "admission": "Only reviewed authoritative committed action intervals; no caller-supplied learning weight, no overlapping intervals, exact receipt identity, no credit before awakening. Historical practice does not convert. One qualifying technique per interval in pilot; concurrent multi-technique allocation pending.",
+    "reset": "only daily diminishing budget at fictional civil midnight; never reset earned mastery or replay ledger",
+    "warning": "No RNG, age, separate discovery gate, stamina or rank multiplier introduced. Short combat credit may be too low; calibrate with authored actual encounter durations. Not a finalized balance or world timing policy."
+  },
+  "ranks": [
+    "F",
+    "E",
+    "D",
+    "C",
+    "B",
+    "A",
+    "S"
+  ],
+  "rankPolicy": "Draft F permits root and distinct basic branch; E and higher also permit the level-2 root upgrade. Higher ranks are intentionally identical in this shallow pilot; actual power-output ceilings and higher levels need separate reviewed definitions. Rank never grants mastery or removes prerequisites.",
+  "abilities": [
+    {
+      "coreId": "AB-00001",
+      "techniques": [
+        {
+          "id": "AB-00001-N01",
+          "minimumPotentialRank": "F",
+          "coreFullCreditMinutes": 0,
+          "priorTechniqueFullCreditMinutes": {},
+          "requires": [],
+          "availability": "on_awakening"
+        },
+        {
+          "id": "AB-00001-N02",
+          "minimumPotentialRank": "F",
+          "coreFullCreditMinutes": 10,
+          "priorTechniqueFullCreditMinutes": {},
+          "requires": [
+            "AB-00001-N01"
+          ],
+          "availability": "automatic_mastery"
+        },
+        {
+          "id": "AB-00001-N03",
+          "minimumPotentialRank": "E",
+          "coreFullCreditMinutes": 30,
+          "priorTechniqueFullCreditMinutes": {
+            "AB-00001-N01": 15
+          },
+          "requires": [
+            "AB-00001-N01"
+          ],
+          "availability": "automatic_mastery"
+        }
+      ]
+    }
+  ],
+  "reviewLimitations": [
+    "Numerical proposal, not owner-approved thresholds or production schema.",
+    "No ability is admitted by this file. Root and branch definitions remain inactive pending review.",
+    "Daily accounting must use authoritative calendar boundaries, action receipt identity and world transaction; this data does not authenticate them.",
+    "Do not use provisional historical mastery tiers as gates; technique thresholds here are a separate proposed calibration.",
+    "Full 10000-ability catalog, actual effects, per-rank output ceilings and native integration remain open."
+  ]
+}
