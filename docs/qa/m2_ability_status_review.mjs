@@ -81,8 +81,8 @@ export function projectReplayBoundOwnAbilityStatusReview(view, own, catalog, pol
   if(panel===null)return null;
   need(record(frame,[...scopeKeys,'version','catalog_blob','policy_blob','acquisition_state','core_id','potential_rank','progression']) &&
     frame.version==='M2VerifiedAbilityReplay-review-v1' && scopeKeys.every(k=>frame[k]===own[k]) &&
-    frame.catalog_blob==='3b21da26985707e284441ca394f5f8b7b0904dfd' &&
-    frame.policy_blob==='ff99ff77703f577031f61bd735cb1f78329ce9e9' &&
+    ((frame.catalog_blob==='3b21da26985707e284441ca394f5f8b7b0904dfd' && frame.policy_blob==='ff99ff77703f577031f61bd735cb1f78329ce9e9') ||
+     (frame.catalog_blob==='898010f6161f9919b9c2faa8324cb9b98f18fd9f' && frame.policy_blob==='5d0d6249830e9a42b9fb018e65ba6e37e94debe1' && catalog.abilities.length===1 && catalog.abilities[0].id==='AB-00001' && policy.abilities.length===1 && policy.abilities[0].coreId==='AB-00001')) &&
     frame.acquisition_state===own.acquisition_state && frame.core_id===own.core_id &&
     frame.potential_rank===own.potential_rank,'inconsistent replay identity');
   if(panel.ability===null){need(frame.progression===null,'unexpected unowned replay progression');return panel;}

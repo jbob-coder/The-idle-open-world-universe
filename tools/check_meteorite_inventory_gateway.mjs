@@ -12,7 +12,7 @@ import {projectOwnedInventory} from '../mobile/owned_inventory_model.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../'+p,import.meta.url),'utf8'));
 test('real Clock session owns claimed and inert stone across gateway reconstruction',async()=>{
  const store=createAtomicMemoryStore();
- const featureReview=createSkeletonFeatureReview({definition:load('data/abilities/meteorite_encounter_v01.review.json'),catalog:load('data/abilities/pilot_owner_rules_v03.review.json'),policy:load('data/abilities/pilot_mastery_calibration_v01.review.json'),healthPolicy:load('data/health/h1_synthetic_policy.review.json'),encounterDefinition:load('data/combat/m3_sparring_fixture.review.json')},bytes=>createHash('sha256').update(bytes).digest('hex'));
+ const featureReview=createSkeletonFeatureReview({definition:load('data/abilities/meteorite_encounter_v01.review.json'),catalog:load('data/abilities/contact_bias_playtest_catalog_v01.review.json'),policy:load('data/abilities/contact_bias_playtest_mastery_v01.review.json'),healthPolicy:load('data/health/h1_synthetic_policy.review.json'),encounterDefinition:load('data/combat/m3_sparring_fixture.review.json')},bytes=>createHash('sha256').update(bytes).digest('hex'));
  const opts={store,fixture:load('data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'INV-M2-REVIEW',...featureReview};
  let seq=0,gateway,session,s;
  const reopen=async()=>{gateway=createM1aDemoGateway(opts);session=createM1aPlayerSession({gateway,newCommandId:()=>'INV-M2-'+(++seq),expectedEpoch:opts.expectedEpoch,renderPassage:v=>resolveNovelPassage(v).text});s=await session.refresh();assert.equal(s.recoveryRequired,false);};
