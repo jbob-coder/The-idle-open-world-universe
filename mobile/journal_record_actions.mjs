@@ -18,7 +18,7 @@ export function messageChoices(whisper){
  if(whisper?.active!==true||!Array.isArray(whisper.choices))return [];
  const counts=new Map();
  for(const c of whisper.choices)if(typeof c?.id==='string')counts.set(c.id,(counts.get(c.id)??0)+1);
- return whisper.choices.filter(c=>typeof c?.id==='string'&&c.id.trim()&&counts.get(c.id)===1&&typeof c.label==='string'&&c.label.trim()).map(c=>({id:c.id,label:c.label}));
+ return whisper.choices.filter(c=>typeof c?.id==='string'&&c.id.trim()&&counts.get(c.id)===1&&typeof c.label==='string'&&c.label.trim()).map(c=>({id:c.id,label:c.label,...(Number.isSafeInteger(c.expected_duration_ms)&&c.expected_duration_ms>0?{expected_duration_ms:c.expected_duration_ms}:{})}));
 }
 export function selectedMessage(whisper,id,gate){
  return gate?.blocked?null:messageChoices(whisper).find(c=>c.id===id)??null;

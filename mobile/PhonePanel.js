@@ -3,6 +3,7 @@ import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {projectWhisperHistory} from './whisper_history.mjs';
 import {DayframePanel} from './DayframePanel';
 import {recordGate,recordActions,messageChoices,selectedMessage} from './journal_record_actions.mjs';
+import {actionTimeLabel} from './scoped_action_catalog.mjs';
 import {projectStreetHop} from './streethop.mjs';
 import {ApprovedStatusPanel} from './ApprovedStatusPanel';
 import {MapArtworkSlot} from './ApprovedMapPanel';
@@ -20,7 +21,7 @@ function WhisperPanel({whisper,gate,onSend}){
    <Text style={s.heading}>Outgoing history</Text>
    {history===null?<Text style={s.small}>Committed message history could not be verified.</Text>:history.length?history.map(m=><View key={m.id} style={{borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.line,padding:8,gap:4}}><Text style={s.name}>To {m.to}</Text><Text style={s.name}>{m.text}</Text><Text style={s.small}>{m.timestamp} · fictional time</Text><Text style={s.small}>Sent · No delivery or reply recorded</Text></View>):<Text style={s.small}>No messages sent.</Text>}
    {!whisper.active?<Text style={s.small}>No active contact permission. Existing history is retained.</Text>:<><Text style={s.heading}>Prepared messages</Text>
-   {choices.length?choices.map(c=><Pressable key={c.id} accessibilityRole="button" accessibilityState={{selected:c.id===selected,disabled:gate.blocked}} disabled={gate.blocked} onPress={()=>{if(!gate.blocked)setSelected(c.id);}} style={[s.button,c.id===selected&&{borderWidth:1,borderColor:C.violet}]}><Text style={s.name}>{c.label}</Text></Pressable>):<Text style={s.small}>No new prepared messages are available.</Text>}
+   {choices.length?choices.map(c=><Pressable key={c.id} accessibilityRole="button" accessibilityState={{selected:c.id===selected,disabled:gate.blocked}} disabled={gate.blocked} onPress={()=>{if(!gate.blocked)setSelected(c.id);}} style={[s.button,c.id===selected&&{borderWidth:1,borderColor:C.violet}]}><Text style={s.name}>{c.label}</Text><Text style={s.small}>{actionTimeLabel(c)}</Text></Pressable>):<Text style={s.small}>No new prepared messages are available.</Text>}
    <Button label="Send" disabled={!choice||gate.blocked} onPress={()=>{const current=selectedMessage(whisper,selected,gate);if(current){setSelected(null);onSend(current.id);}}}/></>}
   </>}
   <Text style={s.small}>Delivery and autonomous replies are not connected. Reading or selecting a message does not advance time.</Text>
