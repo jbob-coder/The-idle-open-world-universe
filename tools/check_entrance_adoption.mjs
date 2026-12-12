@@ -43,6 +43,16 @@ test('actual Clock entrance route preserves time, Chronicle, return and reconstr
  const final=JSON.parse(store.read()).world;assert.equal(final.now_ms-start,31000);
  assert.equal(final.npc_clock.observed_ms,final.now_ms);assert.equal(s.view.dailyActivity.total.movement_ms,31000);
  assert.equal(s.journal.objective.status,'completed');
+ assert.equal(s.journal.observationObjective.status,'available');
+ const beforeLook=store.read();
+ const look=await act('LOOK',5000,true);
+ assert.equal(look.outcome,'completed');assert.ok(look.observed_facts.length>0);
+ assert.equal(s.journal.observationObjective.status,'completed');assert.equal(chronicleAction(s,'observation'),null);
+ assert.equal(s.view.dailyActivity.total.observation_ms,5000);
+ assert.equal(s.view.activity.walked_mm,31000);assert.notEqual(store.read(),beforeLook);
+ const afterLook=store.read();gateway=createM1aDemoGateway(opts);session=sessionFor();s=await session.refresh();
+ assert.equal(s.journal.observationObjective.status,'completed');assert.equal(chronicleAction(s,'observation'),null);assert.equal(store.read(),afterLook);
+ assert.equal(s.view.dailyActivity.total.recorded_ms,36000);
 });
 test('explicit route authority still denies entrance and leaves existing lobby path intact',async()=>{
  const store=createAtomicMemoryStore(),opts=options(store,{canTraverse:({route_id})=>['RTE-0001','RTE-0002'].includes(route_id)});
