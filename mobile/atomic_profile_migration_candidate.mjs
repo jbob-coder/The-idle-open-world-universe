@@ -9,6 +9,7 @@ import {assertInspectionSnapshot} from './readonly_snapshot_candidate.mjs';
 import {recoverLegacyPendingForMigration} from './legacy_recovery_migration_gate.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+import {clockFeatureOptions} from './clock_feature_review_options.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const VERSION=3;
 function tx(db,write,fn){
@@ -18,7 +19,7 @@ function tx(db,write,fn){
  catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
 function read(db,opts,version,journalMode='delete'){
- const {worldMode,digest,fixture,routeCatalog,expectedEpoch='E1'}=opts,id=previewIdentity(worldMode);
+ const {worldMode,digest,fixture,routeCatalog,expectedEpoch='E1',featureReview=null}=opts,id=previewIdentity(worldMode);
  check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid migration epoch');
  check(db.get('PRAGMA application_id')?.application_id===id.appId&&db.get('PRAGMA user_version')?.user_version===version,'incompatible profile migration version or identity');
  check(db.get('PRAGMA journal_mode')?.journal_mode===journalMode,'unsupported migration journal mode');
@@ -33,7 +34,7 @@ function read(db,opts,version,journalMode='delete'){
  check(root.world?.epoch_id===expectedEpoch,'foreign migration epoch');
  // Actual gateway constructor validates full legacy root and causal receipt chain.
  // Read-only port deliberately cannot initialize or commit.
- createM1aDemoGateway({store:{read:()=>record.bytes,compareAndSwap:()=>{throw Error('migration audit attempted world mutation');}},fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+ createM1aDemoGateway({store:{read:()=>record.bytes,compareAndSwap:()=>{throw Error('migration audit attempted world mutation');}},fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{},...clockFeatureOptions({worldMode,fixture,expectedEpoch,featureReview})});
  return {manifest,record,p,profile};
 }
 function same(a,b){return canon(a)===canon(b);}
@@ -109,8 +110,8 @@ export function completeMigratedProfileCandidate(db,opts){
 
 // A review-only host callback: the panel supplies profile data, not a DB/checkpoint.
 export function bindMigratedProfileCompletionCandidate(db,opts){
- const {worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch='E1'}=opts;
- const scope={worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch};
+ const {worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch='E1',featureReview=null}=opts;
+ const scope={worldMode,digest,fixture,routeCatalog,assertExclusive,expectedEpoch,featureReview};
  check(typeof assertExclusive==='function'&&assertExclusive()===true,'profile completion exclusivity unavailable');
  const admitted=inspectMigratedProfile(db,scope);
  check(admitted.profile===null,'profile already completed');

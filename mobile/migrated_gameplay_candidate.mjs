@@ -7,14 +7,15 @@ import {openFencedPendingJournal} from './fenced_pending_journal_candidate.mjs';
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {encodeUtf8,previewIdentity} from './preview_store.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+import {clockFeatureOptions} from './clock_feature_review_options.mjs';
 import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
 import {validateM1aScopedReceipt} from '../tools/narrative_player_flow.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const deny=()=>{throw Error('read-only audit');};
-export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,routeCatalog,owner,newCommandId,assertExclusive,renderPassage=null,expectedEpoch='E1'}){
+export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,routeCatalog,owner,newCommandId,assertExclusive,renderPassage=null,expectedEpoch='E1',featureReview=null}){
  check(typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid gameplay epoch');
- const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch},identity=previewIdentity(worldMode);
+ const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,featureReview},identity=previewIdentity(worldMode);
  let closed=false,lease=null,expectedJournal=null,expectedBinding=null,session=null,appendAttempt=null,cleanupAttempt=null;
  let authorityLost=false;
  const exclusive=()=>{if(authorityLost)return false;try{if(typeof assertExclusive==='function'&&assertExclusive()===true)return true;}catch{}authorityLost=true;return false;};
@@ -24,7 +25,7 @@ export function beginMigratedGameplayAdmission(db,{worldMode,digest,fixture,rout
   try{const r=fn();active();db.exec('COMMIT');active();return r;}
   catch(e){try{if(db.inTransaction())db.exec('ROLLBACK');}finally{exclusive();}throw e;}
  };
- const gatewayFor=store=>createM1aDemoGateway({store,fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+ const gatewayFor=store=>createM1aDemoGateway({store,fixture,routeCatalog,expectedEpoch,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{},...clockFeatureOptions({worldMode,fixture,expectedEpoch,featureReview})});
  const rows=()=>readMigratedWorldRows(db,opts,TERMINAL_VERSION);
  const terminal=worldRows=>readTerminalIndex(db,opts,worldRows);
  function ownedRow(){

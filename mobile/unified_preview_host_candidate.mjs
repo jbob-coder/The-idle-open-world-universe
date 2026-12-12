@@ -8,6 +8,7 @@ import {beginMigratedGameplayAdmission} from './migrated_gameplay_candidate.mjs'
 import {previewIdentity} from './preview_store.mjs';
 import {inspectMigratedV4SlotCandidate} from './migrated_v4_slot_inspection_candidate.mjs';
 import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
+import {selectClockFeatureReview} from './clock_feature_review_options.mjs';
 import {initializeFreshClockPreviewCandidate} from './fresh_clock_initialization_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 export const HOST_LOCK_FILENAME='godseed-host-lock.db';
@@ -34,7 +35,7 @@ export function prepareHostLockCandidate(db){
   identity(db);db.exec('COMMIT');
  }catch(e){if(db.inTransaction())db.exec('ROLLBACK');throw e;}
 }
-export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null,freshAdmission=null,existingAdmission=null,beforeRelease=null}){
+export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,digest,fixture,routeCatalog,journal,assertLegacyRetired,owner,newCommandId,renderPassage=null,retryUncommitted=false,expectedEpoch,expectedReservation=null,allowHistoricalClock=false,freshFixture=null,freshAdmission=null,existingAdmission=null,beforeRelease=null,featureReview=null}){
  check(expectedEpoch===undefined||typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&(worldMode==='clock'||expectedEpoch==='E1'),'invalid unified epoch');
  check(worldMode==='clock'||expectedReservation===null,'legacy cannot use Clock reservation');
  const modeIdentity=previewIdentity(worldMode);
@@ -67,7 +68,7 @@ export async function openUnifiedPreviewHostCandidate({db,lockDb,worldMode,diges
   const admittedEpoch=worldMode==='clock'?resolveClockAdmissionEpoch(lockDb,{assertExclusive:exclusive,allowHistoricalClock,expectedEpoch,expectedReservation}):'E1';
   const admittedFixture=admittedEpoch==='E1'?fixture:freshFixture;
   check(worldMode!=='clock'||admittedFixture?.version===(admittedEpoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong admitted Clock fixture');
-  const opts={worldMode,digest,fixture:admittedFixture,routeCatalog,expectedEpoch:admittedEpoch,assertExclusive:exclusive};
+  const opts={worldMode,digest,fixture:admittedFixture,routeCatalog,expectedEpoch:admittedEpoch,assertExclusive:exclusive,featureReview:selectClockFeatureReview(featureReview,worldMode,admittedEpoch)};
   active();
   if(creating){
    check(admittedEpoch!=='E1','fresh reservation required');

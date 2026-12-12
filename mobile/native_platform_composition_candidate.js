@@ -6,6 +6,7 @@ import {File,Paths} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';
 import {sha256} from '@noble/hashes/sha256';
 import {previewIdentity} from './preview_store.mjs';
+import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
 import {prepareHostLockCandidate,openUnifiedPreviewHostCandidate} from './unified_preview_host_candidate.mjs';
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
@@ -21,11 +22,11 @@ const fileFor=path=>new File('file://'+path.split('/').map(encodeURIComponent).j
 const exists=path=>nativeInspectionFileInfo(fileFor,path).info.exists;
 const digest=bytes=>Array.from(sha256(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 const newId=prefix=>prefix+randomUUID().replace(/-/g,'');
-export function createAndroidPlatformComposition({assertLegacyRetired,preparePreferences=null,documentUri=Paths.document.uri}){
+export function createAndroidPlatformComposition({assertLegacyRetired,preparePreferences=null,documentUri=Paths.document.uri,featureReview=null}){
  if(typeof assertLegacyRetired!=='function')throw Error('verified legacy retirement port required');
  // Native adapter verifies this canonical private directory and retains the registry lock.
  // File.create with overwrite:false uses Android createNewFile; never retry/delete on uncertainty.
- const uri=documentUri;
+ const uri=documentUri,reviewOptions=normalizeClockFeatureReview(featureReview);
  const createExclusive=path=>{
   if(typeof uri!=='string'||!uri.startsWith('file:///'))throw Error('invalid document directory');
   const name=previewIdentity('clock').name;
@@ -39,8 +40,8 @@ export function createAndroidPlatformComposition({assertLegacyRetired,preparePre
  const platform=createPlatformComposition({sqlite:SQLite,documentUri:uri,exists,identityFor:previewIdentity,
   assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,openUnifiedHost:openUnifiedPreviewHostCandidate,
   makeOwner:()=>newId('H-'),makeCommandId:()=>newId('M-'),digest,fixture,freshFixture,allowHistoricalClock:true,routeCatalog,renderPassage:novelPassage,
-  makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
- const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state,preparePreferences});
+  featureReview:reviewOptions,makeEpoch:()=>newId('E-'),freshNative:opts=>createNativeHostConnections({...opts,createExclusive})});
+ const menu=createNativeMenuInspection({sqlite:SQLite,documentUri:uri,fileFor,identityFor:previewIdentity,assertLegacyRetired,prepareHostLock:prepareHostLockCandidate,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock:true,platformState:platform.state,preparePreferences,featureReview:reviewOptions});
  return Object.freeze({...platform,state:()=>menu.state()==='quarantined'?'quarantined':platform.state(),inspectAll:menu.inspectAll,menuDiagnostic:menu.diagnostic,
   createFreshClock:(...args)=>{menu.assertUsable();return platform.createFreshClock(...args);},open:(...args)=>{menu.assertUsable();return platform.open(...args);}});
 }

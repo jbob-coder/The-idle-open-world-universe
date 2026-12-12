@@ -5,7 +5,7 @@ import {createLegacyKvBinding} from './legacy_kv_binding_candidate.mjs';
 import {reserveFreshClockEpoch,readReservedClockEpoch,resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
 import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
-export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,renderPassage=null,freshNative=null,makeEpoch=null}){
+export function createPlatformComposition({sqlite,documentUri,exists,identityFor,assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,renderPassage=null,freshNative=null,makeEpoch=null,featureReview=null}){
  check([assertLegacyRetired,prepareHostLock,openUnifiedHost,makeOwner,makeCommandId].every(f=>typeof f==='function'),'invalid host ports');
  let phase='idle',lost=false,connections=null,kv=null,host=null,game=null,ports=null,busy=false,storageClosed=false;
  const usedOwners=new Set();
@@ -94,7 +94,7 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale fresh journal handle');verify();};
     const journal=Object.freeze({readRaw(){journalLock();return raw.readRaw();},compareAndClear(){throw Error('fresh creation cannot clear legacy journal');}});
     const freshAdmission=Object.freeze({profile:detached,assertPrepared(db,lock,res){check(ports===attemptPorts&&db===attemptPorts.db&&lock===lockDb&&res===reservation,'foreign prepared fresh ports');return verify();}});
-    const admitted=await openUnifiedHost({...ports,worldMode:'clock',digest,fixture,freshFixture,allowHistoricalClock:false,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,expectedReservation:reservation,freshAdmission,beforeRelease:closePreparedStorage});
+    const admitted=await openUnifiedHost({...ports,worldMode:'clock',digest,fixture,freshFixture,allowHistoricalClock:false,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,featureReview,expectedReservation:reservation,freshAdmission,beforeRelease:closePreparedStorage});
     verify();check(admitted&&['state','completeProfile','startGameplay','close'].every(k=>typeof admitted[k]==='function'),'fresh admission unresolved');
     host=admitted;locked();phase='open';return Object.freeze({status:'open'});
    }catch(e){
@@ -127,7 +127,7 @@ export function createPlatformComposition({sqlite,documentUri,exists,identityFor
     const attemptPorts=ports;const journalLock=()=>{check(ports===attemptPorts,'stale journal handle');locked();};
     const journal=Object.freeze({readRaw(){journalLock();return raw.readRaw();},compareAndClear(value){journalLock();return raw.compareAndClear(value);}});
     attempted=true;
-    const admitted=await openUnifiedHost({...ports,worldMode,digest,fixture,freshFixture,allowHistoricalClock,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,retryUncommitted,existingAdmission:Object.freeze({assertPrepared(db,lock){check(ports===attemptPorts&&db===ports.db&&lock===ports.lockDb,'foreign existing ports');locked();return true;}}),beforeRelease:closePreparedStorage});
+    const admitted=await openUnifiedHost({...ports,worldMode,digest,fixture,freshFixture,allowHistoricalClock,routeCatalog,journal,assertLegacyRetired:authority,owner,newCommandId:makeCommandId,renderPassage,featureReview,retryUncommitted,existingAdmission:Object.freeze({assertPrepared(db,lock){check(ports===attemptPorts&&db===ports.db&&lock===ports.lockDb,'foreign existing ports');locked();return true;}}),beforeRelease:closePreparedStorage});
     authority();
     if(admitted?.status==='blocked'&&['explicit-retry-required','terminal-proof-unavailable'].includes(admitted.reason)&&Object.keys(admitted).length===2){attempted=false;cleanup();return admitted;}
     host=admitted;

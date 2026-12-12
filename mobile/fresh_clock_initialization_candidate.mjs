@@ -8,9 +8,10 @@ import {readMigratedWorldRows} from './atomic_profile_migration_candidate.mjs';
 import {initializeTerminalIndex,readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+import {clockFeatureOptions} from './clock_feature_review_options.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const VERSION=3;
-export function initializeFreshClockPreviewCandidate(db,{worldMode,profile,digest,fixture,routeCatalog,journal,assertExclusive,expectedEpoch}){
+export function initializeFreshClockPreviewCandidate(db,{worldMode,profile,digest,fixture,routeCatalog,journal,assertExclusive,expectedEpoch,featureReview=null}){
  let authorityLost=false;
  const active=()=>{
   if(authorityLost)throw Error('fresh Clock authority quarantined');
@@ -37,10 +38,10 @@ export function initializeFreshClockPreviewCandidate(db,{worldMode,profile,diges
   const root=JSON.parse(next);
   check(canon(root)===next&&root.revision===0&&root.world?.revision===0&&root.world_id==='M1A-FIX'&&root.seed===identity.seed&&root.world?.epoch_id===expectedEpoch&&root.world.player?.actor_id==='FIX-P'&&Array.isArray(root.receipts)&&root.receipts.length===0,'invalid genesis identity');
   genesis=next;return true;
- }},fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch});
+ }},fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch,...clockFeatureOptions({worldMode,fixture,expectedEpoch,featureReview})});
  check(genesis!==null,'gateway did not initialize genesis');
  const genesisHash=hash(genesis);
- const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};
+ const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,featureReview};
  const expected=Object.freeze({epoch:expectedEpoch,worldDigest:genesisHash,profileDigest:profileHash});
  let commitAttempted=false;
  function unresolved(cause){

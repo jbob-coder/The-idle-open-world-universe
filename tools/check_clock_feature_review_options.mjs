@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {normalizeClockFeatureReview as n,selectClockFeatureReview as s,clockFeatureOptions as o} from '../mobile/clock_feature_review_options.mjs';
+const reject=fn=>assert.throws(fn);
+const fn=()=>null, config={economyReview:true,awakeningReview:{open:fn,choices:fn,advance:fn,capabilities:fn,status:fn},healthReview:{policy:{hp_period_ms:60000},subjects:[],eligible:[]},encounterReview:{status:"review_only",duration_ms:5000}};
+const opt={worldMode:"clock",fixture:{version:"npc-m1a-synthetic-v0.3",status:"review_only"},expectedEpoch:"E-TEST"};
+assert(n()===null,"default");assert(Object.keys(o(opt)).length===0,"default opts");assert(s(config,"legacy","E1")===null,"legacy");assert(s(config,"clock","E1")===null,"historical");
+const f=n(config);assert(Object.isFrozen(f)&&Object.isFrozen(f.healthReview.policy)&&Object.isFrozen(f.awakeningReview),"freeze");config.healthReview.policy.hp_period_ms=1;assert(f.healthReview.policy.hp_period_ms===60000,"detached");assert(o({...opt,featureReview:f}).awakeningReview.open===fn,"adapter");assert(Object.keys(o({...opt,featureReview:f})).length===4,"allowlist");
+for(const overrides of [{worldMode:"legacy"},{expectedEpoch:"E1"},{expectedEpoch:""},{fixture:{version:"npc-m1a-synthetic-v0.2",status:"review_only"}},{fixture:{version:"npc-m1a-synthetic-v0.3",status:"production"}}])reject(()=>o({...opt,...overrides,featureReview:f}));
+for(const bad of [{...config,store:{}},{...config,economyReview:false},{...config,awakeningReview:{}},{...config,healthReview:null},{...config,encounterReview:{status:"production"}}])reject(()=>n(bad));
+console.log('18 scoped option assertions passed; no native host execution');

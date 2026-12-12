@@ -7,7 +7,7 @@ import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.
 const check=(v,m)=>{if(!v)throw Error(m);};
 const suffixes=['-journal','-wal','-shm'],LOCK='godseed-host-lock.db';
 const unavailable=()=>({legacy:{state:'unavailable',profile:null},clock:{state:'unavailable',profile:null}});
-export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityFor,assertLegacyRetired,prepareHostLock,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock=false,platformState,preparePreferences=null}){
+export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityFor,assertLegacyRetired,prepareHostLock,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock=false,platformState,preparePreferences=null,featureReview=null}){
  let busy=false,quarantined=false,retainedLock=null,retainedSnapshots=[],diagnostic=null;
  const authority=()=>{if(!quarantined){try{quarantined=assertLegacyRetired()!==true;}catch{quarantined=true;}}check(!quarantined,'menu retirement authority unavailable');return true;};
  const usable=()=>{check(!busy&&!quarantined,'menu inspection unresolved');};
@@ -44,7 +44,7 @@ export function createNativeMenuInspection({sqlite,documentUri,fileFor,identityF
     const openSnapshot=(p,maxBytes)=>{const snap=openInspectionSnapshot({path:p,fileFor,deserializeDatabaseSync:(...args)=>sqlite.deserializeDatabaseSync(...args),assertExclusive:exclusive,maxBytes});retainedSnapshots.push(snap);return snap;};
     stage='snapshot-open';const snapshots=new Map(paths.filter(p=>presence.get(p)).map(p=>[p,openSnapshot(p,p===kv?4*1024*1024:16*1024*1024)]));
     const readLegacyRaw=mode=>{const snap=snapshots.get(kv);check(snap,'missing SDK KV must not be opened');return readLegacyKvSnapshot(snap.db,{worldMode:mode,identity:identityFor(mode),expectedPath:kv});};
-    stage='slot-inspection';const all=Object.fromEntries(['legacy','clock'].map(mode=>{const p=mode==='legacy'?legacy:clock;return [mode,inspectTrustedV4MenuSlot({lockDb,db:snapshots.get(p)?.db??null,worldMode:mode,exists,readLegacyRaw,assertExclusive:exclusive,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock,legacyKvPath:kv,worldSnapshot:true})];}));
+    stage='slot-inspection';const all=Object.fromEntries(['legacy','clock'].map(mode=>{const p=mode==='legacy'?legacy:clock;return [mode,inspectTrustedV4MenuSlot({lockDb,db:snapshots.get(p)?.db??null,worldMode:mode,exists,readLegacyRaw,assertExclusive:exclusive,digest,fixture,freshFixture,routeCatalog,allowHistoricalClock,legacyKvPath:kv,worldSnapshot:true,featureReview})];}));
     stage='source-stability';for(const snap of retainedSnapshots)snap.verifyStable();
     for(const p of paths){noSidecars(p);check(exists(p)===presence.get(p),'menu source presence changed');}
     check(exclusive(),'menu lock lost');

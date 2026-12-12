@@ -6,6 +6,7 @@ import {readTerminalIndex,TERMINAL_VERSION} from './terminal_rejection_candidate
 import {createPendingActionJournal} from './pending_action_journal.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {resolveClockAdmissionEpoch} from './durable_epoch_reservation_candidate.mjs';
+import {selectClockFeatureReview} from './clock_feature_review_options.mjs';
 import {projectMigratedSlotSummary} from './saved_previews.mjs';
 import {createNarrativePlayerFlow} from '../tools/narrative_player_flow.mjs';
 
@@ -15,13 +16,13 @@ const journalCounter=n=>safeCounter(n)&&n<Number.MAX_SAFE_INTEGER;
 const safeOwner=o=>typeof o==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(o);
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 
-export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1',snapshotPath=null}={}){
+export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,routeCatalog,expectedEpoch='E1',snapshotPath=null,featureReview=null}={}){
  if(!db||['exec','get','inTransaction'].some(k=>typeof db[k]!=='function'))return unavailable();
  if(db.inTransaction())return unavailable(); // Never join, finish or roll back another owner's transaction.
  let begun=false;
  try{
   db.exec('BEGIN');begun=true;
-  const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch};
+  const opts={worldMode,digest,fixture,routeCatalog,expectedEpoch,featureReview};
   // The validated reader checks DB identity, schema V4, profile, hash,
   // checkpoint and deterministic history. Terminal receipts are verified too.
   const rows=snapshotPath===null?readMigratedWorldRows(db,opts,TERMINAL_VERSION):readMigratedWorldRowsFromSnapshot(db,opts,snapshotPath,TERMINAL_VERSION);
@@ -78,7 +79,7 @@ export function inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture,rout
 // and read-only world port. No acquisition, release, migration or repair.
 // Missing files, sidecars and registry reservations are independently checked.
 // Historical V2/V3 admission requires a different reviewed audit boundary.
-export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,legacyKvPath=null,worldSnapshot=false}={}){
+export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLegacyRaw,assertExclusive,digest,fixture,freshFixture=null,allowHistoricalClock=false,routeCatalog,legacyKvPath=null,worldSnapshot=false,featureReview=null}={}){
  const unavailable=()=>({state:'unavailable',profile:null});
  let lost=false;
  const active=()=>{if(!lost){try{lost=typeof assertExclusive!=='function'||assertExclusive()!==true||!lockDb.inTransaction();}catch{lost=true;}}check(!lost,'inspection authority unavailable');return true;};
@@ -133,7 +134,7 @@ export function inspectTrustedV4MenuSlot({lockDb,db=null,worldMode,exists,readLe
   check(worldMode!=='clock'||epoch!=='E1'||allowHistoricalClock===true,'historical Clock inspection not established');
   const selectedFixture=epoch==='E1'?fixture:freshFixture;
   check(worldMode!=='clock'||selectedFixture?.version===(epoch==='E1'?'npc-m1a-synthetic-v0.2':'npc-m1a-synthetic-v0.3'),'wrong inspection fixture');
-  const slot=inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture:selectedFixture,routeCatalog,expectedEpoch:epoch,snapshotPath:worldSnapshot?worldFile:null});
+  const slot=inspectMigratedV4SlotCandidate(db,{worldMode,digest,fixture:selectedFixture,routeCatalog,expectedEpoch:epoch,snapshotPath:worldSnapshot?worldFile:null,featureReview:selectClockFeatureReview(featureReview,worldMode,epoch)});
   active();check(!db.inTransaction()&&db.get('PRAGMA query_only')?.query_only===1,'world inspection cleanup unconfirmed');
   if(worldSnapshot)assertInspectionSnapshot(db,worldFile);
   cleanLegacy();check(present(),'target changed during inspection');active();
