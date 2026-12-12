@@ -28,6 +28,21 @@ test('actual Clock CAS persists natural Balance and changes prepared control eli
  const saved=store.read();gateway=createM1aDemoGateway(options);session=createM1aPlayerSession({gateway,expectedEpoch:options.expectedEpoch,newCommandId:()=> 'BAL-'+(++seq)});s=await session.refresh();assert.equal(store.read(),saved);assert.equal(val().value,8);assert.equal(val().training,'1 / 4 qualifying sessions (review)');
  assert.throws(()=>createM1aDemoGateway({...options,balanceReview:null}));assert.throws(()=>createM1aDemoGateway({...options,balanceReview:{...BALANCE_REVIEW_POLICY,initial:9}}));
  const altered=JSON.parse(saved);altered.world.balance_progress.value=12;const bad=createAtomicMemoryStore();assert.equal(bad.compareAndSwap(null,canonicalWorldJson(altered)),true);assert.throws(()=>createM1aDemoGateway({...options,store:bad}),/Balance replay mismatch/);
+ // Continue the actual control course: waiting and ordinary basic practice do not grant growth.
+ const at8=store.read();const denied=await gateway.submit({choice_id:'TRAIN_CONTROL-'+s.view.revision,command_id:'BAL-DENIED'});
+ assert.equal(denied.status,'rejected');assert.equal(store.read(),at8);
+ await action('TRAIN_BALANCE');assert.equal(val().value,8);assert.equal(val().training,'1 / 4 qualifying sessions (review)');
+ for(let i=0;i<3;i++){
+  if(!s.view.choices.some(x=>x.id.startsWith('TRAIN_CONTROL-')))await action('WAIT_MINUTE');
+  const prior=val().training;assert.equal(val().value,8);assert.equal(val().training,prior);
+  await action('TRAIN_CONTROL');
+ }
+ assert.equal(val().value,9);assert.equal(val().training,'0 / 4 qualifying sessions (review)');
+ const completed=store.read(),after=await gateway.readFrame();assert.equal(after.view.own_status.balance_progress.value,9);
+ assert.equal((await createM1aDemoGateway(options).readFrame()).view.own_status.balance_progress.value,9);assert.equal(store.read(),completed);
  const plain=createAtomicMemoryStore(),g=createM1aDemoGateway({...options,store:plain,expectedEpoch:'BALANCE-LEGACY-CHECK',balanceReview:null});
  assert.equal(Object.hasOwn((await g.readFrame()).view.own_status,'balance_progress'),false);
+ for(let i=0;i<3;i++){const v=await g.readView(),c=v.choices.find(x=>x.row_id==='TRAIN_BALANCE');assert.ok(c);assert.equal((await g.submit({choice_id:c.choice_id,command_id:'OLD-BAL-'+i})).status,'committed');}
+ assert.ok((await g.readView()).choices.some(x=>x.row_id==='TRAIN_CONTROL'));
+ assert.equal(Object.hasOwn((await g.readView()).own_status,'balance_progress'),false);
 });
