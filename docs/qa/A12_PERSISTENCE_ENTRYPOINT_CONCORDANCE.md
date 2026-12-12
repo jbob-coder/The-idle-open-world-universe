@@ -1,3 +1,22 @@
+# CURRENT — owner-ban native acceptance fixture alignment, 2026-12-12 AST
+
+Reservation #108 7659324877. Exact combined parent 7de16399478dc1ccaf8d36f6d138761e2631fea6, isolated test-only correction f2165093c4968b42b6105c2433f58eb22c54bee4. Current native composition blob 9b3e5f50 and skeleton factory c80121eb require new immutable Contact Bias-only inputs, not the historical three-core catalog and mastery policy. Echo Census AB-00002 banned; Thermal Relay held; Contact Bias first-playtest compatibility only, not final roster. Historical definitions/readers remain unchanged.
+
+## Reproduced acceptance mismatch and bounded correction
+Actual mobile/check_full_app_admission_review.mjs baseline blob 03d79dba manually supplies five JSON arguments to new Function using stripped native imports. Although the app itself imports corrected definitions, this test still injects both historical three-core inputs. Current factory explicitly rejects any nonsingleton catalog/policy, in addition to digest pins. Thus an unchanged explicit-feature test is not valid acceptance of current app inputs.
+
+Compared actual five import paths with five loader declarations in V8, using fetched source and four parsed JSONs. Baseline 3/5 matching; mismatches catalog and policy. Corrected 5/5; both inputs contain AB-00001 only. Original inputs both contain AB-00001/02/03. Reverse the two exact filename substitutions to recover byte-identical original source; all test declarations and assertions unchanged. Corrected runner blob 52d02a1742067ec65c2ddddb361b215536c4de5d read back at f2165093. No actual full-app execution, factory execution, digest recomputation, SQLite, Android, APK or installed-bundle evidence in this cycle. Node22.16.0 available; fresh git ls-remote failed DNS exit128. Prior native 28/28 and optimized mixed evidence apply only to predecessor SHAs. Do not count the five path comparisons as native acceptance. No changed runtime, saved data, canonical policy, package, CI or dependency lock.
+
+## Integration dependencies and next action
+- Adopt this two-filename patch on the current designated full-app runner, preserving any newer CP-B4/entrypoint cases. Mixed/trace owner already has separate replacements df245217/7e79c6a3 in #108 7659241701; do not recreate them.
+- Warm-cache runner c5098374 at b613fb5a uses H1/M3 only; no createSkeletonFeatureReview or old ability input paths. No filename changes justified there. Keep historical explicit negative and legacy parity fixtures in check_skeleton_feature_review.mjs unchanged.
+- Run on exact combined checkout: node --test mobile/check_skeleton_feature_review.mjs tools/check_owner_excluded_core_release_inputs.mjs; node --test mobile/check_p02_review_entrypoint.mjs; node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs. Then affected mixed/trace/inventory and warm-cache gates with their verified inputs, one authorized free APK/build and real disposable offline Android acceptance. Do not use a predecessor pass as successor proof.
+- If a native run fails, locate first concrete failing behavior and fix minimally; do not remove assertions or weaken authority to make a green test. Rollback omit these two test substitutions on historical pre-ban source only; do not restore banned live inputs.
+
+No selected release designation, peer ref changes or runner dispatch. Advance to missing approved functionality after actual acceptance, not more generic static audits.
+
+---
+
 # A12 — persistence and release concordance: actual app feature admission
 2026-12-12 AST. Reservation #108 7658204133. Exact latest reviewed artwork-free Journal successor 35f674ead03894fe5fcfef9291888fb7722499b0, not the older 33a537bb layout. Test-only source head 553835b80a400b6b99cb8816f64b31f9280c36ab. This is evidence for the existing named concordance ledger, not a new save system or separate release candidate.
 
