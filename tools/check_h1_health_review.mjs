@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createH1HealthReview} from './h1_health_review.mjs';
+import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
+import {drillRows} from './b2_m2_receipt_contract.mjs';
 import {MAX_TICK} from './world_calendar.mjs';
 import {readFileSync} from 'node:fs';
 const policy=JSON.parse(readFileSync(new URL('../data/health/h1_synthetic_policy.review.json',import.meta.url),'utf8'));
@@ -56,4 +58,23 @@ test('detached replay and own projection preserve state and do not disclose NPC 
  assert.deepEqual(own(a),{health:{current:10,max:10},limits:[],health_dependent_actions:true});
  assert.equal(a.s.actors[1].current_hp,5);assert.equal(a.s.actors[1].injuries.length,1);assert.equal(Object.hasOwn(own(a),'actors'),false);
  assert.throws(()=>H.open(W,subjects.slice(1)));
+});
+
+test('Clock contact drill admission respects own grip impairment until actual recovery',()=>{
+ const config={policy,subjects,eligible:eligible()};
+ const binding=validateH1ClockReview(config),w={...W,npc:{actor_id:'N'}},h=binding.open(w);
+ const injured=(kind,actor='P',loss=1)=>binding.domainStage.advance(w,h,{end_ms:1000,eligible:config.eligible,damage:[{event_id:'H1-1-0',actor_id:actor,at_ms:1000,hp_loss:loss,injury_kind:kind}]}).state;
+ const w1={...w,revision:1,now_ms:1000},arm=injured('fixture-arm-bruise'),leg=injured('fixture-leg-bruise'),npc=injured('fixture-arm-bruise','N'),zero=injured(null,'P',10);
+ const restored=binding.advance(w1,arm,181000).state,w2={...w1,revision:2,now_ms:181000};
+ for(const row of drillRows){
+  assert.equal(binding.allows(w,h,row),true);
+  assert.equal(binding.allows(w1,arm,row),false);
+  assert.equal(binding.allows(w1,leg,row),true);
+  assert.equal(binding.allows(w1,npc,row),true);
+  assert.equal(binding.allows(w2,restored,row),true);
+  assert.equal(binding.allows(w1,zero,row),false);
+ }
+ for(const row of ['WAIT','WAIT_MINUTE','REST_HOME','TRAVEL'])assert.equal(binding.allows(w1,arm,row),true);
+ assert.equal(binding.allows(w1,zero,'TRAVEL'),false);
+ for(const row of ['WAIT','WAIT_MINUTE','REST_HOME'])assert.equal(binding.allows(w1,zero,row),true);
 });
