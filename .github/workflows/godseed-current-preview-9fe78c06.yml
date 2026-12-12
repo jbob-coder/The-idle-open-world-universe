@@ -1,0 +1,58 @@
+name: GODSEED current preview 9fe78c06
+on:
+  push:
+    branches: [build/godseed-current-preview-9fe78c06]
+    paths: [.github/workflows/godseed-current-preview-9fe78c06.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-current-preview-single-build
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9fe78c068680e40d71d1cf89caf2e1ec64db3808
+          persist-credentials: false
+      - name: Verify source and isolated manifest
+        run: |
+          test "$(git rev-parse HEAD)" = "9fe78c068680e40d71d1cf89caf2e1ec64db3808"
+          test -z "$(git status --porcelain)"
+          node -e 'const a=require("./app.json").expo.android; if(a.package!=="com.godseed.skeletonreview"||a.allowBackup!==false)process.exit(1)'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Restore verified dependencies
+        run: |
+          bash mobile/prepare-preview-lock.sh
+          npm ci --no-audit --no-fund
+      - name: Exact native and file SQLite gates
+        run: |
+          node --experimental-sqlite --test mobile/check_full_app_admission_review.mjs mobile/check_native_feature_composition.mjs mobile/check_p02_review_entrypoint.mjs mobile/check_skeleton_feature_review.mjs tools/check_clock_feature_review_options.mjs tools/check_b2_mixed_activity_native.mjs tools/check_meteorite_inventory_gateway.mjs
+      - name: Bundle Android UI
+        run: npm run bundle:android
+      - name: Assemble and verify isolated Android APK
+        env:
+          GODSEED_REVIEW_ABIS: arm64-v8a,x86_64
+        run: bash mobile/build-preview-apk.sh
+      - name: Record preview scope
+        run: |
+          printf '%s\n' 'Source: 9fe78c068680e40d71d1cf89caf2e1ec64db3808' 'Internal development preview, not final release.' 'Active review configuration: economy, Contact Bias awakening, health, encounter.' 'Staged native activation excluded: work-role, natural Balance, tactical, treatment, appointment.' 'Separate relationship/background candidates not adopted here.' 'Android installation and gameplay smoke not performed by this job.' > godseed-preview-output/PREVIEW-SCOPE.txt
+          (cd godseed-preview-output && sha256sum -c SHA256SUMS)
+      - name: Publish exact preview artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GODSEED-current-preview-9fe78c06
+          path: godseed-preview-output/
+          if-no-files-found: error
+          retention-days: 3
