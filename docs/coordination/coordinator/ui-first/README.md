@@ -1,5 +1,8 @@
 # GODSEED — UI-first current index
 
+## CURRENT — converged native review + build/device gates (2026-12-12 AST)
+Parent isolated skeleton admission `1243bc07d9d3fefe835d6e1d888f7833f6438b40`; exact standalone build-input provenance and current-shell smoke tools adopted. [One-candidate handoff and ordered acceptance](../../../qa/UI09_DELIVERY_CONVERGENCE.md). Historical CURRENT sections below are provenance, not work orders. Manifest `com.godseed.skeletonreview`; no production release or old P02 save migration. Native feature opt-in is present for this isolated review identity, not proven on Android. Next: designated native/build lane reviews exact source, runs full-app/mixed tests, read-only preflight, one free APK build, then current-shell smoke and wider M0–M4 device acceptance. No more UI rewrites absent new blocker evidence. 50 cores and canonical attributes/pending owner design remain separate final requirements. Artwork locked.
+
 ## CURRENT — isolated native review activation candidate (2026-12-12 AST)
 Parent `7fee9656117d987f290912f97580c004fc6698a2`, UI07/08 combined. [Proposed isolated native feature admission](../../../qa/UI09_ISOLATED_SKELETON_ADMISSION.md): new fixed private skeleton review package, historical P02 remains default-off; source checks pass, actual native/full-app/Android acceptance pending. No final APK designation. Next designated integrator review this identity change, adopt released build-input provenance, run actual full-app/mixed gate and one free build. Do not restart UI or enable old saves. Attribute foundation and 50-core final scope remain open; NPC/map/record detail approvals pending. Artwork lock.
 
