@@ -1,5 +1,8 @@
 # GODSEED — UI-first current index
 
+## CURRENT — saved-character UI08 successor (2026-12-12 AST)
+Latest compatible parent `3e5e8722421ac00eeabbf85983fad87731a7d596` (Combat + pre-game navigation). This child adds verified saved-character identity/status without changing save admission. [Evidence and rationale](../../../qa/UI08_SAVED_CHARACTER_ADOPTION.md). UI01–05 and pre-game navigation already combined; do not redo. Independent Settings native SQLite 2/2 evidence [#108 7657375083](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7657375083). UI07 record action reservation 7657378745 remains separate. Next adopt its released packet, then actual native isolation/feature admission and one integrated Android acceptance. NPC/map approval boundaries and final attribute/50-core requirements remain open. No artwork or new narrative/mechanics. No final APK source designation.
+
 ## CURRENT — read this first (2026-12-12 AST)
 Verified base `45e6c6205f1245a3c0cb64d0f4a507c19005b046` (Combat adoption). This successor completes bounded UI08 pre-game Back navigation; [evidence/self-prompt](../../../qa/UI08_PREGAME_NAVIGATION.md). UI01–05 adopted; earlier notes are historical, not work orders. Resolve newer #108 releases and compare exact ancestry. Next remaining approved UI07/08 functionality and actual native UI09; NPC/map and record detail designs pending, native feature activation OFF, no narrative/mechanic expansion or art. 50-core final scope retained.
 

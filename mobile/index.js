@@ -49,7 +49,7 @@ function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newAgeFreeDraft),[step,setStep]=useState(0),[creationOrigin,setCreationOrigin]=useState('menu');
  const [historyOpen,setHistoryOpen]=useState(false),[shellOverlay,setShellOverlay]=useState(null);
- const [reviewState,setReviewState]=useState('checking'),[profile,setProfile]=useState(null);
+ const [reviewState,setReviewState]=useState('checking'),[profile,setProfile]=useState(null),[savedName,setSavedName]=useState(null);
  const reviewRef=useRef(null),sessionRef=useRef(null),lock=useRef(false),actionRecovery=useRef(false);
  const [actionRecoveryRequired,setActionRecoveryRequired]=useState(false);
  const app=getP02ReviewApp();
@@ -57,7 +57,7 @@ function App(){
  const statusUiMemory=useRef(null);if(statusUiMemory.current===null)statusUiMemory.current=createStatusUiMemory();
  const worldMode='clock';
  const canStart=!busy&&reviewState==='missing',canResume=!busy&&reviewState==='present';
- const refreshSaves=()=>{if(!lock.current)setReviewState(reviewRef.current.availability());};
+ const refreshSaves=()=>{if(!lock.current){const summary=reviewRef.current.menuSummary();setSavedName(summary.name);setReviewState(summary.state);}};
  function startCreation(){
   if(lock.current||busy||!['menu','clock-preview'].includes(screen)||(screen==='clock-preview'&&__DEV__!==true)||reviewRef.current.availability()!=='missing')return;
   setCreationOrigin(screen);setError(null);setDraft(newAgeFreeDraft());setStep(0);setScreen('preview');
@@ -108,7 +108,7 @@ function App(){
  }
  async function openReview(mode,chosen=null){
   if(lock.current||reviewRef.current.retained())return;
-  lock.current=true;setBusy(true);setError(null);
+  lock.current=true;setBusy(true);setError(null);setSavedName(null);
   try{
     const required=mode==='create'?'missing':'present';
     if(reviewRef.current.availability()!==required)throw Error('review admission changed');
@@ -202,8 +202,8 @@ function App(){
  return <SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}>
   <StatusBar barStyle="light-content"/>
   {screen==='clock-preview'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>V4 test world</Text><Text style={styles.note}>Consolidated isolated Clock review. No production saves or automatic recovery takeover.</Text><Control label="Create NPC-enabled world" primary disabled={!canStart} onPress={startCreation}/><Control label="Resume NPC-enabled world" disabled={!canResume} onPress={()=>openReview('open')}/>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Back" disabled={busy} onPress={pregameBack}/></ScrollView>}
-   {screen==='settings'&&<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={pregameBack} onSavedCharacters={()=>setScreen('saves')} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true} disabled={busy} error={prefsError}/>}
-  {screen==='saves'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>V4 Clock review</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified review character. Open to continue.':reviewState==='missing'?'No review character saved.':'Review unavailable or active. No reset performed.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={pregameBack}/></ScrollView>}
+   {screen==='settings'&&<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={pregameBack} onSavedCharacters={()=>{if(!lock.current){refreshSaves();setScreen('saves');}}} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true} disabled={busy} error={prefsError}/>}
+  {screen==='saves'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>{reviewState==='present'?(savedName??'Saved character — name unavailable'):'Local Clock review'}</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified local save. Open to continue.':reviewState==='missing'?'No review character saved.':reviewState==='checking'?'Checking local storage.':reviewState==='active'?'A session already owns this save.':'Storage or recovery state could not be verified. Existing data preserved.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={pregameBack}/></ScrollView>}
   {screen==='preview'&&<AgeFreeCharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={pregameBack} onProfile={chosen=>openReview('create',chosen)} busy={busy} error={error}/>}
   {screen==='intro'&&introPage&&<View style={styles.game}>
     <View style={styles.toolbar}><Text style={styles.small}>Introduction</Text><Control label="☰ Menu" compact disabled={!!storyOverlay} onPress={()=>setShellOverlay('drawer')}/></View>

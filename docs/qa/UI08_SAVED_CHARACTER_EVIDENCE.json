@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "parent": "3e5e8722421ac00eeabbf85983fad87731a7d596",
+  "reservation": 7657378433,
+  "execution": {
+    "passed": 8,
+    "groups": 8,
+    "calls": 159,
+    "modules": 10,
+    "error": null,
+    "results": [
+      {
+        "name": "existing controller returns only verified save name and admission state",
+        "calls": 11
+      },
+      {
+        "name": "unavailable, pending, occupied, profile-required and authority loss do not publish identity",
+        "calls": 13
+      },
+      {
+        "name": "actual saved screen refreshes once, uses name only in present state and rechecks admission before open",
+        "calls": 10
+      },
+      {
+        "name": "all pre-game destinations and creation steps are passive and contextual",
+        "calls": 51
+      },
+      {
+        "name": "actual App handler returns only to presentation route or step, never closes a retained world",
+        "calls": 21
+      },
+      {
+        "name": "visible and Android Back share the same handler and existing session operations stay separate",
+        "calls": 11
+      },
+      {
+        "name": "actual App preference callback writes only local settings and preserves rapid changes",
+        "calls": 26
+      },
+      {
+        "name": "one shared panel, real narrative colors, passive contextual routes and stable action shell",
+        "calls": 16
+      }
+    ],
+    "sourcePins": {
+      "mobile/character_draft.mjs": "71ae8c7faecc7da7ad912b7aa587a18046feb29b",
+      "mobile/age_free_profile_candidate.mjs": "2ac32b153bbef9c0f3e956b7c9d131646b9fce6f",
+      "mobile/saved_previews.mjs": "94cc5b790830462f57a621769045c4eb4d98f78b",
+      "mobile/age_free_creation.mjs": "7af0a5b6ba82638b500d6326facb3b0b55b1221f",
+      "mobile/pregame_navigation.mjs": "e7c28777c1fb20569a6282aa5c25d48dbc6b095d",
+      "mobile/check_pregame_navigation.mjs": "6206aa74def42a4b95ac133d7918eb5a390f0b15",
+      "mobile/player_preferences.mjs": "9570cd1c373b87f866eafb5974d4136dbf98b2de",
+      "mobile/SettingsPanel.js": "07592d4e3b76e45bb94a38ea258008f818b4dd86"
+    }
+  },
+  "priorSettingsNativeEvidence": 7657375083,
+  "limitations": [
+    "injected platform inspection; no native SQLite, JSX, device or APK execution in this cycle",
+    "one existing review save only",
+    "native feature opt-in remains off",
+    "UI07 reserved separately"
+  ],
+  "decision": "Reuse inspected name and admission predicates; no new storage or save mechanism. Use latest compatible pre-game parent."
+}

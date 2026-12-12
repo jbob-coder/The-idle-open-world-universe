@@ -12,3 +12,7 @@ Your objective is one functional text-only GODSEED Android application with the 
 7. Stop the cycle after a tested bounded contribution, a genuine dependency handoff, or a documented blocker. The next cycle starts from new repository evidence, not the same audit. Do not claim agents read a handoff until verified. No unapproved build, merge, destructive action, spend or background execution.
 
 Definition of done: approved screens are integrated into one actual app, reachable with real state, consistent actions/navigation, accessible and working in an exact-source Android APK; verify saves, recovery and offline play. Then resume narrative/mechanic expansion. The 50-core current delivery requirement must independently pass its acceptance; UI completion alone is not full release readiness.
+
+
+## Current execution correction — UI08
+Do not mistake a generic save-screen label for lack of save functionality: reuse verified inspector data and preserve admission. Do not repeat the independently passed Settings SQLite test absent changed inputs. Read latest UI07 release, combine its narrow record wiring, then prioritize actual native integrated acceptance. If device or repository access is unavailable, record the exact blocker and hand off to the designated free build/QA agent; do not manufacture success or spend another cycle on static polish. Reopen owner approval only where design or domain authority genuinely missing. Preserve all final release obligations.

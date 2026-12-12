@@ -23,7 +23,7 @@ test('actual App preference callback writes only local settings and preserves ra
 });
 test('one shared panel, real narrative colors, passive contextual routes and stable action shell',()=>{
  assert.equal((source.match(/<SettingsPanel /g)||[]).length,2);
- assert.ok(source.includes("onBack={pregameBack} onSavedCharacters={()=>setScreen('saves')} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true}"));
+ assert.ok(source.includes("onBack={pregameBack} onSavedCharacters={()=>{if(!lock.current){refreshSaves();setScreen('saves');}}} onDevelopmentWorlds={()=>setScreen('clock-preview')} allowDevelopment={__DEV__===true}"));
  assert.ok(source.includes('<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>'));
  assert.ok(source.includes('const storyStyle={...readingStyle(prefs),...readingColors(prefs)}'));
  assert.ok(source.includes('prefsRef.current=restored;setPrefs(restored)'));
