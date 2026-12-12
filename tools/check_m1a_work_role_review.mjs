@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {resolveM1aWorkRole,replayM1aWorkRole,resolveM1aConversation} from './m1a_conversation.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
-import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
 import {projectB2Exploration} from './b2_chronicle.mjs';
 import {projectB2DailyActivity} from './b2_daily_activity_candidate.mjs';
 import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
@@ -61,5 +61,16 @@ test('actual opt-in Clock gateway learns role once and reconstructs it across re
  const saved=store.read();assert.deepEqual((await gateway.submit(cmd)).receipt,receipt);assert.equal(store.read(),saved);
  gateway=createM1aDemoGateway(opts);assert.deepEqual(await gateway.readFrame(),frame);assert.equal(store.read(),saved);
  await assert.rejects(async()=>createM1aDemoGateway({...opts,workRoleReview:false}).readView(),/work role review config mismatch/);
+ // An already learned topic cannot be replayed under a new command or forged revision.
+ assert.deepEqual(await gateway.submit({choice_id:cmd.choice_id,command_id:'ROLE-STALE'}),{status:'rejected'});
+ assert.deepEqual(await gateway.submit({choice_id:row+'-'+frame.view.actor_visible_revision,command_id:'ROLE-FORGED'}),{status:'rejected'});
+ assert.equal(store.read(),saved);
+ // A structurally valid but causally false refusal cannot replace the actual reply.
+ const tampered=JSON.parse(saved),last=tampered.receipts.at(-1).receipt;
+ last.outcome='refused';last.visible_counterparty_response={source_id:'LOBBY-PERSON',text:'I would rather not discuss my work right now.'};
+ const badStore=createAtomicMemoryStore(),badBytes=canonicalWorldJson(tampered);
+ assert.ok(badStore.compareAndSwap(null,badBytes));
+ await assert.rejects(async()=>createM1aDemoGateway({...opts,store:badStore}).readFrame(),/fixture receipt causal mismatch/);
+ assert.equal(badStore.read(),badBytes);assert.equal(store.read(),saved);
  const off=createM1aDemoGateway({...opts,store:createAtomicMemoryStore(),workRoleReview:false});assert.ok(!(await off.readView()).choices.some(c=>c.row_id===row));
 });
