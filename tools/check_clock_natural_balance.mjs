@@ -1,0 +1,55 @@
+// Review-only: synthetic controller frames, not gateway, save or rate approval.
+import {projectNaturalBalance,NATURAL_BALANCE_POLICY_VERSION} from './natural_balance_progression.mjs';
+import {clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {toTick} from './world_calendar.mjs';
+import {ATTRIBUTE_CATALOG,initializeActorAttributes} from './actor_attributes.mjs';
+export function runClockNaturalBalanceChecks(){
+ let count=0;const check=(v,label)=>{if(!v)throw Error(label);count++;};
+ const scope={world_id:'M1A-FIX',epoch_id:'ATTR-REVIEW',actor_id:'FIX-P'};
+ const start=toTick({year:2026,month:9,day:7,hour:8,minute:5,second:0,millisecond:0});
+ const rows=['TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_CONTROL','REST_HOME','TRAIN_CONTACT_BIAS','TRAIN_CONTROL'];
+ const frame=(list=rows,s=scope)=>{let now=start;return {segments:list.map((row,i)=>{
+ const duration=row==='REST_HOME'?300000:row==='WAIT'?5000:60000;
+ const r={...s,content_version:clockContentVersion(row),source_row_id:row,source_choice_id:row+'-'+i,receipt_id:'NB-'+i,start_ms:now,end_ms:now+duration,outcome:'completed',own_effects:row==='TRAIN_CONTACT_BIAS'?[{kind:'contact_drill'}]:[],observed_facts:[],visible_counterparty_response:null,activity_view:null,resulting_public_head:{actor_visible_revision:i+1}};
+ now+=duration;return {receipt_bytes:JSON.stringify(r)};
+ }),get view(){return {...s,actor_visible_revision:list.length,now_ms:now,location:{anchor_id:'LOC-0001',label:'Apartment B2'},choices:[]};}}};
+ const origin=(s=scope,balance=8,cost=120000)=>({...s,start_ms:start,balance,policy:{version:NATURAL_BALANCE_POLICY_VERSION,controlled_ms_per_point:cost}});
+ const project=(f,o=origin(),epoch=scope.epoch_id)=>projectNaturalBalance(f.view,f.segments,o,epoch);
+ const full=frame(),p=project(full);
+ check(p?.natural_balance===9,'fresh mixed Clock history grows Balance');
+ check(p.points_gained===1&&p.eligible_controlled_ms===120000&&p.carry_ms===0,'only eligible controlled practice accrues');
+ check(project(frame([])).natural_balance===8,'genesis stays baseline');
+ check(project(frame(rows.slice(0,3))).natural_balance===8,'foundation not growth');
+ check(project(frame(rows.slice(0,4))).carry_ms===60000,'partial progress');
+ check(project(frame(rows.slice(0,6))).eligible_controlled_ms===60000,'rest and core ability practice no natural credit');
+ check(project(frame(['WAIT','WAIT_MINUTE','REST_HOME'])).eligible_controlled_ms===0,'ordinary wait no credit');
+ check(project(full,origin(scope,19,60000)).natural_balance===20,'natural cap');
+ check(project(full,origin(scope,19,60000)).carry_ms===0,'cap clears carry');
+ check(project(full,origin(scope,0)).natural_balance===1,'explicit zero valid');
+ check(project(full,origin(scope,20)).growth_available===false,'at cap no growth');
+ check(JSON.stringify(project(full))===JSON.stringify(p),'repeat deterministic');
+ check(Object.isFrozen(p),'immutable projection');
+ check(projectNaturalBalance(full.view,full.segments,origin())===null,'default E1 cannot implicitly admit fresh epoch');
+ check(project(full,origin(),'OTHER')===null,'foreign trusted epoch denied');
+ check(project(full,{...origin(),epoch_id:'OTHER'})===null,'foreign origin denied');
+ check(project(frame(rows,{...scope,actor_id:'FIX-W'}))===null,'foreign actor denied');
+ check(project(frame(rows,{...scope,world_id:'OTHER'}))===null,'foreign world denied');
+ check(project(full,{...origin(),start_ms:start+60000})===null,'nonzero origin not silently accepted');
+ check(project(full,origin(scope,21))===null,'invalid baseline denied');
+ check(project(full,origin(scope,8,59999))===null,'invalid rate denied');
+ check(project(full,{...origin(),age:18})===null,'age not part of origin');
+ check(project(frame(['TRAIN_CONTROL']))===null,'foundation required');
+ const mutate=(i,patch)=>{const f=frame();f.segments[i].receipt_bytes=JSON.stringify({...JSON.parse(f.segments[i].receipt_bytes),...patch});return f;};
+ check(project(mutate(6,{receipt_id:'NB-3'}))===null,'duplicate receipt denied');
+ check(project(mutate(6,{start_ms:full.view.now_ms-59999}))===null,'broken time chain denied');
+ check(project(mutate(5,{content_version:'m1a-demo-v1'}))===null,'old version for ability row denied');
+ check(project(mutate(6,{own_effects:[{kind:'invented_growth'}]}))===null,'invalid training effect denied');
+ check(project(mutate(6,{epoch_id:'OTHER'}))===null,'mixed epoch denied');
+ const legacyScope={...scope,epoch_id:'E1'},legacy=frame(['TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_BALANCE','TRAIN_CONTROL','WAIT_MINUTE','TRAIN_CONTROL'],legacyScope);
+ check(projectNaturalBalance(legacy.view,legacy.segments,origin(legacyScope))?.natural_balance===9,'historical E1 API preserved');
+ const baseline=initializeActorAttributes({scope,policy:{id:'TEST-FIXED',ranges:Object.fromEntries(ATTRIBUTE_CATALOG.map(a=>[a.id,{min:8,max:8}]))},existing:null});
+ check(project(full,origin(scope,baseline.values.balance)).natural_balance===9,'actual CP-B4 genesis feeds projection');
+ check(baseline.values.balance===8&&Object.isFrozen(baseline.values),'genesis remains immutable');
+ return count;
+}
+console.log('Clock natural Balance checks: '+runClockNaturalBalanceChecks());
