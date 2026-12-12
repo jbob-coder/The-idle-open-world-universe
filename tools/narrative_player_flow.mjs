@@ -154,13 +154,15 @@ function checkPreview(value,preparedMs) {
     (value.warning_text === undefined || safeText(value.warning_text, 256)) &&
     (value.expected_duration_ms === undefined || (ms(value.expected_duration_ms) && value.expected_duration_ms>0 && value.expected_duration_ms<=MAX_TICK-preparedMs));
 }
-import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,isEchoRow,echoAwakeningVersion,echoPracticeVersion,validEchoScopedReceipt} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
 import {isEncounterRow,encounterVersion} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
+  // The Echo receipt helper validates the entire bounded effect and interval below.
+  if(value?.kind==='echo_drill_review')return record(value,['kind','technique_id','qualifying_ms','mastery_delta','unlocked','measurements'],['kind','technique_id','qualifying_ms','mastery_delta','unlocked','measurements']);
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
     if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
     if(value.action==='M3_WITHDRAW')return value.result==='withdrawn'&&value.exchange_count<2&&value.ending==='withdrawn'&&value.own_hp_lost===0&&!value.own_injury_added;
@@ -277,7 +279,9 @@ function checkReceipt(receipt, pending) {
     if(!isDrillRow(receipt.source_row_id)||receipt.content_version!==clockContentVersion(receipt.source_row_id)||(receipt.source_row_id===drillRow?Object.hasOwn(receipt.own_effects[0]??{},'technique_id'):receipt.own_effects[0]?.technique_id!==drillTechniques[receipt.source_row_id])||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==60000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='contact_drill'||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid contact drill scoped receipt');
   }
   const m2=m2Rows.includes(receipt.source_row_id),m2Effects=receipt.own_effects.filter(e=>['inspected','claim','awakened'].includes(e.kind));
-  if(m2||receipt.content_version===m2Version||m2Effects.length){
+  const echo=isEchoRow(receipt.source_row_id)||[echoAwakeningVersion,echoPracticeVersion].includes(receipt.content_version)||receipt.own_effects.some(e=>e.kind==='echo_drill_review');
+  if(echo&&!validEchoScopedReceipt(receipt))fail('invalid Echo scoped receipt');
+  if(!echo&&(m2||receipt.content_version===m2Version||m2Effects.length)){
     const kinds={M2_INSPECT:'inspected',M2_CLAIM:'claim',M2_ACTIVATE:'awakened'};
     if(!m2||receipt.content_version!==m2Version||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!==kinds[receipt.source_row_id]||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==(receipt.source_row_id==='M2_INSPECT'?1:0))fail('invalid awakening scoped receipt');
   }

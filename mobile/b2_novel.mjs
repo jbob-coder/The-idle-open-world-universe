@@ -22,8 +22,8 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-import {drillTechniques,isDrillRow,clockContentVersion} from '../tools/b2_m2_receipt_contract.mjs';
-const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1'});
+import {drillTechniques,isDrillRow,clockContentVersion,isEchoRow,echoAwakeningVersion,echoPracticeVersion,validEchoScopedReceipt} from '../tools/b2_m2_receipt_contract.mjs';
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1',[echoAwakeningVersion]:'b2-m2-echo-awakening-review-v1',[echoPracticeVersion]:'b2-m2-echo-practice-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -34,6 +34,18 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(isEchoRow(r.source_row_id)||[echoAwakeningVersion,echoPracticeVersion].includes(r.content_version)){
+  if(!validEchoScopedReceipt(r))return null;
+  const row=r.source_row_id;
+  if(row==='M2_ECHO_INSPECT')return {id:'M2-ECHO-INSPECT-01',text:'You examine the dark stone. Examining it has not awakened an ability.'};
+  if(row==='M2_ECHO_CLAIM')return {id:'M2-ECHO-CLAIM-01',text:'You pick up the dark stone. Holding it has not awakened an ability.'};
+  if(row==='M2_ECHO_ACTIVATE')return {id:'M2-ECHO-ACTIVATE-01',text:'You deliberately activate the fragment. Echo Census is now your ability, with E-rank potential and a basic understanding of estimating distance from your own returned sound. The fragment remains in your possession, but its power is spent.'};
+  const names={TRAIN_ECHO_NEAR:'Near Return',TRAIN_ECHO_SEPARATED:'Separated Returns',TRAIN_ECHO_NEAR_2:'Near Return level 2'};
+  const first=eco.measurements.find(m=>m.estimates.length),estimates=first?.estimates??[];
+  const result=estimates.length?' A recorded sample estimates '+estimates.map(x=>x.distanceMm+' mm (uncertainty '+x.uncertaintyMm+' mm)').join(' and ')+'.':' No resolvable return is recorded.';
+  const unlock={'AB-00002-N02':'Separated Returns','AB-00002-N03':'Near Return level 2'};
+  return {id:'M2-ECHO-'+row+'-01',text:'You practise '+names[row]+'.'+result+' '+eco.qualifying_ms/1000+' seconds qualify as ability practice. '+(eco.mastery_delta>0?'Your mastery advances.':'No additional mastery is earned.')+(eco.unlocked.length?' New technique available: '+eco.unlocked.map(x=>unlock[x]).join(', ')+'.':'')};
+ }
  if(r.content_version==='m3-sparring-review-v1'){
   if(!eco||eco.kind!=='m3_encounter'||eco.action!==r.source_row_id||r.outcome!=='completed'||r.end_ms-r.start_ms!==5000)return null;
   const entries={M3_ENTER:['entered','You agree to a short practice bout.'],M3_EXCHANGE:['exchanged','You exchange a controlled strike. The impact leaves you with a minor leg injury.'],M3_GUARD:['guarded','You defend and keep your distance.'],M3_WITHDRAW:['withdrawn','You end the practice bout.']};
