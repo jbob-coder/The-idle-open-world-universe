@@ -18,11 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 9fe78c068680e40d71d1cf89caf2e1ec64db3808
+          ref: 17b8da353add64eb0eaf9c0f94d9201d3b24bbb9
           persist-credentials: false
       - name: Verify source and isolated manifest
         run: |
-          test "$(git rev-parse HEAD)" = "9fe78c068680e40d71d1cf89caf2e1ec64db3808"
+          test "$(git rev-parse HEAD)" = "17b8da353add64eb0eaf9c0f94d9201d3b24bbb9"
           test -z "$(git status --porcelain)"
           node -e 'const a=require("./app.json").expo.android; if(a.package!=="com.godseed.skeletonreview"||a.allowBackup!==false)process.exit(1)'
       - uses: actions/setup-node@v4
@@ -47,7 +47,7 @@ jobs:
         run: bash mobile/build-preview-apk.sh
       - name: Record preview scope
         run: |
-          printf '%s\n' 'Source: 9fe78c068680e40d71d1cf89caf2e1ec64db3808' 'Internal development preview, not final release.' 'Active review configuration: economy, Contact Bias awakening, health, encounter.' 'Staged native activation excluded: work-role, natural Balance, tactical, treatment, appointment.' 'Separate relationship/background candidates not adopted here.' 'Android installation and gameplay smoke not performed by this job.' > godseed-preview-output/PREVIEW-SCOPE.txt
+          printf '%s\n' 'Source: 17b8da353add64eb0eaf9c0f94d9201d3b24bbb9' 'Gameplay baseline: 9fe78c068680e40d71d1cf89caf2e1ec64db3808; only build workflow and mixed-activity test expectations changed.' 'Internal development preview, not final release.' 'Active review configuration: economy, Contact Bias awakening, health, encounter.' 'Staged native activation excluded: work-role, natural Balance, tactical, treatment, appointment.' 'Separate relationship/background candidates not adopted here.' 'Android installation and gameplay smoke not performed by this job.' > godseed-preview-output/PREVIEW-SCOPE.txt
           (cd godseed-preview-output && sha256sum -c SHA256SUMS)
       - name: Publish exact preview artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
