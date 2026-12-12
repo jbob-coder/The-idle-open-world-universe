@@ -1,3 +1,13 @@
+# CURRENT — native release-input alignment, 2026-12-12 AST
+
+Latest compatible review parent [7de16399](https://github.com/jbob-coder/The-idle-open-world-universe/blob/7de16399478dc1ccaf8d36f6d138761e2631fea6/docs/qa/CONTACT_BIAS_GAMEPLAY_VALUE.md): onboarding, H1 grip restriction and owner-ban input adoption combined; current native imports AB-00001 only, Echo banned, Thermal held. Contact Bias final roster unresolved. Not selected APK. Actual mixed predecessor PASS 44d6cf07 does not certify this source.
+
+Current test-only child f2165093 corrects verified stale full-app fixture paths; see [A12 exact evidence](../../../qa/A12_PERSISTENCE_ENTRYPOINT_CONCORDANCE.md). Mixed/trace replacement handoff #108 7659241701 remains separately owned. Warm-cache runner H1/M3-only, no banned catalog paths. Current independent next gate: exact-source native factory, full-app SQLite, entrypoint, affected mixed/inventory/cache, then one build/device. No new application source or real save changes.
+
+Use [SELF_PROMPT](SELF_PROMPT.md), [area concordance](../../../qa/GODSEED_DESIGN_CONCORDANCE.md), [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/pull/297) and live [coordination #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108). Quest contract 02e3afe7 has improved binding but no actual Clock/SQLite integration; ordinary-life activity reporting is separately reserved 7659294818; no duplicate work. This pointer supersedes older CURRENT labels below. Full game remains incomplete.
+
+---
+
 # CURRENT — mixed gameplay acceptance PASSED (2026-12-12 AST)
 
 Actual Jack-Server run 49018240158 on optimized 44d6cf0: unchanged mixed scenario 1/1, 60 committed actions, 59.4s; historical reducer33 checks, gateway29/29, NPC audit5/5, trace helper4/4. Same rev32 readView1886→135ms; rev27 Continue4136→1457ms. Cold open4.73s and late replay growth/capacity remain, no Android claim. [Current evidence/self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Before/after timing JSON](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). Adopt compatible approved corrections through designated integrator; exact final gateway affected SQLite/entrypoint + one APK/device acceptance, then missing approved gameplay depth. Preserve latest artwork elimination and 50 executable cores. Older CURRENT blocks below historical.
