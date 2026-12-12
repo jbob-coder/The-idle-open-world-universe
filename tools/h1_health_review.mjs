@@ -104,7 +104,7 @@ export function createH1HealthReview(policy,treatmentPolicy=null){
    const t=input.treatment,actor=s.actors.find(a=>a.actor_id===w.player.actor_id),e=w.economy;
    ok(exact(t,['event_id','world_id','epoch_id','actor_id','expected_revision','injury_id','item_id','provider_id','consent_event_id','at_ms'])&&t.event_id==='H1-TREAT-'+(w.revision+1)&&t.world_id===w.world_id&&t.epoch_id===w.epoch_id&&t.actor_id===w.player.actor_id&&t.expected_revision===w.revision&&id(t.injury_id)&&t.item_id===care.item_id&&t.provider_id===care.provider_id&&id(t.consent_event_id)&&t.at_ms===input.end_ms&&input.end_ms-w.now_ms===care.duration_ms&&input.damage.length===0&&w.player.location_id===care.location_id&&w.player.transit===null&&actor.current_hp>0,'invalid resolved treatment');
    ok(actor.injuries.some(i=>i.injury_id===t.injury_id&&i.kind===care.injury_kind&&i.resolved_ms===null),'treatment target unavailable');
-   ok(e?.world_id===w.world_id&&e.epoch_id===w.epoch_id&&e.worker?.actor_id===w.player.actor_id&&e.worker?.accounts?.worker?.owner_id===w.player.actor_id&&Array.isArray(e.shop?.inventory),'invalid treatment custody');
+   ok(e?.world_id===w.world_id&&e.epoch_id===w.epoch_id&&e.worker?.world_id===w.world_id&&e.worker.epoch_id===w.epoch_id&&e.worker.actor_id===w.player.actor_id&&e.worker.accounts?.worker?.owner_id===w.player.actor_id&&nat(e.shop?.revision)&&e.shop.revision<Number.MAX_SAFE_INTEGER&&Array.isArray(e.shop.inventory),'invalid treatment custody');
    const seenItems=new Set();
    for(const row of e.shop.inventory){ok(exact(row,['item_id','quantity'])&&id(row.item_id)&&nat(row.quantity)&&!seenItems.has(row.item_id),'invalid treatment inventory');seenItems.add(row.item_id);}
    ok(e.shop.inventory.some(i=>i.item_id===care.item_id&&i.quantity>=1),'insufficient treatment supply');
@@ -156,6 +156,8 @@ export function createH1HealthReview(policy,treatmentPolicy=null){
    ok(i.resolved_ms===null&&a.current_hp>0,'treatment target changed');
    i.resolved_ms=input.end_ms;i.treatment_event_id=t.event_id;
    economy.shop.inventory.find(row=>row.item_id===care.item_id).quantity--;
+   // Consuming inventory changes the same purchase subject; invalidate stale quotes/facts.
+   economy.shop.revision++;
    effects.push({kind:'injury_treated',actor_id:a.actor_id,injury_id:i.injury_id,at_ms:i.resolved_ms,event_id:t.event_id,consent_event_id:t.consent_event_id,item_id:care.item_id,quantity:1});
   }
   n.revision++;n.through_ms=input.end_ms;for(const a of n.actors)a.subject_revision=n.revision;
