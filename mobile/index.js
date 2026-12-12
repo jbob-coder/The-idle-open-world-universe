@@ -8,6 +8,8 @@ import {getP02ReviewApp} from './native_p02_review_app.js';
 import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,statusFields} from './player_preferences.mjs';
 import {SettingsPanel} from './SettingsPanel';
 import {ActionCatalogPanel} from './ActionCatalogPanel';
+import {CombatContext} from './CombatContext';
+import {combatContext} from './combat_context.mjs';
 import {catalogRows,shortcutRows,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
@@ -167,6 +169,8 @@ function App(){
  const availableActions=catalogRows(model?.view),shortcuts=shortcutRows(availableActions);
  const passages=model?.passages??[],latest=passages[passages.length-1],selectedAction=availableActions.find(c=>c.id===model?.selected);
  const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
+ const encounterFlags={busy:!!(busy||model?.busy),pending:!!model?.pending,recoveryRequired:!!(model?.recoveryRequired||actionRecoveryRequired)};
+ const activeEncounter=combatContext(model?.view,encounterFlags)!==null;
  function advanceIntro(expected){
   if(busy||lock.current||screen!=='intro'||!introPage)return;
   setIntroIndex(current=>nextIntroduction(current,expected,profile?.background));
@@ -212,8 +216,7 @@ function App(){
       ListHeaderComponent={<View>
         <Text accessibilityRole="header" style={styles.skeletonTitle}>{model?.view?.location??'Location unavailable'}</Text>
         <Text style={styles.small}>{model?.view?.date??'Time unavailable'} · {model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text>
-        <Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text>
-        {<AssetSlot label={'Location artwork — quarantined: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/>}
+        {activeEncounter?<><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><CombatContext view={model?.view} {...encounterFlags}/></>:<><Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><AssetSlot label={'Location artwork — quarantined: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/></>}
         <Text style={styles.storySectionTitle}>Latest outcome</Text>
         {!latest&&openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
       </View>}

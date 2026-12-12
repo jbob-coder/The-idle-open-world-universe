@@ -1,4 +1,8 @@
 # GODSEED — UI-first current index
+
+## CURRENT — read this first (2026-12-12 AST)
+Verified base `f395604d5b7ade41eda94fa6e18c61b01041b356` (UI03 branch at inspection); this successor adopts released Combat 01 `9d638026` into the shared story. [Current combat adoption and evidence](../../../qa/UI05_COMBAT_CONTEXT_ADOPTION.md). Earlier 'Current decision' and backlog below are historical snapshots; do not restart title, drawer, Character, Settings or scoped action catalog. Resolve newer #108 releases and compare actual ancestry before work. #325 design thread is authoritative for approvals, not its old head as an integration tip. Current scope: UI-first, no new narrative/mechanics, no art. Next remaining approved UI07/08 and native UI09, with NPC/map approval boundaries and native isolation still open. 50-core final delivery stays mandatory, but not a reason to restart mechanic expansion now.
+
 2026-12-12 AST. Start here for this UI workstream. This is an adoption packet, not an authority to replace the designated integration branch. Owner's priority: complete UI and application before expanding narrative/mechanics; existing game mechanics and release requirements remain. No artwork restoration, deletion, generation or activation. No runtime AI/audio.
 
 ## Read in this order
