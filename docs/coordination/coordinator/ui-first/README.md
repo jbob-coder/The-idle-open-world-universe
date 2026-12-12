@@ -63,3 +63,7 @@ See [Settings 01](../../../qa/UI04_SETTINGS_01.md) and [UI04 binding evidence/se
 
 ## UI03 adoption — 2026-12-12
 Owner-approved Character overview/eight detail routes and preserved injury status implemented on latest compatible UI04 Settings parent. See [UI03 evidence and decisions](../../../qa/UI03_CHARACTER_ADOPTION.md) and [runner](../../../../mobile/check_character_overview_ui03.mjs). 16/16 executed adapted groups (310 calls), two native asset hash tests skipped; React/Android/native host acceptance pending. No new mechanics. Next approved scoped action shell and UI05–08; select one integrated candidate, not another parallel branch. Exact source and peer pins in evidence.
+
+
+## UI05 convergence — 2026-12-12
+Current compatible successor combines UI03/04 and selected scoped action catalog (5d2b0ed4), authoritative optional prepared interval from existing gateway through controller/session, shared action Control. See [UI05 action time adoption](../../../qa/UI05_ACTION_TIME_ADOPTION.md), [evidence](../../../qa/UI05_ACTION_TIME_EVIDENCE.json). 54 catalog + 179 actual M3 assertion calls passed in adapted V8, native/Android pending. Earlier UI05 packets were partial (time unavailable); do not repeat them. UI05 NPC/combat layout and UI06 map design approvals remain separate, no narrative/new mechanics until owner changes priority. Next approved remaining screens and isolated native acceptance, one selected build.

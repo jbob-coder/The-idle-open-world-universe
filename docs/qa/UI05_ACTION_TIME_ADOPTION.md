@@ -1,0 +1,24 @@
+# UI05 — scoped action convergence and authoritative time preview
+2026-12-12 AST. Reservation #108 7657200111. Current verified UI03 df758aefda26ae346091c5cfcd17120a1bd4ff47 already contains UI04 settings and existing injury status. #325 4e038d06 is historical, not current runtime tip. Owner UI-first priority #325 comment 7647482392 remains. Both UI05 implementations released: 5d2b0ed4354f33e05ed76d4fd12cc99b19a3ac75 and d07eb0d2931bacc3a87b0bba3c647ecfd9abbd98. Neither supplied actual duration. Select first packet because it validates current revision, duplicate IDs and confirmed selection closure. Adopt its exact layout approach with shared existing Control for actual action rows (also the alternative's strength), not two catalogs. UI03/04 retained, original assets remain quarantined. Existing game architecture preserved; no new mechanics or narrative.
+
+## Implementation
+
+- Existing gateway makeChoice already receives durationMs but discarded it. Expose optional preview.expected_duration_ms only for positive safe integer in remaining fictional calendar. Existing controller validates same bound at prepared_ms; absent accepted for historical view. Existing session passes the field through to current choices. No client time authority, no command/saved world/receipt version or mutation changes; submission still recomputes interval as before. Conditional preview is not outcome guarantee. Movement step is not complete route duration.
+- One scoped catalog uses existing revision-bound IDs, two engine-ordered shortcuts, Current/Other, search/category. Selection uses existing guard, returns only on confirmed selection, Continue sole commit. No fabricated remote actions or duplicated action writer. Current shortcut/catalog/selected action display actual duration; missing metadata explicitly unavailable. Existing shared Control defines action row sizing. Update obsolete static checks that required old all-actions map.
+- Prior UI03/04, injury, native opt-in and asset paths retained. Preserve released peer documentation as historical evidence, append successor index, not a competing ledger.
+
+```text
+Prepared choice (actor/world/revision + conditional interval)
+    -> strict controller -> session -> two shortcuts / Other actions
+    -> filter (passive) -> select existing ID (no time change)
+    -> story selected action + interval -> Continue -> existing CAS
+    -> receipt actual time and outcome -> refreshed choices
+```
+
+## Executed verification
+
+54 catalog assertions + 179 actual M3 scenario assertion calls = 233, 54 loaded modules including runners. V8 actual gateway/controller/session/memory CAS, existing encounter, health, UI data and catalog; ESM/test/assert/fixture/source read/JSON clone/console adapters. First run reached console error after catalog assertions; corrected harness then full run passed. Exact input bodies matched Git tree pins; no independent byte hash. Each exercised REST_HOME, movement step, waiting and encounter action preview matches committed interval. Actual session passes field; selection inert, retry/reopen and injury recovery preserved. Old metadata-absent views still admitted; 0/negative/fractional/string/null/overflow rejected safely. No JSX/React rendering, actual native Node, SQLite, Android or APK. The new extended M3 runner is saved. Native commands: node mobile/check_scoped_action_catalog.mjs and node --test tools/check_m3_encounter_gateway_review.mjs. No gameplay coverage claim for unexecuted economy/awakening rows or historical pending journal beyond compatible optional view field. See UI05_ACTION_TIME_EVIDENCE.json.
+
+## Self-prompt v6.3
+
+Before work resolve current owner priority, latest successor and active reservations from #108/#297/#325 and existing UI-first index. Historical PR head is not latest compatible source. Stop competing implementations and reconcile released code. UI01–04 and scoped actions now have a combined review successor; no redo without concrete defect. Finish approved remaining application UI, do not implement unapproved NPC/map designs or expand story/mechanics while UI-first is active. If design pending, pursue native acceptance on current compatible source or coordinate approval; preserve one host and free build lane. Use real current state and typed prepared choices. Unknown data must remain unknown. Inspect, reason, implement, verify, document precise evidence and decisions, supersede notes when justified. Fix only gameplay, integrity or delivery blockers until functional completion; no artwork restoration/generation/deletion or runtime AI. Native feature admission default OFF is a real gate: prove isolated storage and real full-app/mixed acceptance before trusted opt-in and one APK. Final 50 distinct executable cores remain required after UI priority; no count for isolated components. Rollback: omit this successor, never reset peers. No final release designation, build or device claim.

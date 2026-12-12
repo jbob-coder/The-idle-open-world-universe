@@ -145,12 +145,14 @@ function checkDelta(value) {
     ['health','clean_credits_minor','dirty_credits_minor','relationship'].includes(value.field) &&
     Number.isSafeInteger(value.delta);
 }
-function checkPreview(value) {
-  return record(value, ['kind','authorized_deltas','warning_text'], ['kind']) &&
+import {MAX_TICK} from './world_calendar.mjs';
+function checkPreview(value,preparedMs) {
+  return record(value, ['kind','authorized_deltas','warning_text','expected_duration_ms'], ['kind']) &&
     ['exact','conditional','unresolved'].includes(value.kind) &&
     (value.authorized_deltas === undefined ||
       (value.kind === 'exact' && all(value.authorized_deltas, checkDelta))) &&
-    (value.warning_text === undefined || safeText(value.warning_text, 256));
+    (value.warning_text === undefined || safeText(value.warning_text, 256)) &&
+    (value.expected_duration_ms === undefined || (ms(value.expected_duration_ms) && value.expected_duration_ms>0 && value.expected_duration_ms<=MAX_TICK-preparedMs));
 }
 import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
@@ -208,7 +210,7 @@ function checkView(view) {
         !id(choice.row_id) || !id(choice.row_version) ||
         (choice.target_view_id !== undefined && !id(choice.target_view_id)) ||
         (choice.known_technique_level_id !== undefined && !id(choice.known_technique_level_id)) ||
-        !checkPreview(choice.preview) ||
+        !checkPreview(choice.preview,choice.prepared_ms) ||
         !all(choice.warnings, warning => safeText(warning, 256))) fail('invalid prepared choice');
     seen.add(choice.choice_id);
   }

@@ -7,15 +7,18 @@ import {createM1aPlayerSession} from './m1a_player_session.mjs';
 import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
 import {projectApprovedStatus} from '../mobile/approved_status_model.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
+import {catalogRows,actionTimeLabel} from '../mobile/scoped_action_catalog.mjs';
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
 test('existing Clock: encounter, actual Health damage, withdrawal, recovery, exact retry/reopen',async()=>{
  const store=createAtomicMemoryStore(),healthReview={policy:read('../data/health/h1_synthetic_policy.review.json'),subjects:[{actor_id:'FIX-P',current_hp:10,max_hp:10,initialization_id:'INIT-P'},{actor_id:'FIX-W',current_hp:10,max_hp:10,initialization_id:'INIT-W'}],eligible:[{actor_id:'FIX-P',allowed:true},{actor_id:'FIX-W',allowed:true}]},encounterReview=read('../data/combat/m3_sparring_fixture.review.json');
  const opts={store,fixture:read('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:read('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'M3-GATEWAY',economyReview:true,healthReview,encounterReview};
  const gw=createM1aDemoGateway(opts);let seq=0;
- const view=()=>gw.readView(),act=async row=>{const c=(await view()).choices.find(x=>x.row_id===row);assert.ok(c,row);const result=await gw.submit({choice_id:c.choice_id,command_id:'M3-CMD-'+(++seq)});assert.equal(result.status,'committed');return result.receipt;};
+ const view=()=>gw.readView(),act=async row=>{const c=(await view()).choices.find(x=>x.row_id===row);assert.ok(c,row);const result=await gw.submit({choice_id:c.choice_id,command_id:'M3-CMD-'+(++seq)});assert.equal(result.status,'committed');assert.equal(c.preview.expected_duration_ms,result.receipt.end_ms-result.receipt.start_ms,row);return result.receipt;};
  assert.ok(!(await view()).choices.some(c=>c.row_id==='M3_ENTER'));
  const statusSession=createM1aPlayerSession({gateway:gw,newCommandId:()=> 'M3-STATUS',expectedEpoch:opts.expectedEpoch});
- const initialStatus=await statusSession.refresh();assert.deepEqual(initialStatus.view.injuryStatus,[]);assert.deepEqual(projectApprovedStatus(initialStatus.view,null).injuries,[]);
+ const initialStatus=await statusSession.refresh();assert.deepEqual(initialStatus.view.injuryStatus,[]);const rows=catalogRows(initialStatus.view);assert.equal(rows.find(x=>x.id.startsWith('REST_HOME-')).expected_duration_ms,300000);assert.equal(actionTimeLabel(rows.find(x=>x.id.startsWith('TRAVEL-'))),'Movement step: 3 s (not full journey)');assert.equal(actionTimeLabel(rows.find(x=>x.id.startsWith('WAIT-'))),'Expected time: 5 s');assert.equal(actionTimeLabel({}),'Expected time: unavailable');
+ const compat=createM1aPlayerSession({gateway:{...gw,readFrame:async()=>{const f=await gw.readFrame();for(const c of f.view.choices)delete c.preview.expected_duration_ms;return f;}},newCommandId:()=> 'OLD-PREVIEW',expectedEpoch:opts.expectedEpoch});const old=await compat.refresh();assert.equal(old.recoveryRequired,false);assert.ok(catalogRows(old.view).every(x=>x.expected_duration_ms===null));
+ for(const bad of [0,-1,1.5,'5000',null,Number.MAX_SAFE_INTEGER]){const invalid=createM1aPlayerSession({gateway:{...gw,readFrame:async()=>{const f=await gw.readFrame();f.view.choices[0].preview.expected_duration_ms=bad;return f;}},newCommandId:()=> 'BAD-PREVIEW',expectedEpoch:opts.expectedEpoch});const denied=await invalid.refresh();assert.equal(denied.recoveryRequired,true);assert.equal(denied.view,null);}assert.deepEqual(projectApprovedStatus(initialStatus.view,null).injuries,[]);
  assert.equal(projectApprovedStatus({ownStatus:{health:{current:10,max:10}}},null).injuries,null);
  const checkReadOnly=async(expected)=>{
   const beforeRead=store.read(),s=await statusSession.refresh();
@@ -30,7 +33,7 @@ test('existing Clock: encounter, actual Health damage, withdrawal, recovery, exa
  for(let i=0;i<10&&(await view()).location.anchor_id!=='LOC-0003';i++)await act((await view()).location.route_id?'RESUME':'TRAVEL');
  assert.equal((await view()).location.anchor_id,'LOC-0003');
  for(let i=0;i<360&&!(await view()).choices.some(c=>c.row_id==='M3_ENTER');i++)await act('WAIT');
- const c=(await view()).choices.find(c=>c.row_id==='M3_ENTER');assert.ok(c,'actual free NPC window');const before=store.read(),entrySession=createM1aPlayerSession({gateway:gw,newCommandId:()=> 'M3-CMD-'+(++seq),expectedEpoch:'M3-GATEWAY'});await entrySession.refresh();entrySession.select(c.choice_id);assert.equal(store.read(),before);const entered=await entrySession.continue();assert.equal(entered.recoveryRequired,false);assert.ok((await view()).choices.every(c=>c.row_id.startsWith('M3_')));
+ const c=(await view()).choices.find(c=>c.row_id==='M3_ENTER');assert.ok(c,'actual free NPC window');const before=store.read(),entrySession=createM1aPlayerSession({gateway:gw,newCommandId:()=> 'M3-CMD-'+(++seq),expectedEpoch:'M3-GATEWAY'});const entryView=await entrySession.refresh();assert.equal(entryView.view.choices.find(x=>x.id===c.choice_id).expected_duration_ms,c.preview.expected_duration_ms);entrySession.select(c.choice_id);assert.equal(store.read(),before);const entered=await entrySession.continue();assert.equal(entered.recoveryRequired,false);const entryReceipt=(await gw.readFrame()).receipts.at(-1);assert.equal(c.preview.expected_duration_ms,entryReceipt.end_ms-entryReceipt.start_ms);assert.ok((await view()).choices.every(c=>c.row_id.startsWith('M3_')));
  const hit=await act('M3_EXCHANGE');assert.equal(hit.own_effects[0].own_hp_lost,2);assert.equal((await view()).own_status.health.current,8);
  const injuries=[{injury_id:'H1-'+(await view()).actor_visible_revision+'-0',site:'left-leg',severity:'minor',limits:['sprint']}];
  assert.deepEqual((await view()).own_status.own_injuries,injuries);await checkReadOnly(injuries);

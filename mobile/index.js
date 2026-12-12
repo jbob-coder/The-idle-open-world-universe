@@ -7,6 +7,8 @@ import {scenePanelHeight} from './story_reference_layout.mjs';
 import {getP02ReviewApp} from './native_p02_review_app.js';
 import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,statusFields} from './player_preferences.mjs';
 import {SettingsPanel} from './SettingsPanel';
+import {ActionCatalogPanel} from './ActionCatalogPanel';
+import {catalogRows,shortcutRows,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
@@ -140,8 +142,8 @@ function App(){
   }
   setReviewState(reviewRef.current.availability());setPhoneScreen('story');setHistoryOpen(false);setShellOverlay(null);setScreen('menu');
  };
- const select=id=>{if(!storyOverlay&&!lock.current){if(!actionRecovery.current&&!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
-  try{setModel(sessionRef.current.select(id));}catch{reportActionFailure();}
+ const select=(id,fromCatalog=false)=>{const permitted=fromCatalog?shellOverlay==='catalog'&&!panelOpen&&!historyOpen:!storyOverlay;if(permitted&&!lock.current){if(!actionRecovery.current&&!locked&&sessionRef.current&&reviewRef.current.state()==='active'&&canSelectCatalogRow(model?.view,id)){
+  try{const next=sessionRef.current.select(id);setModel(next);if(fromCatalog&&next.selected===id&&!next.pending&&!next.recoveryRequired)setShellOverlay(null);}catch{reportActionFailure();}
  }}};
  function chooseContact(id){
   if(lock.current||actionRecovery.current||locked||reviewRef.current.state()!=='active'||phoneScreen!=='threadline'||!sessionRef.current)return;
@@ -162,7 +164,7 @@ function App(){
  const introPage=introductionPages(profile?.background)[introIndex]??null;
  const isGame=screen==='game'||(screen==='intro'&&!introPage);
  const openingText=storyOpening(introPresented);
- const availableActions=Array.isArray(model?.view?.choices)?model.view.choices:[];
+ const availableActions=catalogRows(model?.view),shortcuts=shortcutRows(availableActions);
  const passages=model?.passages??[],latest=passages[passages.length-1],selectedAction=availableActions.find(c=>c.id===model?.selected);
  const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
  function advanceIntro(expected){
@@ -224,8 +226,9 @@ function App(){
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         <Text style={styles.storySectionTitle}>Input / Available actions</Text>
-        {availableActions.map(c=><Control key={c.id} label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
-        {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
+        {shortcuts.map(c=><View key={c.id}><Control label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/><Text style={styles.note}>{actionTimeLabel(c)}</Text></View>)}
+        {!!availableActions.length&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('catalog')}/>}
+        {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label} · {actionTimeLabel(selectedAction)}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
         {!model?.pending&&!availableActions.length&&<Text style={styles.note}>No available actions.</Text>}
         {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
@@ -255,7 +258,7 @@ function App(){
           </>}
         </ScrollView>
       </View>:<View style={styles.shellPage} accessibilityViewIsModal>
-        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>}
+        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:shellOverlay==='catalog'?<ActionCatalogPanel Control={Control} view={model?.view} selected={model?.selected} onChoose={id=>select(id,true)} onBack={()=>setShellOverlay(null)} disabled={!!locked} notice={model?.notice||error}/>:<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>}
         {historyOpen&&<Control label="Return to game" onPress={()=>{setHistoryOpen(false);setShellOverlay(null);}}/>}
       </View>}
     </SafeAreaView></SafeAreaProvider>
