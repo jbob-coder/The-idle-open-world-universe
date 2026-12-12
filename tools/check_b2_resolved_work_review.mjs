@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {openB2EconomyReview,stageB2EconomyReview,economyBalance} from './b2_economy_review.mjs';
+import {stageB2ResolvedWorkReview} from './b2_resolved_work_review.mjs';
+const player={actor_id:'FIX-P',location_id:'LOC-0003',transit:null};
+const opening=()=>{let e=openB2EconomyReview({version:'m1a-clock-h1-review-v1',world_id:'W',epoch_id:'WORK-REVIEW',now_ms:0,player});e=stageB2EconomyReview(e,player,'APPLY_JOB',0,5000,1).state;return stageB2EconomyReview(e,player,'ACCEPT_JOB',5000,10000,2).state;};
+function input(e,id,start,planned,end,outcome,intervals){
+ const w=e.worker,a=w.agreement,admitted={world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.actor_id,activity_id:'ACT-'+id,agreement_id:a.id,agreement_version:a.version,start_ms:start,planned_end_ms:planned,subject_revision:w.revision};
+ const resolved={world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.actor_id,activity_id:admitted.activity_id,start_ms:start,end_ms:end,outcome,qualifying_intervals:intervals.map(([s,t],i)=>({causal_event_id:'WORK-'+id+'-'+i,start_ms:s,end_ms:t}))};
+ return {admitted,resolved,settlement:{causal_event_id:'PAY-'+id,transfer_lot_id:'LOT-'+id}};
+}
+const run=(e,i,s=i.settlement,p=player)=>stageB2ResolvedWorkReview(e,p,i.admitted,i.resolved,s);
+test('interrupted work pays only qualified time, preserves carry and resumes',()=>{
+ const e=opening(),before=JSON.stringify(e),i=input(e,'A',10000,70000,30000,'interrupted',[[10000,15000],[20000,26000]]);
+ const r=run(e,i);assert.equal(JSON.stringify(e),before);
+ assert.deepEqual(r.work,{activity_id:'ACT-A',outcome:'interrupted',elapsed_ms:20000,eligible_ms:11000,earned_minor:5,paid_minor:5,payable_minor:0});
+ assert.equal(r.state.worker.agreement.carry_numerator,1800000);
+ assert.equal(r.state.worker.allocations.length,2);
+ assert.deepEqual(economyBalance(r.state),{clean_minor:5,dirty_minor:0});
+ assert.deepEqual(run(e,i),r);
+ const j=input(r.state,'B',30000,31000,31000,'completed',[[30000,31000]]),b=run(r.state,j);
+ assert.equal(b.work.earned_minor,1);assert.equal(b.work.paid_minor,1);assert.equal(b.state.worker.agreement.carry_numerator,0);
+ assert.equal(b.state.worker.agreement.earned_minor,6);
+ const k=input(b.state,'C',31000,251000,251000,'completed',[[31000,251000]]),c=run(b.state,k);
+ assert.equal(c.work.earned_minor,110);assert.equal(c.work.paid_minor,94);assert.equal(c.work.payable_minor,16);
+ assert.deepEqual(economyBalance(c.state),{clean_minor:100,dirty_minor:0});
+ assert.equal(c.state.worker.accounts.employer.lots[0].amount_minor,0);
+ const l=input(c.state,'D',251000,253000,253000,'completed',[[251000,253000]]),d=run(c.state,l,null);
+ assert.equal(d.work.earned_minor,1);assert.equal(d.work.paid_minor,0);assert.equal(d.work.payable_minor,17);
+ assert.equal(d.state.worker.agreement.earned_minor,117);
+ assert.equal(d.state.worker.agreement.paid_minor,100);
+});
+test('zero qualifying work does not fabricate wages, payments or allocations',()=>{
+ const e=opening(),i=input(e,'Z',10000,70000,15000,'refused',[]),r=run(e,i,null);
+ assert.deepEqual(r.state,e);assert.equal(r.work.elapsed_ms,5000);assert.equal(r.work.eligible_ms,0);
+ assert.equal(r.work.earned_minor,0);assert.equal(r.work.paid_minor,0);
+ assert.throws(()=>run(e,i));
+ const j=input(e,'Y',10000,70000,15000,'interrupted',[]);assert.deepEqual(run(e,j,null).state,e);
+});
+test('invalid intervals, authority, stale revisions, duplicate facts and late settlement leave source unchanged',()=>{
+ const e=opening(),i=input(e,'A',10000,70000,30000,'interrupted',[[10000,15000],[20000,26000]]),before=JSON.stringify(e);
+ const bad=(admitted={},resolved={},settlement=i.settlement,p=player)=>()=>run(e,{...i,admitted:{...i.admitted,...admitted},resolved:{...i.resolved,...resolved}},settlement,p);
+ assert.throws(bad({subject_revision:1}));
+ assert.throws(bad({world_id:'OTHER'}));
+ assert.throws(bad({epoch_id:'OTHER'}));
+ assert.throws(bad({actor_id:'OTHER'}));
+ assert.throws(bad({}, {activity_id:'OTHER'}));
+ assert.throws(bad({}, {outcome:'completed'}));
+ assert.throws(bad({}, {outcome:'refused'}));
+ assert.throws(bad({}, {end_ms:25000}));
+ assert.throws(bad({}, {qualifying_intervals:[{causal_event_id:'A',start_ms:10000,end_ms:25000},{causal_event_id:'B',start_ms:20000,end_ms:26000}]}));
+ assert.throws(bad({}, {qualifying_intervals:[{causal_event_id:'A',start_ms:10000,end_ms:15000},{causal_event_id:'A',start_ms:20000,end_ms:26000}]}));
+ assert.throws(bad({}, {},null));
+ assert.throws(bad({}, {},{causal_event_id:'WORK-A-0',transfer_lot_id:'LOT-X'}));
+ assert.throws(bad({}, {},i.settlement,{...player,transit:{}}));
+ assert.throws(bad({}, {},i.settlement,{...player,location_id:'OTHER'}));
+ assert.throws(()=>run({...e,worker:{...e.worker,condition:{...e.worker.condition,life_status:'dead'}}},i));
+ assert.throws(()=>run({...e,worker:{...e.worker,agreement:{...e.worker.agreement,status:'accepted_pending'}}},i));
+ assert.throws(()=>run({...e,worker:{...e.worker,agreement:{...e.worker.agreement,effective_until_ms:60000}}},i));
+ assert.throws(()=>run({...e,worker:{...e.worker,accounts:{...e.worker.accounts,worker:{...e.worker.accounts.worker,owner_id:'OTHER'}}}},i));
+ assert.equal(JSON.stringify(e),before);
+ const r=run(e,i),saved=JSON.stringify(r.state);
+ assert.throws(()=>run(r.state,i));
+ const again=input(r.state,'A',30000,70000,50000,'interrupted',[[30000,40000]]);
+ assert.throws(()=>run(r.state,again));assert.equal(JSON.stringify(r.state),saved);
+});
