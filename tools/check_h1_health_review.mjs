@@ -78,3 +78,61 @@ test('Clock contact drill admission respects own grip impairment until actual re
  assert.equal(binding.allows(w1,zero,'TRAVEL'),false);
  for(const row of ['WAIT','WAIT_MINUTE','REST_HOME'])assert.equal(binding.allows(w1,zero,row),true);
 });
+
+const treatmentPolicy={...policy,version:'H1-treatment-review-v1',treatment:{item_id:'FIX-MEDICAL-SUPPLY',hp_gain:3,duration_ms:5000}};
+const T=()=>createH1HealthReview(treatmentPolicy);
+function treatmentFixture(hp=6,items=[{item_id:'FIX-MEDICAL-SUPPLY',quantity:2},{item_id:'ECO-SUPPLY',quantity:4}]){
+ const stage=T(),w={...W,epoch_id:'TREAT-E'},s=stage.open(w,[{...subjects[0],current_hp:hp},subjects[1]]);
+ const input={world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'P',expected_revision:w.revision,event_id:'H1-TREAT-1',item_id:'FIX-MEDICAL-SUPPLY',end_ms:5000,eligible:eligible()};
+ const custody={world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'P',revision:w.revision,items};
+ return {stage,w,s,input,custody};
+}
+test('opt-in treatment consumes one real held item and applies only capped actual HP gain',()=>{
+ const x=treatmentFixture(8),before=JSON.stringify([x.s,x.custody]),a=x.stage.advanceTreatment(x.w,x.s,x.input,x.custody);
+ assert.equal(a.state.actors[0].current_hp,10);
+ assert.equal(a.state.actors[1].current_hp,7);
+ assert.equal(a.state.actors[0].carry_ms,0);
+ assert.equal(a.state.through_ms,5000);assert.equal(a.state.revision,1);
+ assert.deepEqual(a.inventory,[{item_id:'FIX-MEDICAL-SUPPLY',quantity:1},{item_id:'ECO-SUPPLY',quantity:4}]);
+ assert.deepEqual(a.treatment,{kind:'medical_treatment',item_id:'FIX-MEDICAL-SUPPLY',quantity:1,hp_gain:2});
+ assert.equal(JSON.stringify([x.s,x.custody]),before);
+ assert.deepEqual(x.stage.advanceTreatment(x.w,JSON.parse(JSON.stringify(x.s)),x.input,JSON.parse(JSON.stringify(x.custody))),a);
+ assert.throws(()=>x.stage.advanceTreatment({...x.w,revision:1,now_ms:5000},a.state,x.input,x.custody),/intent/);
+});
+test('medical treatment changes HP without curing severe injury or creating a second natural recovery interval',()=>{
+ const x=treatmentFixture(10),damaged=x.stage.advance(x.w,x.s,{end_ms:1000,eligible:eligible(),damage:[hit(x,0,1000,4,'fixture-leg-severe')]});
+ const w={...x.w,revision:1,now_ms:1000},i={...x.input,expected_revision:1,event_id:'H1-TREAT-2',end_ms:6000},c={...x.custody,revision:1};
+ const a=x.stage.advanceTreatment(w,damaged.state,i,c),nw={...w,revision:2,now_ms:6000};
+ assert.deepEqual(x.stage.ownHealth(nw,a.state),{health:{current:9,max:10},limits:['jump','sprint'],health_dependent_actions:true});
+ assert.equal(a.state.actors[0].injuries[0].resolved_ms,null);
+ assert.equal(a.state.actors[0].carry_ms,5000);
+ assert.equal(a.state.actors[1].carry_ms,6000);
+ assert.equal(a.inventory[0].quantity,1);
+});
+test('no item, full or zero HP, foreign or stale authority, and malformed custody deny without mutation',()=>{
+ for(const hp of [0,10]){const x=treatmentFixture(hp);assert.throws(()=>x.stage.advanceTreatment(x.w,x.s,x.input,x.custody),/unavailable/);}
+ for(const items of [[],[{item_id:'ECO-SUPPLY',quantity:1}],[{item_id:'FIX-MEDICAL-SUPPLY',quantity:0}]]){
+  const x=treatmentFixture(6,items);assert.throws(()=>x.stage.advanceTreatment(x.w,x.s,x.input,x.custody),/unavailable/);
+ }
+ const x=treatmentFixture(),before=JSON.stringify([x.s,x.custody]);
+ for(const bad of [{actor_id:'N'},{world_id:'OTHER'},{epoch_id:'OTHER'},{revision:1},{items:[...x.custody.items,x.custody.items[0]]}]){
+  assert.throws(()=>x.stage.advanceTreatment(x.w,x.s,x.input,{...x.custody,...bad}));
+ }
+ for(const bad of [{actor_id:'N'},{world_id:'OTHER'},{epoch_id:'OTHER'},{expected_revision:1},{event_id:'FAKE'},{item_id:'ECO-SUPPLY'},{end_ms:5001}]){
+  assert.throws(()=>x.stage.advanceTreatment(x.w,x.s,{...x.input,...bad},x.custody));
+ }
+ assert.equal(JSON.stringify([x.s,x.custody]),before);
+});
+test('legacy policy retains original API and cannot admit treatment input or altered policy',()=>{
+ assert.equal(Object.hasOwn(H,'advanceTreatment'),false);
+ assert.throws(()=>createH1HealthReview({...policy,treatment:treatmentPolicy.treatment}));
+ assert.throws(()=>createH1HealthReview({...treatmentPolicy,treatment:{...treatmentPolicy.treatment,hp_gain:0}}));
+ assert.throws(()=>createH1HealthReview({...treatmentPolicy,treatment:{...treatmentPolicy.treatment,duration_ms:0}}));
+ const x=initial();assert.throws(()=>H.advance(x.w,x.s,{end_ms:5000,eligible:eligible(),damage:[],treatment:{}}));
+});
+test('treatment cannot consume an item for HP already restored by natural recovery in same interval',()=>{
+ const stage=createH1HealthReview({...treatmentPolicy,hp_period_ms:1000}),x=treatmentFixture(9),s=stage.open(x.w,[{...subjects[0],current_hp:9},subjects[1]]);
+ const before=JSON.stringify([s,x.custody]);
+ assert.throws(()=>stage.advanceTreatment(x.w,s,x.input,x.custody),/no effective treatment/);
+ assert.equal(JSON.stringify([s,x.custody]),before);
+});
