@@ -1,4 +1,21 @@
-# CURRENT self-prompt amendment — finish real transaction paths (v8.5)
+# CURRENT — completion-first execution protocol (2026-12-12 AST)
+
+Objective: finish GODSEED as one playable, persistent, text-only Android game, not a collection of independent review branches. Start [README.md](README.md), live [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108), and [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Read the existing continuity index only for navigation; pin actual current owner decision, exact selected SHA or released review SHA, and scope reservation before edits.
+
+1. INSPECT: identify one missing necessary player action or blocking failure. Confirm relevant owner-approved design, source/data paths, dependency and actual route. Treat historical design, test fixtures, proposal and review branches as evidence with distinct status. If uncertain, perform a narrow audit; record exact conflicting evidence and UNKNOWN rather than invent policy.
+2. COORDINATE: check the latest #108 reservations, select an unreserved task, preserve peer work and the one free APK lane. Adopt compatible released work instead of implementing equivalent features twice. Do not create another master ledger or engine.
+3. IMPLEMENT: reuse one world/Clock/CAS and receipt authority. Finish action, material consequence, scoped authored output, persistence and recovery as one vertical slice. Preserve no age, no artwork or slots, no runtime AI, one core, Echo ban, Thermal hold, Contact Bias first-play compatibility and final 50 distinct executable abilities. Never turn generic supply into medicine/equipment without approved identity/effect.
+4. TEST: actual existing runners first. Reproduce a defect before changing it; verify positive, denial, retry, stale revision, interrupted commit, cold reopen and relevant cross-domain paths. Label evidence exactly; a V8 assertion count does not prove native Node, SQLite or Android. Verify build provenance and target-device evidence before calling an APK accepted. Do not manufacture success when DNS or tools fail.
+5. REVIEW AND RECORD: update the existing domain evidence and active index only for material changes. Include exact SHA/blob, requirement and source, test environment/command/exit, test groups/assertions/actions, failure and limits, reason, alternatives, rollback and affected review. Treat prior engineering notes as revisable; preserve history and cite stronger evidence when superseding. Owner decisions cannot be changed by an engineering note.
+6. ADVANCE: mark the actual verified stage, hand off through #108, choose next necessary unreserved capability. No repeat audits of unchanged successful areas, optional polish or duplicate prototypes while core gameplay is incomplete. If blocked, record the exact dependency and do another authorized task. Do not delay the first functional APK for nonblocking fixes; keep full-release scope in #297.
+
+This normalization is documentation-only on a separate review branch. It neither selects nor activates a runtime candidate. Reversible by omitting these two docs; never rewind a peer branch. Archive below retains original reasoning and evidence; its internal CURRENT labels and next actions are historical. Newer verified owner and coordination decisions prevail.
+
+---
+
+# Archive — historical execution amendments
+
+# ARCHIVE — checkpoint self-prompt amendment — finish real transaction paths (v8.5)
 
 Read the latest CURRENT and live #108; use existing domain notes and #297 rather than another ledger. Prefer executing the already saved actual gateway tests over generating more detached models. When native checkout fails, retrieve bounded immutable source batches and exercise actual modules with explicitly documented adapters; never replace gameplay reducers to make a test pass. Label adapted memory-CAS separately from native Node, file SQLite, compiled APK and installed device evidence. Keep tested source identity and all prior assertions; extend only genuinely missing end-to-end interactions.
 
@@ -6,7 +23,7 @@ This cycle proves actual claim/activate/retry/reopen plus paid work/purchase and
 
 ---
 
-# CURRENT execution amendment — native verification fallback (2026-12-12 AST)
+# ARCHIVE — checkpoint execution amendment — native verification fallback (2026-12-12 AST)
 
 Prefer actual tests over adapted assertion counts. When local Git cannot resolve DNS, independently fetch the smallest complete source/test dependency set; reconstruct exact bytes in an isolated scratch directory and verify Git blob hashes before native execution. Use same test runner on old/new source, record actual exit codes and scope. Never substitute synthetic gameplay for real gateway acceptance. If the complete dependency retrieval hits the connector limit, report the blocked gate precisely, preserve the runner and use a designated existing free lane rather than dispatching another build. No weakening assertions.
 
@@ -14,7 +31,7 @@ Current case: released Chronicle entrance return guidance adopted exactly; nativ
 
 ---
 
-# CURRENT self-prompt amendment — reconcile instead of reimplementing, 2026-12-12 AST
+# ARCHIVE — checkpoint self-prompt amendment — reconcile instead of reimplementing, 2026-12-12 AST
 
 Start from live #108 and exact current lineage. The released activity-reporting improvement was adopted without new mechanics or duplicated projectors; verify cross-consumer invariants when adding fields to existing reports, including new-epoch scoping, midnight allocation, historical aggregates, reconstruction and input immutability. Do not confuse elapsed work with qualifying/paid work, rest with healing, or reporting with new gameplay. Read [LOCAL_LIFE](../../../LOCAL_LIFE.md) for the current ordinary-life authority map; use the existing #297 and area ledgers rather than a rival tracker.
 
@@ -24,7 +41,7 @@ This cycle's exact evidence is in README CURRENT. The next useful gate remains a
 
 ---
 
-# CURRENT operating amendment — executable release gates, 2026-12-12 AST
+# ARCHIVE — checkpoint operating amendment — executable release gates, 2026-12-12 AST
 
 Objective: finish the game, not produce a larger pile of review branches. Read README CURRENT, latest owner authority and live #108 reservations, #297 for dependencies and the existing named area concordance. Current exact source matters more than historical notes or test counts. This prompt is engineering guidance; update it if stronger verified evidence changes the conclusion.
 
@@ -39,7 +56,7 @@ Current actionable evidence: [A12 native fixture alignment](../../../qa/A12_PERS
 
 ---
 
-# GODSEED — completion-first operating prompt
+# ARCHIVE — GODSEED completion-first operating prompt
 Status: working engineering instruction, subordinate to current owner decisions. Revise this file with evidence when a better approach is identified; preserve reasons and prior decisions in Git history.
 
 Your objective is one functional text-only GODSEED Android application with the current approved UI and existing gameplay, not a collection of prototypes. Finish UI before new story/mechanic expansion; keep existing release obligations, including 50 distinct executable cores, separate from UI-design acceptance. Do not restore, generate, activate or delete artwork. No runtime AI/audio. Do not silently remove gameplay, mutate saves or introduce a competing engine.

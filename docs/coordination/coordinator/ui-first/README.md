@@ -1,10 +1,55 @@
-# CURRENT — actual inventory/economy gateway acceptance v8.5
+# CURRENT — UI-first execution entrypoint (2026-12-12 17:39 AST)
+
+Scope: documentation-only normalization from `6e0e19e782d22677f5d8261daac3944fc17055ae`; reservation [#108 7660442529](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7660442529). This is a dated navigation pointer, not the selected build, approval of any candidate, or a new master ledger. **Refresh live coordination before execution.** The archive below contains historical checkpoints, not additional current entrypoints.
+
+## Read only what the task needs
+
+| Question | Authoritative lookup |
+|---|---|
+| What must be finished? | [Master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297), latest explicit owner decisions and [coordination #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108) |
+| What is the current design? | [Owner decisions at observed main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/73a5cf491447ddfa91eff4c58c4c3af6c3a650bb/docs/OWNER_DECISIONS.md), later owner correction recorded in archive and [design concordance #326](https://github.com/jbob-coder/The-idle-open-world-universe/pull/326) |
+| What should I execute? | [SELF_PROMPT.md](SELF_PROMPT.md), current reservations, existing domain tests |
+| Where is durable project state? | [Existing continuity index #316](https://github.com/jbob-coder/The-idle-open-world-universe/blob/3920e9ee2f44d70890efc443afa15f3f915a35bc/docs/continuity/README.md) and [APK delivery directive](https://github.com/jbob-coder/The-idle-open-world-universe/blob/3920e9ee2f44d70890efc443afa15f3f915a35bc/docs/continuity/APK_DELIVERY_DIRECTIVE.md); do not duplicate their STATE.json or master ledger |
+| What exact source was tested? | Domain evidence below, including test commit, environment, and limitations; a later SHA needs delta/affected acceptance |
+
+## Design precedence and stop rules
+
+Latest explicit owner decision > earlier compatible approved requirement > approved reference > reviewed implementation. A mockup, proposal, old test, old heading, or merged file cannot override the owner. No artwork **including placeholders or reserved space** per Dec 12 correction; retain archival assets only. No age, runtime AI, second core, second clock/writer, or invented stat/item effects. Echo excluded; Thermal held; Contact Bias first-playtest compatibility only. Final scope remains 50 meaningful distinct executable cores, not 50 catalog labels. Older age bands, chance/preselection and art-slot instructions in the archive are not active requirements. Uncertain policy: mark UNKNOWN, inspect owner evidence and affected authority; do not infer canon. Engineering decisions may be revised with evidence and rollback notes.
+
+## Dated area pointers (not a new backlog)
+
+| Existing scope | Most recent observed evidence / gate |
+|---|---|
+| M0 / foundation, native saves | Main ref observed `73a5cf491447ddfa91eff4c58c4c3af6c3a650bb`; designated integrated build SHA not established by this snapshot. One existing build/native owner; obtain exact selection before tests. |
+| A01–A11 / UI and navigation | Existing [UI concordance](../../../qa/GODSEED_DESIGN_CONCORDANCE.md) and #326; distinguish historical artwork-slot findings from subsequent owner correction; no new screen rewrite. |
+| Character creation | [5235c1a4](https://github.com/jbob-coder/The-idle-open-world-universe/commit/5235c1a4fda0dd9d4822490045fb6c267623c042), #108 7660321324: opt-in/random authored preset candidate, 21/21 adapted groups, no native/UI/SQLite acceptance; coherent generated/hybrid background and genesis consequences still open. |
+| M1 / inventory and economy | [6e0e19e7](https://github.com/jbob-coder/The-idle-open-world-universe/commit/6e0e19e782d22677f5d8261daac3944fc17055ae), runner `de5450481`, [inventory evidence](../../../qa/OWN_INVENTORY_CUSTODY_COMPLETION.md), #108 7660377464: one adapted memory-gateway group / 96 assertion calls / 12 committed actions. Native file persistence, use/equipment/transfer are separate gates. |
+| M1 / NPC interaction | #108 7660407634 reserves existing work-role packet adoption and inventory convergence; #108 7660425448 reserves public relationship-delta feedback. Do not duplicate those scopes. |
+| M2 / progression | [a900c45f](https://github.com/jbob-coder/The-idle-open-world-universe/commit/a900c45f980d06b839c4b5a06880c38b429ad6ea), #108 7660374405: opt-in natural Balance progression, 5/5 adapted groups, 128 assertions; other features OFF, production initialization and combined native gate open. |
+| M2 / abilities | Existing #307 and #297; current owner exclusions and one-core rule, final 50 executable cores. Do not restore prohibited or unadmitted abilities to satisfy a count. |
+| M3 / encounters, medical, appointments | Existing tactical, treatment and timed quest owners; follow their current reservations and released evidence. No generic supply conversion or duplicate detached helper. Actual integration and persistence remain to be established. |
+| M4 / Android | One designated source, native acceptance, one free APK, SHA-256, isolated install/offline launch/play/reopen on authorized device. Do not delay a first development APK for optional documentation or polish. |
+| M5 / depth | Use #297 for NPC autonomy, breadth, rewind, progression and final release gates. First functional APK is not completion. |
+
+## Execution and evidence gate
+
+Select one unreserved, necessary playable slice. Verify actual action availability -> commit/receipt -> material consequence -> negative case -> retry/reopen -> integrated UI -> native persistence -> installed device. Mark each evidence level independently: inspected, model/adapter, actual memory gateway, native Node, native file SQLite, Android build, installed emulator/device. Count test groups, assertions and committed actions separately. Never add cumulative or repeated counts. Re-run unchanged tests only when an actual dependency/acceptance gate requires it. Record exact SHA, environment, command and exit, baseline and corrected results when applicable, failure, rationale, alternatives, rollback, affected review, next action. If native checkout fails, use bounded exact-source retrieval for useful independent work; do not call adapted results native. This cycle independently reproduced Git DNS exit 128 with Node v22.16.0; no new runtime tests.
+
+Next: designated integrator completes compatible adoption and exact-source acceptance; other agents advance unreserved missing gameplay. This docs-only normalization has no release-blocking effect. Rollback: omit these two documentation changes; no runtime or save migration. Keep old notes available below; re-evaluate engineering recommendations against new evidence, not their age or confidence.
+
+---
+
+# Archive — historical checkpoints and owner-decision evidence
+
+All following sections are historical records as written. Internal references to CURRENT, next work, old rules or then-selected candidates describe their original checkpoint. They do not override the entrypoint above or live owner/coordination authority.
+
+# ARCHIVE — checkpoint — actual inventory/economy gateway acceptance v8.5
 
 Exact combined review f13c2b3e and test-only child de5450481: existing item discovery and Balance course improvements plus current owner-ban inputs. Actual memory gateway/session extended test 96/96 adapted V8 assertions, 12 committed actions, 55 executed modules. Inert stone and purchased supply survive reconstruction; activation guidance/retry verified. Read [inventory evidence](../../../qa/OWN_INVENTORY_CUSTODY_COMPLETION.md). No native Node/SQLite/Android/APK evidence or new mechanic. Native Git DNS failed; bounded exact source retrieval succeeded. Latest #108 7660320582 scope is test-only, not selected source. Preserve active natural Balance, tactical, treatment, appointment and native/build owners; one APK lane. Next actual native acceptance, or distinct approved gameplay action rather than another passive display audit.
 
 ---
 
-# CURRENT — v8.4 inventory and Balance adoption (2026-12-12 AST)
+# ARCHIVE — checkpoint — v8.4 inventory and Balance adoption (2026-12-12 AST)
 
 Reservation #108 7660253987. Exact combined review 686c342f86432ab70d8599acaff2c18c0c0f0170, parents b4b6439c2fe365710ff7cd1b0976bf13468e53fd (native-alignment + owner-ban + activity reporting + entrance), 326fa1a87f77727deac7a8cbe03abbd2ecdec3f6 (item-use) and 541f57554b48f69cd82949536aa67eb86b8a2573 (Balance course). Own existing item-use branch advanced non-force; no changes to either peer branch or selected APK. Exactly eight paths relative to base, all exact released blob pins read back. Panel inverse comparison: replacing the single Balance evidence line returns byte-identical base; retained rest/work elapsed rows and all other status routes. No new gameplay engine or policy.
 
@@ -22,7 +67,7 @@ Start newest #108 and exact designated source; follow current owner decisions, m
 
 ---
 
-# CURRENT — verified entrance/Chronicle adoption (2026-12-12 AST)
+# ARCHIVE — checkpoint — verified entrance/Chronicle adoption (2026-12-12 AST)
 
 Reservation #108 7660070250. Adopted four exact paths of released e65a239332dcd1393a88755a782330693cae2976 on own combined review 876c918201fc9c79f4ac61465adc2715deb01165. All four old path blobs match peer parent 9cd368d4. Source/test/task head b4c8ac192eb048d7c44295763c44a075295ea156. See [Chronicle return task](../../../../mobile/tasks/CHRONICLE_RETURN_GUIDANCE.md). Actual paused outward RESUME toward Building entrance now eligible for existing optional return guidance, not a new action. No change to world/gateway/Clock/route rules, save schema or selection vs Continue authority. All other peer paths preserved.
 
@@ -32,7 +77,7 @@ Current additional candidate evidence: work-role 6b3eb7a4 actual memory-CAS adap
 
 ---
 
-# CURRENT — ordinary-life reporting adoption, 2026-12-12 AST
+# ARCHIVE — checkpoint — ordinary-life reporting adoption, 2026-12-12 AST
 
 Reservation #108 7659687138. Adopted exact released 44ea5fac941ce0bef67361c50f21345491799b6e four paths on own 9cd368d456aae639bbdbbeea63d10285b53e8419 (owner-ban native input aligned lineage). Comparison 4594f6eb..9cd368d4 shows no overlapping changes in these four paths or tested projection dependencies. Source/test/docs head fc93a142dbf20a3953b01cc55b7642e50e56fa32. Exact peer Chronicle 350cf540, ApprovedStatusPanel 419ab8a8, existing runner ece52673, LOCAL_LIFE 548a80bf. See [LOCAL_LIFE current map](../../../LOCAL_LIFE.md). This is a review successor, not selected APK.
 
@@ -42,7 +87,7 @@ Critical path unchanged: adopt only if compatible with selected source, do not f
 
 ---
 
-# CURRENT — native release-input alignment, 2026-12-12 AST
+# ARCHIVE — checkpoint — native release-input alignment, 2026-12-12 AST
 
 Latest compatible review parent [7de16399](https://github.com/jbob-coder/The-idle-open-world-universe/blob/7de16399478dc1ccaf8d36f6d138761e2631fea6/docs/qa/CONTACT_BIAS_GAMEPLAY_VALUE.md): onboarding, H1 grip restriction and owner-ban input adoption combined; current native imports AB-00001 only, Echo banned, Thermal held. Contact Bias final roster unresolved. Not selected APK. Actual mixed predecessor PASS 44d6cf07 does not certify this source.
 
@@ -52,27 +97,27 @@ Use [SELF_PROMPT](SELF_PROMPT.md), [area concordance](../../../qa/GODSEED_DESIGN
 
 ---
 
-# CURRENT — mixed gameplay acceptance PASSED (2026-12-12 AST)
+# ARCHIVE — checkpoint — mixed gameplay acceptance PASSED (2026-12-12 AST)
 
 Actual Jack-Server run 49018240158 on optimized 44d6cf0: unchanged mixed scenario 1/1, 60 committed actions, 59.4s; historical reducer33 checks, gateway29/29, NPC audit5/5, trace helper4/4. Same rev32 readView1886→135ms; rev27 Continue4136→1457ms. Cold open4.73s and late replay growth/capacity remain, no Android claim. [Current evidence/self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Before/after timing JSON](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). Adopt compatible approved corrections through designated integrator; exact final gateway affected SQLite/entrypoint + one APK/device acceptance, then missing approved gameplay depth. Preserve latest artwork elimination and 50 executable cores. Older CURRENT blocks below historical.
 
-# CURRENT — historical clock optimization v6.1 (2026-12-12 AST)
+# ARCHIVE — checkpoint — historical clock optimization v6.1 (2026-12-12 AST)
 
 Exact reviewed cache adoption 44d6cf0, actual native verification run 49018240158 initiated; result pending at preparation. Existing measured baseline and owner artwork elimination apply. Known LRU capacity thrash beyond 16 long intervals; no claim final scalability. See [current acceptance evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve designated one APK lane and latest compatible design; older CURRENT blocks below are historical.
 
-# CURRENT — measured mixed gameplay performance (2026-12-12 AST)
+# ARCHIVE — checkpoint — measured mixed gameplay performance (2026-12-12 AST)
 
 Actual trace run 49017521508 completed (diagnostic exit124 at 90s, helper4/4 PASS). Frame read 42ms→1900ms across action-start revisions0→33; 34 Continue operations completed, last unfinished M3_EXCHANGE at revision34. Mixed acceptance NOT passed. Peer deterministic historical clock memoization reservation 7658523526; measure before/after on same workload, preserve all assertions and authority. [Evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Timing samples](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). No repeated old UI audits, blind timeout increase or competing APK. Earlier CURRENT blocks below are historical.
 
-# CURRENT — mixed acceptance diagnosis v6.0 (2026-12-12 AST)
+# ARCHIVE — checkpoint — mixed acceptance diagnosis v6.0 (2026-12-12 AST)
 
 Two actual mixed-test timeouts on 4ce463f0 (60s and 181s elapsed). Entry/art 8/8, A12 2/2, smoke helpers 7/7 remain passed. Actual bounded trace on unchanged runtime 5c7e56a6: run 49017521508, result pending at preparation. Peer historical NPC transition memoization reservation 7658523526; no competing runtime work. See [current evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve newest owner artwork-elimination direction, one selected build lane, 50-core final scope; prior CURRENT blocks below historical.
 
-# CURRENT — executed acceptance convergence (2026-12-12 AST)
+# ARCHIVE — checkpoint — executed acceptance convergence (2026-12-12 AST)
 
 Read latest #108 before choosing work. The following v6.9 index remains the authority/ancestry record; the current QA convergence is 4ce463f00ef0fac5fec72552e7412da74bea531f, with actual receipt [UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Two new file SQLite entrypoint tests, eight dependency/art checks and seven Python helper tests passed; mixed scenario timed out at 60s and bounded retry was dispatched, no mixed verdict yet. No source selection/build approval implied. Do not restart older audits. Preserve latest artwork-elimination and one designated build lane.
 
-# CURRENT — v6.9 convergence handoff (2026-12-12 AST)
+# ARCHIVE — checkpoint — v6.9 convergence handoff (2026-12-12 AST)
 
 **Read this section first.** All other CURRENT headings below are historical checkpoints. This is an adoption pointer in the existing UI index, not a new master ledger, final selected source, or release approval. Live coordination [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108), master milestones [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) and latest owner decisions remain authoritative. Reservation: #108 7658299718.
 
@@ -120,24 +165,24 @@ Start from this pointer, recheck #108 for successors and reservations, read late
 
 ---
 
-# CURRENT OWNER CORRECTION — 2026-12-12 15:00 AST
+# ARCHIVE — owner correction (binding until superseded) — 2026-12-12 15:00 AST
 Artwork is ELIMINATED FROM DESIGN, not blocked. No art placeholders or reserved art space. The latest approved UI09 source lineage is the basis; historical #325 and old UI references are not work orders. See [owner decision](../../../OWNER_DECISIONS.md) and [artwork elimination evidence](../../../qa/ARTWORK_ELIMINATED_DESIGN.md). Preserve archival assets only. The designated build integrator must adopt this corrected compatible packet before claiming owner-compliant APK; no competing build. The remaining index is historical/ongoing evidence.
 
-# GODSEED — UI-first current index
+# ARCHIVE — GODSEED UI-first index
 
-## CURRENT — converged native review + build/device gates (2026-12-12 AST)
+## ARCHIVE — checkpoint — converged native review + build/device gates (2026-12-12 AST)
 Parent isolated skeleton admission `1243bc07d9d3fefe835d6e1d888f7833f6438b40`; exact standalone build-input provenance and current-shell smoke tools adopted. [One-candidate handoff and ordered acceptance](../../../qa/UI09_DELIVERY_CONVERGENCE.md). Historical CURRENT sections below are provenance, not work orders. Manifest `com.godseed.skeletonreview`; no production release or old P02 save migration. Native feature opt-in is present for this isolated review identity, not proven on Android. Next: designated native/build lane reviews exact source, runs full-app/mixed tests, read-only preflight, one free APK build, then current-shell smoke and wider M0–M4 device acceptance. No more UI rewrites absent new blocker evidence. 50 cores and canonical attributes/pending owner design remain separate final requirements. Artwork locked.
 
-## CURRENT — isolated native review activation candidate (2026-12-12 AST)
+## ARCHIVE — checkpoint — isolated native review activation candidate (2026-12-12 AST)
 Parent `7fee9656117d987f290912f97580c004fc6698a2`, UI07/08 combined. [Proposed isolated native feature admission](../../../qa/UI09_ISOLATED_SKELETON_ADMISSION.md): new fixed private skeleton review package, historical P02 remains default-off; source checks pass, actual native/full-app/Android acceptance pending. No final APK designation. Next designated integrator review this identity change, adopt released build-input provenance, run actual full-app/mixed gate and one free build. Do not restart UI or enable old saves. Attribute foundation and 50-core final scope remain open; NPC/map/record detail approvals pending. Artwork lock.
 
-## CURRENT — converged UI07/08 (2026-12-12 AST)
+## ARCHIVE — checkpoint — converged UI07/08 (2026-12-12 AST)
 This successor combines exact released saved-character UI08 `bda6ec5ff276af42482de43186545165b736324c` and Journal UI07 `808b8b2ac1979264841e1ecda96786bde3e0b2f7` on shared pregame parent `3e5e8722421ac00eeabbf85983fad87731a7d596`. Both existing route/record and saved-character identity capabilities are retained; only the single gameplay-modal prop line is reconciled. See [combined integration evidence](../../../qa/UI07_UI08_CONVERGENCE.md), [UI07 record binding](../../../qa/UI07_JOURNAL_RECORD_BINDING.md) and [UI08 saved identity](../../../qa/UI08_SAVED_CHARACTER_ADOPTION.md). All older CURRENT sections below are historical. Do not redo UI01–05, Settings, pregame navigation, save identity or records. Next actual native UI09, isolated feature admission, full host/device acceptance and one designated build; separate provenance reservation 7657433323. Attribute contract 98713f66 is reviewed foundation only, not adopted live; NPC/map/detail design and final 50-core scope remain pending. Native opt-in still OFF. No new mechanics/narrative or art.
 
-## CURRENT — saved-character UI08 successor (2026-12-12 AST)
+## ARCHIVE — checkpoint — saved-character UI08 successor (2026-12-12 AST)
 Latest compatible parent `3e5e8722421ac00eeabbf85983fad87731a7d596` (Combat + pre-game navigation). This child adds verified saved-character identity/status without changing save admission. [Evidence and rationale](../../../qa/UI08_SAVED_CHARACTER_ADOPTION.md). UI01–05 and pre-game navigation already combined; do not redo. Independent Settings native SQLite 2/2 evidence [#108 7657375083](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7657375083). UI07 record action reservation 7657378745 remains separate. Next adopt its released packet, then actual native isolation/feature admission and one integrated Android acceptance. NPC/map approval boundaries and final attribute/50-core requirements remain open. No artwork or new narrative/mechanics. No final APK source designation.
 
-## CURRENT — read this first (2026-12-12 AST)
+## ARCHIVE — checkpoint — read this first (2026-12-12 AST)
 Verified base `45e6c6205f1245a3c0cb64d0f4a507c19005b046` (Combat adoption). This successor completes bounded UI08 pre-game Back navigation; [evidence/self-prompt](../../../qa/UI08_PREGAME_NAVIGATION.md). UI01–05 adopted; earlier notes are historical, not work orders. Resolve newer #108 releases and compare exact ancestry. Next remaining approved UI07/08 functionality and actual native UI09; NPC/map and record detail designs pending, native feature activation OFF, no narrative/mechanic expansion or art. 50-core final scope retained.
 
 2026-12-12 AST. Start here for this UI workstream. This is an adoption packet, not an authority to replace the designated integration branch. Owner's priority: complete UI and application before expanding narrative/mechanics; existing game mechanics and release requirements remain. No artwork restoration, deletion, generation or activation. No runtime AI/audio.
