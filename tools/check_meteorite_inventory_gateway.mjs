@@ -1,0 +1,34 @@
+// Focused gateway/session acceptance; no long mixed M1-M3 workload or device access.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createSkeletonFeatureReview} from '../mobile/skeleton_feature_review.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+import {projectOwnedInventory} from '../mobile/owned_inventory_model.mjs';
+const load=p=>JSON.parse(readFileSync(new URL('../'+p,import.meta.url),'utf8'));
+test('real Clock session owns claimed and inert stone across gateway reconstruction',async()=>{
+ const store=createAtomicMemoryStore();
+ const featureReview=createSkeletonFeatureReview({definition:load('data/abilities/meteorite_encounter_v01.review.json'),catalog:load('data/abilities/pilot_owner_rules_v03.review.json'),policy:load('data/abilities/pilot_mastery_calibration_v01.review.json'),healthPolicy:load('data/health/h1_synthetic_policy.review.json'),encounterDefinition:load('data/combat/m3_sparring_fixture.review.json')},bytes=>createHash('sha256').update(bytes).digest('hex'));
+ const opts={store,fixture:load('data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'INV-M2-REVIEW',...featureReview};
+ let seq=0,gateway,session,s;
+ const reopen=async()=>{gateway=createM1aDemoGateway(opts);session=createM1aPlayerSession({gateway,newCommandId:()=>'INV-M2-'+(++seq),expectedEpoch:opts.expectedEpoch,renderPassage:v=>resolveNovelPassage(v).text});s=await session.refresh();assert.equal(s.recoveryRequired,false);};
+ const inventory=()=>projectOwnedInventory(s.view);
+ const act=async row=>{const choice=s.view.choices.find(x=>x.id===row+'-'+s.view.revision);assert.ok(choice,'missing '+row);const before=store.read(),rev=s.view.revision;session.select(choice.id);assert.equal(store.read(),before);s=await session.continue();assert.equal(s.pending,false);assert.equal(s.recoveryRequired,false);assert.equal(s.view.revision,rev+1);};
+ await reopen();assert.deepEqual(inventory(),[]);
+ await act('TRAVEL');await act('RESUME');assert.equal((await gateway.readView()).location.anchor_id,'LOC-0002');
+ await act('M2_INSPECT');assert.deepEqual(inventory(),[]);
+ await act('M2_CLAIM');const active=[{item_id:'METEORITE-FRAGMENT',quantity:1,label:'Meteorite fragment'}];assert.deepEqual(inventory(),active);
+ let saved=store.read();await reopen();assert.equal(store.read(),saved);assert.deepEqual(inventory(),active);
+ await act('M2_ACTIVATE');const inert=[{item_id:'METEORITE-INERT',quantity:1,label:'Inert stone'}];assert.deepEqual(inventory(),inert);
+ const frame=await gateway.readFrame(),receipt=frame.receipts.at(-1),world=JSON.parse(store.read()).world;
+ assert.equal(world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].custodian,'FIX-P');
+ assert.equal(world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
+ assert.equal((await gateway.readView()).known_capabilities.length,1);
+ saved=store.read();assert.deepEqual((await gateway.submit({choice_id:receipt.source_choice_id,command_id:receipt.command_id})).receipt,receipt);assert.equal(store.read(),saved);
+ await reopen();assert.deepEqual(inventory(),inert);assert.deepEqual(await gateway.readFrame(),frame);assert.equal(store.read(),saved);
+ assert.ok(!s.view.choices.some(x=>x.id.startsWith('M2_ACTIVATE-')));
+});
