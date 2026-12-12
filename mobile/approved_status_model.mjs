@@ -1,5 +1,6 @@
 // Read-only UI-03 projection for the actual pinned review host. Unknown fields remain unknown.
 import {statusFields} from './player_preferences.mjs';
+import {validOwnInjuryList} from '../tools/h1_health_review.mjs';
 import {projectBalanceEvidence} from './balance_status_evidence.mjs';
 import {backgrounds,validatePreviewProfile} from './character_draft.mjs';
 import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
@@ -13,4 +14,4 @@ export function buildApprovedStatus(view,profile,fields,backgrounds){
  const background=rawBackground==='custom'&&profile?.background==='custom'?text(profile.custom):backgrounds.find(([id])=>id===rawBackground)?.[1]??rawBackground;
  return {date:text(view?.date),location:text(view?.location),name,alias:profile?(profile.alias===null?'None':text(profile.alias)):null,background,declaredPath:text(fields.declaredPath),alignment:text(fields.alignment),health:validHealth?{current:h.current,max:h.max}:null,clean:fields.clean??null,dirty:fields.dirty??null,level:null,condition:null,species:null,occupation:null,affiliation:null,title:null,injuries:null,effects:null,availablePoints:null,attributes:ATTRIBUTE_CATALOG.map(a=>({...a,value:null,training:null,restriction:null}))};
 }
-export function projectApprovedStatus(view,sourceProfile,availability={}){const profile=validateAgeFreeProfile(sourceProfile)||validatePreviewProfile(sourceProfile)?sourceProfile:null;return {...buildApprovedStatus(view,profile,statusFields(view,profile),backgrounds),balanceEvidence:projectBalanceEvidence(view,availability)};}
+export function projectApprovedStatus(view,sourceProfile,availability={}){const profile=validateAgeFreeProfile(sourceProfile)||validatePreviewProfile(sourceProfile)?sourceProfile:null;const data=buildApprovedStatus(view,profile,statusFields(view,profile),backgrounds);const injuries=!availability.busy&&!availability.pending&&data.health&&validOwnInjuryList(view?.injuryStatus)?view.injuryStatus.map(r=>({...r,limits:[...r.limits]})):null;return {...data,injuries,balanceEvidence:projectBalanceEvidence(view,availability)};}

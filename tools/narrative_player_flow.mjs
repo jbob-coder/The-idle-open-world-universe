@@ -99,11 +99,12 @@ function checkAbilityPage(p,view){
  })&&p.rows.length>0;
 }
 function checkOwnStatus(value,view) {
-  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory'])) return false;
+  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries'])) return false;
   if (value.ability_page !== undefined && !checkAbilityPage(value.ability_page,view)) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
   if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
       !ms(value.health.current) || !ms(value.health.max) || value.health.max === 0 || value.health.current > value.health.max)) return false;
+  if (value.own_injuries !== undefined && (value.health === undefined || !validOwnInjuryList(value.own_injuries))) return false;
   if (value.credits !== undefined && (!record(value.credits, ['clean_minor','dirty_minor'],
       ['clean_minor','dirty_minor']) || !ms(value.credits.clean_minor) || !ms(value.credits.dirty_minor))) return false;
   if (value.inventory !== undefined) {
@@ -156,6 +157,7 @@ const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
 import {isEncounterRow,encounterVersion} from './m3_encounter_review.mjs';
+import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
     if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
