@@ -1,3 +1,53 @@
+# CURRENT v7.9 — employment vertical-slice adoption gate (2026-12-12 AST)
+
+Reservation #108 7659197662. This section supersedes the next-action guidance below; prior evidence is historical. Own review branch base 860d70fffc983784da5b73c18b788612ed32f6e5. Comparison is the exact combined review 4594f6eb2780ff0e7ec2a971edca197c404b7bc1, NOT designated APK. Actual owner directives and #108 releases through 7659145687 read. Do not replace the newer chosen source with this review.
+
+## Design precedence and lookup map
+
+| Question | Read first | Status |
+|---|---|---|
+| Latest owner scope | #108 7658945358; docs/ABILITY_DESIGN_CURRENT.md at d55da33ca91be272f68074cd7c5f9d8209b6ef3a; docs/OWNER_DECISIONS.md latest dated overrides | 50 distinct executable cores final target; Echo Census AB-00002 banned; Thermal/unadmitted held; no artwork, age or runtime AI |
+| Employment | docs/POPULATION_AND_EMPLOYMENT.md sections 4–5, docs/TIME_AND_ACTIVITY.md approved rules | actual work, one actor time budget, meaningful interruptions and funded pay; preserve wages |
+| Actual combined source | docs/qa/M1_ENTRANCE_CURRENT_ADOPTION.md at 4594f6eb; tools/m1a_demo_gateway.mjs | candidate evidence only, preserve optimized cache, inventory and economy |
+| Existing reusable work review | tools/b2_resolved_work_review.mjs; tools/check_b2_resolved_work_review.mjs on this branch | detached fixture; 49 previous adapted assertions, not activation |
+| Reserved areas | #108 latest active reservations | quest 7659119009 released with remaining peer review, retirement 7659101457, designated APK lane protected |
+
+The old README on this branch still cites 10,000 abilities, age 5–18, preselected ability and age-linked awakening; old employment reference still contains age fields/checks. These are historical conflicts, not authorization for new runtime behavior. Do not import old age fields/rules or count 10,000 cores. Canonical wage examples and fixture balances are separate; no new wage policy inferred. Correct shared indexes only through their current owners, not this older branch.
+
+## Concrete current-source gap
+
+Gateway blob 48f63002e80c644f27617f498d3a1a3535c2a2b9; economy blob 0f733905b8f11b8a982f71c71e89240d3cf88383; narrative validator blob 291affd9f3541a3967a6378918b6db6df9b88f54. Read actual source, not just previous summaries. 10/10 static source-anchor predicates confirmed in V8: fixed 60s work duration; exact full-length action required; all planned time counted qualifying; fixed receipt duration; historical replay invokes old stage; live stage invokes old stage with planned end; precommit replay invokes old stage; generic outcome interrupts only movement; scoped receipt validator wired; one CAS. Static checks are NOT gameplay tests. Current gateway stages NPC clock to planned end before calculating economy; receipt activity_view is travel-only. Therefore dropping in the new wage adapter alone will not generate interruption, bound NPC time, resume correctly or survive replay.
+
+## Proposed integration (review required; not new canon)
+
+| Existing path / anchor at 4594f6eb | Required change in designated compatible successor |
+|---|---|
+| tools/b2_economy_review.mjs economyChoices/economyDuration/stageB2EconomyReview | preserve legacy fixed WORK_SHIFT; introduce explicit versioned work admission/resume only after full review; reuse work fact projection and wage/payment reducers; preserve dirty-credit purchase fix |
+| tools/m1a_demo_gateway.mjs stage (329–394) | derive actual boundary from authorized existing event/occupancy facts before advancing NPC/health/economy; settle elapsed qualifying intervals then stop at meaningful decision; no hidden event leak |
+| auditPlayerReceipt (135–), historical read (223), precommit replay (443) | versioned deterministic reconstruction of same authoritative inputs; do not trust receipt-supplied work duration or invent a second scheduler |
+| scoped receipt validator + clockContentVersion + narrative/Chronicle | typed scoped actual elapsed/worked/paid/owed, pending activity identity and feasible resume/leave choice; no supervisor omniscience or wage forfeiture; preserve old receipt readers |
+| submit/one CAS (416–466) | bind command/world/epoch/current revision/agreement/actor/event IDs and pending work; commit all effects once; stale/foreign/tampered or CAS failure leave state unchanged |
+
+Decision: no further detached helper or parallel payroll. Use one existing writer and one clock. First demonstrate one authored, reachable, meaningful interruption under approved event policy (not arbitrary timed interruption every shift). Resume fresh feasibility; leave voluntarily with known conditional warnings, no forced response. Other NPCs advance only through actual resolved elapsed time. A pending shift is durable state, not UI memory. Review exact simultaneous boundary ordering before enabling. Prefer existing native acceptance lane after selected APK gate; no competing build.
+
+## Acceptance gate — all pending on real integrated source
+
+- W01 ordinary work baseline: apply/accept/work, wages and clock agree, older replay unchanged.
+- W02 actual authorized local event stops action early; only qualified intervals paid; NPC/health state and public clock stop at same boundary; unrelated distant event does not pause.
+- W03 interrupted choice visible and reading/selection freeze time; resume retains prior allocation and never double pays; leaving allowed with scoped warnings.
+- W04 zero qualifying work, finite employer funds, fractional carry and outstanding payable survive; no synthetic currency.
+- W05 same command retry/reconcile returns exact receipt; stale/foreign/tampered facts, duplicate IDs, CAS conflict do not mutate.
+- W06 cold SQLite reopen restores pending activity, clock, employer/worker balances and correct choices; old histories reconstruct.
+- W07 actual Android playthrough on designated APK after compatible adoption: narration, Continue, balance/history, resume/leave and reopen; record checksum/source/device, no unapproved production rates.
+
+## Self-prompt v7.9
+
+Start at the latest #108 and exact selected source, then current owner decisions and the relevant domain file, not the historical README. Treat design claims as hypotheses. Identify player-visible action, current execution path and test evidence. Fix verified mismatch only within assigned scope, reuse existing reducers and preserve newer peer changes. A feature counts as functional only after meaningful choices, committed state, receipts, cold recovery and native acceptance where relevant; static checks and detached fixtures are lower evidence. Stop creating isolated helpers after a usable stage exists. Do not use outdated age/phone/10,000-core instructions; preserve text-only/no runtime AI, one core per actor, banned Echo, design-first 50-core target. Prioritize designated APK gate; do not dispatch redundant builds. After gate, adopt interrupted employment as one vertical slice, then ordinary-life needs, inventory/equipment and other approved gaps using same discipline. Review and correct this note when evidence changes. Record source, scope, executed tests, risks, rollback and next action. 
+
+Native Node v22.16.0 available locally; direct git ls-remote failed DNS exit128 again in this cycle. No checkout/runtime/SQLite/Android test performed here. No new implementation claimed. Rollback: revert only this note change, no state migration. Next: designated gateway/receipt owner review W01–W07 and schedule versioned integration after current release lane; if blocked, select distinct unreserved approved gameplay gap, not a third work helper.
+
+---
+
 # B2 employment — explicit expired-offer reapplication
 2026-12-12 AST; reservation #108 7658627275. Exact acceptance baseline 4ce463f00ef0fac5fec72552e7412da74bea531f. Source/test head 1f909eeb385958d4b12310cbd3a7d6ac12d1d373. Isolated review only, not selected APK or legacy replay. Prior independent characterization in #326 at 50c980ef9baecc2b99de55fe4701477ff41c7f95.
 
