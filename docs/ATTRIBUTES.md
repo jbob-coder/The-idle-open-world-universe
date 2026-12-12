@@ -1,4 +1,6 @@
-# GODSEED — Human attributes and age development
+# GODSEED — Human attributes and progression
+
+> **CURRENT — 2026-12-12 AST: AGE-FREE ATTRIBUTE DESIGN.** The historical age bands, starting ages, birthdays and age-40 plateau below are superseded by the Dec 1 owner decisions (#249). Do not use them for new gameplay or age proxies. Preserve the approved 0–20 natural scale, individual variation, 7–9 ordinary reference band (8 reference, not universal default), and separation of natural/effective/enhanced attributes, training and field mastery. No approved age-free initialization values, natural growth curve or live attribute authority identified on the inspected combined source. See the CURRENT implementation checkpoint at the end. Historical sections retained for provenance only.
 
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
@@ -90,3 +92,31 @@ Documentation only; no game code, assets or saves modified; no engine tests perf
 ## Latest starting-age decision
 
 Owner selected playable starting ages 5–18 inclusive. This supersedes the earlier unresolved starting-age bounds. Characters continue to age beyond 18 normally. Age-five generation needs an age-appropriate attribute baseline before activation; do not use the older child reference range without validation. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md). No new numeric attribute constants or runtime tests.
+
+
+## CURRENT — Balance course and age-free progression checkpoint (2026-12-12 AST)
+
+Reservation #108 7660002000. Exact base 876c918201fc9c79f4ac61465adc2715deb01165 (released review lineage, not selected APK). Reviewed main owner record ff81735a, #249 age-free decision review e931dc04, current text-only owner override on combined source b7347b1d. Prior age-dependent ranges and plateau must not govern current gameplay. The approved natural scale is not a probability formula, and practice totals do not establish growth.
+
+### Existing authority map
+
+| Concern | Actual existing source | Status |
+|---|---|---|
+| Natural reference scale and catalog | this document; mobile/approved_status_model.mjs 53285181 | 28 attributes (10 physical, 10 mental, 8 social); live values unavailable |
+| Creation | mobile/age_free_creation.mjs 7af0a5b6 and age_free_profile_candidate.mjs 2ac32b15 | profile v2, six creation allocation selections, not earned mastery or stats |
+| Historical initial generator | mobile/initial_human_attributes.mjs ca0ac719 | age-dependent v1 only; do not import into current world initialization |
+| Practice admission and timing | tools/b2_training.mjs 7672c57c; tools/m1a_demo_gateway.mjs 48f63002 | existing 60s Balance and controlled practice; three basic sessions unlock control-course eligibility; repeat control spacing 60s fictional time; provisional course policy, not natural growth |
+| Practice history | tools/b2_chronicle.mjs (current combined), tools/b2_practice_history.mjs | committed scoped receipts, daily intervals and actual spacing; no XP |
+| Character projection | mobile/balance_status_evidence.mjs and ApprovedStatusPanel.js | course milestone and next current choice now visible in existing Balance detail |
+
+**Problem:** the current Character Balance detail displays completed sessions, time and foundation count but not whether controlled practice is available or still subject to the existing spacing rule. Do not equate foundation completion with natural attribute improvement or action authorization.
+
+**Implemented:** extend existing read-only evidence projection using the actual control_spacing_remaining_ms from Chronicle and catalogRows from the existing action catalog (5f64e544). Display foundation status, controlled spacing and next currently offered course action. Only an exact unique current-revision TRAIN_BALANCE or TRAIN_CONTROL choice can be recommended, and controlled recommendation requires completed foundation and zero remaining spacing. No actual new choice, button submission, attribute/XP effect, change to existing timing, store or gateway. If missing/invalid spacing, hide the additional course detail while retaining verified history; pending/busy suppress evidence. Close Character, choose current action, Continue. No decorative artwork or age. No claim of native layout acceptance.
+
+**Verification:** code/test/panel commit 09d20da6d295bd3ea3b4574959a83417822b4954 (blobs 1ada3f6f, 02e3a14d, 572f7821), exact readbacks. Old original runner 5/5 groups 23 assertions. Expanded runner on old code 3/6: two expected new-shape mismatches and one new missing course predicate; not three prior gameplay regressions. Corrected 6/6 groups 37 assertions (14 new) in adapted V8, actual training and action catalog source, synthetic session views. Checked foundation incomplete, control cooldown, current action, missing/stale/duplicate choice, wrong row, invalid timer, pending and immutable data. Native node --test mobile/check_balance_status_evidence.mjs NOT RUN. JSX source readback only, no native React/gateway/CAS/SQLite/Android or APK verification. This is a player-facing presentation increment, not real attribute progression.
+
+### Next implementation gate — natural attributes
+
+Use a reviewed age-independent initialization policy bound to world seed/actor identity and actual persistent history, not name, declared alignment, age or profile field-mastery's six allocations as automatic permanent stat bonuses. This is a delegated proposal, not approved numeric balance. Pin complete initialization/growth policy and persist authoritative natural values once in existing world initialization; do not generate new values in the UI or reroll upon reopen/rename. First meaningful vertical increment: one Balance progression path, explicit eligible committed evidence and reviewed threshold/limits, natural cap 20, separate effective restrictions; make a real mechanical difference in an approved action without inventing probabilities. Existing training receipt/course remains evidence only until a new versioned progression policy is reviewed; do not retroactively award arbitrary levels. Cover cap, repeats, interruption, no growth while browsing, foreign/stale scope, exact command retry, deterministic reconstruction, SQLite reopening and actual Character presentation. No second writer or clock. Independently review data before activation; existing first APK lane does not wait for this.
+
+**Self-prompt v7.8:** verify live #108 before reservation and commit, use current source not historic age tables. Do not add more course counters or substitute fake natural values for missing authority. Progress next via affected-owner review of age-free stat initialization and a real Balance effect, or another reviewed gameplay requirement if blocked. Preserve current ability admission (Echo banned, unadmitted held, 50 useful executable cores), no runtime AI, text-only/no artwork, one designated free APK lane and existing saves. Medical, appointment, tactical and NPC work-role candidates remain separate review/adoption tasks. Maintain this lookup map and revise decisions with evidence. Rollback omit narrow three-path presentation increment and this note; no production or peer refs changed.

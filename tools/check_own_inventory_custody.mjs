@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectOwnedInventory} from '../mobile/owned_inventory_model.mjs';
+import {projectOwnedInventory,projectOwnedItemUse} from '../mobile/owned_inventory_model.mjs';
 import {projectOwnInventory, METEORITE_ITEM_ID, INERT_METEORITE_ITEM_ID} from './own_inventory_custody.mjs';
 const shop = [{item_id:'ECO-SUPPLY',quantity:2}];
 const fragment = {id:'hidden-id',core:'hidden-core',potential:'hidden-rank',custodian:null,inert:false};
@@ -14,3 +14,21 @@ test('scope mismatches and missing actor fail closed',()=>{for(const [key,value]
 test('reserved display identity cannot merge with shop stock',()=>{for(const item_id of [METEORITE_ITEM_ID,INERT_METEORITE_ITEM_ID]){const w=world();w.economy.shop.inventory.push({item_id,quantity:3});assert.throws(()=>projectOwnInventory(w,true),/collision/);}});
 test('existing UI model labels held fragment and preserves visibility guards',()=>{const row={item_id:METEORITE_ITEM_ID,quantity:1},view={ownStatus:{inventory:[row]}};assert.deepEqual(projectOwnedInventory(view),[{...row,label:'Meteorite fragment'}]);assert.equal(projectOwnedInventory(view,{busy:true}),null);assert.equal(projectOwnedInventory(view,{pending:true}),null);assert.equal(projectOwnedInventory({ownStatus:{inventory:[{...row,core:'private'}]}}),null);assert.equal(projectOwnedInventory({ownStatus:{inventory:[row,row]}}),null);assert.deepEqual(projectOwnedInventory({ownStatus:{inventory:[]}}),[]);});
 test('active and inert counts coexist, preserve other items and survive serialization',()=>{const w=world(),a=w.awakening.acquisition;a.fragments.F.custodian='P';a.fragments.G={...fragment,id:'G',custodian:'P',inert:true};a.fragments.H={...fragment,id:'H',custodian:'N',inert:true};const expected=[...own,{item_id:INERT_METEORITE_ITEM_ID,quantity:1}];assert.deepEqual(projectOwnInventory(w,true),expected);assert.deepEqual(projectOwnInventory(JSON.parse(JSON.stringify(w)),true),expected);const view={ownStatus:{inventory:expected}};assert.deepEqual(projectOwnedInventory(view).map(x=>x.label),['Supply item','Meteorite fragment','Inert stone']);a.fragments.F.inert=null;assert.throws(()=>projectOwnInventory(w,true),/invalid fragment state/);});
+
+test('owned active fragment points to actual current activation, not a new command',()=>{
+ const view={revision:7,ownStatus:{inventory:[{item_id:METEORITE_ITEM_ID,quantity:1}]},choices:[{id:'M2_ACTIVATE-7',label:'Consciously activate the fragment',expected_duration_ms:5000}]};
+ const before=JSON.stringify(view);
+ assert.deepEqual(projectOwnedItemUse(view),{label:'Consciously activate the fragment'});
+ assert.equal(JSON.stringify(view),before);
+ assert.deepEqual(projectOwnedItemUse(JSON.parse(before)),projectOwnedItemUse(view));
+ assert.equal(projectOwnedItemUse(view,{busy:true}),null);
+ assert.equal(projectOwnedItemUse(view,{pending:true}),null);
+ assert.equal(projectOwnedItemUse({...view,revision:8}),null);
+ assert.equal(projectOwnedItemUse({...view,choices:[]}),null);
+ assert.equal(projectOwnedItemUse({...view,choices:[...view.choices,...view.choices]}),null);
+ assert.equal(projectOwnedItemUse({...view,choices:[{id:'M2_ACTIVATE-7',label:' '}]}),null);
+ for(const item_id of [INERT_METEORITE_ITEM_ID,'ECO-SUPPLY'])assert.equal(projectOwnedItemUse({...view,ownStatus:{inventory:[{item_id,quantity:1}]}}),null);
+ assert.equal(projectOwnedItemUse({...view,ownStatus:{inventory:[]}}),null);
+ assert.equal(projectOwnedItemUse({...view,ownStatus:{inventory:[{item_id:METEORITE_ITEM_ID,quantity:0}]}}),null);
+ assert.equal(projectOwnedItemUse({...view,ownStatus:null}),null);
+});
