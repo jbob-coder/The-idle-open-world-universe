@@ -1,0 +1,76 @@
+{
+  "purpose": "Reconstruct review-only feature commit; exact source pins; not an activation or merge authorization.",
+  "base": "abf19ed97a4a256719d44c40fc6f2984f958b619",
+  "feature": "0db14577a77af14f72dfcf630f2aedf662649813",
+  "files": [
+    {
+      "path": "tools/m1a_demo_gateway.mjs",
+      "before": "feae698adf3af03339e649a43c539c45206cddd2",
+      "after": "105a04880c8707fd4ca10d90e07e97bd466a5f9f",
+      "edits": [
+        [
+          "const accessible=new Set(['RTE-0001','RTE-0002']);",
+          "const accessible=new Set(['RTE-0001','RTE-0002','RTE-0003']);"
+        ],
+        [
+          "(location==='LOC-0003'?['RTE-0002','LOC-0002']",
+          "(location==='LOC-0004'?['RTE-0003','LOC-0003']:location==='LOC-0003'?['RTE-0002','LOC-0002']"
+        ],
+        [
+          "row==='TRAVEL'?(location==='LOC-0001'?",
+          "row==='TRAVEL'?(location==='LOC-0003'?['RTE-0003','LOC-0004']:location==='LOC-0001'?"
+        ],
+        [
+          " const moving=row=>",
+          " // Fixed fixture speed is 1000 mm/s; one remaining mm requires one ms.\n const movementDuration=(p,row)=>{\n   const t=p.transit,leg=t===null?nextLeg(p.location_id,row):null;\n   const r=graph.route(t?.route_id??leg?.[0]);\n   ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');\n   const remaining=r.distance_m*1000-(t?.progress_mm??0);\n   ok(int(remaining)&&remaining>0,'invalid remaining distance');\n   return Math.min(3000,remaining);\n };\n const moving=row=>"
+        ],
+        [
+          "move?3000:",
+          "move?movementDuration(player,r.source_row_id):"
+        ],
+        [
+          "isMove?3000:",
+          "isMove?movementDuration(s.player,choice.row_id):"
+        ],
+        [
+          "at_ms:world.now_ms})===true)\n       choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,3000));",
+          "at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,'RESUME')<=MAX_TICK)\n       choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,movementDuration(p,'RESUME')));"
+        ],
+        [
+          "at_ms:world.now_ms})===true)\n         choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,3000));",
+          "at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,row)<=MAX_TICK)\n         choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,movementDuration(p,row)));"
+        ]
+      ]
+    },
+    {
+      "path": "tools/b2_chronicle.mjs",
+      "before": "729ea2ae9b8b700248b49224913432b846f38d1b",
+      "after": "86fed52fabddcc9b13ff9091bca1aca2c98e355f",
+      "edits": [
+        [
+          "['Apartment B2','Upper-floor landing','Building lobby']",
+          "['Apartment B2','Upper-floor landing','Building lobby','Building entrance']"
+        ],
+        [
+          "['LOC-0001','LOC-0002','LOC-0003'],routes=['RTE-0001','RTE-0002']",
+          "['LOC-0001','LOC-0002','LOC-0003','LOC-0004'],routes=['RTE-0001','RTE-0002','RTE-0003']"
+        ],
+        [
+          "const completed=entries.length===2;",
+          "const completed=visited.has(2);"
+        ]
+      ]
+    },
+    {
+      "path": "mobile/chronicle_actions.mjs",
+      "before": "5c80b33b6de2210462d2be36fae4739dd290a348",
+      "after": "8b341d9a297a0a6ab9b27843c4329379a163896c",
+      "edits": [
+        [
+          " 'Upper-floor landing':{row:'TRAVEL',labels:['Walk toward Building lobby']},",
+          " 'Upper-floor landing':{row:'TRAVEL',labels:['Walk toward Building lobby']},\n 'Building entrance':{row:'RETURN',labels:['Return toward Building lobby']},"
+        ]
+      ]
+    }
+  ]
+}
