@@ -21,7 +21,7 @@
       "id": "AB-00001",
       "name": "Contact Bias",
       "status": "legacy_playtest_only_pending_value_review",
-      "reason": "Keep current tested playtest and historical saves; limited player value and fine-grained traction simulation require review before final roster."
+      "reason": "Independent actual M3/H1 counterfactual 22 assertions: absent, awakened, mastered states have identical choices and outcomes; only drill receipt changes. Keep first-playtest compatibility, hold final roster; no additional drill work."
     },
     {
       "id": "AB-00003",
@@ -316,5 +316,100 @@
       ],
       "effort": "high"
     }
-  ]
+  ],
+  "evaluation": {
+    "version": "paper-review-v1",
+    "date": "2026-12-12 AST",
+    "evidenceCommit": "4594f6eb2780ff0e7ec2a971edca197c404b7bc1",
+    "method": "Engineering paper-play estimate 0–5; no observed human enjoyment, no balance approval. Hard gates override 75/100 threshold.",
+    "results": [
+      {
+        "id": "D02",
+        "ratings": [
+          4,
+          4,
+          5,
+          4,
+          3,
+          4
+        ],
+        "score": 82,
+        "decision": "priority_design_review",
+        "reason": "Current M3 guard avoids all damage and exchange costs 2 HP and can injure. A mere harden action duplicates guard. Review a timed armored strike with limited opportunity, immobility or other real tradeoff; no automatic invulnerability. Requires reviewed M3 attack resolution and H1 outcome mapping."
+      },
+      {
+        "id": "D01",
+        "ratings": [
+          4,
+          4,
+          5,
+          2,
+          4,
+          4
+        ],
+        "score": 78,
+        "decision": "hold_shared_position",
+        "reason": "Push/pull creates decisions only when range or displacement changes the encounter. Existing M3 has no position field; current route and job do not have movable obstacle authority. Use simple shared range bands and an actual target before code; avoid force physics."
+      },
+      {
+        "id": "D06",
+        "ratings": [
+          4,
+          4,
+          5,
+          2,
+          4,
+          3
+        ],
+        "score": 77,
+        "decision": "hold_object_integrity",
+        "reason": "Potentially useful repair choices and legitimate employment, but current shop records only quantity and work settles elapsed qualifying time. Requires shared object condition/repair task resolution, not a special repair economy."
+      },
+      {
+        "id": "D05",
+        "ratings": [
+          3,
+          3,
+          5,
+          4,
+          3,
+          3
+        ],
+        "score": 71,
+        "decision": "revise_recovery_tradeoff",
+        "reason": "Existing H1 natural recovery already restores HP and resolves injuries with eligible elapsed time. Faster healing without deadlines or meaningful opportunity cost is a passive convenience. Review once actual danger, time constraints and treatment alternatives exist."
+      },
+      {
+        "id": "D03",
+        "ratings": [
+          3,
+          3,
+          5,
+          3,
+          3,
+          4
+        ],
+        "score": 69,
+        "decision": "hold_movement_value",
+        "reason": "Current fixed 1 m/s short building routes and M3 without range make speed low-value; appointments are not connected. Require consequential timed travel or range choices, same duration/rate in preparation, staging and replay; no teleportation."
+      },
+      {
+        "id": "D04",
+        "ratings": [
+          3,
+          3,
+          4,
+          2,
+          3,
+          4
+        ],
+        "score": 62,
+        "decision": "reject_current_concept",
+        "reason": "The proposed restraint overlaps displacement tactics and needs new anchors, tension, expiry and resistance state. Do not implement the current form; reconsider only a clearly different compelling restraint mechanic after shared movement/target systems exist. Not an owner ban."
+      }
+    ],
+    "approvedForNewImplementation": [],
+    "contactBiasEvidence": "e5e644b527012969e8c690387b52dd5d90481296",
+    "firstPlaytestInputCommit": "6ce179714129e6be651dfa264e4023a15e38baa9"
+  }
 }

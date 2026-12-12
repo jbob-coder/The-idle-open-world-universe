@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createSkeletonFeatureReview,SKELETON_REVIEW_PINS} from './skeleton_feature_review.mjs';
+import {createB2AwakeningReview} from '../tools/b2_awakening_review.mjs';
+import {STATUS_PINS,PLAYTEST_STATUS_PINS,validStatusPins} from '../tools/b2_verified_ability_page.mjs';
 import {createCoreAcquisitionReview} from '../docs/qa/core_acquisition_review.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {encodeUtf8} from './preview_store.mjs';
@@ -60,4 +62,20 @@ test('first-playtest admission excludes banned and held cores; legacy pins canno
  const cfg=createSkeletonFeatureReview(fresh,digest);
  const w={world_id:'M1A-FIX',epoch_id:'NATIVE-REVIEW',revision:0,now_ms:0,player:{actor_id:'FIX-P',location_id:'LOC-0002',transit:null}};
  assert.equal(cfg.awakeningReview.status(w,cfg.awakeningReview.open(w)).title,'Not awakened');
+});
+
+test('filtered definitions preserve historical Contact Bias acquisition, training and own status exactly',()=>{
+ const fresh=inputs(),oldCatalog=JSON.parse(readFileSync(new URL('../data/abilities/pilot_owner_rules_v03.review.json',import.meta.url),'utf8')),oldPolicy=JSON.parse(readFileSync(new URL('../data/abilities/pilot_mastery_calibration_v01.review.json',import.meta.url),'utf8'));
+ assert.equal(validStatusPins(STATUS_PINS),true);assert.equal(validStatusPins(PLAYTEST_STATUS_PINS),true);
+ assert.equal(validStatusPins({...STATUS_PINS,policy_blob:PLAYTEST_STATUS_PINS.policy_blob}),false);
+ assert.equal(validStatusPins({...PLAYTEST_STATUS_PINS,policy_blob:STATUS_PINS.policy_blob}),false);
+ const A=createSkeletonFeatureReview(fresh,digest).awakeningReview;
+ const B=createB2AwakeningReview({definition:fresh.definition,catalog:oldCatalog,policy:oldPolicy,createAcquisition:createCoreAcquisitionReview,masteryReview:true,statusReviewPins:STATUS_PINS});
+ let w={world_id:'M1A-FIX',epoch_id:'NATIVE-REVIEW',revision:0,now_ms:toTick({year:2026,month:9,day:7,hour:8,minute:0,second:0,millisecond:0}),player:{actor_id:'FIX-P',location_id:'LOC-0002',transit:null}},a=A.open(w),b=B.open(w);
+ assert.deepEqual(a,b);assert.deepEqual(A.status(w,a),B.status(w,b));
+ const act=(row,ms=5000)=>{const aa=A.advance(w,a,row,'PARITY-'+w.revision,w.now_ms+ms),bb=B.advance(w,b,row,'PARITY-'+w.revision,w.now_ms+ms);assert.deepEqual(aa,bb);a=aa.state;b=bb.state;w={...w,revision:w.revision+1,now_ms:w.now_ms+ms};assert.deepEqual(A.status(w,a),B.status(w,b));assert.deepEqual(A.capabilities(w,a),B.capabilities(w,b));assert.deepEqual(A.choices(w,a),B.choices(w,b));return aa;};
+ act('M2_INSPECT');act('M2_CLAIM');assert.equal(act('M2_ACTIVATE').effects[0].core,'AB-00001');assert.equal(a.acquisition.fragments[fresh.definition.initialAllocation.fragmentId].inert,true);
+ w={...w,player:{...w.player,location_id:'LOC-0001'}};
+ for(let i=0;i<20;i++)act('TRAIN_CONTACT_BIAS',60000);
+ assert.equal(act('TRAIN_RELEASE_BIAS',60000).effects[0].coefficient_permille,300);assert.equal(A.status(w,a).title,'Contact Bias');assert.equal(A.capabilities(w,a).length,2);
 });
