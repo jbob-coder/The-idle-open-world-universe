@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {projectOwnedInventory} from '../mobile/owned_inventory_model.mjs';
 import {projectOwnInventory, METEORITE_ITEM_ID} from './own_inventory_custody.mjs';
 const shop = [{item_id:'ECO-SUPPLY',quantity:2}];
 const fragment = {id:'hidden-id',core:'hidden-core',potential:'hidden-rank',custodian:null,inert:false};
@@ -11,3 +12,4 @@ test('foreign and consumed custody are excluded',()=>{const w=world(),f=w.awaken
 test('disabled review preserves shop projection',()=>{const w=world();delete w.awakening;assert.deepEqual(projectOwnInventory(w),shop);assert.throws(()=>projectOwnInventory(w,true),/scope/);});
 test('scope mismatches and missing actor fail closed',()=>{for(const [key,value] of [['world','OTHER'],['epoch','OTHER'],['revision',6]]){const w=world();w.awakening.acquisition[key]=value;assert.throws(()=>projectOwnInventory(w,true),/scope/);}const w=world();delete w.awakening.acquisition.actors.P;assert.throws(()=>projectOwnInventory(w,true),/scope/);});
 test('reserved display identity cannot merge with shop stock',()=>{const w=world();w.economy.shop.inventory.push({item_id:METEORITE_ITEM_ID,quantity:3});assert.throws(()=>projectOwnInventory(w,true),/collision/);});
+test('existing UI model labels held fragment and preserves visibility guards',()=>{const row={item_id:METEORITE_ITEM_ID,quantity:1},view={ownStatus:{inventory:[row]}};assert.deepEqual(projectOwnedInventory(view),[{...row,label:'Meteorite fragment'}]);assert.equal(projectOwnedInventory(view,{busy:true}),null);assert.equal(projectOwnedInventory(view,{pending:true}),null);assert.equal(projectOwnedInventory({ownStatus:{inventory:[{...row,core:'private'}]}}),null);assert.equal(projectOwnedInventory({ownStatus:{inventory:[row,row]}}),null);assert.deepEqual(projectOwnedInventory({ownStatus:{inventory:[]}}),[]);});
