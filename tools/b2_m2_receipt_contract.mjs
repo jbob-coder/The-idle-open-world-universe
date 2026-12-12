@@ -25,7 +25,7 @@ const exact=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.key
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const fragment='ECHO-REVIEW-FRAGMENT';
 export function validEchoScopedReceipt(r){
- if(!r||!isEchoRow(r.source_row_id)||r.content_version!==clockContentVersion(r.source_row_id)||r.outcome!=='completed'||!nat(r.start_ms)||!nat(r.end_ms)||r.end_ms-r.start_ms!==m2Duration(r.source_row_id)||!Array.isArray(r.own_effects)||r.own_effects.length!==1||r.activity_view!==null||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts))return false;
+ if(!r||r.world_id!=='M1A-FIX'||r.epoch_id!=='ECHO-REVIEW'||r.actor_id!=='FIX-P'||!isEchoRow(r.source_row_id)||r.content_version!==clockContentVersion(r.source_row_id)||r.outcome!=='completed'||!nat(r.start_ms)||!nat(r.end_ms)||r.end_ms-r.start_ms!==m2Duration(r.source_row_id)||!Array.isArray(r.own_effects)||r.own_effects.length!==1||r.activity_view!==null||r.visible_counterparty_response!==null||!Array.isArray(r.observed_facts))return false;
  const row=r.source_row_id,e=r.own_effects[0];
  if(echoFragmentRows.includes(row)){
   const kind={M2_ECHO_INSPECT:'inspected',M2_ECHO_CLAIM:'claim',M2_ECHO_ACTIVATE:'awakened'}[row];

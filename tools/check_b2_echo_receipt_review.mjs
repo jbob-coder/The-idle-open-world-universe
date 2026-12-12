@@ -22,7 +22,7 @@ test('new versions, own acquisition and all technique variants',()=>{
 });
 test('malformed, private, wrong version, wrong technique and fabricated credit denied',()=>{
  const cases=[
- r=>r.content_version='m1a-demo-v1',r=>r.own_effects[0].technique_id='AB-00001-N01',r=>r.own_effects[0].mastery_delta=120001,r=>r.own_effects[0].qualifying_ms=0,
+ r=>r.epoch_id='OTHER',r=>r.content_version='m1a-demo-v1',r=>r.own_effects[0].technique_id='AB-00001-N01',r=>r.own_effects[0].mastery_delta=120001,r=>r.own_effects[0].qualifying_ms=0,
  r=>r.own_effects[0].measurements[0].estimates[0].targetId='SECRET',r=>r.own_effects[0].measurements[0].estimates[0].distanceMm=3001,r=>r.own_effects[0].measurements[0].estimates[0].uncertaintyMm=150,
  r=>r.own_effects[0].measurements[0].slot=1,r=>r.own_effects[0].measurements[0].end_ms+=1,r=>r.own_effects[0].measurements.pop(),r=>r.own_effects[0].unlocked=['AB-00001-N02'],
  r=>r.own_effects[0].unlocked=['AB-00002-N02','AB-00002-N02'],r=>r.end_ms+=1,r=>r.activity_view={remaining_mm:1},r=>r.visible_counterparty_response={source_id:'X',text:'false'},r=>r.own_effects[0].measurements[0].estimates.push({distanceMm:2040,uncertaintyMm:300})
