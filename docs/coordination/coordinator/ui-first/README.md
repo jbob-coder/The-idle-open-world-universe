@@ -1,3 +1,24 @@
+# CURRENT — v7.1 persistent-history performance review (2026-12-12 AST)
+
+Read latest #108 and designated runner evidence before acting. Actual trace of exact runtime 4ce463f0 plus two timing helper files (source 5c7e56a6), [run 49017521508](https://github.com/jbob-coder/jack-server-bridge/actions/runs/49017521508), stopped at 90s, no mixed verdict. Peer machine samples [2e84a9e2](https://github.com/jbob-coder/The-idle-open-world-universe/blob/2e84a9e27f58b92c38d7035e5b6811320765a190/docs/qa/UI09_MIXED_TIMING_EVIDENCE.json): frame read 42ms rev0, 135ms rev21, 1900ms rev33; 34 Continue completed, max4136ms rev27. Last unfinished M3_EXCHANGE does not prove combat defect. Existing peer cache candidate [e1925fbe](https://github.com/jbob-coder/The-idle-open-world-universe/blob/e1925fbe716198e639ced0abb4d6876c298d1589/docs/qa/HISTORICAL_NPC_CLOCK_REUSE.md) preserves authority; 95.3% warm modeled serialization-volume reduction, not elapsed time or Android result.
+
+**Independent new finding:** #108 reservation 7658601428. Exact peer helper blob ff3a9de78e35d6cebc31c6b8751cbbb5e85e970c fetched and reconstructed with matching local git hash-object. Its LRU eviction policy is vulnerable to repeated sequential scan from genesis when qualifying transitions exceed 16 entries or retained string budget. Added [reproducible review runner](../../notes/check_historical_cache_scan_review.mjs), native Node22.16.0 4/4 tests pass, runner blob aef84726ec07dabda08aa439762ddb8ffdb4d7ab exact remote/local match. Only imported transition is replaced with a deterministic counted synthetic stub; exact helper body otherwise unchanged. A second in-memory variant changes only admission on saturation (retain existing prefix, allow fitting same-key replacements). No production change or actual NPC/gateway/device speed measurement.
+
+| Sequential qualifying intervals | Original LRU warm reducer calls | Proposed bounded admission warm calls |
+|---:|---:|---:|
+|16|0|0|
+|17|17|1|
+|32|32|16|
+|8 with small 1800-character budget|8|6|
+
+All compared final states identical; synthetic divergent same interval, returned-object mutation, invalid transition and disabled-cache paths preserve result parity. 16 is cache capacity, not a gameplay limit. Character count is not heap bytes. Prefix retention is a mitigation, not asymptotic completion: newer uncached history still costs work. No claim of actual 17-step gameplay or milliseconds. Local direct Git checkout still fails DNS. Run `GODSEED_CACHE_SOURCE=/absolute/path/to/exact/tools/historical_npc_clock_replay.mjs node --test docs/coordination/notes/check_historical_cache_scan_review.mjs` against pinned candidate. The runner itself contains the exact proposed admission hunk for affected reviewer.
+
+**Decision:** Keep current peer optimization and designated native acceptance moving; do not introduce another runtime branch or delay an otherwise safe build for a synthetic scale result. Ask cache owner to assess non-evicting admission against actual long-history replay, then adopt narrow correction only if measured useful. Longer-term, validate incremental exact-byte history reuse/checkpoints with full tamper/cold reopen/CAS and memory bounds, not weaker authority. No blind timeout extensions or competing runner. Rollback omit test file and this index prefix; no save changes.
+
+**Self-prompt v7.1:** Recheck live selected source, owner design, active reservations and actual test results. Consume concrete performance findings, do not reopen resolved audits. Finish one playable area at a time in existing #297 sequence. Accept optimization only with real equivalence and performance evidence; keep long-history play viable, but defer nonblocking scalability work when safe first APK is ready. Preserve no artwork/runtime AI, persistent world, one transaction writer, 50 executable cores, and actual installed acceptance. Record exact tests, rationale, limitations and next action; correct earlier decisions with evidence. No main/peer ref changes or paid/duplicate build.
+
+---
+
 # CURRENT — v7.0 mixed acceptance blocker (2026-12-12 AST)
 
 Read this update before v6.9 below. Existing integration owner and one free Jack-Server lane remain in control. Exact QA convergence 4ce463f00ef0fac5fec72552e7412da74bea531f: peer actual A12 file SQLite 2/2, entry/art 8/8, smoke helpers 7/7; mixed test timed out at 60s. Independently retrieved actual retry job [150767433129](https://github.com/jbob-coder/jack-server-bridge/actions/runs/49016391477) on the same SHA: exit124, elapsed181s, no verdict. Do not repeat unchanged test with a larger timeout or call it passed. Prior 28/28 SQLite belongs to predecessor. No Android acceptance.
