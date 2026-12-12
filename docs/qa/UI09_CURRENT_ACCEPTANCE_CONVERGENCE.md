@@ -28,3 +28,24 @@ Adopted exact released trace helper/test blobs cf85e156051619f106fca2c37dd69ac8e
 Source confirms historical clock replay at tools/m1a_demo_gateway.mjs read() lines 178–240: start at opening and call stageNpcClockWindows for each prior receipt; independent auditNpcClock caches deterministic head, not these intermediate transitions. stageNpcClockWindows clones input; stageM1aWork/Refusal clone growing NPC history and return copies. Repeated full history verification is an identified algorithmic cost; actual latency contribution requires measurement. Peer #108 7658481818 isolated serialization counts (not native time) 4.828M ->97.006M cumulative code units for 12 vs 33 action prefix. Peer now reserves bounded deterministic historical transition memoization 7658523526; do not compete or modify shared gateway. Require exact-byte/config/world/epoch/interval binding, bounded memory, detached outputs, full validation of untrusted or changed state, tamper/divergent/CAS/eviction/cold-reopen tests; benchmark same scenario before/after. No persisted trust or skipped receipt/head checks. Reject changing game time or skipping NPC decisions to obtain a test pass.
 
 **Self-prompt v6.0:** Read newest #108 and owner authority, then this existing note and CURRENT index. Recover actual trace result, identify measured slow operations and relevant revision, coordinate with reserved optimization owner; adopt only reviewed narrow correction. Do not restart older UI or repeat passing entrypoint/artwork/SQLite checks absent changed dependencies. Artwork eliminated; preserve archive and one deterministic game transaction authority, no runtime AI. After targeted regression and bounded full mixed acceptance, finish one selected free APK and actual emulator testing. Keep 50 executable cores and remaining approved gameplay in final scope. If runtime performance remains unresolved, report separate test/hardware/game latency and next diagnostic, never hide a timeout. Record exact source, logs, decision, alternatives, limits and rollback in this note; re-evaluate prior findings on new evidence. No gameplay/real saves/build/emulator changes in this diagnostic packet. Rollback omit the two helper paths; never restore artwork or weaken validation.
+
+## Actual timing diagnostic result — 2026-12-12 15:41 AST
+[Jack-Server run 49017521508](https://github.com/jbob-coder/jack-server-bridge/actions/runs/49017521508), job 150771062917, exact 5c7e56a6 (runtime unchanged from 4ce463f0). Node22.22.1. Helper 4/4 native tests pass. Instrumented mixed test deliberately bounded 90s, exit124, no final scenario verdict. Actual completed operations: 34 Continue, 35 readFrame, 33 readView, one open, one refresh, one retry. Last completed frame M3_ENTER start revision33 1900ms; unfinished Continue M3_EXCHANGE start revision34, id106. No assertion failure printed. Do not treat unfinished action as a proven combat defect.
+
+| Action start revision / row | readFrame wall time |
+|---|---:|
+| 0 / REST_HOME | 42 ms |
+| 1 / WAIT_MINUTE | 53 ms |
+| 2 / TRAIN_BALANCE | 64 ms |
+| 21 / TRAIN_CONTACT_BIAS | 135 ms |
+| 22 / REST_HOME | 277 ms |
+| 23 / REST_HOME | 473 ms |
+| 24 / REST_HOME | 719 ms |
+| 25 / REST_HOME | 1060 ms |
+| 26 / REST_HOME | 1432 ms |
+| 32 / RESUME | 1886 ms |
+| 33 / M3_ENTER | 1900 ms |
+
+Same read operation increased 45.24x from 42ms to1900ms; Continue first160ms vs M3_ENTER3887ms (24.29x); maximum observed Continue4136ms at REST_HOME start revision27. Latest repeated readView1886–1892ms even without additional action. Rest advances many NPC windows and frame cost increases sharply; repeated full historical clock reconstruction is a strong candidate cause supported by exact source and peer isolated serialization counts, not independently profiled inner CPU attribution. The earlier assertion that a longer timeout alone might suffice is superseded. No third blind retry. Trace labels refer to action-start revision, not actual final persisted revision. The trace does not prove production Android latency or final scenario completion.
+
+Machine-readable observed samples: [UI09_MIXED_TIMING_EVIDENCE.json](UI09_MIXED_TIMING_EVIDENCE.json). This contains measured selections and operation counts, not the entire raw trace. Original GitHub log is the full available receipt (aggregates/last rows). Compare the same sampled action-start revisions, unchanged assertions, runtime and host before/after the reserved 7658523526 memoization candidate. Require exact deterministic output, old and altered-state denial, bounded memory, no cache authority or changed clock. Avoid optimizing by shortening rests or suppressing NPC autonomy. If improved, run actual complete mixed acceptance once and independent cold reopen; if not, profile inner replay/validation boundaries. Retain all passed A12/entry/art tests and one APK lane. No runtime or device changes here.

@@ -1,0 +1,127 @@
+{
+  "source": "5c7e56a6db5a6aae78b636ed0a405c82ba441fcb",
+  "runtimeBase": "4ce463f00ef0fac5fec72552e7412da74bea531f",
+  "run": 49017521508,
+  "job": 150771062917,
+  "node": "22.22.1",
+  "traceExit": 124,
+  "limitSeconds": 90,
+  "helperTests": {
+    "pass": 4,
+    "fail": 0
+  },
+  "completedOperations": {
+    "gateway.open": 1,
+    "session.refresh": 1,
+    "gateway.readView": 33,
+    "session.continue": 34,
+    "gateway.readFrame": 35,
+    "gateway.retry": 1
+  },
+  "frameSamples": [
+    {
+      "startRevision": 0,
+      "row": "REST_HOME",
+      "ms": 42
+    },
+    {
+      "startRevision": 1,
+      "row": "WAIT_MINUTE",
+      "ms": 53
+    },
+    {
+      "startRevision": 2,
+      "row": "TRAIN_BALANCE",
+      "ms": 64
+    },
+    {
+      "startRevision": 21,
+      "row": "TRAIN_CONTACT_BIAS",
+      "ms": 135
+    },
+    {
+      "startRevision": 22,
+      "row": "REST_HOME",
+      "ms": 277
+    },
+    {
+      "startRevision": 23,
+      "row": "REST_HOME",
+      "ms": 473
+    },
+    {
+      "startRevision": 24,
+      "row": "REST_HOME",
+      "ms": 719
+    },
+    {
+      "startRevision": 25,
+      "row": "REST_HOME",
+      "ms": 1060
+    },
+    {
+      "startRevision": 26,
+      "row": "REST_HOME",
+      "ms": 1432
+    },
+    {
+      "startRevision": 32,
+      "row": "RESUME",
+      "ms": 1886
+    },
+    {
+      "startRevision": 33,
+      "row": "M3_ENTER",
+      "ms": 1900
+    }
+  ],
+  "continueSamples": [
+    {
+      "startRevision": 0,
+      "row": "REST_HOME",
+      "ms": 160
+    },
+    {
+      "startRevision": 1,
+      "row": "WAIT_MINUTE",
+      "ms": 136
+    },
+    {
+      "startRevision": 2,
+      "row": "TRAIN_BALANCE",
+      "ms": 163
+    },
+    {
+      "startRevision": 27,
+      "row": "REST_HOME",
+      "ms": 4136
+    },
+    {
+      "startRevision": 31,
+      "row": "RESUME",
+      "ms": 3806
+    },
+    {
+      "startRevision": 32,
+      "row": "RESUME",
+      "ms": 3811
+    },
+    {
+      "startRevision": 33,
+      "row": "M3_ENTER",
+      "ms": 3887
+    }
+  ],
+  "unfinished": {
+    "op": "session.continue",
+    "row": "M3_EXCHANGE",
+    "startRevision": 34,
+    "id": 106
+  },
+  "limitations": [
+    "Timed diagnostic; no final gameplay verdict",
+    "Start revision is last action-start label, not post-action revision",
+    "Wall clock includes trace/harness and host load; not Android latency",
+    "No inner CPU profile; memoization benefit not yet proven"
+  ]
+}

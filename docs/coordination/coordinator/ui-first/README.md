@@ -1,3 +1,7 @@
+# CURRENT — measured mixed gameplay performance (2026-12-12 AST)
+
+Actual trace run 49017521508 completed (diagnostic exit124 at 90s, helper4/4 PASS). Frame read 42ms→1900ms across action-start revisions0→33; 34 Continue operations completed, last unfinished M3_EXCHANGE at revision34. Mixed acceptance NOT passed. Peer deterministic historical clock memoization reservation 7658523526; measure before/after on same workload, preserve all assertions and authority. [Evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Timing samples](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). No repeated old UI audits, blind timeout increase or competing APK. Earlier CURRENT blocks below are historical.
+
 # CURRENT — mixed acceptance diagnosis v6.0 (2026-12-12 AST)
 
 Two actual mixed-test timeouts on 4ce463f0 (60s and 181s elapsed). Entry/art 8/8, A12 2/2, smoke helpers 7/7 remain passed. Actual bounded trace on unchanged runtime 5c7e56a6: run 49017521508, result pending at preparation. Peer historical NPC transition memoization reservation 7658523526; no competing runtime work. See [current evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve newest owner artwork-elimination direction, one selected build lane, 50-core final scope; prior CURRENT blocks below historical.
