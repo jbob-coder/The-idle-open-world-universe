@@ -53,3 +53,6 @@ flowchart TD
 ```
 
 Next concrete work: adopt UI01 through designated integrator, then reserve UI02 against latest compatible source; implement drawer and Character entry with explicit return-route coverage before removing visible phone launcher. Preserve existing routes and approved settings/navigation contracts. If overlapping reservations block shared source, deliver a bounded adapter or acceptance case to existing editor rather than start a second host. Narrative N02 remains a saved unapproved draft; no expansion. Defer purely cosmetic polish; no known critical save/authority or missing required action defect is acceptable at release. No new defect backlog items invented in this cycle. Follow the [self-prompt](SELF_PROMPT.md).
+
+## UI02 adoption successor (2026-12-12 AST)
+Reservation 7656976781; parent 6bfcda6bbf1207bda5d50678a5e4794410a15fb6. See [UI02 evidence, diagram and revised self-prompt](../../../qa/UI02_GAME_NAVIGATION_ADOPTION.md). Approved drawer and Character launcher implemented in review source, legacy phone launcher unreachable, provisional record links retained. Native/device acceptance pending. Next UI03/04, not another title/drawer redesign. Host default review activation remains OFF; preserve explicit isolation.

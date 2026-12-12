@@ -10,7 +10,7 @@ import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
 import {stageContactAction} from './contact_actions.mjs';
-import {transitionPhone} from './phone_navigation.mjs';
+import {transitionGamePanel,titleReturnAllowed} from './game_panel_navigation.mjs';
 import {introductionPages,startIntroduction,nextIntroduction,storyOpening} from './b2_introduction.mjs';
 import {GUIDE_KEY,readGuideDismissed,openingGuide} from './opening_guide.mjs';
 import {newAgeFreeDraft} from './age_free_creation.mjs';
@@ -42,7 +42,7 @@ function Brand(){return <View style={styles.brand}><Text accessibilityRole="head
 function App(){
  const [screen,setScreen]=useState('menu'),[model,setModel]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(null),[phoneScreen,setPhoneScreen]=useState('story');
  const [draft,setDraft]=useState(newAgeFreeDraft),[step,setStep]=useState(0);
- const [historyOpen,setHistoryOpen]=useState(false);
+ const [historyOpen,setHistoryOpen]=useState(false),[shellOverlay,setShellOverlay]=useState(null);
  const [reviewState,setReviewState]=useState('checking'),[profile,setProfile]=useState(null);
  const reviewRef=useRef(null),sessionRef=useRef(null),lock=useRef(false),actionRecovery=useRef(false);
  const [actionRecoveryRequired,setActionRecoveryRequired]=useState(false);
@@ -94,7 +94,7 @@ function App(){
   const first=opened.model,nextProfile=opened.profile;
   actionRecovery.current=false;setActionRecoveryRequired(false);
     statusUiMemory.current=createStatusUiMemory();
-    setProfile(nextProfile);setPhoneScreen('story');setHistoryOpen(false);setReviewState('active');
+    setProfile(nextProfile);setPhoneScreen('story');setHistoryOpen(false);setShellOverlay(null);setReviewState('active');
   const intro=opened.status==='recovery'?null:startIntroduction(worldMode,nextProfile,first);setIntroIndex(intro);
   setIntroPresented(intro!==null||introductionPages(nextProfile.background).length>0);
   setModel(first);setScreen(intro===null?'game':'intro');
@@ -121,8 +121,8 @@ function App(){
   finally{lock.current=false;setBusy(false);}
  }
  const locked=busy||model?.busy||model?.pending||model?.recoveryRequired||actionRecoveryRequired||reviewState==='blocked'||reviewRef.current.initializationPending();
- const storyOverlay=phoneScreen!=='story';
- const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionPhone(old,action,appId));};
+ const panelOpen=phoneScreen!=='story',storyOverlay=panelOpen||shellOverlay!==null||historyOpen;
+ const dispatchPhone=(action,appId)=>{setPhoneScreen(old=>transitionGamePanel(old,action,appId));};
  // Android Modal handles hardware Back through onRequestClose, not the background story handler.
  const showMenu=()=>{
   if(lock.current||actionRecovery.current||reviewRef.current.state()==='blocked')return;
@@ -136,7 +136,7 @@ function App(){
     return;
    }
   }
-  setReviewState(reviewRef.current.availability());setPhoneScreen('story');setScreen('menu');
+  setReviewState(reviewRef.current.availability());setPhoneScreen('story');setHistoryOpen(false);setShellOverlay(null);setScreen('menu');
  };
  const select=id=>{if(!storyOverlay&&!lock.current){if(!actionRecovery.current&&!locked&&sessionRef.current&&reviewRef.current.state()==='active'){
   try{setModel(sessionRef.current.select(id));}catch{reportActionFailure();}
@@ -168,7 +168,7 @@ function App(){
   setIntroIndex(current=>nextIntroduction(current,expected,profile?.background));
  }
  useEffect(()=>{if(screen==='intro'&&introIndex===null)setScreen('game');},[screen,introIndex]);
- useEffect(()=>{if(screen!=='intro'&&!(screen==='game'&&phoneScreen==='story'))return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{showMenu();return true;});return ()=>sub.remove();},[screen,phoneScreen,locked,reviewState]);
+ useEffect(()=>{if(!['intro','game'].includes(screen)||storyOverlay)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setShellOverlay('drawer');return true;});return ()=>sub.remove();},[screen,storyOverlay]);
  function exitMenu(){if(!lock.current&&!locked&&reviewRef.current.state()==='idle')BackHandler.exitApp();return true;}
  useEffect(()=>{if(screen!=='menu')return;const sub=BackHandler.addEventListener('hardwareBackPress',exitMenu);return ()=>sub.remove();},[screen,locked]);
  // Exception-only view also covers a blocked initial open or a close from a modal.
@@ -191,32 +191,29 @@ function App(){
   {screen==='saves'&&<ScrollView style={styles.list} contentContainerStyle={[styles.preview,{flex:undefined,flexGrow:1}]} keyboardShouldPersistTaps="handled"><Brand/><Text style={styles.heading}>Saved characters</Text><Text style={styles.heading}>V4 Clock review</Text><Text style={styles.paragraph}>{reviewState==='present'?'Verified review character. Open to continue.':reviewState==='missing'?'No review character saved.':'Review unavailable or active. No reset performed.'}</Text><Control label="Open saved character" primary disabled={!canResume} onPress={()=>openReview('open')}/><Text style={styles.note}>One review file, not the final three-slot save system.</Text>{!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}<Control label="Refresh saved characters" disabled={busy} onPress={refreshSaves}/><Control label="Back" disabled={busy} onPress={showMenu}/></ScrollView>}
   {screen==='preview'&&<AgeFreeCharacterCreation draft={draft} setDraft={setDraft} step={step} setStep={setStep} onBack={showMenu} onProfile={chosen=>openReview('create',chosen)} busy={busy} error={error}/>}
   {screen==='intro'&&introPage&&<View style={styles.game}>
-    <View style={styles.toolbar}><Text style={styles.small}>Introduction</Text><Control label="Menu" compact disabled={busy} onPress={showMenu}/></View>
+    <View style={styles.toolbar}><Text style={styles.small}>Introduction</Text><Control label="☰ Menu" compact disabled={!!storyOverlay} onPress={()=>setShellOverlay('drawer')}/></View>
     <ScrollView key={introPage.id} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}}>
       <Text style={[styles.paragraph,storyStyle]}>{introPage.text}</Text>
       <Control label="Continue" primary disabled={busy} onPress={()=>advanceIntro(introIndex)}/>
     </ScrollView>
   </View>}
   {isGame&&<View style={styles.game}>
-    <View style={{flex:1}} pointerEvents={phoneScreen==='story'?'auto':'none'} importantForAccessibility={phoneScreen==='story'?'auto':'no-hide-descendants'} accessibilityElementsHidden={phoneScreen!=='story'}>
-    <View style={[styles.toolbar,styles.storyToolbar,{flexWrap:'wrap',borderBottomWidth:1,borderColor:C.line}]}>
-      <Control label={historyOpen?'Current':'History'} story compact disabled={storyOverlay} onPress={()=>setHistoryOpen(v=>!v)}/>
-      <Control label="Status" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('direct-status')}/>
-      <Control label="Phone" story compact disabled={storyOverlay} onPress={()=>dispatchPhone('open')}/>
-      <Control label="Menu" story compact disabled={storyOverlay||busy} onPress={showMenu}/>
+    <View style={{flex:1}} pointerEvents={storyOverlay?'none':'auto'} importantForAccessibility={storyOverlay?'no-hide-descendants':'auto'} accessibilityElementsHidden={!!storyOverlay}>
+    <View style={[styles.toolbar,styles.storyToolbar,{borderBottomWidth:1,borderColor:C.line}]}>
+      <Text style={[styles.small,{flex:1}]}>{model?.view?.location??'Location unavailable'} · {model?.view?.date??'Time unavailable'}</Text>
+      <Control label="☰ Menu" compact disabled={storyOverlay} onPress={()=>setShellOverlay('drawer')}/>
     </View>
-    <FlatList key={historyOpen?'history':'current:'+String(latest?.key??'opening')} scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={historyOpen?passages:latest?[latest]:[]} keyExtractor={item=>item.key}
+    <FlatList key={'current:'+String(latest?.key??'opening')} scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={latest?[latest]:[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<View>
-        <Text accessibilityRole="header" style={styles.skeletonTitle}>{historyOpen?'Action history':model?.view?.location??'Location unavailable'}</Text>
+        <Text accessibilityRole="header" style={styles.skeletonTitle}>{model?.view?.location??'Location unavailable'}</Text>
         <Text style={styles.small}>{model?.view?.date??'Time unavailable'} · {model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text>
         <Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text>
-        {!historyOpen&&<AssetSlot label={'Location artwork — quarantined: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/>}
-        <Text style={styles.storySectionTitle}>{historyOpen?'Earlier and current outcomes':'Latest outcome'}</Text>
-        {(historyOpen||!latest)&&openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
-        {historyOpen&&!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}
+        {<AssetSlot label={'Location artwork — quarantined: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/>}
+        <Text style={styles.storySectionTitle}>Latest outcome</Text>
+        {!latest&&openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
       </View>}
-      ListFooterComponent={historyOpen?<Control label="Return to current actions" onPress={()=>setHistoryOpen(false)}/>:<View style={styles.storyActions}>
+      ListFooterComponent={<View style={styles.storyActions}>
         {guide&&<View style={{paddingVertical:8}}>
           {!!guide.objective&&<Text style={styles.small}>Suggested objective: {guide.objective}</Text>}
           {!!guide.action&&<Text style={styles.note}>Available movement: {guide.action}</Text>}
@@ -233,13 +230,48 @@ function App(){
         {busy&&<ActivityIndicator color={C.amber}/>}
         <Text style={styles.note}>V4 CLOCK REVIEW · LOCAL SAVE</Text>
       </View>}/>
+      <View style={styles.characterDock}><Control label="Character" story disabled={storyOverlay} onPress={()=>dispatchPhone('direct-status')}/></View>
     </View>
-    {storyOverlay&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel statusMemory={statusUiMemory.current} route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={null} onMenu={!locked?showMenu:null}/></SafeAreaView></SafeAreaProvider></Modal>}
+    {panelOpen&&<Modal visible animationType="none" transparent={false} statusBarTranslucent navigationBarTranslucent onRequestClose={()=>dispatchPhone('back')}><SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top','bottom','left','right']}><PhonePanel statusMemory={statusUiMemory.current} route={phoneScreen} dispatch={dispatchPhone} view={model?.view} profile={profile} journal={model?.journal} map={model?.map} contacts={model?.contacts} whisper={model?.whisper} busy={busy||model?.busy} pending={model?.pending} notice={model?.notice||error} onChooseObjective={chooseObjective} onChooseContact={chooseContact} onSend={id=>act('send',id)} onRecover={()=>act('refresh')} onCompleteProfile={null} onMenu={null}/></SafeAreaView></SafeAreaProvider></Modal>}
   </View>}
+  {(shellOverlay!==null||historyOpen)&&!panelOpen&&<Modal visible transparent animationType="none" onRequestClose={()=>{if(historyOpen)setHistoryOpen(false);else setShellOverlay(shellOverlay==='confirm-title'?'drawer':null);}}>
+    <SafeAreaProvider><SafeAreaView style={styles.shellBackdrop} edges={['top','bottom','left','right']}>
+      {shellOverlay==='drawer'||shellOverlay==='confirm-title'?<View style={styles.drawer} accessibilityViewIsModal>
+        <ScrollView contentContainerStyle={styles.drawerContent}>
+          <Text accessibilityRole="header" style={styles.heading}>{shellOverlay==='confirm-title'?'Return to title?':'Menu'}</Text>
+          {shellOverlay==='confirm-title'?<>
+            <Text style={styles.paragraph}>The current session must close safely. A pending action must be recovered first. No saved world is erased.</Text>
+            <Control label="Cancel" onPress={()=>setShellOverlay('drawer')}/>
+            <Control label="Confirm return to title" disabled={!titleReturnAllowed({locked,localLock:lock.current,recovery:actionRecovery.current,blocked:reviewRef.current.state()==='blocked'})} onPress={()=>{if(titleReturnAllowed({locked,localLock:lock.current,recovery:actionRecovery.current,blocked:reviewRef.current.state()==='blocked'}))showMenu();}}/>
+            {!!error&&<Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
+          </>:<>
+            <Control label="Resume game" onPress={()=>setShellOverlay(null)}/>
+            <Control label="Journal" disabled={!isGame} onPress={()=>{setShellOverlay(null);dispatchPhone('journal');}}/>
+            <Control label="Action history" disabled={!isGame} onPress={()=>{setShellOverlay(null);setHistoryOpen(true);}}/>
+            <Control label="Settings" onPress={()=>setShellOverlay('settings')}/>
+            <Control label="Return to title" disabled={!!locked} onPress={()=>setShellOverlay('confirm-title')}/>
+          </>}
+        </ScrollView>
+      </View>:<View style={styles.shellPage} accessibilityViewIsModal>
+        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:<ScrollView style={styles.list} contentContainerStyle={styles.drawerContent}>
+          <Text accessibilityRole="header" style={styles.heading}>Settings</Text>
+          <Text style={styles.small}>Story text size</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{TEXT_SIZES.map(n=><Control key={n} compact label={String(n)} selected={prefs.textSize===n} onPress={()=>updatePrefs({textSize:n})}/>)}</View>
+          <Control label={'Text alignment: '+(prefs.alignment==='justify'?'Justified':'Left')} onPress={()=>updatePrefs({alignment:prefs.alignment==='justify'?'left':'justify'})}/>
+          <Text style={[styles.paragraph,storyStyle]}>Your story unfolds through the choices you make.</Text>
+          <Control label="Restore defaults" onPress={()=>updatePrefs(DEFAULT_PREFS)}/>
+          {!!prefsError&&<Text accessibilityRole="alert" style={styles.note}>{prefsError}</Text>}
+          <Text style={styles.note}>Saved characters and test worlds are managed from the title. Reading preferences do not advance game time.</Text>
+        </ScrollView>}
+        <Control label="Return to game" onPress={()=>{setHistoryOpen(false);setShellOverlay(null);}}/>
+      </View>}
+    </SafeAreaView></SafeAreaProvider>
+  </Modal>}
  </SafeAreaView>;
 }
 function Root(){return <SafeAreaProvider><App/></SafeAreaProvider>;}
 const styles=StyleSheet.create({
+ characterDock:{paddingHorizontal:12,borderTopWidth:1,borderColor:C.line},shellBackdrop:{flex:1,backgroundColor:'#00000088',alignItems:'flex-end'},drawer:{width:'85%',maxWidth:360,flex:1,backgroundColor:C.bg,borderLeftWidth:1,borderColor:C.line},drawerContent:{padding:16,gap:8},shellPage:{flex:1,width:'100%',backgroundColor:C.bg},
  bookSafe:{flex:1,backgroundColor:'#f2efe7'},bookFront:{flexGrow:1,paddingHorizontal:24,paddingVertical:28,justifyContent:'center'},bookWordmark:{color:'#171717',fontFamily:'serif',fontSize:42,fontWeight:'700',letterSpacing:1,textAlign:'center',marginBottom:28},bookMenu:{width:'100%',maxWidth:360,alignSelf:'center'},bookOption:{minHeight:48,paddingVertical:10,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:12},bookNumber:{fontFamily:'serif',fontSize:19,color:'#343434',minWidth:26},bookLabel:{fontFamily:'serif',fontSize:21,color:'#171717',flex:1},bookPressed:{backgroundColor:'#e2ded3'},bookDisabled:{opacity:.48},bookNote:{color:'#343434',fontSize:12,textAlign:'center',padding:6},
  assetSlot:{width:'100%',maxWidth:540,alignSelf:'center',borderWidth:1,borderStyle:'dashed',borderColor:'#777',justifyContent:'center',alignItems:'center',padding:8,marginVertical:8},skeletonFront:{flexGrow:1,padding:16,justifyContent:'center',gap:8},skeletonTitle:{color:C.ink,textAlign:'center',fontSize:22,fontWeight:'700',padding:4},
  storyWordmark:{width:'100%',height:32},storyHeader:{marginHorizontal:8,borderWidth:1,borderColor:'#848484',borderRadius:6,backgroundColor:'#1b1b1b',padding:9},storyHeaderCenter:{alignItems:'center',borderLeftWidth:StyleSheet.hairlineWidth,borderRightWidth:StyleSheet.hairlineWidth,borderColor:'#5c5c5c',paddingHorizontal:6},storyMeta:{fontSize:10,letterSpacing:.4,color:'#bbbbbb'},storyValue:{fontSize:14,color:C.ink},storyToolbar:{paddingHorizontal:12,gap:6,paddingVertical:4},storyControl:{borderWidth:1,borderBottomWidth:1,borderColor:'#7e7e7e',borderRadius:4,backgroundColor:'#1e1e1e',minHeight:52,overflow:'hidden'},storyControlText:{fontSize:17},storyPrimary:{backgroundColor:'#a8a8a8',borderColor:'#d6d6d6',borderBottomWidth:1,minHeight:56,marginTop:12},sceneFrame:{marginTop:6,overflow:'hidden',borderWidth:1,borderColor:'#9d9d9d',borderRadius:8,backgroundColor:'#1b1b1b',justifyContent:'center',alignItems:'center'},sceneArt:{width:'100%',height:'100%'},sceneUnavailable:{fontFamily:'serif',fontSize:14,color:C.muted,textAlign:'center',padding:8},storySectionTitle:{color:'#c6c6c6',fontFamily:'serif',fontSize:19,marginTop:12,paddingBottom:7,borderBottomWidth:1,borderColor:'#5c5c5c'},storyActions:{paddingTop:6,paddingBottom:8},

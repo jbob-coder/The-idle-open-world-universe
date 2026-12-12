@@ -28,8 +28,8 @@ function Health({data,light=false,inline=false}){
  return inline?<View style={s.inlineHealth}><Text style={s.summaryLevel}>HP  {value}</Text><View style={s.inlineHealthBar}>{bar}</View></View>:<View style={s.health}><View style={s.healthLine}><Text style={labelStyle}>HP</Text><Text style={labelStyle}>{value}</Text></View>{bar}</View>;
 }
 function Hud({data,dispatch,onMenu,detail}){
- const controls=[['Status home',0,()=>dispatch('status-home'),false],['Phone',1,()=>dispatch('status-phone'),false],['Menu',2,onMenu,!onMenu]];
- const buttons=controls.map(([label,icon,onPress,disabled])=><Button key={label} label={label} icon={icon} onPress={onPress} disabled={disabled} compact={!detail} style={detail?s.detailNavButton:null}/>);
+ const controls=detail?[['Character',()=>dispatch('status-home')],['Close',()=>dispatch('close')]]:[['Close',()=>dispatch('close')]];
+ const buttons=controls.map(([label,onPress])=><Button key={label} label={label} onPress={onPress} style={detail?s.detailNavButton:null}/>);
  if(detail)return <View style={s.hud}>
   <View style={s.detailFacts}><Text style={[s.hudText,s.detailDate]}>{display(data.date)}</Text><Text style={[s.hudText,s.detailLocation]}>{display(data.location)}</Text><View style={s.detailHealth}><Health data={data}/></View></View>
   <View style={s.detailNav}>{buttons}</View>
