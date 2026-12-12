@@ -1,3 +1,13 @@
+# CURRENT self-prompt amendment — reconcile instead of reimplementing, 2026-12-12 AST
+
+Start from live #108 and exact current lineage. The released activity-reporting improvement was adopted without new mechanics or duplicated projectors; verify cross-consumer invariants when adding fields to existing reports, including new-epoch scoping, midnight allocation, historical aggregates, reconstruction and input immutability. Do not confuse elapsed work with qualifying/paid work, rest with healing, or reporting with new gameplay. Read [LOCAL_LIFE](../../../LOCAL_LIFE.md) for the current ordinary-life authority map; use the existing #297 and area ledgers rather than a rival tracker.
+
+Critical assessment: adding more isolated implementations before integrating and testing existing accepted work produces a growing validation burden. Prioritize the actual required gameplay path: one authoritative Clock/CAS, native persistence and real installed acceptance, then one completed player-facing vertical slice at a time. If an owner already holds a gate, preserve their reservation; adopt verified compatible packets only where useful, not as a reason to delay a pinned APK. Revisit notes on new evidence. Verify each change against the latest owner decisions, not the original design examples. Keep the Echo ban, Thermal hold, Contact Bias compatibility-only and design-first final 50-core target. No runtime AI, biological age, or artwork. Document exact scope, tests, failures and correction, rationale, rollback and next action; do not label source-only or synthetic receipt checks as an executed gameplay path.
+
+This cycle's exact evidence is in README CURRENT. The next useful gate remains actual native/SQLite and integrated APK acceptance; do not repeat the same static audit. No additional task is authorized solely because a report gained two fields.
+
+---
+
 # CURRENT operating amendment — executable release gates, 2026-12-12 AST
 
 Objective: finish the game, not produce a larger pile of review branches. Read README CURRENT, latest owner authority and live #108 reservations, #297 for dependencies and the existing named area concordance. Current exact source matters more than historical notes or test counts. This prompt is engineering guidance; update it if stronger verified evidence changes the conclusion.
