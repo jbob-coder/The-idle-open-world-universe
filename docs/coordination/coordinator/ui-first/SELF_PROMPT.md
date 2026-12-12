@@ -1,3 +1,18 @@
+# CURRENT execution amendment — completion gates, 2026-12-12 AST
+
+Read [CURRENT](README.md) first. This amendment supersedes historical task suggestions below, not owner authority. Check #108 live reservations and #297 before selecting work. The purpose is to finish the actual game, not manufacture more disconnected candidates or test totals.
+
+- Verify current owner decisions in main AND newer dated approved amendments in coordination; compare exact code and tests. Historical art/phone/age/chance/10,000-ability or deleted-fragment wording does not override the current text-only, age-free, one-core, retained-inert custody and 50 executable ability scope. If evidence conflicts, classify the requirement as approved, superseded, proposed or unresolved; resolve consequential uncertainty before coding.
+- Use the existing A01–A12 and #326 area records and #297 dependencies. Mark each area separately: design concordance, reachable implementation, executed tests, integrated exact head, actual Android acceptance. Resume the first unresolved required gate, not an already conformant area. If an active owner has it, send a precise handoff and respect the reservation.
+- For warm-cache integrity, distinguish seven mutations plus retry/reopen from complete tamper coverage. Review actual legal command positive control, explicit world/player identity cases, expected denial category, and reward-bearing idempotency on real integrated scope. Do not imply a reward test passed from duplicate rest alone. Current runner owner owns changes and execution; no competing dispatch. Do not redesign cache after measured mixed PASS without a reproducible defect.
+- Adopt released compatible changes before making replacements. Verify source SHA, affected blobs/ancestry, enabled app entrypoint, actual native and file SQLite behavior, then one free build and disposable device acceptance. Separate adapted tests from native tests, device results and delivery. Do not claim selected source until designated integrator records it.
+- For every implemented correction, record requirement source, exact changes, causal reason, alternative, commands/result, remaining scope and rollback in the existing area note. Revise prior conclusions if contradicted by better evidence. Only update CURRENT when facts or next actions change. No competing ledger, build, destructive changes or costs.
+- Stop repeating unchanged audits. Finish M4 on a safe exact source; then implement missing mandatory gameplay (including 50 distinct executable cores) and full release requirements in the existing architecture. An internal skeleton is not final owner delivery. Defer nonblocking polish; fix crashes, state loss, invalid mechanics, inaccessible required actions and failed acceptance gates before delivery.
+
+This documentation-only cycle changes no runtime or tests. Its specific static findings and packet links are in CURRENT. Rollback: omit the two prefixed documentation amendments; preserve all prior records.
+
+---
+
 # GODSEED — completion-first operating prompt
 Status: working engineering instruction, subordinate to current owner decisions. Revise this file with evidence when a better approach is identified; preserve reasons and prior decisions in Git history.
 
