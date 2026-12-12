@@ -3,7 +3,6 @@ import {createStatusUiMemory} from './status_ui_memory.mjs';
 import {registerRootComponent} from 'expo';
 import {ActivityIndicator,BackHandler,FlatList,Modal,Pressable,ScrollView,StatusBar,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {scenePanelHeight} from './story_reference_layout.mjs';
 import {getP02ReviewApp} from './native_p02_review_app.js';
 import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,statusFields} from './player_preferences.mjs';
 import {SettingsPanel} from './SettingsPanel';
@@ -80,7 +79,7 @@ function App(){
    }
   };
  },[]);
- const {width,height,fontScale}=useWindowDimensions();
+ const {width}=useWindowDimensions();
  function reportActionFailure(){
   actionRecovery.current=true;setActionRecoveryRequired(true);
   try{setModel(sessionRef.current.state());}catch{setModel(null);}
@@ -174,7 +173,6 @@ function App(){
  const openingText=storyOpening(introPresented);
  const availableActions=catalogRows(model?.view),shortcuts=shortcutRows(availableActions);
  const passages=model?.passages??[],latest=passages[passages.length-1],selectedAction=availableActions.find(c=>c.id===model?.selected);
- const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
  const encounterFlags={busy:!!(busy||model?.busy),pending:!!model?.pending,recoveryRequired:!!(model?.recoveryRequired||actionRecoveryRequired)};
  const activeEncounter=combatContext(model?.view,encounterFlags)!==null;
  function advanceIntro(expected){
@@ -195,7 +193,7 @@ function App(){
     <MenuOption key="settings" number={3} label="Settings" disabled={busy} onPress={()=>setScreen('settings')}/>,
     <MenuOption key="exit" number={4} label="Exit" disabled={!!locked||reviewState==='active'} onPress={exitMenu}/>
   ]}>
-    <Text style={styles.bookNote}>New Game opens the consolidated P02 Clock review. Existing installations are not imported.</Text>
+    <Text style={styles.bookNote}>New game creates a local review character. Existing installations are not imported.</Text>
     {reviewState==='unavailable'&&<><Text style={styles.bookNote}>{app.startupDiagnosticText()}</Text><Text style={styles.bookNote}>{app.nativeIdentityDiagnosticText()}</Text></>}
     {!!error&&<Text accessibilityRole="alert" style={styles.bookNote}>{error}</Text>}
   </FrontScreen>;
@@ -214,17 +212,16 @@ function App(){
   </View>}
   {isGame&&<View style={styles.game}>
     <View style={{flex:1}} pointerEvents={storyOverlay?'none':'auto'} importantForAccessibility={storyOverlay?'no-hide-descendants':'auto'} accessibilityElementsHidden={!!storyOverlay}>
-    <View style={[styles.toolbar,styles.storyToolbar,{borderBottomWidth:1,borderColor:C.line}]}>
-      <Text style={[styles.small,{flex:1}]}>{model?.view?.location??'Location unavailable'} · {model?.view?.date??'Time unavailable'}</Text>
+    <View style={[styles.toolbar,styles.storyToolbar]}>
+      <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" style={styles.storyLocation}>{model?.view?.location??'Location unavailable'}</Text><Text style={styles.small}>{model?.view?.date??'Time unavailable'}</Text></View>
       <Control label="☰ Menu" compact disabled={storyOverlay} onPress={()=>setShellOverlay('drawer')}/>
     </View>
     <FlatList key={'current:'+String(latest?.key??'opening')} scrollEnabled={!storyOverlay} style={styles.list} contentContainerStyle={{paddingHorizontal:Math.max(16,(width-540)/2),paddingBottom:28}} data={latest?[latest]:[]} keyExtractor={item=>item.key}
       renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>}
       ListHeaderComponent={<View>
-        <Text accessibilityRole="header" style={styles.skeletonTitle}>{model?.view?.location??'Location unavailable'}</Text>
-        <Text style={styles.small}>{model?.view?.date??'Time unavailable'} · {model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text>
-        {activeEncounter?<><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><CombatContext view={model?.view} {...encounterFlags}/></>:<><Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><AssetSlot label={'Location artwork — quarantined: '+(model?.view?.location??'Location unavailable')} style={{minHeight:Math.max(48,sceneHeight)}}/></>}
-        <Text style={styles.storySectionTitle}>Latest outcome</Text>
+        <Text style={styles.small}>{model?.view?.ownStatus?.display_name??profile?.name??status.name??'—'}</Text>
+        {activeEncounter?<><Text style={styles.small}>{status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><CombatContext view={model?.view} {...encounterFlags}/></>:<><Text style={styles.small}>HP {status.health??'—'} · {status.clean??'—'} CR · {status.dirty??'—'} DCR</Text><AssetSlot label="Location artwork — quarantined" style={{minHeight:48}}/></>}
+        <Text accessibilityRole="header" style={styles.storySectionTitle}>Latest outcome</Text>
         {!latest&&openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}
       </View>}
       ListFooterComponent={<View style={styles.storyActions}>
@@ -235,7 +232,7 @@ function App(){
           <Control label="Skip tutorial" compact disabled={storyOverlay} onPress={skipGuide}/>
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
-        <Text style={styles.storySectionTitle}>Input / Available actions</Text>
+        <Text accessibilityRole="header" style={styles.storySectionTitle}>Available actions</Text>
         {shortcuts.map(c=><View key={c.id}><Control label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/><Text style={styles.note}>{actionTimeLabel(c)}</Text></View>)}
         {!!availableActions.length&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('catalog')}/>}
         {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label} · {actionTimeLabel(selectedAction)}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
@@ -280,7 +277,7 @@ const styles=StyleSheet.create({
  characterDock:{paddingHorizontal:12,borderTopWidth:1,borderColor:C.line},shellBackdrop:{flex:1,backgroundColor:'#00000088',alignItems:'flex-end'},drawer:{width:'85%',maxWidth:360,flex:1,backgroundColor:C.bg,borderLeftWidth:1,borderColor:C.line},drawerContent:{padding:16,gap:8},shellPage:{flex:1,width:'100%',backgroundColor:C.bg},
  bookSafe:{flex:1,backgroundColor:'#f2efe7'},bookFront:{flexGrow:1,paddingHorizontal:24,paddingVertical:28,justifyContent:'center'},bookWordmark:{color:'#171717',fontFamily:'serif',fontSize:42,fontWeight:'700',letterSpacing:1,textAlign:'center',marginBottom:28},bookMenu:{width:'100%',maxWidth:360,alignSelf:'center'},bookOption:{minHeight:48,paddingVertical:10,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:12},bookNumber:{fontFamily:'serif',fontSize:19,color:'#343434',minWidth:26},bookLabel:{fontFamily:'serif',fontSize:21,color:'#171717',flex:1},bookPressed:{backgroundColor:'#e2ded3'},bookDisabled:{opacity:.48},bookNote:{color:'#343434',fontSize:12,textAlign:'center',padding:6},
  assetSlot:{width:'100%',maxWidth:540,alignSelf:'center',borderWidth:1,borderStyle:'dashed',borderColor:'#777',justifyContent:'center',alignItems:'center',padding:8,marginVertical:8},skeletonFront:{flexGrow:1,padding:16,justifyContent:'center',gap:8},skeletonTitle:{color:C.ink,textAlign:'center',fontSize:22,fontWeight:'700',padding:4},
- storyWordmark:{width:'100%',height:32},storyHeader:{marginHorizontal:8,borderWidth:1,borderColor:'#848484',borderRadius:6,backgroundColor:'#1b1b1b',padding:9},storyHeaderCenter:{alignItems:'center',borderLeftWidth:StyleSheet.hairlineWidth,borderRightWidth:StyleSheet.hairlineWidth,borderColor:'#5c5c5c',paddingHorizontal:6},storyMeta:{fontSize:10,letterSpacing:.4,color:'#bbbbbb'},storyValue:{fontSize:14,color:C.ink},storyToolbar:{paddingHorizontal:12,gap:6,paddingVertical:4},storyControl:{borderWidth:1,borderBottomWidth:1,borderColor:'#7e7e7e',borderRadius:4,backgroundColor:'#1e1e1e',minHeight:52,overflow:'hidden'},storyControlText:{fontSize:17},storyPrimary:{backgroundColor:'#a8a8a8',borderColor:'#d6d6d6',borderBottomWidth:1,minHeight:56,marginTop:12},sceneFrame:{marginTop:6,overflow:'hidden',borderWidth:1,borderColor:'#9d9d9d',borderRadius:8,backgroundColor:'#1b1b1b',justifyContent:'center',alignItems:'center'},sceneArt:{width:'100%',height:'100%'},sceneUnavailable:{fontFamily:'serif',fontSize:14,color:C.muted,textAlign:'center',padding:8},storySectionTitle:{color:'#c6c6c6',fontFamily:'serif',fontSize:19,marginTop:12,paddingBottom:7,borderBottomWidth:1,borderColor:'#5c5c5c'},storyActions:{paddingTop:6,paddingBottom:8},
+ storyWordmark:{width:'100%',height:32},storyHeader:{marginHorizontal:8,borderWidth:1,borderColor:'#848484',borderRadius:6,backgroundColor:'#1b1b1b',padding:9},storyHeaderCenter:{alignItems:'center',borderLeftWidth:StyleSheet.hairlineWidth,borderRightWidth:StyleSheet.hairlineWidth,borderColor:'#5c5c5c',paddingHorizontal:6},storyMeta:{fontSize:10,letterSpacing:.4,color:'#bbbbbb'},storyValue:{fontSize:14,color:C.ink},storyToolbar:{paddingHorizontal:12,gap:6,paddingVertical:4},storyControl:{borderWidth:1,borderBottomWidth:1,borderColor:'#7e7e7e',borderRadius:4,backgroundColor:'#1e1e1e',minHeight:52,overflow:'hidden'},storyControlText:{fontSize:17},storyPrimary:{backgroundColor:'#a8a8a8',borderColor:'#d6d6d6',borderBottomWidth:1,minHeight:56,marginTop:12},sceneFrame:{marginTop:6,overflow:'hidden',borderWidth:1,borderColor:'#9d9d9d',borderRadius:8,backgroundColor:'#1b1b1b',justifyContent:'center',alignItems:'center'},sceneArt:{width:'100%',height:'100%'},sceneUnavailable:{fontFamily:'serif',fontSize:14,color:C.muted,textAlign:'center',padding:8},storyLocation:{color:C.ink,fontSize:16,fontWeight:'600'},storySectionTitle:{color:'#c6c6c6',fontFamily:'serif',fontSize:19,marginTop:8},storyActions:{paddingTop:6,paddingBottom:8},
  safe:{flex:1,backgroundColor:C.bg},frontShell:{flex:1,backgroundColor:C.title,overflow:'hidden'},frontSafe:{flex:1},frontContent:{flexGrow:1,paddingBottom:18},titleScreen:{alignItems:'center',marginTop:8,paddingHorizontal:16,paddingBottom:20},menu:{gap:8,alignSelf:'center',width:'84%',maxWidth:360,marginTop:8,paddingBottom:12},menuItems:{gap:8},enterWrap:{width:'86%',maxWidth:340,borderColor:'#bbbbbb',backgroundColor:'#2c2c2c'},menuOption:{position:'relative',minHeight:56,justifyContent:'center',alignItems:'center',paddingHorizontal:14,paddingVertical:12,backgroundColor:'#1e1e1e',borderWidth:1,borderColor:'#7e7e7e',borderRadius:4,overflow:'hidden'},menuPrimary:{borderColor:'#bbbbbb',backgroundColor:'#2c2c2c'},menuPressed:{backgroundColor:'#454545',borderColor:'#d7d7d7'},menuPressedText:{color:'#f2f2f2'},menuText:{color:'#eaeaea',fontFamily:'serif',fontSize:18,letterSpacing:.5,textAlign:'center'},menuNew:{color:'#e0e0e0',fontWeight:'700'},menuContinue:{color:'#eaeaea'},menuReturn:{fontSize:16},
  brand:{alignItems:'center'},wordmark:{fontSize:46,fontWeight:'900',letterSpacing:-2,color:C.ink},underline:{height:2,width:'88%',backgroundColor:C.violet},control:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:C.line,marginVertical:3},compact:{paddingHorizontal:8,paddingVertical:4},primary:{backgroundColor:C.amber,borderRadius:3,borderBottomWidth:0},selected:{backgroundColor:'#2a2a2a',borderColor:C.violet,borderWidth:1,borderRadius:4},pressed:{opacity:.75},disabled:{opacity:.38},controlText:{color:C.ink,fontSize:16,fontWeight:'600',textAlign:'center'},primaryText:{color:'#121212',fontWeight:'800'},note:{color:C.muted,fontSize:12,textAlign:'center',padding:6},heading:{color:C.ink,fontWeight:'700',fontSize:20},preview:{flex:1,padding:24,justifyContent:'center',gap:15},game:{flex:1},header:{flexDirection:'row',gap:8,padding:12,borderBottomWidth:1,borderColor:C.line},headerCol:{flex:1},small:{fontSize:12,color:C.muted},toolbar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12},bubble:{width:48,height:48,borderWidth:1,borderColor:C.line,borderRadius:24,alignItems:'center',justifyContent:'center'},status:{padding:16,borderBottomWidth:1,borderColor:C.line},list:{flex:1},paragraph:{fontFamily:'serif',fontSize:18,lineHeight:29,textAlign:'justify',color:C.ink,marginVertical:14}
 });

@@ -1,8 +1,32 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {storyActionRows,scenePanelHeight} from './story_reference_layout.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const apartment={location:'Apartment B2',revision:7,choices:[{id:'TRAVEL-7',label:'Walk toward Upper-floor landing'},{id:'WAIT-7',label:'Wait here'},{id:'BALANCE-7',label:'Practice balance'}]};
-test('four reference labels in owner-approved order; only exact travel is mapped',()=>{const p=storyActionRows(apartment);assert.deepEqual(p.reference.map(x=>x.label),['Prepare for work','Check your phone','Practice an ability','Leave the apartment']);assert.deepEqual(p.reference.map(x=>x.kind),['unavailable','phone','unavailable','choice']);assert.equal(p.reference[3].choiceId,'TRAVEL-7');assert.deepEqual(p.additional,apartment.choices.slice(1));});
-test('stale, duplicate and missing travel stay unavailable; no choices discarded',()=>{for(const choices of [[{id:'TRAVEL-6'}],[{id:'TRAVEL-7'},{id:'TRAVEL-7'}],[],[{id:'RETURN-7'}]]){const p=storyActionRows({...apartment,choices});assert.equal(p.reference[3].kind,'unavailable');assert.deepEqual(p.additional,choices);assert.equal(p.reference[3].choiceId,undefined);}});
-test('different location keeps real actions without apartment labels',()=>{for(const location of ['In transit','Building lobby',null]){const p=storyActionRows({...apartment,location});assert.deepEqual(p.reference,[]);assert.deepEqual(p.additional,apartment.choices);}assert.deepEqual(storyActionRows(null),{reference:[],additional:[]});});
-test('scene height independent of location and decreases for small or large-text viewports',()=>{for(const [w,h,f] of [[360,800,1],[320,480,1],[412,915,2],[840,384,1]]){const a=scenePanelHeight(w,h,f);assert.ok(a>=0&&a<=136&&a<=h*.17);assert.equal(a,scenePanelHeight(w,h,f));}assert.ok(scenePanelHeight(412,915,2)<scenePanelHeight(412,915,1));assert.throws(()=>scenePanelHeight(0,1));});
-test('current location text box and actual choices share one list; placeholders cannot commit',()=>{const s=readFileSync(new URL('./index.js',import.meta.url),'utf8');assert.ok(s.includes('!historyOpen&&<AssetSlot'));assert.ok(s.includes('minHeight:Math.max(48,sceneHeight)'));assert.ok(s.includes('shortcuts.map(c=>'));assert.ok(s.includes('onPress={()=>select(c.id)}'));assert.ok(s.includes("onPress={()=>act('continue')}"));assert.ok(s.includes('keyExtractor={item=>item.key}'));assert.doesNotMatch(s,/<Image|scrollTo(?:Index|End|Offset)/);});
+import {catalogRows,shortcutRows} from './scoped_action_catalog.mjs';
+const source=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+const story=source.slice(source.indexOf('{isGame&&<View'),source.indexOf('{panelOpen&&<Modal'));
+test('latest scoped action approval supersedes historical apartment/phone reference',()=>{
+ const view={location:'Apartment B2',revision:7,choices:[{id:'TRAVEL-7',label:'Walk toward landing',expected_duration_ms:3000},{id:'WAIT-7',label:'Wait here',expected_duration_ms:5000},{id:'REST_HOME-7',label:'Rest at home',expected_duration_ms:300000}]};
+ const rows=catalogRows(view);assert.equal(rows.length,3);assert.deepEqual(shortcutRows(rows).map(c=>c.id),['TRAVEL-7','WAIT-7']);
+ assert.ok(story.includes('shortcuts.map(c=>'));assert.ok(story.includes('label="Other actions"'));
+ assert.doesNotMatch(source,/import.*story_reference_layout|storyActionRows\(/);
+ assert.doesNotMatch(story,/Check your phone|Prepare for work|Practice an ability|label="Phone"|label="World"/);
+});
+test('one compact location/time header and shallow wrapping placeholder, no artwork geometry',()=>{
+ assert.ok(story.length>0);
+ assert.equal(story.split("model?.view?.location??'Location unavailable'").length,2);
+ assert.equal(story.split("model?.view?.date??'Time unavailable'").length,2);
+ assert.ok(story.includes('label="Location artwork — quarantined" style={{minHeight:48}}'));
+ assert.doesNotMatch(source,/scenePanelHeight|sceneHeight/);
+ assert.ok(source.includes("assetSlot:{width:'100%',maxWidth:540,alignSelf:'center'"));
+ assert.doesNotMatch(source,/<Image|scrollTo(?:Index|End|Offset)/);
+ assert.ok(story.includes('accessibilityRole="header" style={styles.storySectionTitle}>Available actions'));
+ assert.doesNotMatch(story,/Input \/ Available actions/);
+ assert.doesNotMatch(source,/storySectionTitle:\{[^}]*borderBottomWidth/);
+});
+test('current receipt and history stay separate; actual select/Continue and shared dimensions retained',()=>{
+ for(const x of ["data={latest?[latest]:[]}","keyExtractor={item=>item.key}","scrollEnabled={!storyOverlay}","onPress={()=>select(c.id)}","onPress={()=>act('continue')}","actionTimeLabel(c)","actionTimeLabel(selectedAction)","label=\"Character\" story","<CombatContext view={model?.view} {...encounterFlags}/>"])assert.ok(story.includes(x),x);
+ assert.ok(source.includes('data={passages}'));assert.ok(source.includes("storyControl:{")&&/storyControl:\{[^}]*minHeight:52/.test(source));assert.ok(/storyPrimary:\{[^}]*minHeight:56/.test(source));
+ assert.ok(source.includes("const storyStyle={...readingStyle(prefs),...readingColors(prefs)}"));
+ assert.equal((story.match(/<FlatList\b/g)||[]).length,1);
+ assert.equal((story.match(/label="Character" story/g)||[]).length,1);
+});
