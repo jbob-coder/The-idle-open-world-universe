@@ -123,5 +123,85 @@
     "Start revision is last action-start label, not post-action revision",
     "Wall clock includes trace/harness and host load; not Android latency",
     "No inner CPU profile; memoization benefit not yet proven"
-  ]
+  ],
+  "optimized": {
+    "source": "44d6cf0756639f4f744109663ca374abcfc5f798",
+    "run": 49018240158,
+    "job": 150773383661,
+    "bridgeCommit": "76839ed3b5bd9749429337df48be735632e60811",
+    "node": "22.22.1",
+    "traceExit": 0,
+    "mixedTest": {
+      "pass": 1,
+      "fail": 0,
+      "durationMs": 59400.676287,
+      "committedActions": 60
+    },
+    "focused": {
+      "historicalClockChecks": 33,
+      "gatewayTests": {
+        "pass": 29,
+        "fail": 0
+      },
+      "npcAuditTests": {
+        "pass": 5,
+        "fail": 0
+      },
+      "traceHelperTests": {
+        "pass": 4,
+        "fail": 0
+      }
+    },
+    "operationCounts": {
+      "gateway.open": 2,
+      "session.refresh": 2,
+      "gateway.readView": 35,
+      "session.continue": 60,
+      "gateway.readFrame": 63,
+      "gateway.retry": 2
+    },
+    "matchedSamples": [
+      {
+        "op": "gateway.readView",
+        "row": "RESUME",
+        "startRevision": 32,
+        "id": 103,
+        "baselineMs": 1886,
+        "optimizedMs": 135
+      },
+      {
+        "op": "session.continue",
+        "row": "REST_HOME",
+        "startRevision": 27,
+        "id": 78,
+        "baselineMs": 4136,
+        "optimizedMs": 1457
+      },
+      {
+        "op": "gateway.readFrame",
+        "row": "REST_HOME",
+        "startRevision": 0,
+        "id": 5,
+        "baselineMs": 42,
+        "optimizedMs": 5
+      }
+    ],
+    "late": {
+      "frameMs": 724,
+      "viewMs": 719,
+      "continueMs": 1507,
+      "startRevision": 59,
+      "coldOpenMs": 4730,
+      "coldRefreshMs": 760,
+      "coldFrameMs": 730,
+      "coldRevision": 60
+    },
+    "limitations": [
+      "Same pinned original test and trace wrapper on same runner, one run per candidate; host load not controlled",
+      "No Android or file-SQLite execution in this run; mixed test uses real gateway/session memory CAS",
+      "Long-history LRU capacity thrash remains; Android heap unmeasured",
+      "Existing ordinary gateway/audit tests not specific to encounter-enabled historical cache",
+      "No selected APK or release designation"
+    ]
+  }
 }

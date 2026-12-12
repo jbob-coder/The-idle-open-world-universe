@@ -1,3 +1,7 @@
+# CURRENT — mixed gameplay acceptance PASSED (2026-12-12 AST)
+
+Actual Jack-Server run 49018240158 on optimized 44d6cf0: unchanged mixed scenario 1/1, 60 committed actions, 59.4s; historical reducer33 checks, gateway29/29, NPC audit5/5, trace helper4/4. Same rev32 readView1886→135ms; rev27 Continue4136→1457ms. Cold open4.73s and late replay growth/capacity remain, no Android claim. [Current evidence/self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md) · [Before/after timing JSON](../../../qa/UI09_MIXED_TIMING_EVIDENCE.json). Adopt compatible approved corrections through designated integrator; exact final gateway affected SQLite/entrypoint + one APK/device acceptance, then missing approved gameplay depth. Preserve latest artwork elimination and 50 executable cores. Older CURRENT blocks below historical.
+
 # CURRENT — historical clock optimization v6.1 (2026-12-12 AST)
 
 Exact reviewed cache adoption 44d6cf0, actual native verification run 49018240158 initiated; result pending at preparation. Existing measured baseline and owner artwork elimination apply. Known LRU capacity thrash beyond 16 long intervals; no claim final scalability. See [current acceptance evidence and self-prompt](../../../qa/UI09_CURRENT_ACCEPTANCE_CONVERGENCE.md). Preserve designated one APK lane and latest compatible design; older CURRENT blocks below are historical.
