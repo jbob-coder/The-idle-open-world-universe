@@ -36,7 +36,7 @@ test('missing, stale, foreign and invalid evidence fail closed',()=>{
  assert.throws(()=>createEchoAcousticSceneReview({...scene,runtimeAdmission:true},snapshot));
 });
 test('authored alternate allocation and acoustic source feed actual B2 stage without invented identities',()=>{
- const def=load('../data/abilities/meteorite_encounter_v01.review.json');def.initialAllocation=copy(scene.allocation);
+ const def=load('../data/abilities/echo_meteorite_encounter_v01.review.json');assert.deepEqual(def.initialAllocation,scene.allocation);assert.ok(!def.passages.awakened.includes('traction'));
  const base=createB2AwakeningReview({definition:def,catalog,policy,createAcquisition:createCoreAcquisitionReview,masteryReview:true,statusReviewPins:STATUS_PINS});
  const p=createEchoAcousticSceneReview(scene,snapshot),a=createB2EchoPracticeReview({base,catalog,policy,...p});
  let w={world_id:'W',epoch_id:'EP',revision:0,now_ms:86400000,player:{actor_id:'P',location_id:'LOC-0002',transit:null}},s=a.open(w);
