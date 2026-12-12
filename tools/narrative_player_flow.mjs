@@ -154,7 +154,7 @@ function checkPreview(value,preparedMs) {
     (value.warning_text === undefined || safeText(value.warning_text, 256)) &&
     (value.expected_duration_ms === undefined || (ms(value.expected_duration_ms) && value.expected_duration_ms>0 && value.expected_duration_ms<=MAX_TICK-preparedMs));
 }
-import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
@@ -280,6 +280,10 @@ function checkReceipt(receipt, pending) {
   if(m2||receipt.content_version===m2Version||m2Effects.length){
     const kinds={M2_INSPECT:'inspected',M2_CLAIM:'claim',M2_ACTIVATE:'awakened'};
     if(!m2||receipt.content_version!==m2Version||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!==kinds[receipt.source_row_id]||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==(receipt.source_row_id==='M2_INSPECT'?1:0))fail('invalid awakening scoped receipt');
+  }
+  if(receipt.source_row_id===workRoleRow||receipt.content_version===workRoleVersion){
+    const reply=receipt.visible_counterparty_response;
+    if(receipt.source_row_id!==workRoleRow||receipt.content_version!==workRoleVersion||receipt.end_ms-receipt.start_ms<5000||receipt.end_ms-receipt.start_ms>9999||receipt.own_effects.length||receipt.observed_facts.length||receipt.activity_view!==null||!(receipt.outcome==='completed'&&reply?.source_id==='LOBBY-PERSON'&&reply.text==='I do maintenance work in this building.'||receipt.outcome==='refused'&&reply?.source_id==='LOBBY-PERSON'&&reply.text==='I would rather not discuss my work right now.'||receipt.outcome==='failed_actual'&&reply===null))fail('invalid work role scoped receipt');
   }
   // The B2 fixture has one receipt per actor revision and positive, contiguous
   // fictional time. Enforce the same binding on live acknowledgement and replay.

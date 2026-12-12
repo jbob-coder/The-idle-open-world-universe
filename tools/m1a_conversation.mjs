@@ -45,3 +45,21 @@ export function replayM1aConversation(npc,start,end,prior){
  const {begin}=conversationWindow(npc.opening_ms,start);
  return resolveM1aConversation(npc,start,end,prior,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms));
 }
+
+// Opt-in review topic. Reuse actual consent and own work evidence.
+export const WORK_ROLE_REPLY='I do maintenance work in this building.';
+export const WORK_ROLE_REFUSAL='I would rather not discuss my work right now.';
+export function resolveM1aWorkRole(npc,start,end,prior,workReserved){
+ const result=resolveM1aConversation(npc,start,end,prior,workReserved);
+ if(result.outcome==='failed_actual')return result;
+ const a=npc.agreement;
+ const verified=a?.status==='accepted_active'&&a.worker_id===npc.actor_id&&a.worksite_id==='LOC-0003'&&a.task_id==='FIX-TASK-MAINTENANCE'&&
+  npc.knowledge?.some(k=>k.recipient_id===npc.actor_id&&k.scope==='self_record'&&k.basis_event_id===a.accepted_event_id&&k.claim===`own accepted agreement ${a.id} at ${a.worksite_id}`)&&
+  npc.history?.some(h=>h.id===a.accepted_event_id&&h.kind==='work_agreement_accepted'&&h.agreement_id===a.id);
+ if(result.outcome!=='completed'||!verified)return {outcome:'refused',response:{source_id:'LOBBY-PERSON',text:WORK_ROLE_REFUSAL},occupied:null};
+ return {...result,response:{source_id:'LOBBY-PERSON',text:WORK_ROLE_REPLY}};
+}
+export function replayM1aWorkRole(npc,start,end,prior){
+ const {begin}=conversationWindow(npc.opening_ms,start);
+ return resolveM1aWorkRole(npc,start,end,prior,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms));
+}

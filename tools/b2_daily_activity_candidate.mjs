@@ -24,7 +24,7 @@ function category(row){
  if(isEncounterRow(row))return 'encounter_ms';
  if(isDrillRow(row))return 'ability_practice_ms';
  if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(row))return 'awakening_ms';
- if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
+ if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
  return null;
 }
 // Called only with the controller's validated scoped receipt history. The
