@@ -43,34 +43,47 @@ flowchart TD
 Extend mobile/check_full_app_admission_review.mjs, which already has real disposable Node SQLite setup(t,withKv), profile, native factory, openExistingMigratedPreview and record() helpers. Its existing WAIT test verifies a basic Clock world, not enabled features. Do not fork the harness or run another unchanged baseline CI job. Add the following test after the designated editor has integrated the reviewed config; it is expected to fail on the inspected candidate. The snippet is a proposed test, not executed here.
 
 ```js
-test('fresh feature-enabled Clock genesis survives commit and cold reopen', async t=>{
- const f=setup(t,false), platform=f.platform();
- const opened=await platform.createFreshClock(profile);
- // Use the existing harness's public openFreshMigratedPreview flow if this
- // direct method returns the host rather than the UI model; do not add a writer.
- const initial=f.record(), root=JSON.parse(initial.bytes);
+test('fresh feature-enabled Clock survives one commit and cold reopen',async t=>{
+ const f=setup(t,false),platform=f.platform(),activeRef={current:null};
+ const opened=await openFreshMigratedPreview({platform,activeRef,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ const initial=f.record(),root=JSON.parse(initial.bytes);
  const required=['economy','awakening','health','encounter'];
- assert.deepEqual(required.filter(k=>!Object.hasOwn(root.world,k)||root.world[k]==null),[],
-   'Fresh Android-path world must contain every reviewed M1–M3 root');
+ const checkRoots=record=>{
+  const world=JSON.parse(record.bytes).world;
+  assert.deepEqual(required.filter(k=>!Object.hasOwn(world,k)||world[k]==null),[],
+    'Fresh Android-path world must contain every reviewed M1–M3 root');
+ };
+ checkRoots(initial);
  assert.equal(root.revision,0);
- // Continue with the existing WAIT test's UI/session path (same single host):
- // select without mutation -> Continue commits once -> normal close.
- // Verify each root remains present, then cold menu inspection = ready,
- // byte-identical inspection, reopen returns committed revision and projection.
- // Test reviewed specific economy/awakening/encounter effects separately.
+ const game=activeRef.current.session,choice=opened.model.view.choices.find(c=>c.id==='WAIT-0');
+ assert.ok(choice);
+ game.select(choice.id);
+ assert.deepEqual(f.record(),initial,'selection cannot commit');
+ const state=await game.continue();
+ assert.equal(state.pending,false);
+ assert.equal(state.recoveryRequired,false);
+ const committed=f.record(),after=JSON.parse(committed.bytes);
+ checkRoots(committed);
+ assert.equal(after.revision,1);
+ assert.equal(after.receipts.length,1);
+ assert.equal(after.world.now_ms,root.world.now_ms+5000);
+ assert.equal(after.receipts[0].choice_id,choice.id);
  platform.close();
- const next=f.platform(), bytes=readFileSync(f.worldPath);
+ const next=f.platform(),bytes=readFileSync(f.worldPath);
  assert.equal(next.inspectAll().clock.state,'ready');
  assert.deepEqual(readFileSync(f.worldPath),bytes);
  const ref={current:null};
  const reopened=await openExistingMigratedPreview({platform:next,activeRef:ref,
    targetMode:'clock',inspectAll:next.inspectAll});
  assert.equal(reopened.status,'open');
- assert.deepEqual(f.record(),initial);
+ assert.equal(reopened.model.view.revision,1);
+ assert.deepEqual(reopened.model.passages,state.passages);
+ assert.deepEqual(f.record(),committed);
  next.close();
 });
 ```
-The above covers genesis/inspection/reopen only; use the existing WAIT scenario and the real domain scenario runners to cover committed action/replay. Do not claim mixed gameplay is proven by this test. Replace the direct creation line with the existing test's openFreshMigratedPreview flow if required by actual API; avoid a second call/create. Record exact source and command.
+This checks genesis, one real WAIT, inspection and reopen; it does not prove feature-specific effects. Extend the existing mixed domain scenarios after this gate passes. V8 syntax compilation of the proposed test passed; its Node SQLite behavior is NOT RUN. Record exact source and command.
 
 ## Completion-first acceptance (reuse #297, not a new backlog)
 1. Integrator selects one source (preserve #319, M3, text-only/quarantine, latest character and navigation work); affected owners review explicit config and compatibility. Run current native full-path suite with enabled roots. Verify failed/foreign/mismatched config cannot write or damage old saves.
