@@ -2,6 +2,41 @@
 2026-12-12 AST | reservation #108 comment 7657408747 | REVIEW ONLY.
 Start at the existing UI-first CURRENT index and #108/#297; this is a narrow dependency, not a second engine, new ledger or final APK source.
 
+## CURRENT — CP-B4 engine connection (2026-12-12 AST)
+Reservation #108 7657593953. This section supersedes the earlier next-step instructions below; earlier text is historical evidence. Source `4fac3c9be7b57e3d73f9d5301b9e4d935003d370`, exact parents latest released UI09 isolated skeleton `1243bc07d9d3fefe835d6e1d888f7833f6438b40` and previous CP-B4 `98713f66f644ed4b8c95a620eba0ca5e04ee7698`; existing own branch advanced non-force. UI09 isolated review admission is preserved unchanged; attributes are not enabled by that admission. Latest compatible release is not proof of selected APK.
+
+**Critique:** the earlier reusable initializer was necessary but still did not affect a world. This increment uses the existing atomic world gateway instead of making another engine, storage system or UI. docs/ATTRIBUTES.md blob b21664fe confirms natural 0–20 and eight as ordinary reference, not a uniform starting value. Its historical age ranges are superseded by current age-free rule. No final age-free balance policy selected; test ranges 7–9 and 4–6 below are synthetic, not an approved starting policy or an inferred age. No new progression formula or resource.
+
+### Implementation
+- Optional explicit attributeReview configuration on actual fresh age-free Clock review gateway; initialized player and NPC separately, exact policy and 28 values stored in same world checkpoint and kept across existing actions. Reopen compares exact fixed baseline and policy with expected genesis and refuses changed/absent configuration; no write, reseed or automatic migration on reopen. Legacy/default remains off. No other writer.
+- Strict existing actor-view validator permits only scope-bound validated own natural attributes. NPC record stays private. Session exposes attributeStatus only when not busy, pending or recovering. Existing approved Character model renders all 28 actual values and six core ratios, preserving zero; unknown or mismatched scope remains unavailable. No layout or image changes.
+- New full actual-source runner tools/check_actor_attribute_gameplay.mjs; native command `node --test tools/check_actor_attribute_gameplay.mjs`. No stub modules in saved runner. Full runner not executed due connector budget; local Node22.16.0 available, direct git ls-remote failed DNS. Do not report its assertions as passed. Existing 48-check runner repeated unchanged.
+
+| Exact source file | Blob |
+|---|---|
+| tools/actor_attributes.mjs | d04a0e8e43dfae7b1e848c2229d5f13e810b64e0 |
+| tools/check_actor_attributes.mjs | 165290698afae2cea5195656eaf49caa58342ff6 |
+| tools/m1a_demo_gateway.mjs | 3ecf7777e5e85e3e8978020ea382792b2e4376a5 |
+| tools/narrative_player_flow.mjs | 58257de52e52d7312172406c20f2a71662518be6 |
+| tools/m1a_player_session.mjs | c2192c6f8a0c8e06ec7761275f388413ec8730c1 |
+| mobile/approved_status_model.mjs | 43b0c97cd1d77f181614f46d80ff39363278af35 |
+| tools/check_actor_attribute_gameplay.mjs | ef5e3b93d40b9ca2404210f95e0b74840b34a95f |
+
+### Executed evidence (49 new checks, not full native acceptance)
+| Group | Result | Method / limits |
+|---|---:|---|
+| Actual gateway genesis, WAIT, duplicate retry, reopen, tamper/config denial, legacy unchanged | 20/20 | 17 actual committed JS modules + 2 real fixture JSONs; ESM adaptation in V8, actual existing in-memory CAS, NPC clock and receipt validator. Economy/awakening row classifiers copied exactly from inspected declarations, unrelated missing feature imports throw if called. No actual SQLite, economy, awakening or travel exercised. |
+| Actual strict controller and Character projection | 18/18 | 13 fetched JS modules, injected view transport; accepted all 28 and zero, rejected foreign/malformed state, unavailable while busy/pending; default view unchanged. |
+| Actual session | 11/11 | 18 committed JS modules with injected transport; unrelated three economy stage imports throw if called. Verified publish, busy/uncertain/recovery suppression, successful refresh restoration and default view unchanged. |
+| Prior foundation | 48/48 repeated | Existing checks, not new coverage. |
+
+Unsuccessful full dependency retrieval hit Code Mode call limit; an initial session full dependency attempt also exceeded bounded budget. Recovered with the scoped executions above. No full end-to-end single-run, actual durable SQLite, Expo/React rendering, Android/device, build/CI or release claim. These are separate scopes, not additive proof of full gameplay. No real saves, peer refs, app activation or main changes.
+
+### Next gate / self-prompt v2
+Start with latest #108 reservations/releases and #297; read latest current UI index, then THIS section. Verify newer source ancestry, use one designated APK candidate. Do not repeat the registry or projection audit. Adopt these narrow changes after independent review, ensure actual native gateway configuration forwards a reviewed versioned age-free baseline into existing fresh-world admission. Do not turn on synthetic values in production or alter already admitted saves. Test full runner on exact adopted source and actual file SQLite reopen through existing host, then integrate one attribute-dependent real action and approved progression policy (distinct natural/temporary/superhuman values; no age, fake XP or second core). For first functional review, keep current isolated UI09 acceptance independent; don't delay one designated APK for unapproved balancing. Final game must fulfill all required gameplay including 50 cores. Defer optional polishing, fix only failures that block scope, integrity or delivery before feature completion. Record actual adopted source and evidence here, superseding rather than duplicating old notes. Rollback: omit these hunks/paths from selected successor; existing default-off state and real saves unchanged. No parallel app or host.
+
+---
+
 ## Current state and critique
 Latest released compatible parent observed: UI08 pre-game navigation `3e5e8722421ac00eeabbf85983fad87731a7d596`. Other editors own UI07/08 and native admission. Prior #325 comment 7657335699 identified the actual gap: 28 UI definitions, no live values, no general XP/level/points in gateway projection. Rechecked actual unchanged UI blob 53285181. The legacy mobile/initial_human_attributes.mjs uses age and profile identity; do not revive it or derive hidden age. Existing Character creation points are field selections, not natural attribute points. Existing Balance evidence is practice history, not growth. Old docs disagree about ordinary reference 4 vs 8; no canonical default selected. Current owner UI-first priority means complete this bounded dependency without interrupting other accepted UI work or inventing new mechanics.
 Root cause: the UI catalog is not an authoritative actor state. Passing UI tests explicitly expecting null values is not evidence that the game implements attributes.
