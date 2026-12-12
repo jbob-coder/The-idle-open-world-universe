@@ -1,5 +1,5 @@
 // Presentation-only profile V2 creation. No storage admission or gameplay grants.
-import {validStage} from './character_draft.mjs';
+import {backgrounds,validStage} from './character_draft.mjs';
 import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 
 export const ageFreeStages=Object.freeze(['name','alias','background','mastery','alignment','review']);
@@ -10,6 +10,15 @@ export function newAgeFreeDraft(){
 function exactDraft(d){
  return d!==null&&typeof d==='object'&&!Array.isArray(d)&&
   Object.keys(d).length===draftFields.length&&draftFields.every(k=>Object.hasOwn(d,k));
+}
+// Explicit draft-only random preset choice. The sampled choice is stored in the
+// existing V2 profile; no random generation on save, reopen or simulation replay.
+export function randomizeAgeFreeBackground(d,sample){
+ if(!exactDraft(d)||!Number.isFinite(sample)||sample<0||sample>=1)return d;
+ const presets=backgrounds.filter(([id])=>id!=='custom');
+ if(!presets.length)return d;
+ const background=presets[Math.floor(sample*presets.length)][0];
+ return background===d.background?d:{...d,background};
 }
 function buildProfile(d){
  return {version:2,name:d.name.trim(),alias:d.alias.trim()||null,background:d.background,

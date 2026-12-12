@@ -90,3 +90,30 @@ test('uncertain completion is not retried or sent to an alternate writer',async(
  await assert.rejects(async()=>m.submitAgeFreeCreation({...args,operation:'attach',platform:{...platform,completeProfile:async()=>{attempts++;throw Error('completion acknowledgement lost')}}}),/completion acknowledgement lost/);
  assert.equal(attempts,1);assert.equal(calls.length,0);
 });
+
+test('explicit random preset choice covers every authored preset without generating custom history',async()=>{
+ const m=await load(),d={...completed(m.newAgeFreeDraft),background:'custom',custom:'My own history.'},before=JSON.stringify(d);
+ const ids=['machinery','hardship','family','healthcare','moving'];
+ for(const [i,id] of ids.entries()){
+  const sample=(i+0.5)/ids.length,next=m.randomizeAgeFreeBackground(d,sample),p=m.ageFreeProfileFromDraft(next);
+  assert.equal(next.background,id);assert.equal(p.background,id);assert.equal(p.custom,null);assert.equal(validateAgeFreeProfile(p),true);
+  assert.equal(next.custom,d.custom);assert.equal(next.allocation,d.allocation);assert.deepEqual(m.randomizeAgeFreeBackground(d,sample),next);
+ }
+ assert.equal(JSON.stringify(d),before);assert.equal(m.randomizeAgeFreeBackground(d,0).background,'machinery');
+ assert.equal(m.randomizeAgeFreeBackground(d,1-Number.EPSILON).background,'moving');
+ assert.equal(m.randomizeAgeFreeBackground({...d,background:'family'},0.5).background,'family');
+});
+test('random preset rejects invalid samples and legacy drafts without mutation',async()=>{
+ const m=await load(),d=completed(m.newAgeFreeDraft);
+ for(const sample of [-1,1,NaN,Infinity,'0.5',null,undefined])assert.equal(m.randomizeAgeFreeBackground(d,sample),d);
+ const legacy={...d,age:'18'};assert.equal(m.randomizeAgeFreeBackground(legacy,0),legacy);
+ assert.equal(m.randomizeAgeFreeBackground(null,0),null);
+});
+test('random preset can be reviewed, manually overridden, or submitted without new authority',async()=>{
+ const {m,args,calls}=await submission(),draft=m.randomizeAgeFreeBackground(args.draft,0.9),profile=m.ageFreeProfileFromDraft(draft);
+ assert.equal(profile.background,'moving');assert.equal(profile.version,2);assert.equal(Object.hasOwn(profile,'age'),false);
+ assert.throws(()=>m.submitAgeFreeCreation({...args,draft}),/creation profile changed/);assert.equal(calls.length,0);
+ assert.equal(m.submitAgeFreeCreation({...args,draft,profile}),'fresh');assert.deepEqual(calls,[['fresh',profile]]);
+ const manual={...draft,background:'custom',custom:'My own history.'};
+ assert.equal(m.ageFreeProfileFromDraft(manual).custom,'My own history.');
+});

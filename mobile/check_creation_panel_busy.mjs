@@ -25,3 +25,10 @@ test('invalid stage fails closed and V2 callback respects busy',()=>{
  assert.ok(panel.includes('if(!stage)return'));assert.ok(src.includes("if(!props.busy&&validAgeFreeStage(props.draft,'review'))onProfile"));
  assert.ok(src.includes('ageFree allowProfileSkip={false}'));
 });
+
+test('random preset is fresh age-free draft only; selected custom narrative is reviewable',()=>{
+ assert.ok(panel.includes('ageFree&&!completing&&<Action label="Randomize background preset" disabled={busy} onPress={idle'));
+ assert.ok(panel.includes('const sample=Math.random();setDraft(d=>randomizeAgeFreeBackground(d,sample));'));
+ assert.ok(panel.includes('Randomization selects an existing preset only. Full history generation and background bonuses are not active.'));
+ assert.ok(panel.includes("ageFree&&draft.background==='custom'&&<Row label=\"Your background\" value={draft.custom.trim()}/>"));
+});
