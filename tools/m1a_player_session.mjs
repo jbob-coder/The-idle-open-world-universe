@@ -7,6 +7,7 @@ import {projectB2FinanceHistory} from './b2_finance_history.mjs';
 import {isB2Message,projectB2Whisper} from './b2_whisper.mjs';
 import {projectB2Contacts} from './b2_contacts.mjs';
 import {projectB2ObservationObjective} from './b2_observation_objective.mjs';
+import {projectB2RelationshipFeedback} from './m1a_relationship.mjs';
 export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,pendingStore=null,clockObjectives=false,expectedEpoch='E1'}){
   if(typeof expectedEpoch!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch))throw Error('invalid session epoch');
   if(pendingStore!==null&&(typeof pendingStore.read!=='function'||typeof pendingStore.write!=='function'))throw Error('invalid pending store');
@@ -22,12 +23,13 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
   let busy=false,notice=null,recoveryRequired=false;
   function state(){try{
     const s=flow.state(),v=s.view,exploration=projectB2Exploration(v,s.segments,expectedEpoch),contacts=projectB2Contacts(v,exploration,expectedEpoch);
+    const feedback=projectB2RelationshipFeedback(v,s.segments,expectedEpoch);
     return {busy,pending:!!s.pending||cleanupBlocked,recoveryRequired,notice,selected:s.selected?.choice_id??null,
       view:v?{date:v.display_date,location:v.location.label??'In transit',
         actor:v.actor_id,worldId:v.world_id,epochId:v.epoch_id,ownStatus:v.own_status,...(Object.hasOwn(v.own_status,'own_injuries')?{injuryStatus:!busy&&!s.pending&&!cleanupBlocked&&!recoveryRequired?v.own_status.own_injuries:null}:{}),abilityStatus:!busy&&!s.pending&&!cleanupBlocked&&!recoveryRequired?v.own_status.ability_page??null:null,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{}),...(c.preview.expected_duration_ms===undefined?{}:{expected_duration_ms:c.preview.expected_duration_ms})})),
         revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration,expectedEpoch),dailyActivity:projectB2DailyActivity(v,s.segments,expectedEpoch),financeHistory:!busy&&!s.pending&&!cleanupBlocked&&!recoveryRequired?projectB2FinanceHistory(v,s.segments,expectedEpoch):null}:null,
       journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts,expectedEpoch),
-      passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
+      passages:s.segments.map(x=>{const text=renderPassage?renderPassage(x):x.text,change=feedback?.get(x.key);return {key:x.key,text:change?text+'\n\n'+change:text};})};
   }catch(e){recoveryRequired=true;throw e;}}
   async function run(action,recovery=false){
     if(busy||(recoveryRequired&&!recovery))return state();

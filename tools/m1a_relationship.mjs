@@ -42,3 +42,28 @@ export function b2RelationshipPreview(state,row,end){
  return state.familiarity===1?'Familiarity +0 (already recognized). A reply is not guaranteed.':
    'Familiarity +1 if the person replies; +0 if no reply. This is recognition, not friendship.';
 }
+
+// Read-only outcome feedback from the same relationship reducer used by Clock.
+// Input is the controller's validated actor-scoped history, never private NPC state.
+// No totals, private identity, new reward, or saved receipt mutation.
+export function projectB2RelationshipFeedback(view,segments,expectedEpoch='E1'){
+ if(view?.world_id!=='M1A-FIX'||view.epoch_id!==expectedEpoch||view.actor_id!=='FIX-P'||!tick(view.now_ms)||!Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision<0||!Array.isArray(segments)||segments.length!==view.actor_visible_revision)return null;
+ try{
+  const feedback=new Map(),seen=new Set(),keys=new Set();let state=null,through=null;
+  for(let i=0;i<segments.length;i++){
+   const segment=segments[i],r=JSON.parse(segment.receipt_bytes);
+   if(typeof segment.key!=='string'||keys.has(segment.key)||typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||r.world_id!==view.world_id||r.epoch_id!==view.epoch_id||r.actor_id!==view.actor_id||r.resulting_public_head?.actor_visible_revision!==i+1||r.source_choice_id!==r.source_row_id+'-'+i||!tick(r.start_ms)||!tick(r.end_ms)||r.end_ms<=r.start_ms||r.end_ms>view.now_ms||(through!==null&&r.start_ms!==through))return null;
+   keys.add(segment.key);seen.add(r.receipt_id);through=r.end_ms;
+   if(state===null)state=openB2Relationship({world_id:view.world_id,epoch_id:view.epoch_id,actor_id:'FIX-W',opening_ms:r.start_ms},expectedEpoch);
+   if(!SOCIAL.has(r.source_row_id))continue;
+   if(r.content_version!=='m1a-demo-v1')return null;
+   const next=advanceB2Relationship(state,r);
+   const delta=r.source_row_id==='TALK'?next.rapport-state.rapport:next.familiarity-state.familiarity;
+   const label=r.source_row_id==='TALK'?'Rapport':'Familiarity';
+   feedback.set(segment.key,label+' +'+delta+(label==='Familiarity'&&delta===1?' (recognition, not friendship).':'.'));
+   state=next;
+  }
+  if(through!==null&&through!==view.now_ms)return null;
+  return feedback;
+ }catch{return null;}
+}
