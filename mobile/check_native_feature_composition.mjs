@@ -1,6 +1,7 @@
 // Actual native adapter body with injected SDK/port and factory-result substitutes.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {ATTRIBUTE_CATALOG} from '../tools/actor_attributes.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
 const source=readFileSync(new URL('./native_platform_composition_candidate.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
 const keys=["SQLite","File","Paths","randomUUID","sha256","previewIdentity","prepareHostLockCandidate","openUnifiedPreviewHostCandidate","createPlatformComposition","createNativeHostConnections","createNativeMenuInspection","nativeInspectionFileInfo","novelPassage","fixture","freshFixture","routeCatalog","normalizeClockFeatureReview","createSkeletonFeatureReview","definition","catalog","policy","healthPolicy","encounterDefinition"];
@@ -17,4 +18,21 @@ create({assertLegacyRetired:authority});assert.equal(calls,0);assert.ok(captures
 captures=[];create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true});assert.equal(calls,1);assert.equal(captures.length,2);assert.equal(captures[0].featureReview,captures[1].featureReview);assert.ok(Object.isFrozen(captures[0].featureReview));assert.equal(Object.keys(captures[0].featureReview).length,4);
 assert.throws(()=>create({assertLegacyRetired:authority,enableSkeletonFeatureReview:'yes'}));assert.throws(()=>create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true,featureReview:config}));assert.throws(()=>create({enableSkeletonFeatureReview:true}));assert.equal(captures.length,2);
 captures=[];create({assertLegacyRetired:authority,featureReview:config});assert.ok(calls===1&&captures.length===2&&captures[0].featureReview===captures[1].featureReview);
-console.log('14 scoped composition assertions passed; no native host execution');
+// CP-B4: existing explicit trusted injection, never the default app selection.
+const mkPolicy=(id,min,max)=>({id,ranges:Object.fromEntries(ATTRIBUTE_CATALOG.map(a=>[a.id,{min,max}]))});
+const explicit={...config,attributeReview:{player:mkPolicy('TEST-PLAYER',7,9),npc:mkPolicy('TEST-NPC',4,6)}};
+captures=[];create({assertLegacyRetired:authority,featureReview:explicit});
+assert.equal(calls,1);
+assert.equal(captures.length,2);
+assert.equal(captures[0].featureReview,captures[1].featureReview);
+const shared=captures[0].featureReview;
+assert.deepEqual(shared.attributeReview,explicit.attributeReview);
+assert.ok(Object.isFrozen(shared.attributeReview.player.ranges.strength));
+explicit.attributeReview.player.ranges.strength.min=0;
+assert.equal(shared.attributeReview.player.ranges.strength.min,7);
+assert.throws(()=>create({assertLegacyRetired:authority,featureReview:{...config,attributeReview:{player:explicit.attributeReview.player}}}));
+assert.throws(()=>create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true,featureReview:explicit}));
+assert.equal(captures.length,2);
+captures=[];create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true});
+assert.equal(Object.hasOwn(captures[0].featureReview,'attributeReview'),false);
+console.log('Scoped composition assertions passed; no native host execution');
