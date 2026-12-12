@@ -11,6 +11,16 @@ const ok=(v,m='invalid health review state')=>{if(!v)throw Error(m);};
 const exact=(v,ks)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 const severities=['minor','moderate','severe','critical'];
 const version='H1-health-review-v1';
+// Strict player-facing shape. Never expose raw actor or recovery bookkeeping.
+export function validOwnInjuryList(rows){
+ if(!Array.isArray(rows)||rows.length>256||Object.keys(rows).length!==rows.length)return false;
+ const seen=new Set();
+ for(const r of rows){
+  if(!exact(r,['injury_id','site','severity','limits'])||!id(r.injury_id)||seen.has(r.injury_id)||!id(r.site)||!severities.includes(r.severity)||!Array.isArray(r.limits)||r.limits.length<1||r.limits.length>16||Object.keys(r.limits).length!==r.limits.length||!r.limits.every(id)||new Set(r.limits).size!==r.limits.length)return false;
+  seen.add(r.injury_id);
+ }
+ return true;
+}
 // Explicit reviewed test policy only: all numeric parameters are passed by the caller.
 export function createH1HealthReview(policy){
  ok(exact(policy,['version','hp_period_ms','injury_rules'])&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
@@ -55,6 +65,15 @@ export function createH1HealthReview(policy){
  function ownHealth(w,s){
   validate(w,s);const a=s.actors.find(x=>x.actor_id===w.player.actor_id);
   return {health:{current:a.current_hp,max:a.max_hp},limits:restrictions(a),health_dependent_actions:a.current_hp>0};
+ }
+ // Read-only own injury projection from the same validated domain state.
+ function ownInjuries(w,s){
+  validate(w,s);const a=s.actors.find(x=>x.actor_id===w.player.actor_id);
+  const rows=a.injuries.filter(i=>i.resolved_ms===null).map(i=>{
+   const r=rules.get(i.kind);
+   return {injury_id:i.injury_id,site:r.site,severity:r.severity,limits:[...r.limits].sort()};
+  });
+  ok(validOwnInjuryList(rows),'invalid own injury projection');return rows;
  }
  // One contiguous authoritative interval, explicit eligibility for ALL initialized actors.
  // Host exact-command replay is responsible for retry; never restage an old revision.
@@ -115,5 +134,5 @@ export function createH1HealthReview(policy){
   // Private effects for host audit; do not publish NPC health or injury internals.
   return {state:n,effects};
  }
- return Object.freeze({open,advance,ownHealth});
+ return Object.freeze({open,advance,ownHealth,ownInjuries});
 }

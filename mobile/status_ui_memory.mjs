@@ -1,6 +1,6 @@
 // Session-local presentation memory. Never serialized into a world or used as gameplay authority.
 const groups=Object.freeze(['Physical','Mental','Social']);
-const pages=new Set(['home','character','abilities','development','field-mastery','public-standing','finances']);
+const pages=new Set(['home','character','abilities','inventory','development','field-mastery','public-standing','finances']);
 export function createStatusUiMemory(){return {group:'Physical',offsets:Object.create(null)};}
 export function statusScrollKey(page,group){
  if(page==='attributes')return groups.includes(group)?'attributes:'+group:null;
