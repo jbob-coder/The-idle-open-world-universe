@@ -36,7 +36,8 @@ export function economyChoices(e,p,now){
  if(e.jobOffer&&e.jobOffer.status==='offered'&&now+5000===e.jobOffer.terms.effective_from_ms&&now+5000<e.jobOffer.expires_ms)rows.push('ACCEPT_JOB');
  // Offer is fixed-start only for this fixture. Do not silently activate pending work.
  if(e.worker.agreement?.status==='accepted_active'&&now+60000<=MAX_TICK&&now>=e.worker.agreement.effective_from_ms)rows.push('WORK_SHIFT');
- if(economyBalance(e).clean_minor>=price&&e.shop.offer.stock>0&&now+5000<e.shop.offer.expires_ms)rows.push('BUY_SUPPLY');
+ const balance=economyBalance(e);
+ if(balance.clean_minor+balance.dirty_minor>=price&&e.shop.offer.stock>0&&now+5000<e.shop.offer.expires_ms)rows.push('BUY_SUPPLY');
  return rows.map(row=>({row,label:labels[row],duration:economyDuration(row)}));
 }
 export function stageB2EconomyReview(source,p,row,start,end,revision){
@@ -65,7 +66,9 @@ export function stageB2EconomyReview(source,p,row,start,end,revision){
   effect={kind:'work_wage',earned_minor:earned.earned_minor,paid_minor:paid,payable_minor:e.worker.agreement.payable_minor};
  }else{
   const sh=e.shop,o=sh.offer,buyer=e.worker.accounts.worker;let remaining=price;
-  const funding=[];for(const lot of buyer.lots){if(lot.class!=='clean'||remaining===0)continue;const amount=Math.min(remaining,lot.amount_minor);if(amount){funding.push({source_lot_id:lot.id,transfer_lot_id:event+'-SALE-'+funding.length,amount_minor:amount});remaining-=amount;}}
+  // Preserve existing clean-first allocation, then use dirty Credits at the same nominal value.
+  // The private provenance transfer is not NPC knowledge or an acceptance judgment.
+  const funding=[];for(const lot of [...buyer.lots.filter(l=>l.class==='clean'),...buyer.lots.filter(l=>l.class==='dirty')]){if(remaining===0)continue;const amount=Math.min(remaining,lot.amount_minor);if(amount){funding.push({source_lot_id:lot.id,transfer_lot_id:event+'-SALE-'+funding.length,amount_minor:amount});remaining-=amount;}}
   ok(remaining===0,'insufficient funds');
   const result=stageM1aPurchaseWithOwnEffectCandidate({version:'m1a-purchase-stage-review-v3',world_id:e.world_id,epoch_id:e.epoch_id,revision:sh.revision,now_ms:end,buyer,seller:sh.seller,buyer_location_id:p.location_id,buyer_in_transit:false,offer:o,inventory:sh.inventory,processed:sh.processed},{...scope,causal_event_id:event+'-BUY',buyer_account_id:buyer.id,seller_account_id:sh.seller.id,offer_id:o.id,offer_version:o.version,item_id:o.item_id,quantity:1,quote_unit_price_minor:o.unit_price_minor,quote_currency:o.currency,quote_expires_ms:o.expires_ms,funding,expected_subject_revision:sh.revision});
   const s=result.state;e.worker.accounts.worker=s.buyer;e.shop={revision:s.revision,seller:s.seller,offer:s.offer,inventory:s.inventory,processed:s.processed};effect=result.own_effect;
