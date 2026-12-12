@@ -59,3 +59,6 @@ Reservation 7656976781; parent 6bfcda6bbf1207bda5d50678a5e4794410a15fb6. See [UI
 
 ## UI04 binding successor (2026-12-12 AST)
 See [Settings 01](../../../qa/UI04_SETTINGS_01.md) and [UI04 binding evidence/self-prompt](../../../qa/UI04_SETTINGS_BINDING.md). Both title and active game share SettingsPanel; reading style and theme reach actual narrative surfaces. Review checks passed; native/device acceptance pending. UI03 reservation remains separate; integrate its released child and this one without replacing either. Owner UI-first sequencing and artwork lock remain.
+
+## UI05 scoped catalog successor (2026-12-12 AST)
+[UI05 implementation, missing duration dependency and self-prompt](../../../qa/UI05_SCOPED_ACTION_CATALOG.md). Two shortcuts, scope/search/category and existing session selection; Continue remains sole commit. Time costs not exposed: explicit unknown and typed gateway/session handoff required. Native/device acceptance pending. No new mechanics or art.

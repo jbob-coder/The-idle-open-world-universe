@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {catalogChoices,actionShortcuts,filterCatalog,catalogSelectionAllowed} from './scoped_action_catalog.mjs';
+const source=readFileSync(new URL('./index.js',import.meta.url),'utf8');
+const panel=readFileSync(new URL('./ScopedActionCatalog.js',import.meta.url),'utf8');
+const rows=[{id:'TRAVEL-7',label:'Walk toward lobby'},{id:'WAIT-7',label:'Wait here'},{id:'ASK_NAME-7',label:'Ask name',consequence:'May decline'},{id:'WORK_SHIFT-7',label:'Work shift'},{id:'TRAIN_BALANCE-7',label:'Practise balance'},{id:'M3_GUARD-7',label:'Guard'},{id:'UNKNOWN-7',label:'New admitted action'}];
+test('scope, categories, search and no fabricated choices',()=>{
+ const before=JSON.stringify(rows);
+ assert.deepEqual(actionShortcuts(rows).map(x=>x.id),['TRAVEL-7','WAIT-7']);
+ assert.deepEqual(filterCatalog(rows,'other').map(x=>x.id),['TRAVEL-7']);
+ assert.deepEqual(filterCatalog(rows,'current').map(x=>x.id),rows.slice(1).map(x=>x.id));
+ for(const [category,id] of [['Daily life','WAIT-7'],['Social','ASK_NAME-7'],['Work and trade','WORK_SHIFT-7'],['Practice','TRAIN_BALANCE-7'],['Combat','M3_GUARD-7'],['Other','UNKNOWN-7']])assert.deepEqual(filterCatalog(rows,'current',category).map(x=>x.id),[id]);
+ assert.equal(filterCatalog(rows,'current','All',' ASK NAME ')[0].consequence,'May decline');
+ assert.deepEqual(filterCatalog(rows,'other','Social'),[]);assert.deepEqual(filterCatalog(rows,'current','All','missing'),[]);
+ assert.deepEqual(filterCatalog(rows,'invalid'),[]);assert.deepEqual(filterCatalog(rows,'current','invalid'),[]);
+ assert.deepEqual(catalogChoices(null),[]);assert.deepEqual(catalogChoices([rows[0],rows[0],{id:'bad',label:''}]),[]);
+ assert.equal(JSON.stringify(rows),before);assert.ok(!Object.hasOwn(catalogChoices(rows)[0],'durationMs'));
+});
+const guard={overlay:'actions',panelOpen:false,historyOpen:false,locked:false,localLock:false,recovery:false,active:true,choices:rows,id:'ASK_NAME-7'};
+test('actual callback selects only and closes only on confirmed selection',()=>{
+ assert.equal(catalogSelectionAllowed(guard),true);
+ for(const key of ['panelOpen','historyOpen','locked','localLock','recovery'])assert.equal(catalogSelectionAllowed({...guard,[key]:true}),false);
+ assert.equal(catalogSelectionAllowed({...guard,active:false}),false);assert.equal(catalogSelectionAllowed({...guard,overlay:'settings'}),false);assert.equal(catalogSelectionAllowed({...guard,id:'STALE-6'}),false);
+ const start=source.indexOf('function chooseCatalog(id)'),match=source.slice(start).match(/\n\s*const passages=/);
+ assert.ok(start>=0&&!!match);const end=start+match.index;
+ let calls=[],closed=0,reported=0,published=null,answer='ASK_NAME-7',fail=false;
+ const sessionRef={current:{select:id=>{calls.push(id);if(fail)throw Error('failed');return {selected:answer};}}};
+ const reviewRef={current:{state:()=> 'active'}},lock={current:false},actionRecovery={current:false};
+ const bindings={catalogSelectionAllowed,shellOverlay:'actions',panelOpen:false,historyOpen:false,locked:false,lock,actionRecovery,reviewRef,sessionRef,availableActions:rows,setModel:v=>{published=v;},setShellOverlay:v=>{assert.equal(v,null);closed++;},reportActionFailure:()=>{reported++;}};
+ const choose=new Function(...Object.keys(bindings),source.slice(start,end)+'\nreturn chooseCatalog;')(...Object.values(bindings));
+ choose('STALE-6');assert.equal(calls.length,0);choose('ASK_NAME-7');assert.deepEqual(calls,['ASK_NAME-7']);assert.equal(closed,1);assert.equal(published.selected,'ASK_NAME-7');
+ answer=null;choose('WAIT-7');assert.equal(closed,1);assert.equal(published.selected,null);fail=true;choose('WAIT-7');assert.equal(reported,1);assert.equal(closed,1);
+ lock.current=true;choose('WAIT-7');assert.equal(calls.length,3);
+});
+test('source wiring preserves Continue and current narrative',()=>{
+ for(const x of ['shortcuts.map(c=>','label="Other actions" story','onSelect={chooseCatalog}','Control={Control}','data={latest?[latest]:[]}','disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act(\'continue\')}','selectedAction.label} · Time estimate not supplied separately'])assert.ok(source.includes(x),x);
+ for(const x of ['filterCatalog(choices,scope,category,query)','onSelect(c.id)','Time estimate: not supplied separately','label="Return to game"','keyboardShouldPersistTaps="handled"','maxLength={128}'])assert.ok(panel.includes(x),x);
+ assert.ok(!panel.includes('sessionRef'));assert.ok(!panel.includes('continueSelection'));assert.ok(!panel.includes('setItemSync'));
+});

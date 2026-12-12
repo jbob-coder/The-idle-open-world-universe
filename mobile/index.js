@@ -7,6 +7,8 @@ import {scenePanelHeight} from './story_reference_layout.mjs';
 import {getP02ReviewApp} from './native_p02_review_app.js';
 import {DEFAULT_PREFS,readPrefs,changePrefs,readingStyle,readingColors,statusFields} from './player_preferences.mjs';
 import {SettingsPanel} from './SettingsPanel';
+import {ScopedActionCatalog} from './ScopedActionCatalog';
+import {actionShortcuts,catalogSelectionAllowed} from './scoped_action_catalog.mjs';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
@@ -163,6 +165,11 @@ function App(){
  const isGame=screen==='game'||(screen==='intro'&&!introPage);
  const openingText=storyOpening(introPresented);
  const availableActions=Array.isArray(model?.view?.choices)?model.view.choices:[];
+ const shortcuts=actionShortcuts(availableActions);
+ function chooseCatalog(id){
+  if(!catalogSelectionAllowed({overlay:shellOverlay,panelOpen,historyOpen,locked,localLock:lock.current,recovery:actionRecovery.current,active:reviewRef.current.state()==='active'&&!!sessionRef.current,choices:availableActions,id}))return;
+  try{const next=sessionRef.current.select(id);setModel(next);if(next.selected===id)setShellOverlay(null);}catch{reportActionFailure();}
+ }
  const passages=model?.passages??[],latest=passages[passages.length-1],selectedAction=availableActions.find(c=>c.id===model?.selected);
  const sceneHeight=scenePanelHeight(Math.max(1,width),Math.max(1,height),fontScale||1);
  function advanceIntro(expected){
@@ -224,8 +231,9 @@ function App(){
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
         <Text style={styles.storySectionTitle}>Input / Available actions</Text>
-        {availableActions.map(c=><Control key={c.id} label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
-        {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
+        {shortcuts.map(c=><Control key={c.id} label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/>)}
+        {!!availableActions.length&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('actions')}/>}
+        {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label} · Time estimate not supplied separately{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
         {!model?.pending&&!availableActions.length&&<Text style={styles.note}>No available actions.</Text>}
         {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act('continue')}/>}
         {!!(model?.notice||error)&&<Text accessibilityRole="alert" style={styles.note}>{model?.notice||error}</Text>}
@@ -255,7 +263,7 @@ function App(){
           </>}
         </ScrollView>
       </View>:<View style={styles.shellPage} accessibilityViewIsModal>
-        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/>:<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>}
+        {historyOpen?<FlatList style={styles.list} contentContainerStyle={styles.drawerContent} data={passages} keyExtractor={item=>item.key} renderItem={({item})=><Text style={[styles.paragraph,storyStyle]}>{item.text}</Text>} ListHeaderComponent={<View><Text accessibilityRole="header" style={styles.heading}>Action history</Text>{openingText!==null&&<Text style={[styles.paragraph,storyStyle]}>{openingText}</Text>}{!passages.length&&<Text style={styles.note}>No committed actions yet.</Text>}</View>}/> :shellOverlay==='actions'?<ScopedActionCatalog choices={availableActions} location={model?.view?.location} selected={model?.selected} disabled={!!locked} onSelect={chooseCatalog} onBack={()=>setShellOverlay(null)} Control={Control}/>:<SettingsPanel prefs={prefs} onChange={updatePrefs} onBack={()=>setShellOverlay(null)} disabled={busy} error={prefsError}/>}
         {historyOpen&&<Control label="Return to game" onPress={()=>{setHistoryOpen(false);setShellOverlay(null);}}/>}
       </View>}
     </SafeAreaView></SafeAreaProvider>
