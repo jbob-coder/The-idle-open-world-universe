@@ -31,6 +31,16 @@ for(const mode of ['memory','sqlite'])test(mode+' tactical Clock/session/replay/
   if(dir){store.close();store=openDurableWorldStore(path,storageOpts);}bind();assert.deepEqual(await gateway.readFrame(),frame);await session.refresh();assert.ok(combatContext(session.state().view));
   await act('M3_TACTICAL_GUARD');const final=await act('M3_TACTICAL_STRIKE');assert.equal(final.own_effects[0].own_hp_lost,0);assert.equal(final.own_effects[0].ending,'completed');assert.equal((await gateway.readView()).own_status.health.current,9);assert.equal(session.state().view.dailyActivity.total.encounter_ms,20000);assert.equal(combatContext(session.state().view),null);
   const bytes=store.read(),done=await gateway.readFrame();assert.throws(()=>createM1aDemoGateway({...opts,store,encounterReview:{...encounterReview,threats:['heavy','light','opening']}}));
-  const bad=JSON.parse(bytes),hit=bad.receipts.find(x=>x.receipt.source_row_id==='M3_TACTICAL_STRIKE');hit.receipt.own_effects[0].own_hp_lost=2;assert.equal(store.compareAndSwap(bytes,canonicalWorldJson(bad)),true);await assert.rejects(()=>gateway.readFrame());assert.equal(store.compareAndSwap(store.read(),bytes),true);assert.deepEqual(await gateway.readFrame(),done);
+  const stale=await gateway.submit({choice_id:light.source_choice_id,command_id:'STALE-TACTICAL'});assert.equal(stale.status,'rejected');assert.equal(store.read(),bytes);
+  const mutations=[
+   root=>{root.receipts.find(x=>x.receipt.source_row_id==='M3_TACTICAL_STRIKE').receipt.own_effects[0].own_hp_lost=2;},
+   root=>{root.receipts.find(x=>x.receipt.source_row_id==='M3_TACTICAL_ENTER').receipt.own_effects[0].next_threat='heavy';}
+  ];
+  for(const change of mutations){
+   const bad=JSON.parse(bytes);change(bad);
+   if(dir){assert.throws(()=>store.compareAndSwap(bytes,canonicalWorldJson(bad)),/nonsequential commit revision/);assert.equal(store.read(),bytes);}
+   else {assert.equal(store.compareAndSwap(bytes,canonicalWorldJson(bad)),true);await assert.rejects(()=>gateway.readFrame());assert.equal(store.compareAndSwap(store.read(),bytes),true);}
+   assert.deepEqual(await gateway.readFrame(),done);
+  }
  }finally{store?.close?.();if(dir)rmSync(dir,{recursive:true,force:true});}
 });
