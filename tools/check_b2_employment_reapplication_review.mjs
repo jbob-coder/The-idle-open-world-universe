@@ -75,4 +75,8 @@ test('multiple expired offers retain distinct identity and reject stale or unaut
  assert.throws(()=>stage({...s,employment_lifecycle_version:'unknown'},i));
  assert.throws(()=>stage({...s,worker:{...s.worker,agreement:{id:'ACTIVE'}}},i));
  assert.throws(()=>stage({...s,application:{...s.application,offer_id:'OTHER'}},i));
+ assert.throws(()=>stage({...s,worker:{...s.worker,epoch_id:'OTHER'}},i));
+ assert.throws(()=>stage({...s,worker:{...s.worker,condition:{...s.worker.condition,life_status:'dead'}}},i));
+ assert.throws(()=>stage({...s,worker:{...s.worker,accounts:{...s.worker.accounts,employer:{...s.worker.accounts.employer,id:'OTHER'}}}},i));
+ assert.throws(()=>stage({...s,worker:{...s.worker,accounts:{...s.worker.accounts,worker:{...s.worker.accounts.worker,owner_id:'OTHER'}}}},i));
 });
