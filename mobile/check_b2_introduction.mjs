@@ -37,3 +37,8 @@ test('story opens without repeating the apartment description after the authored
  assert.equal(intro.storyOpening(true),null);
  assert.equal(intro.storyOpening(false),OPENING);
 });
+
+
+test('opening refers to current Character and Journal routes, not removed phone UI',()=>{
+ for(const id of ids){const text=introductionPages(id)[1].text;assert.match(text,/open Character/);assert.match(text,/Journal from the Menu/);assert.doesNotMatch(text,/\bphone\b/i);}
+});

@@ -88,3 +88,8 @@ test('StreetHop retains independent map agreement beyond shared choice validatio
  assert.equal(projectStreetHop(v,{current:v.location,remaining_mm:null,movement:['Other route']}),null);
  assert.equal(openingGuide(v).action,v.choices[0].label);
 });
+
+
+test('guide names current passive Character and Journal navigation, not removed phone UI',()=>{
+ const text=openingGuide(view()).instructions;assert.match(text,/Open Character/);assert.match(text,/Journal from the Menu/);assert.doesNotMatch(text,/\bphone\b/i);assert.match(text,/Continue to confirm/);assert.match(text,/does not advance game time/);
+});
