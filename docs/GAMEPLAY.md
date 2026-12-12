@@ -1,3 +1,9 @@
+# SUPERSESSION v8.3 — HP-only treatment candidate HOLD (2026-12-12 AST)
+
+Do not adopt or extend the HP-only v8.2 proposal below for the first treatment slice. Independent concurrent work produced targeted injury care with actual economy custody and purchase revision protection at abf052e81ead30bab15b612672c6b3bf901f4640. Recommended integration review successor ed4beb35326a3f2bc29a174c90dafee2999dcc48, complete config-bound v3, [current evidence]( https://github.com/jbob-coder/The-idle-open-world-universe/blob/ed4beb35326a3f2bc29a174c90dafee2999dcc48/docs/qa/M3_H1_HEALTH_REVIEW.md ). The HP-only effect is preserved as a distinct experiment, not approved balance or gameplay. No combined HP bonus, no third treatment engine. Next actual provider/item authority and existing gateway/CAS integration after affected review; otherwise advance another approved gameplay area. Historical v8.2 evidence below is still valid for its exact source only. Reservation #108 7659986212.
+
+---
+
 # CURRENT v8.2 — medical treatment review (2026-12-12 AST)
 
 Reservation #108 7659776555. Exact combined base 876c918201fc9c79f4ac61465adc2715deb01165; source/test 1a84098f51715d296d0bd0421bb8bcbb4aa989bf. Review only, not native activation or selected APK. Latest owner decision supersedes old artwork, age and phone-era guidance below. Q9 in OWNER_DECISIONS.md authorizes natural recovery, medical treatment and applicable superhuman healing; exact treatment rules remain open. This is a bounded engineering proposal, not medical realism or canonical balance.
