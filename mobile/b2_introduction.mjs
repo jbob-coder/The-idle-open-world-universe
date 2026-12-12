@@ -35,7 +35,7 @@ const common=`Apartment B2 is your starting address. There is a bedroom, a bathr
 
 For now, the part of the building you can reach is close at hand. The landing is the first place beyond your apartment, and from there you can continue downstairs to the lobby. You have not gone anywhere yet.
 
-The morning is yours to spend on the activities available to you. You may remain in the apartment, take a look around the building, or check your phone. There is no need to settle on a larger plan before deciding how to begin the day.`;
+The morning is yours to spend on the activities available to you. You may remain in the apartment, take a look around the building, or open Character to review your status and Journal from the Menu to review your records. There is no need to settle on a larger plan before deciding how to begin the day.`;
 export function introductionPages(background){
  if(typeof background!=='string'||!Object.hasOwn(backgrounds,background))return Object.freeze([]);
  return Object.freeze([Object.freeze({id:'background.'+background+'.v2',text:backgrounds[background]}),Object.freeze({id:'location.b2.v2',text:common})]);
