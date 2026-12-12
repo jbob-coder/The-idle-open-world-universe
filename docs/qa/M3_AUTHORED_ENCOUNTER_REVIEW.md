@@ -1,3 +1,44 @@
+# CURRENT REVIEW — v7.8 ordinary tactical encounter (2026-12-12 AST)
+Status: **opt-in implementation candidate; affected review and native gateway/SQLite pending. Not admitted into the selected APK.** Reservation #108 7659586757. Owner ability-value correction and design v7.7 supersede old power-first plans. Current source `dc4d218de03020334ec58dfc759f63876343405e`, own baseline `c2ebf24301e81ec340071d8cdbb031be784fbda7`. This branch is not the current integrated release source; peer owner-ban convergence 7de16399 and fixture alignment 9cd368d4 remain separate. Do not replace the optimized integrated gateway with this older branch's file.
+
+## Reason and scope
+Existing M3 two equal exchanges offered no tactical timing. Build ordinary combat first. Affected design concurrence has not been received; instead of a third planning-only cycle, prepare a reversible code candidate strictly for review, not activation. Extend existing M3 factory with distinct fixture version and four new rows, not a second engine or health writer. Only explicit disposable M1A-FIX / M3-TACTICAL-A or B / FIX-P scope may open new configuration. Existing native composition still imports original sparring fixture. No power implementation, no new combat stat/meter, no age/chance, no artwork/runtime AI. Echo remains banned; Contact Bias compatibility only, Thermal held; Ironhide stays held.
+
+## Actual mechanics and constraints
+Three 5s authored practice windows: quick physical strike, heavy physical strike, opening; alternate heavy/quick/opening order allowed for review. These are **synthetic authored sparring patterns, not autonomous hostile NPC intent or production balance**. Ordinary strike gives one partner HP loss; receives provisional 1/3/0 HP loss respectively and minor leg injury only on heavy. Guard trades strike for zero loss in this fixture; withdrawal remains available when consent/contact lost. Nonfatal strike admission, grip limit, actual partner HP and current presence/consent/free Clock window; no arbitrary player-set effects. Existing H1 advance once per action, no participant recovery during the bout, ordinary elapsed recovery afterward. No health values of partner in public receipt. New cue derived from scoped committed next-threat field, choices carry observable context, narrative cannot cause effects. Distinct receipt version m3-tactical-review-v1; old rows/versions and original fixture unchanged. Gateway's existing precommit and historical stage/replay paths reused via aggregate classifier and withdrawal predicate. Existing Chronicle and DailyActivity categorize encounter time; UI combat context admits only one current row family. Static receipt validation proves shape, not causality; actual gateway must compare expected effect and state. Native composition remains untouched.
+
+## Exact evidence
+Source commits 88fd7554 (implementation), c2e06924 (stage/gateway test), 98b31b22 (history and UI tests), dc4d218d (native harness correction). Exact affected source/test/data blobs:
+- `data/combat/m3_tactical_fixture.review.json`: `c4c47269bb0759221a81428c736670202648a8b3`
+- `mobile/b2_novel.mjs`: `f4cdd9d5316be38905acd9b87af9af6186e3a4c4`
+- `mobile/check_combat_context.mjs`: `2d9c04524480e4d2c38d4679f2efaa42839df759`
+- `mobile/check_current_narrative_coverage.mjs`: `c851bc8cc57c5c13345ed4b26e11855cf5dff38a`
+- `mobile/combat_context.mjs`: `d861f4e88f63a849ae4cc6607a666024507fa7f8`
+- `tools/b2_chronicle.mjs`: `17106b59d7f04cba5de0a4654fadf593c7c49d37`
+- `tools/b2_m2_receipt_contract.mjs`: `138a24281f0cb49de1d6d51054ef2e199b79404f`
+- `tools/check_m3_tactical_gateway_review.mjs`: `3c4e41c8fe38ffdaae4ebb5222461aa03cb4b9cb`
+- `tools/check_m3_tactical_history_review.mjs`: `f0d6702b7001d15e2b35961b6501c716459c6c7a`
+- `tools/check_m3_tactical_review.mjs`: `c8f837742088f1f564f5515ea3ba78461e50781f`
+- `tools/m1a_demo_gateway.mjs`: `45c10e86568932a2ce928792cb89a0d811c44cd7`
+- `tools/m3_encounter_review.mjs`: `52b2eeeb324941359a1df2771099b32fc1855439`
+- `tools/narrative_player_flow.mjs`: `4aa5b198d186ee73b96370a6b9e422a106521c93`
+
+Executed actual fetched modules through adapted V8 import/test/assert/source-read adapters:
+- New tactical stage and shared receipt/prose tests 3/3 groups, 155/155 calls: identical strike/guard/strike across light-heavy-opening vs heavy-light-opening ends own 9 vs 7 HP, partner 8 each, injury absent vs present; scope, nonfatal admission, lost consent, withdrawal, actual H1 recovery and nine malformed receipts denied. Constructed trusted availability/time and disposable state; no actual gateway.
+- Unmodified legacy M3 stage runner 6/6 groups, 57/57 calls. Existing narrative runner expanded to 35 declared row classes, 3/3 groups 441/441 calls (410 row coverage, 25 fallback, 6 passive source predicates), exact historical cases retained. All three in same adapted run, 653 assertion calls; economyRows declaration extracted for coverage, not economy mechanics.
+- Actual Chronicle/DailyActivity/PracticeHistory 1/1, 18/18 using constructed 9-receipt chain, 35s total, 15s travel/14m, 20s encounter, no natural/ability practice, 3 invalid receipt mutations denied; exact economy classifier declarations extracted.
+- CombatContext/approved status and existing App gate source 5/5 groups 89/89 calls, including 10 new tactical context calls and old cases. Initial V8 loader failed on indented export; corrected adapter, all five passed. No React render or Android.
+- Native Git DNS failure reproduced (git ls-remote exit128, could not resolve github.com). Actual full memory/SQLite gateway runner saved but NOT RUN. Test includes true Clock travel/consent, Continue, exact retry/cold reopen, changed-config/stale/shape and valid-looking causal tamper denial, daily activity and passive combat context. Corrected native test harness before publication: same-revision corruption injection allowed only on disposable memory store, SQLite must reject nonsequential CAS. Initial Git tree create typo 422 recovered using actual commit tree; no branch mutation before final CAS. No claim of full gameplay, SQLite, native Node, bundle/device acceptance or human fun.
+
+## Required review and next executable gate
+1. Combat/world/narrative reviewers accept or revise three observable authored windows, H1 effects, scope, receipt semantics and choice cues; no automatic new core admission.
+2. Compare all affected paths against latest optimized integrated source; port the three narrow gateway edits **not** the complete older gateway blob; preserve peer cache, inventory/custody, economy, entrance, health grip, Chronicle ordinary-life and owner-ban inputs. Preserve old 31-row narrative baseline for branches without tactical support; expand to 35 only on compatible tactical candidate. Do not delay first APK or compete for build/device.
+3. Run native `node --test tools/check_m3_tactical_review.mjs tools/check_m3_encounter_review.mjs mobile/check_current_narrative_coverage.mjs tools/check_m3_tactical_history_review.mjs mobile/check_combat_context.mjs mobile/check_combat_context_binding.mjs tools/check_m3_tactical_gateway_review.mjs` on exact compatible review candidate. Run affected original gateway/receipt/status regressions, verify SQLite cold reopen and causal tamper. If native assumptions fail correct actual defects, do not weaken tests.
+4. Only then review repeatable meaningful nonpowered encounters and human playtest, actual NPC intent/consent producer, threat variation and balance; avoid repeating isolated prototypes. Ironhide re-review after meaningful ordinary gameplay, no ability code now. Rollback omit 13 source/data/test paths; preserve history and saves; no current APK activation.
+
+---
+
+## Historical M3 review (preserved)
 # M3 — authored encounter and recovery v4.6
 
 Base f18b5a29c202e1b52b8ab7fd5326b49f41877ab8, exact H1 source 993054a703afd5dbbe00126e7f73ce28c94e4d01 and synthetic policy 9f133127ec0ee2be284ef5974a82ad17598e1e7a. #108 reservation 7608262868. Active gateway admission reservations 7608212483 / 7608223840 own shared files. This increment supplies a distinct missing playable domain stage, not another health engine. The existing H1 stage owns HP/injury/recovery; this adapter calls it once for every staged interval. No second writer.

@@ -663,5 +663,52 @@
       "Native and file SQLite acceptance of shared baseline before new core admission"
     ],
     "next": "Affected combat/world/narrative review of general authored threat windows, then one ordinary nonpowered vertical encounter on existing Clock. Re-review Ironhide after that. Do not delay first APK."
+  },
+  "ordinaryCombatReview": {
+    "version": "v0.1-opt-in-review",
+    "runtimeAdmission": false,
+    "sourceCommit": "dc4d218de03020334ec58dfc759f63876343405e",
+    "scope": [
+      "M3-TACTICAL-A",
+      "M3-TACTICAL-B"
+    ],
+    "status": "affected_review_and_native_gateway_pending",
+    "fixture": "data/combat/m3_tactical_fixture.review.json",
+    "evidence": "docs/qa/M3_AUTHORED_ENCOUNTER_REVIEW.md",
+    "actualStageComparison": [
+      {
+        "order": [
+          "light",
+          "heavy",
+          "opening"
+        ],
+        "actions": [
+          "strike",
+          "guard",
+          "strike"
+        ],
+        "ownHp": 9,
+        "partnerHp": 8,
+        "ownInjuries": 0
+      },
+      {
+        "order": [
+          "heavy",
+          "light",
+          "opening"
+        ],
+        "actions": [
+          "strike",
+          "guard",
+          "strike"
+        ],
+        "ownHp": 7,
+        "partnerHp": 8,
+        "ownInjuries": 1
+      }
+    ],
+    "ironhide": "hold",
+    "newAbilityImplementationApproved": [],
+    "next": "affected review and exact compatible ordinary encounter gateway/SQLite test; first APK unaffected"
   }
 }
