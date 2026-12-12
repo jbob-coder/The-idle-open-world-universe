@@ -42,7 +42,7 @@ export function PhonePanel({route,dispatch,view,profile,journal,map,contacts,whi
  const {contact:permissionAction,exploration:explorationAction,observation:observationAction}=recordActions(actionState);
  const facts=phoneFacts(view), movement=projectStreetHop(view,map), record=JOURNAL_RECORDS.find(([id])=>id===route);
  if(statusRouteParts(route))return <View style={[s.overlay,{padding:0,backgroundColor:'#080808'}]} accessibilityViewIsModal>
-  <ApprovedStatusPanel statusMemory={statusMemory} busy={busy} pending={pending} route={route} dispatch={dispatch} view={view} profile={profile} onCompleteProfile={onCompleteProfile} onMenu={onMenu}/>
+  <ApprovedStatusPanel statusMemory={statusMemory} busy={busy} pending={!!(pending||recoveryRequired)} route={route} dispatch={dispatch} view={view} profile={profile} onCompleteProfile={onCompleteProfile} onMenu={onMenu}/>
  </View>;
  return <View style={s.overlay} accessibilityViewIsModal>
   <View style={s.header}><Text style={s.small}>{facts.date??'Time unavailable'}</Text><Text style={s.heading}>{route==='chronicle'?'Journal':record?.[1]??'Record'}</Text><Text style={s.small}>{facts.location??'Location unavailable'}</Text></View>
