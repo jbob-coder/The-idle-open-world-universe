@@ -1,0 +1,32 @@
+name: GODSEED A02 native review gate
+on:
+  push:
+    branches: [qa/godseed-a02-native-20261213]
+    paths: [.github/workflows/godseed-a02-native-20261213.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-a02-native-review-gate
+  cancel-in-progress: false
+jobs:
+  native-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 064b902133946489be5941152024dd28d9354076
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and native environment
+        run: |
+          test "$(git rev-parse HEAD)" = "064b902133946489be5941152024dd28d9354076"
+          test -z "$(git status --porcelain)"
+          node --version
+          node --experimental-sqlite -e 'const {DatabaseSync}=require("node:sqlite");const d=new DatabaseSync(":memory:");console.log(d.prepare("select sqlite_version() as version").get());d.close()'
+      - name: Native authored setup and discovery contracts
+        run: node --test tools/check_narrative_setup_review.mjs tools/check_narrative_intro_controller.mjs mobile/check_age_free_creation.mjs
+      - name: Existing fresh application and epoch registry boundaries
+        run: node --experimental-sqlite --test mobile/check_fresh_app_admission_review.mjs mobile/check_fresh_registry_installation_review.mjs
