@@ -20,7 +20,7 @@ import {novelPassage} from './b2_novel.mjs';
 import {createNarrativeSetup} from './narrative_setup_review.mjs';
 import {projectApprovedStatus} from './approved_status_model.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
-import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
+import {createSkeletonFeatureReview,createSkeletonNarrativeDiscoveryReview} from './skeleton_feature_review.mjs';
 import {previewIdentity} from './preview_store.mjs';
 import {createNativeHostConnections} from './native_host_connections_candidate.mjs';
 import {createPlatformComposition} from './platform_composition_candidate.mjs';
@@ -738,4 +738,60 @@ test('A02 finance choice and V4 natural tactical policy: one persistent world',a
  assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);
  await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');platform.close();assert.equal(f.creates(),1);
  console.log('A02_NATURAL_TACTICAL_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,naturalAttributes:28,naturalBalance:8,allOtherValuesPreserved:true,wrongAttributePolicyDenied:true,opening:90,wage:30,purchase:20,balance:100,health:7,agility:7,heavyExchangeQualified:true,oneCore:true,inertStone:true,occupation:'Maintenance worker'}));
+});
+
+test('A02 selected discovery binds actual pinned V4 route without automatic awakening',async t=>{
+ const f=setup(t,false);
+ const defs={definition,catalog,policy,healthPolicy,encounterDefinition};
+ const component=createSkeletonNarrativeDiscoveryReview(defs,digest);
+ const flow=component.setup,answers={name:'Rowan',upbringing:'unstable',familyNow:'unsettled',siblings:'none',familyFinance:'tight',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ assert.throws(()=>component.prepareDiscovery(flow.start()));
+ let d=flow.start();
+ while(flow.current(d)){
+  const s=flow.current(d);
+  if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);
+  if(s.id==='abilityIntent')assert.throws(()=>flow.choose(d,'AB-99999'));
+  if(s.id==='discoveryScenario')assert.throws(()=>flow.choose(d,'OTHER-SCENE'));
+  d=flow.choose(d,answers[s.id]);
+ }
+ const missing=JSON.parse(JSON.stringify(d));delete missing.answers.discoveryScenario;
+ assert.throws(()=>component.prepareDiscovery(missing));
+ const wrong=JSON.parse(JSON.stringify(d));wrong.answers.discoveryScenario='OTHER-SCENE';
+ assert.throws(()=>component.prepareDiscovery(wrong));
+ assert.throws(()=>component.prepareDiscovery(d,{core:'AB-99999'}));
+ assert.throws(()=>createSkeletonNarrativeDiscoveryReview({...defs,definition:{...definition,sceneId:'OTHER-SCENE'}},digest));
+ const prepared=component.prepareDiscovery(d);
+ assert.equal(prepared.readyForWorld,false);
+ assert.equal(prepared.genesisIntent.ability.intendedId,'AB-00001');
+ assert.equal(prepared.genesisIntent.ability.scenario.sceneId,definition.sceneId);
+ assert.equal(prepared.genesisIntent.family.upbringing,'unstable');
+ const review=normalizeClockFeatureReview(prepared.featureReview);
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile:prepared.profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes);
+ const actor=()=>root().world.awakening.acquisition.actors['FIX-P'];
+ const fragment=()=>root().world.awakening.acquisition.fragments[definition.initialAllocation.fragmentId];
+ assert.equal(root().revision,0);assert.equal(actor().core,null);assert.equal(fragment().core,'AB-00001');assert.equal(fragment().custodian,null);assert.equal(fragment().inert,false);
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('M2_ACTIVATE-')));
+ async function act(row){
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);
+  assert.ok(c,'missing '+row);
+  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+ }
+ await act('TRAVEL');await act('RESUME');await act('M2_INSPECT');assert.equal(actor().core,null);
+ await act('M2_CLAIM');assert.equal(actor().core,null);assert.equal(fragment().custodian,'FIX-P');
+ const before=f.record(),passages=state.passages;platform.close();
+ platform=f.platform(null,false,review);ref={current:null};
+ opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),before);assert.deepEqual(state.passages,passages);assert.equal(actor().core,null);
+ await act('M2_ACTIVATE');assert.equal(actor().core,prepared.genesisIntent.ability.intendedId);assert.equal(fragment().inert,true);
+ const committed=f.record();assert.equal(root().receipts.filter(x=>x.receipt.source_row_id==='M2_ACTIVATE').length,1);
+ platform.close();platform=f.platform(null,false,review);ref={current:null};
+ opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');assert.deepEqual(f.record(),committed);assert.equal(actor().core,'AB-00001');assert.equal(fragment().inert,true);assert.ok(!opened.model.view.choices.some(c=>c.id.startsWith('M2_ACTIVATE-')));
+ platform.close();assert.equal(f.creates(),1);
+ console.log('A02_DISCOVERY_V4_RESULT '+JSON.stringify({actions:root().revision,core:actor().core,inert:true,coldReopens:2,automaticGrant:false,completeSetup:false}));
 });
