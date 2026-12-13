@@ -18,6 +18,7 @@ import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
 import {projectApprovedStatus} from './approved_status_model.mjs';
+import {createNarrativeSetup} from './narrative_setup_review.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
 import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
 import {previewIdentity} from './preview_store.mjs';
@@ -421,4 +422,48 @@ test('explicit V4 natural Balance: committed practice, Character projection and 
  assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),committed);assert.equal(balance().value,8);
  await act('WAIT',ref2.current.session);assert.equal(balance().value,8);assert.equal(balance().training,'0 / 2 sessions');cold.close();assert.equal(f.creates(),1);
  console.log('V4 natural Balance: 6 committed actions, actual Character 7 -> 8, exact cold reopen, wrong policy denied; 27 other attributes unavailable');
+});
+
+ // Partial finance vertical: actual narrative selection determines opening policy;
+ // remaining setup intents are deliberately NOT admitted as complete character genesis.
+test('A02 narrative personal finance choice maps to two distinct V4 SQLite worlds',async t=>{
+ const mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const flow=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),null,mapping);
+ const answers={name:'Rowan',upbringing:'parents',familyNow:'apart',siblings:'none',familyFinance:'wealthy',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:catalog.abilities[0].id,discovery:'reports',begin:'begin'};
+ const completed=personalFinance=>{
+  let d=flow.start();while(flow.current(d)){const s=flow.current(d);if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,{...answers,personalFinance}[s.id]);}return d;
+ };
+ const features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const epochs=[];
+ for(const [choice,amount] of [['scarce',0],['stable',90]]){
+  const d=completed(choice),prepared=flow.prepare(d),openingFinanceReview=flow.prepareOpeningFinance(d);
+  assert.equal(prepared.readyForWorld,false);
+  assert.equal(prepared.genesisIntent.finances.familyHistory,'wealthy');
+  const f=setup(t,false),reviewed=normalizeClockFeatureReview({...features,openingFinanceReview});
+  const platform=f.platform(null,false,reviewed),ref={current:null};
+  const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile:prepared.profile,inspectAll:platform.inspectAll});
+  assert.equal(opened.status,'open');const initial=JSON.parse(f.record().bytes);
+  assert.equal(initial.revision,0);epochs.push(initial.world.epoch_id);
+  assert.equal(initial.world.economy.opening_finance.policy_id,'A02-TEST-'+choice);
+  assert.equal(initial.world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),amount);
+  let state=opened.model;
+  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME']){
+   const c=state.view.choices.find(x=>x.id===row+'-'+state.view.revision);assert.ok(c);
+   ref.current.session.select(c.id);state=await ref.current.session.continue();assert.equal(state.recoveryRequired,false);
+  }
+  assert.equal(state.view.choices.some(x=>x.id.startsWith('BUY_SUPPLY-')),amount>=20);
+  if(amount>=20){const c=state.view.choices.find(x=>x.id.startsWith('BUY_SUPPLY-'));ref.current.session.select(c.id);state=await ref.current.session.continue();assert.equal(state.recoveryRequired,false);}
+  const committed=f.record(),root=JSON.parse(committed.bytes);assert.equal(root.world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),amount>=20?amount-20:amount);
+  platform.close();const file=readFileSync(f.worldPath);
+  const other=flow.prepareOpeningFinance(completed(choice==='scarce'?'stable':'scarce'));
+  const wrong=f.platform(null,false,normalizeClockFeatureReview({...features,openingFinanceReview:other}));
+  assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),file);
+  const cold=f.platform(null,false,reviewed),ref2={current:null};
+  assert.equal(cold.inspectAll().clock.state,'ready');
+  const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});
+  assert.equal(reopened.status,'open');assert.deepEqual(f.record(),committed);assert.deepEqual(reopened.model.passages,state.passages);
+  cold.close();assert.equal(f.creates(),1);
+ }
+ assert.notEqual(epochs[0],epochs[1]);
+ console.log('A02 finance choices: opening 0 vs 90, purchase denial vs purchase20, balances 0 vs 70; both cold reopen, wrong choice denied');
 });
