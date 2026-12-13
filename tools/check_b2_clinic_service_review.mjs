@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createH1HealthReview} from './h1_health_review.mjs';
 import {openB2EconomyReview,stageB2EconomyReview,assertB2OpeningFinance,economyBalance} from './b2_economy_review.mjs';
-import {openB2ClinicEconomyReview,stageB2ClinicTreatmentReview} from './b2_clinic_service_review.mjs';
+import {openB2ClinicEconomyReview,stageB2ClinicTreatmentReview,previewB2ClinicTreatmentReview} from './b2_clinic_service_review.mjs';
 const policy={...JSON.parse(readFileSync(new URL('../data/health/h1_synthetic_policy.review.json',import.meta.url),'utf8')),version:'H1-synthetic-treatment-policy-v1',hp_treatment_rule:{service_id:'FIX-HP-SERVICE',provider_id:'FIX-CLINICIAN',location_id:'LOC-0009',duration_ms:30000,fee_minor:25,hp_restore:3}};
 const config={version:'B2-clinic-paid-review-v1',organization_id:'ECO-CLINIC',account_id:'ECO-CLINIC-ACCOUNT',rule:policy.hp_treatment_rule};
 const H=createH1HealthReview(policy),eligible=[{actor_id:'FIX-P',allowed:true},{actor_id:'FIX-W',allowed:true}];
@@ -59,4 +59,35 @@ test('unavailable provider, stale consent, insufficient funds and useless servic
  }
  const zero=setup(90,0);assert.throws(()=>stage(zero));const full=setup(90,10);assert.throws(()=>stage(full));
  assert.throws(()=>openB2ClinicEconomyReview(w,config,policy,opening(90)));assert.throws(()=>stageB2ClinicTreatmentReview(w,{...config,rule:{...config.rule,fee_minor:26}},policy,c,opening(90)));
+});
+
+test('clinic offer preview uses actual detached eligibility without payment, health mutation or consent',()=>{
+ const w=setup(),c=command(w),input={staff:c.staff,eligible:c.eligible},before=JSON.stringify(w),inputBefore=JSON.stringify(input);
+ const quote=previewB2ClinicTreatmentReview(w,config,policy,input,opening(90));
+ assert.deepEqual(quote,{kind:'clinic_treatment_offer_review',world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'FIX-P',revision:0,service_id:config.rule.service_id,provider_id:config.rule.provider_id,start_ms:w.now_ms,end_ms:w.now_ms+30000,fee_minor:25,duration_ms:30000});
+ assert.equal(Object.isFrozen(quote),true);assert.equal(JSON.stringify(w),before);assert.equal(JSON.stringify(input),inputBefore);
+ assert.deepEqual(previewB2ClinicTreatmentReview(w,config,policy,input,opening(90)),quote);
+ assert.throws(()=>stage(w,{...c,consent:quote}));
+ assert.throws(()=>previewB2ClinicTreatmentReview(w,config,policy,{...input,consent:c.consent},opening(90)));
+ const committed=stage(w,c);assert.equal(committed.own_outcome.paid_minor,quote.fee_minor);assert.equal(committed.end_ms,quote.end_ms);
+ assert.equal(JSON.stringify(w),before);
+ const next=head(w,committed),nextBefore=JSON.stringify(next);
+ assert.throws(()=>previewB2ClinicTreatmentReview(next,config,policy,input,opening(90)));
+ assert.equal(JSON.stringify(next),nextBefore);
+});
+test('clinic offer denies unavailable, unaffordable and naturally unnecessary treatment without changing state',()=>{
+ const w=setup(),c=command(w),input={staff:c.staff,eligible:c.eligible},before=JSON.stringify(w);
+ for(const patch of [{consented:false},{available_until_ms:w.now_ms+29999},{location_id:'LOC-0003'},{revision:1}]){
+  assert.throws(()=>previewB2ClinicTreatmentReview(w,config,policy,{...input,staff:{...input.staff,...patch}},opening(90)));
+  assert.equal(JSON.stringify(w),before);
+ }
+ for(const [amount,hp] of [[20,5],[90,10],[90,0],[0,5]]){
+  const s=setup(amount,hp),a=command(s),snapshot=JSON.stringify(s);
+  assert.throws(()=>previewB2ClinicTreatmentReview(s,config,policy,{staff:a.staff,eligible:a.eligible},opening(amount)));
+  assert.equal(JSON.stringify(s),snapshot);
+ }
+ const almost=setup(90,9),pass=H.advance(almost,almost.health,{end_ms:almost.now_ms+40000,eligible,damage:[]});
+ const ready={...almost,revision:1,now_ms:pass.state.through_ms,health:pass.state},r=command(ready),snap=JSON.stringify(ready);
+ assert.throws(()=>previewB2ClinicTreatmentReview(ready,config,policy,{staff:r.staff,eligible:r.eligible},opening(90)));
+ assert.equal(JSON.stringify(ready),snap);
 });
