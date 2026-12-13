@@ -13,6 +13,7 @@ test('explicit versioned walking policy, legacy unchanged, zero mobility and sco
  assert.equal(naturalWalkingRate(openNaturalBalance(w,old)),1000);
  assert.equal(naturalWalkingRate(openNaturalBalance(w,{version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:8,sessions_per_point:2})),1000);
  for(const p of [{...policy(8),walking_rates_mm_per_s:[0,1]},{...policy(8),walking_rates_mm_per_s:rates.map((x,i)=>i===0?1:x)},{...policy(8),walking_rates_mm_per_s:rates.map((x,i)=>i===2?1:x)},{...policy(8),walking_rates_mm_per_s:rates.map((x,i)=>i===20?3001:x)},policy(21)])assert.equal(validNaturalBalancePolicy(p),false);
+ const sparse=policy(8);delete sparse.walking_rates_mm_per_s[8];sparse.walking_rates_mm_per_s.extra=1000;assert.equal(validNaturalBalancePolicy(sparse),false);
  const input=policy(8),s=openNaturalBalance(w,input);input.walking_rates_mm_per_s[8]=999;input.initial_values.movement_speed=20;assert.equal(naturalWalkingRate(s),1000);
 });
 test('same travel reducer: actual distance, exact arrival with fractional carry, no motion at zero',()=>{

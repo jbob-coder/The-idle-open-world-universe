@@ -48,7 +48,7 @@ function validNaturalValues(v){
  return balanceExact(v,NATURAL_ATTRIBUTE_IDS)&&NATURAL_ATTRIBUTE_IDS.every(id=>balanceInt(v[id])&&v[id]<=NATURAL_BALANCE_CAP);
 }
 // V3 is a separate opt-in calibration; old V1/V2 worlds retain fixed travel.
-const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&r.every((v,i)=>balanceInt(v)&&v<=3000&&(i===0?v===0:v>0&&v>=r[i-1]))&&Object.keys(r).length===21;
+const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).length===21&&Array.from({length:21},(_,i)=>i).every(i=>Object.hasOwn(r,i)&&balanceInt(r[i])&&r[i]<=3000&&(i===0?r[i]===0:r[i]>0&&r[i]>=r[i-1]));
 const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version===3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{})};
 export function validNaturalBalancePolicy(p){
  const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
