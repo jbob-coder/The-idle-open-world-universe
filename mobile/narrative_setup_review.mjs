@@ -1,57 +1,59 @@
-// Pre-live narrative setup review; never initializes a world or grants an ability.
+// A02 candidate: authored pre-game content and validated genesis request.
+// Existing V2 profile is preserved. Additional world intentions must be handled
+// by the single reviewed genesis authority; never submit only profile and lose them.
 import {createNarrativeIntro} from './narrative_intro_controller.mjs';
-import {backgrounds,disciplines,alignments,BUDGET} from './character_draft.mjs';
-import {newAgeFreeDraft,validAgeFreeStage,ageFreeProfileFromDraft} from './age_free_creation.mjs';
-
-const choice=(id,text)=>({id,text});
-const scene=(id,passage,choices,when)=>({id,kind:'choice',passage,choices,...(when?{when}:{})});
-const text=(id,passage,when)=>({id,kind:'text',passage,...(when?{when}:{})});
-const familyModes=['contact','distant','none'];
-const masteryOptions=disciplines.flatMap(([field,skills],i)=>skills.map((skill,j)=>choice('m'+i+'-'+j,field+' — '+skill)));
-const masteryKeys=new Map(masteryOptions.map(o=>[o.id,o.id.slice(1).replace('-',':')]));
-
-// Caller supplies the exact reviewed selectable catalog, not all historical IDs.
-// Display text is descriptive only; catalog inclusion does not grant an ability.
+import {ageFreeProfileFromDraft,validAgeFreeStage,newAgeFreeDraft} from './age_free_creation.mjs';
+const opt=(id,text,when)=>({id,text,...(when?{when}:{})});
+const choice=(id,passage,choices,when)=>({id,kind:'choice',passage,choices,...(when?{when}:{})});
+const input=(id,passage,when)=>({id,kind:'text',passage,...(when?{when}:{})});
 export function createNarrativeSetup(catalog){
- if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||!/^AB-\d{5}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim()))throw Error('Missing reviewed ability choices');
+ if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||!/^AB-\d{5}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim())||new Set(catalog.map(c=>c.id)).size!==catalog.length)throw Error('Reviewed catalog required');
  const reviewedCatalog=Object.freeze(catalog.map(c=>Object.freeze({id:c.id,name:c.name,description:c.description})));
+ // Caller supplies ONLY currently admitted entries from the reviewed runtime catalog.
+ const family=['parents','caregiver','relatives','chosen'];
+ const together={familyNow:['together']};
  const scenes=[
-  text('name','Your story has yet to begin. What name will you carry into it?'),
-  scene('aliasMode','Some people go by another name. Is that part of your identity?',[choice('none','Use my own name'),choice('named','Use an alias as well')]),
-  text('alias','What name do other people use for you?',{aliasMode:['named']}),
-  scene('background','Think of the circumstances that shaped your earlier life. Which account comes closest?',backgrounds.map(([id,name,desc])=>choice(id,name+' — '+desc))),
-  text('custom','Describe the life you led before this story. Your account does not automatically grant possessions, qualifications or powers.',{background:['custom']}),
-  scene('family','What place does family have in your present life?',[choice('contact','I keep in contact with family'),choice('distant','I have family but we are not in contact'),choice('none','I have no known family')]),
-  text('familyDetail','Describe the family connection you wish to establish. No person or relationship is initialized yet.',{family:['contact','distant']}),
-  scene('alignment','As you consider the life ahead, which direction interests you?',alignments.map(([id])=>choice(id,id))),
-  text('goal','What do you want to work toward? This is a personal intention, not a completed objective.'),
-  ...Array.from({length:BUDGET},(_,i)=>scene('mastery'+(i+1),'Recall something you have learned through experience. Select one field of knowledge ('+(i+1)+' of '+BUDGET+'). You may deepen the same skill or broaden your experience.',masteryOptions)),
-  {id:'abilityIntent',kind:'ability',passage:'Consider the ability you would like to discover. Choosing it establishes an intention, not possession or activation.',choices:reviewedCatalog.map(c=>choice(c.id,c.name+' — '+c.description))},
-  scene('review','Your choices describe the life you intend to begin. Review them before the existing world initialization can establish actual circumstances.',[choice('confirm','Confirm this narrative setup')])
+ input('name','Every story begins with someone. Yours is still unwritten. Your name is…'),
+ choice('upbringing','When you think of the place you once called home, what memories come back first?',[
+ opt('parents','My parents coming home at the end of the day.'),opt('caregiver','The person who did everything they could to raise me.'),opt('relatives','Relatives who took me in.'),opt('chosen','People who became my family without sharing my blood.'),opt('unstable','Changing places and faces, never staying anywhere for long.')]),
+ choice('familyNow','Things have changed since those days. Some connections lasted; others did not.',[
+ opt('together','We still share a home.',{upbringing:family}),opt('apart','We live apart, but keep in touch.',{upbringing:family}),opt('estranged','We went our separate ways.',{upbringing:family}),opt('one','Only one of my parents remains in my life.',{upbringing:['parents']}),opt('deceased','The people who raised me are gone.',{upbringing:family}),opt('unsettled','I never found a lasting home with them.',{upbringing:['unstable']})]),
+ choice('siblings','Some memories carry the voice of someone who grew up beside you.',[opt('siblings','My siblings were part of those days.'),opt('close','Others felt like siblings to me.'),opt('none','I grew up without siblings.')]),
+ choice('familyFinance','Money had its own place in the rhythm of those days.',[opt('scarce','Even essentials could be difficult to afford.'),opt('tight','We made ends meet with effort.'),opt('stable','There was enough to live comfortably.'),opt('wealthy','Money was rarely a concern.')]),
+ choice('personalFinance','What belongs to you now tells a different story.',[opt('scarce','I have barely enough to get by.'),opt('savings','I managed to put a little aside.'),opt('stable','I have a stable financial footing.')]),
+ choice('obligations','Some commitments follow you even after leaving the past behind.',[opt('none','I have no outstanding financial obligations.'),opt('pending','There are payments I still need to make.')]),
+ choice('housing','At the end of the day, there is somewhere to return to.',[opt('family','The home I share with my family.',together),opt('rent','A place I rent.'),opt('shared','A shared place.'),opt('temporary','A temporary place to stay.')]),
+ choice('background','Certain experiences stayed with you, long after the ordinary days in which they began.',[opt('machinery','Tools and machines were always around me.'),opt('hardship','I learned to adapt when resources were scarce.'),opt('family','Familiar faces and everyday responsibilities shaped me.'),opt('healthcare','I grew familiar with healthcare settings.'),opt('moving','I became used to unfamiliar places.'),opt('custom','My story took another path.')]),
+ input('custom','There is more to that part of your story. In your own words…',{background:['custom']}),
+ choice('occupation','The days ahead have their own demands.',[opt('study','I want to pursue my studies.'),opt('work','I want to work.'),opt('seek','I am looking for an opportunity.'),opt('personal','I am attending to my own affairs.')]),
+ choice('aliasMode','Not everyone has to know you by the same name.',[opt('none','My name is enough.'),opt('custom','There is another name I use.')]),
+ input('alias','The other name people may know you by is…',{aliasMode:['custom']}),
+ choice('alignment','When no one else can decide for you, what matters is what you choose to do.',[opt('Hero','Help when I can.'),opt('Villain','Put my own interests first.'),opt('Undefined','Decide according to the circumstances.')]),
+ {id:'abilityIntent',kind:'ability',passage:'Among the extraordinary possibilities, one draws your attention.',choices:reviewedCatalog.map(c=>opt(c.id,c.name+' — '+c.description))},
+ choice('discovery','Something made the extraordinary seem possible. The memory has stayed with you.',[opt('phenomenon','I remember an unusual phenomenon.'),opt('object','I remember encountering something I could not explain.'),opt('reports','I heard accounts that made me want to investigate.')]),
+ choice('begin','Everything until now belongs to your story. What happens next is yours to decide.',[opt('begin','Begin my story.')])
  ];
  const flow=createNarrativeIntro(scenes,reviewedCatalog.map(c=>c.id));
- function choose(d,value){
-  const current=flow.current(d);
-  if(!current)throw Error('Setup complete');
-  if(['name','alias','custom'].includes(current.id)){
-   const patch=current.id==='custom'?{background:'custom',custom:value}:{[current.id]:value};
-   if(!validAgeFreeStage({...newAgeFreeDraft(),...patch},current.id==='custom'?'background':current.id))throw Error('Invalid profile text');
+ function choose(draft,value){
+  const s=flow.current(draft);
+  if(!s)throw Error('Setup complete');
+  if(['name','alias','custom'].includes(s.id)){
+   const patch=s.id==='custom'?{background:'custom',custom:value}:{[s.id]:value};
+   if(!validAgeFreeStage({...newAgeFreeDraft(),...patch},s.id==='custom'?'background':s.id))throw Error('Invalid profile text');
   }
-  return flow.choose(d,value);
+  return flow.choose(draft,value);
  }
- function prepare(d){
-  const a=flow.prepare(d).answers;
-  const allocation={};
-  for(let i=1;i<=BUDGET;i++){
-   const key=masteryKeys.get(a['mastery'+i]);
-   if(!key)throw Error('Missing mastery selection');
-   allocation[key]=(allocation[key]??0)+1;
-  }
-  const profile=ageFreeProfileFromDraft({...newAgeFreeDraft(),name:a.name,alias:a.aliasMode==='named'?a.alias:'',background:a.background,custom:a.background==='custom'?a.custom:'',allocation,alignment:a.alignment});
-  if(!familyModes.includes(a.family)||!reviewedCatalog.some(c=>c.id===a.abilityIntent))throw Error('Invalid initial intention');
-  // The V2 profile cannot encode new family actors, discovery selection or goals.
-  // Keep all these choices separate and refuse to imply that genesis is ready.
-  return Object.freeze({profile:Object.freeze({...profile,allocation:Object.freeze({...profile.allocation})}),genesisIntent:Object.freeze({familyMode:a.family,familyDetail:a.familyDetail??null,goal:a.goal,intendedCoreId:a.abilityIntent}),readyForWorld:false});
+ function prepare(draft,allocation){
+  const {answers:a}=flow.prepare(draft);
+  // Reuse actual existing validated mastery allocation; no invented starting points.
+  const profile=ageFreeProfileFromDraft({name:a.name,alias:a.alias??'',background:a.background,custom:a.custom??'',allocation,alignment:a.alignment});
+  const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
+  return freeze({version:2,profile,readyForWorld:false,genesisIntent:{
+   family:{upbringing:a.upbringing,current:a.familyNow,siblingHistory:a.siblings},
+   finances:{familyHistory:a.familyFinance,personal:a.personalFinance,obligations:a.obligations},
+   housingIntent:a.housing,occupationIntent:a.occupation,
+   ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery}
+  }});
  }
- return Object.freeze({start:flow.start,current:flow.current,back:flow.back,choose,prepare});
+ return Object.freeze({...flow,choose,prepare});
 }
