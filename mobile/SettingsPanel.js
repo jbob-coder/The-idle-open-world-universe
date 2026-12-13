@@ -27,6 +27,10 @@ export function SettingsPanel({prefs,onChange,onBack,onSavedCharacters,onDevelop
   {showDevelopment&&<Choice text="Development test worlds" disabled={disabled} onPress={onDevelopmentWorlds}/>}
   <Text style={s.note}>Reading preferences do not advance game time or change world saves.</Text>
   <Choice text={titleContext?'Return to title':'Return to game'} onPress={onBack}/>
+  {/* Owner-approved entry only. Cheat effects and persistence are not admitted. */}
+  <Pressable accessibilityRole="button" accessibilityLabel="Cheats" accessibilityHint="Not available in this version" accessibilityState={{disabled:true}} disabled={true} style={s.cheatsEntry}>
+   <Text style={s.cheatsLabel}>Cheats</Text>
+  </Pressable>
  </ScrollView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#111'},body:{padding:20,gap:12},title:{fontSize:26,color:'#eee',fontFamily:'serif',fontWeight:'700'},heading:{fontSize:17,color:'#eee',fontWeight:'600'},group:{gap:6},row:{flexDirection:'row',flexWrap:'wrap',gap:8},choice:{minHeight:48,minWidth:48,borderWidth:1,borderColor:'#777',paddingHorizontal:12,paddingVertical:9,justifyContent:'center',alignItems:'center'},selected:{borderColor:'#eee',backgroundColor:'#333'},disabled:{opacity:.45},ink:{color:'#eee',fontSize:16},note:{color:'#ccc',fontSize:13},preview:{padding:16,borderWidth:1,borderColor:'#777'}});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#111'},body:{padding:20,gap:12},title:{fontSize:26,color:'#eee',fontFamily:'serif',fontWeight:'700'},heading:{fontSize:17,color:'#eee',fontWeight:'600'},group:{gap:6},row:{flexDirection:'row',flexWrap:'wrap',gap:8},choice:{minHeight:48,minWidth:48,borderWidth:1,borderColor:'#777',paddingHorizontal:12,paddingVertical:9,justifyContent:'center',alignItems:'center'},selected:{borderColor:'#eee',backgroundColor:'#333'},disabled:{opacity:.45},ink:{color:'#eee',fontSize:16},note:{color:'#ccc',fontSize:13},preview:{padding:16,borderWidth:1,borderColor:'#777'},cheatsEntry:{alignSelf:'flex-end',minHeight:48,minWidth:48,justifyContent:'center',paddingHorizontal:8},cheatsLabel:{fontSize:12,color:'#aaa'}});

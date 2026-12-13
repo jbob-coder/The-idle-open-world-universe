@@ -35,3 +35,21 @@ test('one shared panel, real narrative colors, passive contextual routes and sta
  assert.ok(panel.includes('allowDevelopment===true'));assert.ok(!panel.includes('setItemSync'));assert.ok(!panel.includes('sessionRef'));
  assert.ok(!source.includes('TEXT_SIZES.map'));assert.ok(!source.includes('Story text size</Text>'));
 });
+
+test('owner-approved discreet bottom Cheats entry is disabled and has no gameplay or preference authority',()=>{
+ const marker='<Pressable accessibilityRole="button" accessibilityLabel="Cheats"';
+ const begin=panel.indexOf(marker),end=panel.indexOf('</Pressable>',begin);
+ assert.equal((panel.match(/accessibilityLabel="Cheats"/g)||[]).length,1);
+ assert.ok(begin>panel.indexOf("<Choice text={titleContext?'Return to title':'Return to game'} onPress={onBack}/>"));
+ assert.ok(end>begin&&end<panel.indexOf('</ScrollView>',begin));
+ const entry=panel.slice(begin,end);
+ assert.ok(entry.includes('accessibilityState={{disabled:true}}'));
+ assert.ok(entry.includes('disabled={true}'));
+ assert.ok(entry.includes('accessibilityHint="Not available in this version"'));
+ assert.ok(entry.includes('<Text style={s.cheatsLabel}>Cheats</Text>'));
+ assert.ok(!/onPress|onChange|onLongPress|onTouch|session|storage|dispatch|submit|grant|setItem/.test(entry));
+ assert.ok(panel.includes("cheatsEntry:{alignSelf:'flex-end',minHeight:48,minWidth:48"));
+ assert.ok(panel.includes("cheatsLabel:{fontSize:12,color:'#aaa'}"));
+ assert.ok(!panel.includes('onCheats'));
+ assert.ok(!source.includes('onCheats'));
+});

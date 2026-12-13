@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './m1a_relationship.mjs';
+import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview,projectB2RelationshipFeedback} from './m1a_relationship.mjs';
 const npc={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-W',opening_ms:0};
 const receipt=(id,row,start,outcome='completed',patch={})=>({receipt_id:'RCPT-'+id,world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',source_row_id:row,start_ms:start,end_ms:start+5000,outcome,visible_counterparty_response:outcome==='failed_actual'?null:{source_id:'LOBBY-PERSON',text:'Reply'},...patch});
 test('familiarity is recognition, not rapport; no response grants nothing',()=>{
@@ -36,4 +36,20 @@ test('previews report conditional deltas, never totals; day rollover matches com
  assert.match(b2RelationshipPreview(x,'TALK',15000),/Rapport \+0/);
  assert.match(b2RelationshipPreview(x,'TALK',86400000),/Rapport \+1 if/);
  assert.equal(b2RelationshipPreview(x,'WAIT',15000),null);
+});
+
+test('committed visible feedback uses the existing reducer without exposing totals or changing history',()=>{
+ const rs=[receipt('A','GREET',0,'failed_actual'),receipt('B','GREET_AGAIN',5000,'refused'),receipt('C','TALK',10000,'completed'),receipt('D','TALK',15000,'completed'),receipt('E','TALK',20000,'refused'),receipt('F','WAIT',25000,'completed')];
+ rs[5].visible_counterparty_response=null;rs[5].end_ms=86400000-5000;
+ rs.push(receipt('G','TALK',86400000-5000));
+ const segments=rs.map((r,i)=>({key:'K'+i,receipt_bytes:JSON.stringify({...r,source_choice_id:r.source_row_id+'-'+i,content_version:'m1a-demo-v1',resulting_public_head:{actor_visible_revision:i+1}})}));
+ const v={world_id:'M1A-FIX',epoch_id:'E1',actor_id:'FIX-P',now_ms:86400000,actor_visible_revision:segments.length};
+ const bytes=JSON.stringify(segments),feedback=projectB2RelationshipFeedback(v,segments);
+ assert.deepEqual([...feedback],[['K0','Familiarity +0.'],['K1','Familiarity +1 (recognition, not friendship).'],['K2','Rapport +1.'],['K3','Rapport +0.'],['K4','Rapport +0.'],['K6','Rapport +1.']]);
+ assert.equal(JSON.stringify(segments),bytes);assert.equal(feedback.has('K5'),false);assert.deepEqual([...projectB2RelationshipFeedback(v,segments)],[...feedback]);
+ assert.equal(projectB2RelationshipFeedback({...v,epoch_id:'OTHER'},segments),null);assert.equal(projectB2RelationshipFeedback({...v,now_ms:v.now_ms+1},segments),null);assert.equal(projectB2RelationshipFeedback(v,segments.slice(1)),null);
+ for(const change of [r=>r.epoch_id='OTHER',r=>r.source_choice_id='TALK-99',r=>r.content_version='unknown',r=>r.receipt_id='RCPT-B',r=>r.start_ms++,r=>r.visible_counterparty_response={source_id:'OTHER',text:'Reply'}]){
+  const bad=JSON.parse(bytes),r=JSON.parse(bad[2].receipt_bytes);change(r);bad[2].receipt_bytes=JSON.stringify(r);assert.equal(projectB2RelationshipFeedback(v,bad),null);
+ }
+ assert.equal(projectB2RelationshipFeedback(v,[...segments.slice(0,2),{...segments[2],key:'K1'},...segments.slice(3)]),null);
 });
