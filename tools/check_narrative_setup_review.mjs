@@ -1,81 +1,56 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createNarrativeSetup} from '../mobile/narrative_setup_review.mjs';
-import {validateAgeFreeProfile} from '../mobile/age_free_profile_candidate.mjs';
-import {BUDGET} from '../mobile/character_draft.mjs';
-
+let count=0;
+const eq=(a,b)=>{assert.deepEqual(a,b);count++;},rejects=f=>{assert.throws(f);count++;};
 const source=JSON.parse(readFileSync(new URL('../data/abilities/contact_bias_playtest_catalog_v01.review.json',import.meta.url),'utf8'));
 const catalog=source.abilities.map(a=>({id:a.id,name:a.name,description:a.activation}));
-const setup=createNarrativeSetup(catalog);
-let checks=0;
-const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
-const rejects=f=>{assert.throws(f);checks++;};
-const basic={name:'Jack',aliasMode:'none',background:'machinery',family:'none',alignment:'Undefined',goal:'Learn how the city works',abilityIntent:'AB-00001',review:'confirm'};
-const answers={...basic,...Object.fromEntries(Array.from({length:BUDGET},(_,i)=>['mastery'+(i+1),'m0-0']))};
-function finish(overrides={}){
- let d=setup.start(),seen=[];
- while(setup.current(d)){
-  const id=setup.current(d).id;seen.push(id);
-  d=setup.choose(d,{...answers,...overrides}[id]);
- }
- return {d,seen,result:setup.prepare(d)};
+const allocation={'0:0':6};
+const flow=createNarrativeSetup(catalog);
+function play(overrides={}){
+ const answers={name:'Jack',upbringing:'parents',familyNow:'together',siblings:'siblings',familyFinance:'wealthy',personalFinance:'scarce',obligations:'pending',housing:'family',background:'machinery',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',begin:'begin',...overrides};
+ let d=flow.start(),steps=0;
+ while(flow.current(d)){const s=flow.current(d);d=flow.choose(d,answers[s.id]);if(++steps>20)throw Error('loop');}
+ return {d,steps};
 }
+const x=play(),r=flow.prepare(x.d,allocation);
+eq(x.steps,15);
+eq(r.profile.version,2);
+eq(r.profile.name,'Jack');
+eq(r.profile.alias,null);
+eq(r.genesisIntent.finances,{familyHistory:'wealthy',personal:'scarce',obligations:'pending'});
+eq(r.genesisIntent.family.current,'together');
+eq(r.genesisIntent.ability,{intendedId:'AB-00001',discoveryContext:'reports'});
+eq(Object.hasOwn(r.genesisIntent.ability,'acquiredId'),false);
+eq(Object.hasOwn(r.profile,'age'),false);
+eq(Object.isFrozen(r.genesisIntent.finances),true);
+rejects(()=>flow.prepare(x.d,{}));
+rejects(()=>flow.prepare(flow.start(),allocation));
 rejects(()=>createNarrativeSetup([]));
-rejects(()=>createNarrativeSetup([{id:'not-core',name:'Invalid',description:'Invalid'}]));
+rejects(()=>play({upbringing:'unstable',familyNow:'together'}));
+rejects(()=>play({familyNow:'deceased',housing:'family'}));
+rejects(()=>play({abilityIntent:'unknown'}));
+const y=play({upbringing:'unstable',familyNow:'unsettled',housing:'rent',aliasMode:'custom',alias:'Shade',background:'custom',custom:'A different history'});
+const yr=flow.prepare(y.d,allocation);
+eq(y.steps,17);
+eq(yr.profile.alias,'Shade');
+eq(yr.profile.custom,'A different history');
+eq(yr.genesisIntent.housingIntent,'rent');
+eq(yr.genesisIntent.family.upbringing,'unstable');
+eq(r.readyForWorld,false);
+eq(r.version,2);
 rejects(()=>createNarrativeSetup([...catalog,...catalog]));
-rejects(()=>setup.prepare(setup.start()));
-rejects(()=>setup.choose(setup.start(),'x'.repeat(61)));
-const a=finish();
-eq(a.seen.length,14);
-eq(a.result.profile.version,2);
-eq(validateAgeFreeProfile(a.result.profile),true);
-eq(a.result.profile.allocation,{'0:0':6});
-eq(a.result.profile.alias,null);
-eq(a.result.genesisIntent.familyMode,'none');
-eq(a.result.genesisIntent.familyDetail,null);
-eq(a.result.genesisIntent.intendedCoreId,'AB-00001');
-eq(a.result.readyForWorld,false);
-eq(Object.keys(a.result.profile).sort(),['alias','alignment','allocation','background','custom','name','version']);
-eq(Object.keys(a.result.genesisIntent).sort(),['familyDetail','familyMode','goal','intendedCoreId']);
-eq(Object.isFrozen(a.result.profile.allocation),true);
-eq(Object.isFrozen(a.result.genesisIntent),true);
-eq(a.seen.includes('familyDetail'),false);
-eq(a.seen.includes('alias'),false);
-eq(a.seen.includes('custom'),false);
-const b=finish({aliasMode:'named',alias:'Jay',background:'custom',custom:'I studied machines.',family:'contact',familyDetail:'I keep in touch with a relative.',mastery2:'m1-0'});
-eq(b.seen.length,17);
-eq(b.result.profile.alias,'Jay');
-eq(b.result.profile.background,'custom');
-eq(b.result.profile.custom,'I studied machines.');
-eq(b.result.profile.allocation,{'0:0':5,'1:0':1});
-eq(b.result.genesisIntent.familyDetail,'I keep in touch with a relative.');
-eq(validateAgeFreeProfile(b.result.profile),true);
-let revised=b.d;
-while(setup.current(revised)?.id!=='family')revised=setup.back(revised);
-revised=setup.choose(revised,'none');
-eq(Object.hasOwn(revised.answers,'familyDetail'),false);
-while(setup.current(revised)){const c=setup.current(revised);revised=setup.choose(revised,c.answer);}
-eq(setup.prepare(revised).genesisIntent.familyDetail,null);
-eq(b.result.genesisIntent.familyDetail,'I keep in touch with a relative.');
-let ability=a.d;
-while(setup.current(ability)?.id!=='abilityIntent')ability=setup.back(ability);
-eq(setup.current(ability).choices.map(c=>c.id),['AB-00001']);
-rejects(()=>setup.choose(ability,'AB-99999'));
-eq(setup.prepare(JSON.parse(JSON.stringify(a.d))),a.result);
-eq(setup.prepare(a.d),a.result);
+rejects(()=>createNarrativeSetup([{id:'bad',name:'Bad',description:'Bad'}]));
+rejects(()=>flow.choose(flow.start(),'x'.repeat(61)));
 const supplied=catalog.map(c=>({...c}));
 const pinned=createNarrativeSetup(supplied);
-supplied[0].id='AB-99999';
-supplied[0].name='Changed externally';
-supplied.length=0;
-let pinnedDraft=pinned.start();
-while(pinned.current(pinnedDraft)){
- const current=pinned.current(pinnedDraft);
- if(current.id==='abilityIntent'){
-  eq(current.choices.map(c=>c.id),['AB-00001']);
-  eq(current.choices[0].text.startsWith('Contact Bias — '),true);
- }
- pinnedDraft=pinned.choose(pinnedDraft,answers[current.id]);
-}
-eq(pinned.prepare(pinnedDraft).genesisIntent.intendedCoreId,'AB-00001');
-console.log(checks+' narrative setup review checks passed');
+supplied[0].id='AB-99999';supplied.length=0;
+eq(pinned.prepare(x.d,allocation).genesisIntent.ability.intendedId,'AB-00001');
+let revised=x.d;
+while(flow.current(revised)?.id!=='upbringing')revised=flow.back(revised);
+revised=flow.choose(revised,'unstable');
+eq(Object.hasOwn(revised.answers,'familyNow'),false);
+eq(Object.hasOwn(revised.answers,'housing'),false);
+eq(x.d.answers.familyNow,'together');
+eq(flow.prepare(JSON.parse(JSON.stringify(x.d)),allocation),r);
+console.log(count+' onboarding content checks passed');
