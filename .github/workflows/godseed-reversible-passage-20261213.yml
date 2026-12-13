@@ -1,0 +1,24 @@
+name: GODSEED reversible passage
+on:
+  push:
+    branches: [review/godseed-reversible-passage-20261213]
+    paths: ['.github/workflows/godseed-reversible-passage-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Domain and gateway
+        run: |
+          git log -1 --format=%H
+          node --test tools/check_rpg_handcart_review.mjs tools/check_rpg_handcart_gateway.mjs
+      - name: Actual SQLite restoration and contextual regressions
+        run: node --experimental-sqlite --test --test-name-pattern='RPG-first reversible passage SQLite|RPG-first handcart native SQLite|RPG-first contextual pacing convergence' mobile/check_full_app_admission_review.mjs
