@@ -1,3 +1,4 @@
+import {createBackgroundNaturalReview} from './narrative_natural_attributes_review.mjs';
 // Review-only feature configuration for the existing native Clock host.
 // No storage, gameplay writer, UI, Node built-ins, or production admission.
 import {createNarrativeSetup} from './narrative_setup_review.mjs';
@@ -36,7 +37,9 @@ export function createSkeletonFeatureReview(definitions,digest,{practiceBlockRev
 export function createSkeletonNarrativeDiscoveryReview(definitions,digest,financeMapping=null,reviewOptions={}){
  check(definitions&&Object.keys(definitions).length===keys.length&&keys.every(k=>Object.hasOwn(definitions,k)),'exact skeleton review definitions required');
  const data=freeze(JSON.parse(canon(definitions)));
- const featureReview=createSkeletonFeatureReview(data,digest,reviewOptions);
+ const {backgroundNaturalReview=null,...featureOptions}=reviewOptions;
+ const background=backgroundNaturalReview===null?null:createBackgroundNaturalReview(backgroundNaturalReview);
+ const featureReview=createSkeletonFeatureReview(data,digest,featureOptions);
  const {definition,catalog,policy}=data;
  const setup=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),{definition,abilityCatalog:catalog,policy},financeMapping);
  function prepareDiscovery(draft){
@@ -46,7 +49,7 @@ export function createSkeletonNarrativeDiscoveryReview(definitions,digest,financ
   check(completed.readyForWorld===false&&intent.intendedId===expected.coreId&&canon(intent.scenario)===canon(expected),'reviewed discovery intent mismatch');
   // This envelope is intentionally not an admission token for New Game.
   // Only the component can be exercised by the existing review host.
-  return Object.freeze({profile:completed.profile,genesisIntent:completed.genesisIntent,readyForWorld:false,featureReview});
+  return Object.freeze({profile:completed.profile,genesisIntent:completed.genesisIntent,readyForWorld:false,featureReview:background?Object.freeze({...featureReview,naturalBalanceReview:background.resolve(completed.profile)}):featureReview});
  }
  return Object.freeze({setup,prepareDiscovery});
 }
