@@ -272,7 +272,7 @@ function checkReceipt(receipt, pending) {
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
-  if(tactical&&!validTacticalReceipt(receipt))fail('invalid tactical scoped receipt');
+  if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
     if(!isEncounterRow(receipt.source_row_id)||receipt.content_version!==encounterVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='m3_encounter'||receipt.own_effects[0].action!==receipt.source_row_id||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid encounter scoped receipt');
   }
