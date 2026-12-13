@@ -156,7 +156,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');
    const remaining=r.distance_m*1000-(t?.progress_mm??0);
    ok(int(remaining)&&remaining>0,'invalid remaining distance');
-   return (clinicApproachReview&&isClinicApproachRoute(r.id)?clinicApproachSliceMs:clockWalkSliceMs)(remaining,t?.carry??0,walkingRate);
+   return clinicApproachReview&&isClinicApproachRoute(r.id)?clinicApproachSliceMs(remaining,t?.carry??0,walkingRate,initial.natural_balance?.policy.version??0):clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);

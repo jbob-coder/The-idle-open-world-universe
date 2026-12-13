@@ -33,3 +33,10 @@ test('actual travel reducer traverses 760m without teleportation or overshoot',(
  assert.equal(clockWalkSliceMs(100000,0,1000),3000);assert.equal(clinicApproachSliceMs(100000,0,1000),30000);
  for(const args of [[0,0,1000],[1000,1000,1000],[1000,0,0],[1000,0,3001]])assert.throws(()=>clinicApproachSliceMs(...args));
 });
+
+test('V7 conditioning retains existing three-second receipt bound until reviewed',()=>{
+ for(const version of [0,1,2,3,4,5,6])assert.equal(clinicApproachSliceMs(100000,0,1000,version),30000);
+ for(const version of [7,8])assert.equal(clinicApproachSliceMs(100000,0,1000,version),3000);
+ assert.equal(clinicApproachSliceMs(1000,0,1000,7),1000);
+ assert.throws(()=>clinicApproachSliceMs(1000,0,1000,-1));
+});
