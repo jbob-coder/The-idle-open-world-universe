@@ -54,7 +54,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    if(isB2Message(r.source_row_id))activity.messages_sent++;
    continue;
   }
-  if(isTacticalRow(r.source_row_id)){if(position!==2||target!==null||!validTacticalReceipt(r))return null;continue;}
+  if(isTacticalRow(r.source_row_id)){if(position!==2||target!==null||!validTacticalReceipt(r,expectedEpoch))return null;continue;}
   if(isEncounterRow(r.source_row_id)){
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==5000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='m3_encounter'||r.own_effects[0].action!==r.source_row_id)return null;
    continue;

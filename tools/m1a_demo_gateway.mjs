@@ -69,7 +69,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthStage=healthBinding?.domainStage??null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
- const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage);
+ const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch});
  const worldVersion=healthBinding?'m1a-clock-h1-review-v1':npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
