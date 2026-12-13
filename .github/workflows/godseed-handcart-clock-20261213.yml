@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify actual Clock and historical routes
+      - name: Verify Clock incident, meteorite custody and historical routes
         run: |
           git log -1 --format=%H
-          node --test tools/check_rpg_handcart_review.mjs tools/check_rpg_handcart_gateway.mjs tools/check_clinic_approach_gateway.mjs tools/check_m2_contact_drill_gateway_review.mjs
+          node --test tools/check_rpg_handcart_review.mjs tools/check_rpg_handcart_gateway.mjs tools/check_clinic_approach_gateway.mjs tools/check_m2_contact_drill_gateway_review.mjs tools/check_meteorite_inventory_gateway.mjs tools/check_own_inventory_custody.mjs
