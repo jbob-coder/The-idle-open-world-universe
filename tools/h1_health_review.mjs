@@ -24,7 +24,12 @@ export function validOwnInjuryList(rows){
 }
 // Explicit reviewed test policy only: all numeric parameters are passed by the caller.
 export function createH1HealthReview(policy){
- ok(exact(policy,['version','hp_period_ms','injury_rules'])&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
+ const treatment=policy?.version==='H1-synthetic-treatment-policy-v1';
+ ok(exact(policy,['version','hp_period_ms','injury_rules',...(treatment?['hp_treatment_rule']:[])])&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
+ if(treatment){
+  const rule=policy.hp_treatment_rule;
+  ok(exact(rule,['service_id','provider_id','location_id','duration_ms','fee_minor','hp_restore'])&&id(rule.service_id)&&id(rule.provider_id)&&rule.location_id==='LOC-0009'&&pos(rule.duration_ms)&&rule.duration_ms<=86400000&&pos(rule.fee_minor)&&pos(rule.hp_restore),'invalid HP treatment rule');
+ }
  const p=copy(policy),rules=new Map();
  for(const r of p.injury_rules){
   ok(exact(r,['kind','site','severity','limits','natural_ms'])&&id(r.kind)&&id(r.site)&&severities.includes(r.severity)&&Array.isArray(r.limits)&&r.limits.length>0&&r.limits.length<=16&&r.limits.every(id)&&new Set(r.limits).size===r.limits.length&&(r.natural_ms===null||(pos(r.natural_ms)&&r.natural_ms<=MAX_TICK))&&!rules.has(r.kind));
@@ -137,5 +142,32 @@ export function createH1HealthReview(policy){
   // Private effects for host audit; do not publish NPC health or injury internals.
   return {state:n,effects};
  }
- return Object.freeze({open,advance,ownHealth,ownInjuries});
+ // This is a health-side effect only. The world host must authenticate actual
+ // staff, consent, access and an economy settlement in the SAME transaction.
+ // Never pass player input or a UI claim as resolved service evidence.
+ function treatmentEligible(w,s){
+  validate(w,s);
+  if(!treatment)return false;
+  const rule=p.hp_treatment_rule,a=s.actors.find(x=>x.actor_id===w.player.actor_id);
+  return w.player.location_id===rule.location_id&&w.player.transit===null&&w.player.actor_id!==rule.provider_id&&a.current_hp>0&&a.current_hp<a.max_hp&&w.now_ms<=MAX_TICK-rule.duration_ms;
+ }
+ function advanceTreatment(w,s,input){
+  ok(treatment&&treatmentEligible(w,s),'HP treatment unavailable');
+  const rule=p.hp_treatment_rule;
+  ok(exact(input,['end_ms','eligible','service'])&&tick(input.end_ms)&&input.end_ms===w.now_ms+rule.duration_ms,'invalid treatment interval');
+  const e=input.service;
+  ok(exact(e,['world_id','epoch_id','actor_id','revision','service_id','provider_id','location_id','start_ms','end_ms','service_event_id','provider_present','provider_authorized','settlement_confirmed','payment_event_id','paid_minor'])&&e.world_id===w.world_id&&e.epoch_id===w.epoch_id&&e.actor_id===w.player.actor_id&&e.revision===w.revision&&e.service_id===rule.service_id&&e.provider_id===rule.provider_id&&e.location_id===rule.location_id&&e.start_ms===w.now_ms&&e.end_ms===input.end_ms&&e.service_event_id==='H1-TREAT-'+(w.revision+1)&&e.provider_present===true&&e.provider_authorized===true&&e.settlement_confirmed===true&&id(e.payment_event_id)&&e.paid_minor===rule.fee_minor,'invalid resolved treatment evidence');
+  // One ordinary elapsed-time recovery pass, then the admitted service.
+  // A service which would be unnecessary after natural recovery is rejected;
+  // the caller must not commit a staged payment on this rejection.
+  const result=advance(w,s,{end_ms:input.end_ms,eligible:input.eligible,damage:[]});
+  const a=result.state.actors.find(x=>x.actor_id===w.player.actor_id);
+  const gain=Math.min(rule.hp_restore,a.max_hp-a.current_hp);
+  ok(a.current_hp>0&&gain>0,'no HP treatment effect');
+  a.current_hp+=gain;if(a.current_hp===a.max_hp)a.carry_ms=0;
+  result.effects.push({kind:'hp_treated',actor_id:a.actor_id,at_ms:input.end_ms,service_event_id:e.service_event_id,payment_event_id:e.payment_event_id,amount:gain});
+  validate({...w,revision:w.revision+1,now_ms:input.end_ms},result.state);
+  return result;
+ }
+ return Object.freeze({open,advance,ownHealth,ownInjuries,...(treatment?{treatmentEligible,advanceTreatment}:{})});
 }
