@@ -2,7 +2,7 @@
 // Caller supplies authenticated current world/consent/contact and recovery eligibility.
 // The existing Clock CAS must commit both returned states and receipt once.
 import {MAX_TICK} from './world_calendar.mjs';
-import {controlledStrikeRequirement} from './b2_training.mjs';
+import {controlledStrikeRequirement,projectNaturalBalance} from './b2_training.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const exact=(x,keys)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -10,7 +10,9 @@ const ok=(v,msg='invalid M3 encounter review input')=>{if(!v)throw Error(msg);};
 const copy=x=>JSON.parse(JSON.stringify(x));
 export const encounterRows=Object.freeze(['M3_ENTER','M3_EXCHANGE','M3_GUARD','M3_WITHDRAW']);
 export const encounterVersion='m3-sparring-review-v1';
-export const tacticalRows=Object.freeze(['M3_TACTICAL_ENTER','M3_TACTICAL_STRIKE','M3_TACTICAL_GUARD','M3_TACTICAL_WITHDRAW']);
+export const tacticalCounterRow='M3_TACTICAL_COUNTER';
+export const tacticalCounterVersion='m3-tactical-counter-review-v1';
+export const tacticalRows=Object.freeze(['M3_TACTICAL_ENTER','M3_TACTICAL_STRIKE','M3_TACTICAL_GUARD','M3_TACTICAL_WITHDRAW',tacticalCounterRow]);
 export const tacticalVersion='m3-tactical-review-v1';
 export const isTacticalRow=row=>tacticalRows.includes(row);
 export const allEncounterRows=Object.freeze([...encounterRows,...tacticalRows]);
@@ -19,6 +21,7 @@ export const isEncounterWithdrawal=row=>row==='M3_WITHDRAW'||row==='M3_TACTICAL_
 const historicalTacticalEpoch=e=>['M3-TACTICAL-A','M3-TACTICAL-B'].includes(e);
 const reservedTacticalEpoch=e=>typeof e==='string'&&/^E-[a-f0-9]{32}$/.test(e);
 export const nativeTacticalDefinitionVersion='m3-tactical-native-fixture-v1';
+export const counterDefinitionVersion='m3-tactical-counter-native-fixture-v1';
 // Structural receipt validation is not admission: gateway and pending binding
 // authenticate the exact epoch. The old fixture retains its old epoch allowlist.
 const tacticalScope=(r,expectedEpoch)=>r.world_id==='M1A-FIX'&&r.actor_id==='FIX-P'&&
@@ -33,14 +36,15 @@ export function validTacticalEffect(e){
  if(e.action==='M3_TACTICAL_ENTER')return n===0&&e.threat===null&&physical(e.next_threat)&&e.ending===null&&e.own_hp_lost===0&&!e.own_injury_added&&!e.landed_strike;
  if(e.action==='M3_TACTICAL_WITHDRAW')return n<3&&(n===2?e.threat==='opening':physical(e.threat))&&e.next_threat===null&&e.ending==='withdrawn'&&e.own_hp_lost===0&&!e.own_injury_added&&!e.landed_strike;
  if(n<1||(n===3?e.threat!=='opening'||e.next_threat!==null||e.ending!=='completed':!physical(e.threat)||e.ending!==null||(n===1?e.next_threat!==(e.threat==='light'?'heavy':'light'):e.next_threat!=='opening')))return false;
+ if(e.action===tacticalCounterRow)return n===1&&e.threat==='light'&&e.landed_strike&&e.own_hp_lost===0&&!e.own_injury_added;
  const strike=e.action==='M3_TACTICAL_STRIKE';
  return e.landed_strike===strike&&e.own_hp_lost===(strike?threatLoss[e.threat]:0)&&e.own_injury_added===(strike&&e.threat==='heavy');
 }
 export function validTacticalReceipt(r,expectedEpoch){
- return !!r&&tacticalScope(r,expectedEpoch)&&isTacticalRow(r.source_row_id)&&r.content_version===tacticalVersion&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
+ return !!r&&tacticalScope(r,expectedEpoch)&&isTacticalRow(r.source_row_id)&&r.content_version===(r.source_row_id===tacticalCounterRow?tacticalCounterVersion:tacticalVersion)&&(r.source_row_id!==tacticalCounterRow||reservedTacticalEpoch(r.epoch_id))&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
 }
 export function createM3EncounterReview(definition,health,{expectedEpoch}={}){
- if(definition?.version==='m3-tactical-fixture-v1'||definition?.version===nativeTacticalDefinitionVersion)return createTacticalEncounterReview(definition,health,expectedEpoch);
+ if(definition?.version==='m3-tactical-fixture-v1'||definition?.version===nativeTacticalDefinitionVersion||definition?.version===counterDefinitionVersion)return createTacticalEncounterReview(definition,health,expectedEpoch);
  ok(exact(definition,['version','status','location_id','partner_id','duration_ms','max_exchanges','player_exchange_loss','partner_exchange_loss','player_injury_kind','authority'])&&definition.version==='m3-sparring-fixture-v1'&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&definition.max_exchanges===2&&definition.player_exchange_loss===2&&definition.partner_exchange_loss===1&&definition.player_injury_kind==='fixture-leg-bruise'&&typeof definition.authority==='string');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
@@ -103,12 +107,13 @@ export function createM3EncounterReview(definition,health,{expectedEpoch}={}){
 // Explicit alternate ordinary practice fixture. Not native feature admission or general hostile AI.
 // No second writer. Every interval uses the same existing H1 advance.
 function createTacticalEncounterReview(definition,health,expectedEpoch){
- const native=definition.version===nativeTacticalDefinitionVersion;
+ const counter=definition.version===counterDefinitionVersion;
+ const native=counter||definition.version===nativeTacticalDefinitionVersion;
  ok(native?reservedTacticalEpoch(expectedEpoch):expectedEpoch===undefined||historicalTacticalEpoch(expectedEpoch),'invalid tactical epoch admission');
- ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority'])&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
+ ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority',...(counter?['counter_min_agility']:[])])&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
- if(native)ok(d.authority==='synthetic consenting partner, authored native review-only sequence; no canonical balance or hostile NPC AI'&&d.threats.join(',')==='light,heavy,opening','unreviewed native tactical fixture');
+ if(native)ok(d.authority==='synthetic consenting partner, authored native review-only sequence; no canonical balance or hostile NPC AI'&&d.threats.join(',')==='light,heavy,opening'&&(!counter||d.counter_min_agility===12),'unreviewed native tactical fixture');
  const worldOk=w=>w&&tacticalScope({...w,actor_id:w.player?.actor_id},expectedEpoch)&&(native?reservedTacticalEpoch(w.epoch_id):historicalTacticalEpoch(w.epoch_id))&&nat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&nat(w.now_ms)&&w.now_ms<=MAX_TICK&&Object.hasOwn(w.player,'transit')&&(id(w.player.location_id)||(w.player.location_id===null&&w.player.transit!==null));
  const open=w=>{ok(worldOk(w),'tactical review requires disposable scope');return {version:tacticalVersion,world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,phase:'offered',exchanges:0,ending:null};};
  function validate(w,s,h,a){
@@ -128,7 +133,10 @@ function createTacticalEncounterReview(definition,health,expectedEpoch){
    const requirement=controlledStrikeRequirement(w,t);
    const guard=t==='opening'?'Keep your guard during the opening':t==='heavy'?'Guard against the stronger strike':'Guard against the quick strike';
    add('M3_TACTICAL_GUARD',guard+(requirement?' (controlled exchange requires '+requirement.attribute+' '+requirement.minimum+')':''));
-   if(!requirement&&own.health.current>threatLoss[t]&&partner.current_hp>1&&!own.limits.includes('grip'))add('M3_TACTICAL_STRIKE',t==='opening'?'Strike during the exposed opening':t==='heavy'?'Exchange a strike against the stronger attack':'Exchange a strike against the quick attack');}
+   if(!requirement&&own.health.current>threatLoss[t]&&partner.current_hp>1&&!own.limits.includes('grip'))add('M3_TACTICAL_STRIKE',t==='opening'?'Strike during the exposed opening':t==='heavy'?'Exchange a strike against the stronger attack':'Exchange a strike against the quick attack');
+   // A distinct authored option, not a universal damage formula. The same
+   // scoped natural state was authenticated by controlledStrikeRequirement.
+   if(counter&&t==='light'&&s.exchanges===0&&!requirement&&w.natural_balance?.policy.version>=4&&projectNaturalBalance(w.natural_balance).values.agility>=d.counter_min_agility&&own.health.current>0&&partner.current_hp>1&&!own.limits.includes('grip'))add(tacticalCounterRow,'Evade the quick strike and counter');}
   return list;
  }
  function advance(w,s,h,{row_id,end_ms,availability,eligible}){
@@ -141,8 +149,8 @@ function createTacticalEncounterReview(definition,health,expectedEpoch){
    else if(row_id==='M3_TACTICAL_WITHDRAW'){n.phase='ended';n.ending='withdrawn';}
    else {
     n.exchanges++;
-    if(row_id==='M3_TACTICAL_STRIKE'){
-     if(threatLoss[t]>0)damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id:'FIX-P',at_ms:end_ms,hp_loss:threatLoss[t],injury_kind:t==='heavy'?'fixture-leg-bruise':null});
+    if(row_id==='M3_TACTICAL_STRIKE'||row_id===tacticalCounterRow){
+     if(row_id==='M3_TACTICAL_STRIKE'&&threatLoss[t]>0)damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id:'FIX-P',at_ms:end_ms,hp_loss:threatLoss[t],injury_kind:t==='heavy'?'fixture-leg-bruise':null});
      damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id:'FIX-W',at_ms:end_ms,hp_loss:1,injury_kind:null});
     }
     if(n.exchanges===3){n.phase='ended';n.ending='completed';}
