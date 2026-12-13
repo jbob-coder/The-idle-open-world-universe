@@ -77,3 +77,51 @@ export function previewB2ClinicTreatmentReview(w,config,healthPolicy,input,openi
  stageB2ClinicTreatmentReview(w,config,healthPolicy,{staff:input.staff,eligible:input.eligible,consent},openingReview);
  return Object.freeze({kind:'clinic_treatment_offer_review',world_id:consent.world_id,epoch_id:consent.epoch_id,actor_id:consent.actor_id,revision:consent.revision,service_id:consent.service_id,provider_id:consent.provider_id,start_ms:consent.start_ms,end_ms:consent.end_ms,fee_minor:consent.fee_minor,duration_ms:rule.duration_ms});
 }
+
+// Explicit, finite AUTHORED STAFF REVIEW, not a general NPC scheduler.
+// A host must supply reviewed trusted configuration independently of saved bytes,
+// admit it only at genesis and validate the world/clock before using these functions.
+// The existing FIX-W maintenance NPC is never treated as a clinician.
+const staffVersion='B2-clinic-authored-staff-review-v1';
+const staffKeys=['version','provider_id','organization_id','location_id','service_id','life_status','windows'];
+const windowKeys=['from_offset_ms','until_offset_ms'];
+function staffSnapshot(w,config,roster){
+ ok(validB2ClinicConfig(config)&&exact(roster,staffKeys)&&roster.version===staffVersion&&roster.provider_id===config.rule.provider_id&&roster.organization_id===config.organization_id&&roster.location_id===config.rule.location_id&&roster.service_id===config.rule.service_id&&roster.life_status==='living','invalid authored clinic staff');
+ const opening=w.economy?.opening_ms;
+ ok(tick(opening)&&Array.isArray(roster.windows)&&roster.windows.length>0&&roster.windows.length<=16,'invalid clinic staff windows');
+ let previous=-1;
+ const windows=Array.from(roster.windows,window=>{
+  ok(exact(window,windowKeys)&&nat(window.from_offset_ms)&&nat(window.until_offset_ms)&&window.from_offset_ms>previous&&window.until_offset_ms>window.from_offset_ms&&window.until_offset_ms<=MAX_TICK-opening,'invalid clinic staff interval');
+  previous=window.until_offset_ms;
+  return {from_offset_ms:window.from_offset_ms,until_offset_ms:window.until_offset_ms};
+ });
+ return {version:staffVersion,world_id:w.world_id,epoch_id:w.epoch_id,opening_ms:opening,provider_id:roster.provider_id,organization_id:roster.organization_id,location_id:roster.location_id,service_id:roster.service_id,life_status:roster.life_status,windows};
+}
+export function openB2ClinicStaffReview(w,config,healthPolicy,roster,openingReview=null){
+ authority(w,config,healthPolicy,openingReview);
+ ok(w.revision===0&&w.now_ms===w.economy.opening_ms&&!Object.hasOwn(w,'clinic_staff_review')&&sameConfig(w.economy.clinic?.config,config),'clinic staff requires fresh admitted clinic');
+ return staffSnapshot(w,config,roster);
+}
+function admittedStaff(w,config,healthPolicy,roster,openingReview){
+ authority(w,config,healthPolicy,openingReview);
+ const expected=staffSnapshot(w,config,roster),saved=w.clinic_staff_review;
+ ok(exact(saved,Object.keys(expected))&&Object.keys(expected).filter(k=>k!=='windows').every(k=>saved[k]===expected[k])&&Array.isArray(saved.windows)&&saved.windows.length===expected.windows.length&&expected.windows.every((v,i)=>exact(saved.windows[i],windowKeys)&&windowKeys.every(k=>saved.windows[i][k]===v[k])),'clinic staff admission mismatch');
+ const start=w.now_ms,end=start+config.rule.duration_ms;
+ ok(tick(end)&&start>=expected.opening_ms,'invalid clinic staff time');
+ const window=expected.windows.find(v=>expected.opening_ms+v.from_offset_ms<=start&&expected.opening_ms+v.until_offset_ms>=end);
+ ok(window,'clinic provider not available for complete treatment');
+ // Scope and entire interval come only from the pinned roster and current head.
+ // Authored standing availability is review-only provider authorization; not
+ // evidence of an autonomous NPC decision or production service.
+ return {world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,provider_id:expected.provider_id,organization_id:expected.organization_id,location_id:expected.location_id,life_status:expected.life_status,authorized_service_id:expected.service_id,available_from_ms:expected.opening_ms+window.from_offset_ms,available_until_ms:expected.opening_ms+window.until_offset_ms,consented:true};
+}
+export function previewB2StaffedTreatmentReview(w,config,healthPolicy,roster,input,openingReview=null){
+ ok(exact(input,['eligible']),'clinic staffed offer input must not supply provider or consent');
+ const staff=admittedStaff(w,config,healthPolicy,roster,openingReview);
+ return previewB2ClinicTreatmentReview(w,config,healthPolicy,{staff,eligible:input.eligible},openingReview);
+}
+export function stageB2StaffedTreatmentReview(w,config,healthPolicy,roster,input,openingReview=null){
+ ok(exact(input,['eligible','consent']),'clinic staffed treatment input must not supply provider');
+ const staff=admittedStaff(w,config,healthPolicy,roster,openingReview);
+ return stageB2ClinicTreatmentReview(w,config,healthPolicy,{staff,eligible:input.eligible,consent:input.consent},openingReview);
+}
