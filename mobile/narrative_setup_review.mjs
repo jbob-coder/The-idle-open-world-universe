@@ -2,6 +2,7 @@
 // Existing V2 profile is preserved. Additional world intentions must be handled
 // by the single reviewed genesis authority; never submit only profile and lose them.
 import {createMeteoriteEncounterReview} from '../tools/meteorite_encounter_review.mjs';
+import {disciplines,BUDGET,spent,changeAllocation} from './character_draft.mjs';
 import {createNarrativeIntro} from './narrative_intro_controller.mjs';
 import {ageFreeProfileFromDraft,validAgeFreeStage,newAgeFreeDraft} from './age_free_creation.mjs';
 const opt=(id,text,when)=>({id,text,...(when?{when}:{})});
@@ -39,6 +40,7 @@ export function createNarrativeSetup(catalog,discoveryReview=null){
  choice('housing','At the end of the day, there is somewhere to return to.',[opt('family','The home I share with my family.',together),opt('rent','A place I rent.'),opt('shared','A shared place.'),opt('temporary','A temporary place to stay.')]),
  choice('background','Certain experiences stayed with you, long after the ordinary days in which they began.',[opt('machinery','Tools and machines were always around me.'),opt('hardship','I learned to adapt when resources were scarce.'),opt('family','Familiar faces and everyday responsibilities shaped me.'),opt('healthcare','I grew familiar with healthcare settings.'),opt('moving','I became used to unfamiliar places.'),opt('custom','My story took another path.')]),
  input('custom','There is more to that part of your story. In your own words…',{background:['custom']}),
+ choice('mastery','Some of what you learned stayed with you.',[opt('confirm','Continue')]),
  choice('occupation','The days ahead have their own demands.',[opt('study','I want to pursue my studies.'),opt('work','I want to work.'),opt('seek','I am looking for an opportunity.'),opt('personal','I am attending to my own affairs.')]),
  choice('aliasMode','Not everyone has to know you by the same name.',[opt('none','My name is enough.'),opt('custom','There is another name I use.')]),
  input('alias','The other name people may know you by is…',{aliasMode:['custom']}),
@@ -49,16 +51,56 @@ export function createNarrativeSetup(catalog,discoveryReview=null){
  choice('begin','Everything until now belongs to your story. What happens next is yours to decide.',[opt('begin','Begin my story.')])
  ];
  const flow=createNarrativeIntro(scenes,reviewedCatalog.map(c=>c.id));
+ // One grouped interaction, using the existing review budget and skill keys.
+ // A draft is not an authoritative grant. No external allocation at submission.
+ function read(draft){
+  const allocation=draft?.allocation;
+  if(!allocation||typeof allocation!=='object'||Array.isArray(allocation))throw Error('Missing mastery draft');
+  let checked={allocation:{}};
+  for(const [key,n] of Object.entries(allocation)){
+   if(!Number.isInteger(n)||n<1||n>BUDGET)throw Error('Invalid mastery draft');
+   for(let i=0;i<n;i++){
+    const next=changeAllocation(checked,key,1);
+    if(next===checked)throw Error('Invalid mastery draft');
+    checked=next;
+   }
+  }
+  if(draft.answers?.mastery==='confirm'&&!validAgeFreeStage({...newAgeFreeDraft(),allocation:checked.allocation},'mastery'))throw Error('Incomplete mastery draft');
+  return checked.allocation;
+ }
+ function attach(state,allocation){
+  return Object.freeze({...state,allocation:Object.freeze({...allocation})});
+ }
+ function current(draft){
+  const allocation=read(draft),s=flow.current(draft);
+  if(s?.id!=='mastery')return s;
+  const remaining=BUDGET-spent({allocation});
+  return {...s,kind:'allocation',budget:BUDGET,remaining,allocation:Object.freeze({...allocation}),
+   disciplines:disciplines.map(([name,skills],i)=>({name,skills:skills.map((name,j)=>({key:i+':'+j,name}))})),
+   choices:remaining===0?s.choices:[]};
+ }
+ function adjustMastery(draft,key,delta){
+  const allocation=read(draft);
+  if(flow.current(draft)?.id!=='mastery')throw Error('Mastery unavailable');
+  const checked={allocation},next=changeAllocation(checked,key,delta);
+  if(next===checked||spent(next)===spent(checked))throw Error('Invalid mastery adjustment');
+  // A previously confirmed allocation is no longer confirmed after editing.
+  const answers={...draft.answers};delete answers.mastery;
+  return attach({answers:Object.freeze(answers),cursor:draft.cursor},next.allocation);
+ }
  function choose(draft,value){
-  const s=flow.current(draft);
+  const allocation=read(draft),s=flow.current(draft);
   if(!s)throw Error('Setup complete');
   if(['name','alias','custom'].includes(s.id)){
    const patch=s.id==='custom'?{background:'custom',custom:value}:{[s.id]:value};
    if(!validAgeFreeStage({...newAgeFreeDraft(),...patch},s.id==='custom'?'background':s.id))throw Error('Invalid profile text');
   }
-  return flow.choose(draft,value);
+  if(s.id==='mastery'&&!validAgeFreeStage({...newAgeFreeDraft(),allocation},'mastery'))throw Error('Complete mastery allocation');
+  return attach(flow.choose(draft,value),allocation);
  }
- function prepare(draft,allocation){
+ function prepare(draft){
+  if(arguments.length!==1)throw Error('Allocation must originate in setup');
+  const allocation=read(draft);
   const {answers:a}=flow.prepare(draft);
   if(discovery&&(a.discoveryScenario!==discovery.sceneId||a.abilityIntent!==discovery.coreId))throw Error('Invalid discovery intention');
   // Reuse actual existing validated mastery allocation; no invented starting points.
@@ -71,5 +113,5 @@ export function createNarrativeSetup(catalog,discoveryReview=null){
    ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery,...(discovery?{scenario:discovery}:{})}
   }});
  }
- return Object.freeze({...flow,choose,prepare});
+ return Object.freeze({start:()=>attach(flow.start(),{}),current,choose,adjustMastery,back:draft=>attach(flow.back(draft),read(draft)),prepare});
 }
