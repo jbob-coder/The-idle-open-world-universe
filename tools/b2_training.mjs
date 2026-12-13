@@ -42,12 +42,21 @@ const balanceInt=n=>Number.isSafeInteger(n)&&n>=0;
 const balanceId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(s);
 const balanceCheck=(ok,msg='invalid natural Balance review')=>{if(!ok)throw Error(msg);};
 export const NATURAL_BALANCE_CAP=20;
+// V2 extends the SAME persisted natural attribute authority, not a second writer.
+export const NATURAL_ATTRIBUTE_IDS=Object.freeze(["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"]);
+function validNaturalValues(v){
+ return balanceExact(v,NATURAL_ATTRIBUTE_IDS)&&NATURAL_ATTRIBUTE_IDS.every(id=>balanceInt(v[id])&&v[id]<=NATURAL_BALANCE_CAP);
+}
+const copyNaturalPolicy=p=>p.version===2?{...p,initial_values:{...p.initial_values}}:{...p};
 export function validNaturalBalancePolicy(p){
- return balanceExact(p,['version','policy_id','initial_value','sessions_per_point'])&&p.version===1&&p.policy_id==='BALANCE-VERTICAL-REVIEW'&&balanceInt(p.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
+ const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
+ if(!common)return false;
+ if(p.version===1)return balanceExact(p,['version','policy_id','initial_value','sessions_per_point'])&&p.policy_id==='BALANCE-VERTICAL-REVIEW';
+ return p.version===2&&balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values'])&&p.policy_id==='NATURAL-SHEET-REVIEW'&&validNaturalValues(p.initial_values)&&p.initial_values.balance===p.initial_value;
 }
 export function openNaturalBalance(w,p){
  balanceCheck(validNaturalBalancePolicy(p)&&w?.world_id==='M1A-FIX'&&balanceId(w.epoch_id)&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.revision===0&&balanceInt(w.now_ms),'natural Balance requires explicit fresh review');
- return {version:1,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,revision:0,through_ms:w.now_ms,policy:{...p},value:p.initial_value,toward_next:0,last_control_end_ms:null};
+ return {version:1,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,revision:0,through_ms:w.now_ms,policy:copyNaturalPolicy(p),value:p.initial_value,toward_next:0,last_control_end_ms:null};
 }
 function validNaturalBalanceState(s){
  return balanceExact(s,['version','world_id','epoch_id','actor_id','revision','through_ms','policy','value','toward_next','last_control_end_ms'])&&s.version===1&&s.world_id==='M1A-FIX'&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.actor_id==='FIX-P'&&balanceInt(s.revision)&&balanceInt(s.through_ms)&&validNaturalBalancePolicy(s.policy)&&balanceInt(s.value)&&s.value>=s.policy.initial_value&&s.value<=NATURAL_BALANCE_CAP&&balanceInt(s.toward_next)&&s.toward_next<s.policy.sessions_per_point&&(s.value!==NATURAL_BALANCE_CAP||s.toward_next===0)&&(s.last_control_end_ms===null||(balanceInt(s.last_control_end_ms)&&s.last_control_end_ms<=s.through_ms));
@@ -56,7 +65,7 @@ function validNaturalBalanceState(s){
 // in the same causal replay as economy/health. No new receipt version.
 export function advanceNaturalBalance(s,r){
  balanceCheck(validNaturalBalanceState(s)&&r?.world_id===s.world_id&&r.epoch_id===s.epoch_id&&r.actor_id===s.actor_id&&r.resulting_public_head?.actor_visible_revision===s.revision+1&&r.source_choice_id===r.source_row_id+'-'+s.revision&&r.start_ms===s.through_ms&&balanceInt(r.end_ms)&&r.end_ms>r.start_ms,'natural Balance receipt scope mismatch');
- const next={...s,policy:{...s.policy},revision:s.revision+1,through_ms:r.end_ms};
+ const next={...s,policy:copyNaturalPolicy(s.policy),revision:s.revision+1,through_ms:r.end_ms};
  if(r.source_row_id!==CONTROL_PRACTICE_ROW)return next;
  balanceCheck(validTrainingReceipt(r)&&controlSpacingRemaining(s.last_control_end_ms,r.start_ms)===0,'natural Balance practice not qualified');
  next.last_control_end_ms=r.end_ms;
@@ -68,8 +77,8 @@ export function advanceNaturalBalance(s,r){
 }
 export function projectNaturalBalance(s){
  balanceCheck(validNaturalBalanceState(s));
- return {version:1,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point};
+ return {version:s.policy.version,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point,...(s.policy.version===2?{values:{...s.policy.initial_values,balance:s.value}}:{})};
 }
 export function validNaturalBalanceStatus(s,v){
- return balanceExact(s,['version','world_id','epoch_id','actor_id','revision','value','toward_next','required'])&&s.version===1&&s.world_id==='M1A-FIX'&&s.world_id===v?.world_id&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.epoch_id===v.epoch_id&&s.actor_id==='FIX-P'&&s.actor_id===v.actor_id&&balanceInt(s.revision)&&s.revision===v.actor_visible_revision&&balanceInt(s.value)&&s.value<=NATURAL_BALANCE_CAP&&(s.value===NATURAL_BALANCE_CAP?s.toward_next===null&&s.required===null:s.required===2&&balanceInt(s.toward_next)&&s.toward_next<s.required);
+ return (s?.version===1||s?.version===2)&&balanceExact(s,['version','world_id','epoch_id','actor_id','revision','value','toward_next','required',...(s.version===2?['values']:[])])&&(s.version===1||(validNaturalValues(s.values)&&s.values.balance===s.value))&&s.world_id==='M1A-FIX'&&s.world_id===v?.world_id&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.epoch_id===v.epoch_id&&s.actor_id==='FIX-P'&&s.actor_id===v.actor_id&&balanceInt(s.revision)&&s.revision===v.actor_visible_revision&&balanceInt(s.value)&&s.value<=NATURAL_BALANCE_CAP&&(s.value===NATURAL_BALANCE_CAP?s.toward_next===null&&s.required===null:s.required===2&&balanceInt(s.toward_next)&&s.toward_next<s.required);
 }
