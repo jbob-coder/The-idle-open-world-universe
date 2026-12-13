@@ -1,0 +1,22 @@
+name: GODSEED RPG personal mastery
+on:
+  push:
+    branches: [review/godseed-rpg-unemployed-mastery-20261213]
+    paths: ['.github/workflows/godseed-rpg-personal-mastery-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual zero-income mastery SQLite acceptance
+        run: |
+          git log -1 --format=%H
+          node --experimental-sqlite --test --test-name-pattern='RPG-first personal path' mobile/check_full_app_admission_review.mjs
