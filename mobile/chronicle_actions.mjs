@@ -10,7 +10,12 @@ const returnSteps=Object.freeze({
 });
 export function chronicleAction(state,kind){
  const {view,journal}=state??{};
- if(state?.busy||state?.pending||!Number.isSafeInteger(view?.revision)||view.revision<0||!Array.isArray(view.choices))return null;
+ if(state?.busy||state?.pending||state?.recoveryRequired||state?.actionBlocked||!Number.isSafeInteger(view?.revision)||view.revision<0||!Array.isArray(view.choices))return null;
+ if(kind==='tactical'){
+  const o=journal?.tacticalOpportunity,id='M3_TACTICAL_ENTER-'+view.revision,label='Accept a three-exchange practice bout';
+  const matches=view.choices.filter(c=>c?.id===id);
+  return o?.id==='B2-TACTICAL-PRACTICE'&&o.status==='available'&&o.choice_id===id&&o.instruction===label&&view.location==='Building lobby'&&matches.length===1&&matches[0].label===label?{id,label}:null;
+ }
  const objective=kind==='exploration'?journal?.objective:kind==='observation'?journal?.observationObjective:null;
  if(objective?.status!=='available'||typeof objective.instruction!=='string'||!objective.instruction.trim())return null;
  let rows=kind==='exploration'?['TRAVEL','RESUME']:['LOOK'],labels=[objective.instruction];

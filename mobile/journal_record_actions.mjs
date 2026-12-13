@@ -14,6 +14,11 @@ export function recordActions(state){
  };
  return {exploration:bind(chronicleAction(state,'exploration')),observation:bind(chronicleAction(state,'observation')),contact:bind(contactAction(state))};
 }
+export function tacticalOpportunityAction(state){
+ if(recordGate(state??{}).blocked)return null;
+ const a=chronicleAction(state,'tactical'),row=a&&catalogRows(state?.view).find(c=>c.id===a.id);
+ return row?{id:row.id,label:row.label,consequence:row.consequence,timeLabel:actionTimeLabel(row)}:null;
+}
 export function messageChoices(whisper){
  if(whisper?.active!==true||!Array.isArray(whisper.choices))return [];
  const counts=new Map();
