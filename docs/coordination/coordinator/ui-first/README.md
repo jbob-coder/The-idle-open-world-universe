@@ -1,3 +1,8 @@
+# CURRENT — v8.4 Balance native vertical (2026-12-13 AST)
+Exact executable 362d6c1b304f0a7c400faf708500a4ce084029d6, native run49115709777/job151085381529, 20/20 native TAP including actual V4 six actions and Balance7->8, cold reopen and changed/missing policy denial. See [attributes current evidence](../../../ATTRIBUTES.md) and [self-prompt](SELF_PROMPT.md). Provisional calibration, no downstream consumer, 27 unknown and full genesis pending. Separate peer combined native V4 run49115259682 base160acfa5 passed. Review only, no production activation. Latest mechanics-first and deferred editorial gate preserved.
+
+---
+
 # CURRENT — v8.3 employment V4 native review (2026-12-13 AST)
 Exact source e62817a16937a5c7920902b9a1f28ceb752323a4, native run 49082895484/job150981700747. See [employment evidence](../../../qa/B2_EMPLOYMENT_REAPPLICATION_REVIEW.md) and [self-prompt](SELF_PROMPT.md). 4 TAP cases PASS; 36 option assertions; actual V4 SQLite employment 21 actions, cold reopen and wrong-policy denial. Explicit opt-in, no production activation. A02 genesis and tactical epoch binding open; no broad editorial until all required mechanics integrated. Delivered APK unchanged.
 
