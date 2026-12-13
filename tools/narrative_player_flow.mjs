@@ -157,8 +157,8 @@ function checkPreview(value,preparedMs) {
 import {fragmentRows as m2Rows,drillRow,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
-const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
-import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
+const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id,r.epoch_id);
+import {isEncounterRow,encounterVersion,isTacticalRow,isTacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
   if(value?.kind==='m3_tactical')return validTacticalEffect(value);
@@ -271,7 +271,7 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
-  const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
+  const tactical=isTacticalRow(receipt.source_row_id)||isTacticalVersion(receipt.content_version)||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
     if(!isEncounterRow(receipt.source_row_id)||receipt.content_version!==encounterVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='m3_encounter'||receipt.own_effects[0].action!==receipt.source_row_id||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid encounter scoped receipt');

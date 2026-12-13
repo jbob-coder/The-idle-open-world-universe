@@ -1,0 +1,78 @@
+// Disposable native acceptance of explicit reserved-epoch tactical v2.
+// No native app activation, no alternate world writer, no new economy policy.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync,existsSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {reserveFreshClockEpoch,readReservedClockEpoch} from '../mobile/durable_epoch_reservation_candidate.mjs';
+import {initializeFreshClockPreviewCandidate} from '../mobile/fresh_clock_initialization_candidate.mjs';
+import {openMigratedGameplayCandidate} from '../mobile/migrated_gameplay_candidate.mjs';
+import {createSkeletonFeatureReview} from '../mobile/skeleton_feature_review.mjs';
+import {novelPassage,resolveNovelPassage} from '../mobile/b2_novel.mjs';
+import {createM3EncounterReview,validTacticalReceipt,tacticalVersion,tacticalBoundVersion} from './m3_encounter_review.mjs';
+import {createH1HealthReview} from './h1_health_review.mjs';
+import {clockContentVersion} from './b2_m2_receipt_contract.mjs';
+const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const tactical=load('../data/combat/m3_tactical_fixture.review.json');
+const healthPolicy=load('../data/health/h1_synthetic_policy.review.json');
+const bound=epoch=>({...tactical,version:'m3-tactical-fixture-v2',epoch_id:epoch});
+const epoch='E-'+'a'.repeat(32),other='E-'+'b'.repeat(32);
+test('v2 binds one exact epoch; legacy unchanged',()=>{
+ const health=createH1HealthReview(healthPolicy);
+ const w=e=>({world_id:'M1A-FIX',epoch_id:e,revision:0,now_ms:86400000,player:{actor_id:'FIX-P',location_id:'LOC-0003',transit:null}});
+ const v1=createM3EncounterReview(tactical,health),v2=createM3EncounterReview(bound(epoch),health);
+ assert.equal(v1.open(w('M3-TACTICAL-A')).version,tacticalVersion);
+ assert.throws(()=>v1.open(w(epoch)));
+ assert.equal(v2.open(w(epoch)).version,tacticalBoundVersion);
+ for(const e of [other,'E1','M3-TACTICAL-A','E-abc'])assert.throws(()=>v2.open(w(e)));
+ for(const e of ['E1','M3-TACTICAL-A','E-ABC'])assert.throws(()=>createM3EncounterReview(bound(e),health));
+ assert.equal(clockContentVersion('M3_TACTICAL_ENTER'),tacticalVersion);
+ assert.equal(clockContentVersion('M3_TACTICAL_ENTER',epoch),tacticalBoundVersion);
+ assert.equal(clockContentVersion('WAIT',epoch),'m1a-demo-v1');
+ const mutable=bound(epoch),pinned=createM3EncounterReview(mutable,health);mutable.epoch_id=other;assert.equal(pinned.open(w(epoch)).epoch_id,epoch);assert.throws(()=>pinned.open(w(other)));
+});
+test('actual V4 reserved epoch, tactical receipt, cold reopen and config rejection',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'godseed-tactical-v4-')),path=join(dir,'godseed-b2-clock-preview-v1.db'),lockPath=join(dir,'godseed-host-lock.db');
+ let lock,world,host,seq=0,owner=0;
+ const port=db=>({exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p),run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction,close:()=>db.close()});
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const profile={version:2,name:'Jack',alias:null,background:'family',custom:null,allocation:{'0:0':6},alignment:'Hero'};
+ const feature=createSkeletonFeatureReview({definition:load('../data/abilities/meteorite_encounter_v01.review.json'),catalog:load('../data/abilities/contact_bias_playtest_catalog_v01.review.json'),policy:load('../data/abilities/contact_bias_playtest_mastery_v01.review.json'),healthPolicy,encounterDefinition:load('../data/combat/m3_sparring_fixture.review.json')},digest);
+ const exclusive=()=>!!lock?.isTransaction;
+ try{
+  lock=new DatabaseSync(lockPath);lock.exec("PRAGMA synchronous=EXTRA; PRAGMA application_id=1196641355; PRAGMA user_version=1; CREATE TABLE host_lock(singleton INTEGER PRIMARY KEY CHECK(singleton=1),scope TEXT NOT NULL) STRICT; INSERT INTO host_lock VALUES(1,'godseed-preview-host-v1');");
+  const reservation=reserveFreshClockEpoch(port(lock),{assertRetired:()=>true,targetAbsent:()=>!existsSync(path),makeEpoch:()=> 'E-'+randomUUID().replace(/-/g,''),installRegistry:true});
+  lock.exec('BEGIN IMMEDIATE');const expectedEpoch=readReservedClockEpoch(port(lock),{assertExclusive:exclusive,expectedReservation:reservation});
+  const opts={worldMode:'clock',profile,digest,fixture:load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('../data/world/local_route_design.json'),journal:{readRaw:()=>null},assertExclusive:exclusive,expectedEpoch,featureReview:{...feature,encounterReview:bound(expectedEpoch)},renderPassage:novelPassage};
+  world=new DatabaseSync(path);world.exec('PRAGMA synchronous=EXTRA');
+  assert.throws(()=>initializeFreshClockPreviewCandidate(port(world),{...opts,featureReview:{...feature,encounterReview:tactical}}));
+  assert.equal(world.prepare('SELECT count(*) n FROM sqlite_master').get().n,0);
+  assert.throws(()=>initializeFreshClockPreviewCandidate(port(world),{...opts,featureReview:{...feature,encounterReview:bound(other)}}));
+  assert.equal(world.prepare('SELECT count(*) n FROM sqlite_master').get().n,0);
+  assert.equal(initializeFreshClockPreviewCandidate(port(world),opts).status,'initialized');
+  const record=()=>world.prepare('SELECT bytes FROM preview_record WHERE singleton=1').get().bytes;
+  const bind=async()=>{host=openMigratedGameplayCandidate(port(world),{...opts,owner:'HOST-'+(++owner),newCommandId:()=> 'TACTV4-'+(++seq)});assert.equal((await host.refresh()).recoveryRequired,false);};
+  const has=row=>host.state().view.choices.some(c=>c.id.startsWith(row+'-'));
+  const act=async row=>{const state=host.state(),c=state.view.choices.find(c=>c.id.startsWith(row+'-'));assert.ok(c,'missing '+row);const before=record();host.select(c.id);assert.equal(record(),before);const after=await host.continue();assert.equal(after.pending,false);assert.equal(after.recoveryRequired,false);assert.equal(after.view.revision,state.view.revision+1);return JSON.parse(record()).receipts.at(-1).receipt;};
+  await bind();
+  for(let i=0;i<6;i++)await act('REST_HOME');
+  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+  for(let i=0;i<120&&!has('M3_TACTICAL_ENTER');i++)await act('WAIT');
+  const entered=await act('M3_TACTICAL_ENTER');assert.equal(entered.content_version,tacticalBoundVersion);assert.ok(validTacticalReceipt(entered));assert.equal(validTacticalReceipt({...entered,content_version:tacticalVersion}),false);
+  assert.equal(resolveNovelPassage({receipt_bytes:JSON.stringify(entered),text:'fallback'}).version,'b2-m3-tactical-bound-review-v2');
+  const light=await act('M3_TACTICAL_STRIKE');assert.equal(light.own_effects[0].own_hp_lost,1);
+  const saved=record(),before=host.state();host.close();host=null;world.close();world=null;lock.exec('ROLLBACK');lock.close();lock=null;
+  lock=new DatabaseSync(lockPath);lock.exec('PRAGMA synchronous=EXTRA; BEGIN IMMEDIATE');assert.equal(readReservedClockEpoch(port(lock),{assertExclusive:exclusive,expectedReservation:reservation}),expectedEpoch);
+  world=new DatabaseSync(path);world.exec('PRAGMA synchronous=EXTRA');
+  assert.throws(()=>openMigratedGameplayCandidate(port(world),{...opts,featureReview:{...feature,encounterReview:bound(other)},owner:'BAD',newCommandId:()=> 'BAD'}));assert.equal(record(),saved);
+  await bind();assert.equal(record(),saved);assert.deepEqual(host.state().passages,before.passages);
+  await act('M3_TACTICAL_GUARD');const end=await act('M3_TACTICAL_STRIKE');assert.equal(end.own_effects[0].ending,'completed');
+  assert.equal(host.state().view.ownStatus.health.current,9);
+  assert.equal(host.state().view.dailyActivity.total.encounter_ms,20000);
+  const root=JSON.parse(record());assert.equal(root.world.epoch_id,expectedEpoch);assert.deepEqual(root.world.encounter_review_config,opts.featureReview.encounterReview);assert.equal(root.receipts.filter(r=>r.receipt.content_version===tacticalBoundVersion).length,4);
+  console.log('V4 bound tactical committed actions: '+root.revision);host.close();host=null;
+ }finally{if(host){try{host.close();}catch{}}world?.close();if(lock?.isTransaction)lock.exec('ROLLBACK');lock?.close();rmSync(dir,{recursive:true,force:true});}
+});

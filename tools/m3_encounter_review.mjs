@@ -11,11 +11,16 @@ export const encounterRows=Object.freeze(['M3_ENTER','M3_EXCHANGE','M3_GUARD','M
 export const encounterVersion='m3-sparring-review-v1';
 export const tacticalRows=Object.freeze(['M3_TACTICAL_ENTER','M3_TACTICAL_STRIKE','M3_TACTICAL_GUARD','M3_TACTICAL_WITHDRAW']);
 export const tacticalVersion='m3-tactical-review-v1';
+export const tacticalBoundVersion='m3-tactical-bound-review-v2';
+// Syntax identifies a receipt format, never grants gameplay admission.
+export const isReservedTacticalEpoch=epoch=>typeof epoch==='string'&&/^E-[0-9a-f]{32}$/.test(epoch);
+export const tacticalReceiptVersion=epoch=>isReservedTacticalEpoch(epoch)?tacticalBoundVersion:tacticalVersion;
+export const isTacticalVersion=v=>v===tacticalVersion||v===tacticalBoundVersion;
 export const isTacticalRow=row=>tacticalRows.includes(row);
 export const allEncounterRows=Object.freeze([...encounterRows,...tacticalRows]);
 export const isEncounterRow=row=>allEncounterRows.includes(row);
 export const isEncounterWithdrawal=row=>row==='M3_WITHDRAW'||row==='M3_TACTICAL_WITHDRAW';
-const tacticalScope=r=>r.world_id==='M1A-FIX'&&['M3-TACTICAL-A','M3-TACTICAL-B'].includes(r.epoch_id)&&r.actor_id==='FIX-P';
+const tacticalScope=(r,version)=>r.world_id==='M1A-FIX'&&r.actor_id==='FIX-P'&&(version===tacticalVersion?['M3-TACTICAL-A','M3-TACTICAL-B'].includes(r.epoch_id):version===tacticalBoundVersion&&isReservedTacticalEpoch(r.epoch_id));
 const threatLoss=Object.freeze({light:1,heavy:3,opening:0});
 export const tacticalCue=Object.freeze({light:'Your partner raises a hand for a quick strike.',heavy:'Your partner sets their feet for a stronger strike.',opening:'Your partner lowers their guard during recovery.'});
 const physical=t=>t==='light'||t==='heavy';
@@ -29,10 +34,10 @@ export function validTacticalEffect(e){
  return e.landed_strike===strike&&e.own_hp_lost===(strike?threatLoss[e.threat]:0)&&e.own_injury_added===(strike&&e.threat==='heavy');
 }
 export function validTacticalReceipt(r){
- return !!r&&tacticalScope(r)&&isTacticalRow(r.source_row_id)&&r.content_version===tacticalVersion&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
+ return !!r&&tacticalScope(r,r.content_version)&&isTacticalRow(r.source_row_id)&&r.content_version===tacticalReceiptVersion(r.epoch_id)&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
 }
 export function createM3EncounterReview(definition,health){
- if(definition?.version==='m3-tactical-fixture-v1')return createTacticalEncounterReview(definition,health);
+ if(['m3-tactical-fixture-v1','m3-tactical-fixture-v2'].includes(definition?.version))return createTacticalEncounterReview(definition,health);
  ok(exact(definition,['version','status','location_id','partner_id','duration_ms','max_exchanges','player_exchange_loss','partner_exchange_loss','player_injury_kind','authority'])&&definition.version==='m3-sparring-fixture-v1'&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&definition.max_exchanges===2&&definition.player_exchange_loss===2&&definition.partner_exchange_loss===1&&definition.player_injury_kind==='fixture-leg-bruise'&&typeof definition.authority==='string');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
@@ -95,13 +100,14 @@ export function createM3EncounterReview(definition,health){
 // Explicit alternate ordinary practice fixture. Not native feature admission or general hostile AI.
 // No second writer. Every interval uses the same existing H1 advance.
 function createTacticalEncounterReview(definition,health){
- ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority'])&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
+ const bound=definition?.version==='m3-tactical-fixture-v2',version=bound?tacticalBoundVersion:tacticalVersion;
+ ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority',...(bound?['epoch_id']:[])])&&(!bound||isReservedTacticalEpoch(definition.epoch_id))&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
- const worldOk=w=>w&&tacticalScope({...w,actor_id:w.player?.actor_id})&&nat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&nat(w.now_ms)&&w.now_ms<=MAX_TICK&&Object.hasOwn(w.player,'transit')&&(id(w.player.location_id)||(w.player.location_id===null&&w.player.transit!==null));
- const open=w=>{ok(worldOk(w),'tactical review requires disposable scope');return {version:tacticalVersion,world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,phase:'offered',exchanges:0,ending:null};};
+ const worldOk=w=>w&&tacticalScope({...w,actor_id:w.player?.actor_id},version)&&(!bound||w.epoch_id===d.epoch_id)&&nat(w.revision)&&w.revision<Number.MAX_SAFE_INTEGER&&nat(w.now_ms)&&w.now_ms<=MAX_TICK&&Object.hasOwn(w.player,'transit')&&(id(w.player.location_id)||(w.player.location_id===null&&w.player.transit!==null));
+ const open=w=>{ok(worldOk(w),'tactical review requires disposable scope');return {version,world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,through_ms:w.now_ms,phase:'offered',exchanges:0,ending:null};};
  function validate(w,s,h,a){
-  ok(worldOk(w)&&exact(s,['version','world_id','epoch_id','revision','through_ms','phase','exchanges','ending'])&&s.version===tacticalVersion&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&nat(s.exchanges)&&s.exchanges<=3);
+  ok(worldOk(w)&&exact(s,['version','world_id','epoch_id','revision','through_ms','phase','exchanges','ending'])&&s.version===version&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&nat(s.exchanges)&&s.exchanges<=3);
   ok((s.phase==='offered'&&s.exchanges===0&&s.ending===null)||(s.phase==='active'&&s.exchanges<3&&s.ending===null)||(s.phase==='ended'&&((s.ending==='completed'&&s.exchanges===3)||(s.ending==='withdrawn'&&s.exchanges<3))));
   const own=health.ownHealth(w,h),partner=h.actors.find(x=>x.actor_id==='FIX-W');ok(partner);
   ok(exact(a,['world_id','epoch_id','revision','actor_id','partner_id','location_id','present','consented','contact_available'])&&a.world_id===w.world_id&&a.epoch_id===w.epoch_id&&a.revision===w.revision&&a.actor_id==='FIX-P'&&a.partner_id==='FIX-W'&&a.location_id==='LOC-0003'&&['present','consented','contact_available'].every(k=>typeof a[k]==='boolean'));

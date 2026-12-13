@@ -227,7 +227,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
-       r.content_version===(clockContentVersion(r.source_row_id)),'invalid fixture receipt chain');
+       r.content_version===(clockContentVersion(r.source_row_id,admission.epoch_id)),'invalid fixture receipt chain');
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
@@ -265,7 +265,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
-   choice_id:`${row}-${world.revision}`,row_id:row,row_version:clockContentVersion(row),
+   choice_id:`${row}-${world.revision}`,row_id:row,row_version:clockContentVersion(row,world.epoch_id),
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
@@ -452,7 +452,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
-     content_version:clockContentVersion(choice.row_id)};
+     content_version:clockContentVersion(choice.row_id,admission.epoch_id)};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
