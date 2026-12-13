@@ -1,14 +1,28 @@
 // A02 candidate: authored pre-game content and validated genesis request.
 // Existing V2 profile is preserved. Additional world intentions must be handled
 // by the single reviewed genesis authority; never submit only profile and lose them.
+import {createMeteoriteEncounterReview} from '../tools/meteorite_encounter_review.mjs';
 import {createNarrativeIntro} from './narrative_intro_controller.mjs';
 import {ageFreeProfileFromDraft,validAgeFreeStage,newAgeFreeDraft} from './age_free_creation.mjs';
 const opt=(id,text,when)=>({id,text,...(when?{when}:{})});
 const choice=(id,passage,choices,when)=>({id,kind:'choice',passage,choices,...(when?{when}:{})});
 const input=(id,passage,when)=>({id,kind:'text',passage,...(when?{when}:{})});
-export function createNarrativeSetup(catalog){
+export function createNarrativeSetup(catalog,discoveryReview=null){
  if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||!/^AB-\d{5}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim())||new Set(catalog.map(c=>c.id)).size!==catalog.length)throw Error('Reviewed catalog required');
  const reviewedCatalog=Object.freeze(catalog.map(c=>Object.freeze({id:c.id,name:c.name,description:c.description})));
+ // The optional binding is supplied by the trusted review composition, not a
+ // player choice, UI-supplied event, or persisted grant. The first playtest has
+ // exactly one reviewed core/scenario; other cores require separate admission.
+ let discovery=null;
+ if(discoveryReview!==null){
+  const {definition,abilityCatalog,policy}=discoveryReview;
+  createMeteoriteEncounterReview(definition,abilityCatalog,policy);
+  const core=abilityCatalog.abilities.find(a=>a.id===definition.initialAllocation.coreId);
+  if(core?.id!=='AB-00001'||abilityCatalog.abilities.length!==1||reviewedCatalog.length!==1||
+   reviewedCatalog[0].id!==core.id||reviewedCatalog[0].name!==core.name||reviewedCatalog[0].description!==core.activation||
+   typeof abilityCatalog.version!=='string'||typeof policy.version!=='string')throw Error('Discovery scenario is not bound to the reviewed playtest core');
+  discovery=Object.freeze({version:1,sceneId:definition.sceneId,coreId:core.id,definitionVersion:definition.version,catalogVersion:abilityCatalog.version,policyVersion:policy.version});
+ }
  // Caller supplies ONLY currently admitted entries from the reviewed runtime catalog.
  const family=['parents','caregiver','relatives','chosen'];
  const together={familyNow:['together']};
@@ -31,6 +45,7 @@ export function createNarrativeSetup(catalog){
  choice('alignment','When no one else can decide for you, what matters is what you choose to do.',[opt('Hero','Help when I can.'),opt('Villain','Put my own interests first.'),opt('Undefined','Decide according to the circumstances.')]),
  {id:'abilityIntent',kind:'ability',passage:'Among the extraordinary possibilities, one draws your attention.',choices:reviewedCatalog.map(c=>opt(c.id,c.name+' — '+c.description))},
  choice('discovery','Something made the extraordinary seem possible. The memory has stayed with you.',[opt('phenomenon','I remember an unusual phenomenon.'),opt('object','I remember encountering something I could not explain.'),opt('reports','I heard accounts that made me want to investigate.')]),
+ ...(discovery?[choice('discoveryScenario','You may come across an unusual fragment during ordinary life. You will need to discover it through your own actions. Choosing these circumstances does not give you the fragment or awaken a power.',[opt(discovery.sceneId,'An unexpected discovery during everyday life')])]:[]),
  choice('begin','Everything until now belongs to your story. What happens next is yours to decide.',[opt('begin','Begin my story.')])
  ];
  const flow=createNarrativeIntro(scenes,reviewedCatalog.map(c=>c.id));
@@ -45,6 +60,7 @@ export function createNarrativeSetup(catalog){
  }
  function prepare(draft,allocation){
   const {answers:a}=flow.prepare(draft);
+  if(discovery&&(a.discoveryScenario!==discovery.sceneId||a.abilityIntent!==discovery.coreId))throw Error('Invalid discovery intention');
   // Reuse actual existing validated mastery allocation; no invented starting points.
   const profile=ageFreeProfileFromDraft({name:a.name,alias:a.alias??'',background:a.background,custom:a.custom??'',allocation,alignment:a.alignment});
   const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
@@ -52,7 +68,7 @@ export function createNarrativeSetup(catalog){
    family:{upbringing:a.upbringing,current:a.familyNow,siblingHistory:a.siblings},
    finances:{familyHistory:a.familyFinance,personal:a.personalFinance,obligations:a.obligations},
    housingIntent:a.housing,occupationIntent:a.occupation,
-   ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery}
+   ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery,...(discovery?{scenario:discovery}:{})}
   }});
  }
  return Object.freeze({...flow,choose,prepare});
