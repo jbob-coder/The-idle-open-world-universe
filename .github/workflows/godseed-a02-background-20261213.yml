@@ -1,0 +1,26 @@
+name: GODSEED A02 background attributes
+on:
+  push:
+    branches: [review/godseed-a02-background-attributes-20261213]
+    paths: ['.github/workflows/godseed-a02-background-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native background and pinned ability regressions
+        run: |
+          git log -1 --format=%H
+          node --test mobile/check_narrative_natural_attributes_review.mjs mobile/check_skeleton_feature_review.mjs
+      - name: Actual SQLite machinery background
+        run: node --experimental-sqlite --test --test-name-pattern='A02 background natural SQLite machinery' mobile/check_full_app_admission_review.mjs
+      - name: Actual SQLite moving background
+        run: node --experimental-sqlite --test --test-name-pattern='A02 background natural SQLite moving' mobile/check_full_app_admission_review.mjs
