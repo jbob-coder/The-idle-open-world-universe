@@ -1,3 +1,15 @@
+# CURRENT — narrative setup content and V2 handoff review (2026-12-13 AST)
+
+Owner decisions #108 7662102031, 7662187528 and clarification/release 7662405002 supersede older setup/ability restrictions where they conflict. Reservation 7667713258; exact parent `89a11c77c94a867eed42f844e1e289dcc0a2111f` (released controller on delivered preview lineage). This is a review candidate, not active Android gameplay or a new genesis writer.
+
+Added `mobile/narrative_setup_review.mjs` using actual existing controller, background and alignment definitions, independent six-point mastery allocation and V2 validator. Short path 14 interactions; all conditional text paths 17. Conditional alias/custom/family text is pruned when choices change. Family contact, distant or none are descriptive intentions, not generated people. Ability choices are explicitly supplied by reviewed caller; tested only existing Contact Bias catalog data, no final roster approval. Existing six-point mastery budget retained from current V2 policy rather than inventing bonus rules. Goal and family text are descriptive and have no effects. Review returns validated V2 profile and separate immutable genesisIntent with family mode/detail, goal and intended core; readyForWorld=false, because existing profile-only genesis cannot preserve those new semantics. No age, art, runtime AI, core grants, money, NPC, clock or store effects.
+
+Tests: `node tools/check_narrative_setup_review.mjs` reproducible. Executed exact fetched four module bodies plus new source and test in V8 ESM/assert/file adapters using exact catalog JSON. 35 narrative setup review checks passed. Includes 14/17 path counts, actual V2 validator, allocation, conditional pruning, catalog rejection, incomplete/invalid input, immutable handoff and replay. Native Git checkout DNS exit128; Node v22.16.0 present, native runner/React/SQLite/Android NOT RUN. No application wiring or build. This is progress from fixture-only controller to authored content with actual V2 boundary; not finished onboarding.
+
+Decision: use existing profile validator and preserve new intent explicitly rather than silently discard it or change schema. Review catalog/story content and initial family/ability discovery binding with affected owners. Next implement existing authoritative fresh genesis transaction and UI admission together; retain setup draft until successful one-time handoff, preserve attach/legacy/saves and no automatic acquisition. Do not create second writer or repeat detached content audits. Rollback omit new module/test and this note. No changes to delivered APK, active application, peer refs or main. Historical notes below remain evidence only.
+
+---
+
 # GODSEED — Character creation
 
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
