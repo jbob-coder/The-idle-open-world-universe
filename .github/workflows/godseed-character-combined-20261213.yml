@@ -1,0 +1,29 @@
+name: GODSEED combined Character V4 review
+on:
+  push:
+    branches: [qa/godseed-v4-character-status-20261213]
+    paths: [.github/workflows/godseed-character-combined-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: add0524cd86d7f1054c1dd8f3c8077e25f00e274
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "add0524cd86d7f1054c1dd8f3c8077e25f00e274"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Combined Character and scoped regression
+        run: node --test tools/check_b2_current_employment_status.mjs tools/check_natural_balance_review.mjs mobile/check_approved_status.mjs tools/check_b2_finance_history.mjs
+      - name: Existing and extended V4 same-world scenario
+        if: ${{ !cancelled() }}
+        run: node --experimental-sqlite --test --test-name-pattern='combined V4 Character status|combined V4 registry-backed gameplay' mobile/check_full_app_admission_review.mjs
