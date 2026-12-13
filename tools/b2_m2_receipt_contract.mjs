@@ -12,4 +12,5 @@ export const m2Rows=Object.freeze([...fragmentRows,...drillRows]);
 export const m2Duration=row=>isDrillRow(row)?60000:fragmentRows.includes(row)?5000:null;
 export const workRoleRow='ASK_WORK_ROLE';
 export const workRoleVersion='m1a-work-role-review-v1';
-export const clockContentVersion=row=>row===workRoleRow?workRoleVersion:isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
+import {STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION} from './b2_training.mjs';
+export const clockContentVersion=row=>row===STRENGTH_PRACTICE_ROW?STRENGTH_PRACTICE_VERSION:row===workRoleRow?workRoleVersion:isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
