@@ -1,4 +1,4 @@
-// Real cross-domain gateway/session acceptance on a disposable file SQLite world.
+// Native cross-domain gateway/session acceptance and legacy SQLite rejection characterization.
 // Direct review-only composition, not native application admission or production canon.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,17 +8,30 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
 import {openDurableWorldStore} from './durable_world_store.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
 import {createSkeletonFeatureReview} from '../mobile/skeleton_feature_review.mjs';
 import {novelPassage} from '../mobile/b2_novel.mjs';
 import {combatContext} from '../mobile/combat_context.mjs';
 import {projectOwnedInventory} from '../mobile/owned_inventory_model.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../'+p,import.meta.url),'utf8'));
-test('one durable world: awakening, economy, role, tactical encounter and recovery',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'godseed-cross-domain-')),path=join(dir,'world.sqlite');
- const identity={world_id:'M1A-FIX',seed:NPC_CLOCK_FIXTURE_SEED},storage={identity,recordFormat:'m1a-demo-gateway-v1'};
+const identity={world_id:'M1A-FIX',seed:NPC_CLOCK_FIXTURE_SEED},storage={identity,recordFormat:'m1a-demo-gateway-v1'};
+function reviewOptions(){
  const nativeFeatures=createSkeletonFeatureReview({definition:load('data/abilities/meteorite_encounter_v01.review.json'),catalog:load('data/abilities/contact_bias_playtest_catalog_v01.review.json'),policy:load('data/abilities/contact_bias_playtest_mastery_v01.review.json'),healthPolicy:load('data/health/h1_synthetic_policy.review.json'),encounterDefinition:load('data/combat/m3_sparring_fixture.review.json')},bytes=>createHash('sha256').update(bytes).digest('hex'));
- const opts={fixture:load('data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('data/world/local_route_design.json'),npcClock:true,seed:identity.seed,expectedEpoch:'M3-TACTICAL-B',...nativeFeatures,encounterReview:load('data/combat/m3_tactical_fixture.review.json'),workRoleReview:true};
+ return {fixture:load('data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('data/world/local_route_design.json'),npcClock:true,seed:identity.seed,expectedEpoch:'M3-TACTICAL-B',...nativeFeatures,encounterReview:load('data/combat/m3_tactical_fixture.review.json'),workRoleReview:true};
+}
+test('historical file SQLite store refuses fresh cross-domain epoch without committing',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'godseed-cross-domain-fence-')),path=join(dir,'world.sqlite');
+ let store;
+ try{
+  store=openDurableWorldStore(path,{...storage,mode:'create'});
+  assert.equal(store.read(),null);
+  assert.throws(()=>createM1aDemoGateway({...reviewOptions(),store}),/invalid M1-A checkpoint envelope/);
+  assert.equal(store.read(),null);store.close();store=openDurableWorldStore(path,storage);assert.equal(store.read(),null);
+ }finally{store?.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('one memory world in native Node: awakening, economy, role, tactical encounter and recovery',async()=>{
+ const opts=reviewOptions();
  let store,gateway,session,state,seq=0,reopens=0;
  const bind=async()=>{gateway=createM1aDemoGateway({...opts,store});session=createM1aPlayerSession({gateway,newCommandId:()=>'CROSS-'+(++seq),expectedEpoch:opts.expectedEpoch,renderPassage:novelPassage});state=await session.refresh();assert.equal(state.recoveryRequired,false);};
  const inventory=()=>projectOwnedInventory(state.view);
@@ -34,13 +47,13 @@ test('one durable world: awakening, economy, role, tactical encounter and recove
  };
  const reopen=async()=>{
   const bytes=store.read(),frame=await gateway.readFrame(),passages=state.passages;
-  store.close();store=openDurableWorldStore(path,storage);await bind();reopens++;
+  store=createAtomicMemoryStore();assert.equal(store.compareAndSwap(null,bytes),true);await bind();reopens++;
   assert.equal(store.read(),bytes);assert.deepEqual(await gateway.readFrame(),frame);assert.deepEqual(state.passages,passages);
  };
  const retry=async receipt=>{const before=store.read();assert.deepEqual((await gateway.submit({choice_id:receipt.source_choice_id,command_id:receipt.command_id})).receipt,receipt);assert.equal(store.read(),before);};
  const move=async(target,row)=>{for(let i=0;i<15&&(await gateway.readView()).location.anchor_id!==target;i++){const v=await gateway.readView();await act(v.location.route_id?'RESUME':row);}assert.equal((await gateway.readView()).location.anchor_id,target);};
  try{
-  store=openDurableWorldStore(path,{...storage,mode:'create'});await bind();assert.deepEqual(inventory(),[]);
+  store=createAtomicMemoryStore();await bind();assert.deepEqual(inventory(),[]);
   for(let i=0;i<6;i++)await act('REST_HOME');
   await move('LOC-0002','TRAVEL');await act('M2_INSPECT');await act('M2_CLAIM');
   assert.deepEqual(inventory(),[{item_id:'METEORITE-FRAGMENT',quantity:1,label:'Meteorite fragment'}]);
