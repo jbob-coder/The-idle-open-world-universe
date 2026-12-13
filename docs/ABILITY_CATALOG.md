@@ -1,3 +1,16 @@
+# Current ability delivery authority — 2026-12-13 AST
+
+**Active target: 50 distinct executable core abilities, not 10,000 design records.** The historical specification below is preserved for provenance; it must not be used as current implementation instructions where it conflicts with newer owner decisions.
+
+- Current owner direction: [#108 7675233306](https://github.com/jbob-coder/The-idle-open-world-universe/issues/108#issuecomment-7675233306) — RPG-first meaningful world events, optional clean income, age-free, one core, text-only, no runtime AI, 50-core delivery.
+- Owner correction [#108 7658945358](https://github.com/jbob-coder/The-idle-open-world-universe/issues/108#issuecomment-7658945358) — Echo Census AB-00002 banned, do not rename/revive; Thermal Relay and all other unadmitted cores require gameplay-value, text-RPG applicability and implementation-complexity review before adoption.
+- Historical age-18 awakening, hidden-technique visibility, old catalog size and older acquisition examples are not current authority. Use the latest verified acquisition/mastery decisions and actual versioned adapters. Intended ability is not acquired power; retain one acquired core and actual qualifying acquisition.
+- Current reviewed executable lineage admits only Contact Bias (AB-00001); its techniques and levels count as one core, not multiple abilities. The 50-core release target is **incomplete**. The current review fixture is not final production admission. New gameplay effects require actual acquisition, action admission, meaningful outcomes, mastery, persistence/replay, UI feedback, native/device acceptance and affected review; a definition or passing static check alone does not count.
+- The new contextual Grip combat fixture is an additional use of this same core; see docs/ATTRIBUTES.md for exact source, tests and current verification status. It does not increase the number of admitted cores.
+- Keep historical evidence. Do not silently turn old proposals into current requirements. See [owner decisions](OWNER_DECISIONS.md) and [#108 7668070405](https://github.com/jbob-coder/The-idle-open-world-universe/issues/108#issuecomment-7668070405) for mechanics-first and final editorial/UI acceptance.
+
+---
+
 # GODSEED — 10,000-ability catalog and skill-tree requirements
 
 Status: owner-requested deliverable (Q12, Q13, Q20, Q26), specification only. 10,000 actual ability records, trees and hidden conditions are NOT yet generated or verified. Existing original-IP, one-core-ability, technique levels, mastery and acquisition rules remain authoritative. No final rarity or balance constants are chosen here.
