@@ -34,8 +34,9 @@ test('unresolved narrative genesis cannot be discarded by profile-only admission
  const genesisIntent={family:{upbringing:'parents',current:'apart',siblingHistory:'none'},finances:{familyHistory:'wealthy',personal:'stable',obligations:'pending'},housingIntent:'rent',occupationIntent:'seek',ability:{intendedId:'AB-00001',discoveryContext:'reports'}};
  const prepared={version:2,profile,readyForWorld:false,genesisIntent};
  for(const extra of [prepared,{genesisIntent},{readyForWorld:false},{readyForWorld:true},{futureGenesisPolicy:null},{[Symbol('unadmitted')]:true}]){
-  const f=fixture();
-  await assert.rejects(openFreshMigratedPreview({platform:f.platform,activeRef:f.activeRef,profile,inspectAll:()=>{throw Error('inspection must not run');},...extra}),/unsupported fresh genesis request/);
+  const f=fixture();let inspected=0;
+  await assert.rejects(openFreshMigratedPreview({platform:f.platform,activeRef:f.activeRef,profile,inspectAll:()=>{inspected++;return {legacy:ready,clock:absent};},...extra}),/unsupported fresh genesis request/);
+  assert.equal(inspected,0);
   assert.deepEqual(f.counts(),{created:0,started:0,refreshed:0,inspected:0});
   assert.equal(f.activeRef.current,null);
   assert.equal(f.platform.state(),'idle');
