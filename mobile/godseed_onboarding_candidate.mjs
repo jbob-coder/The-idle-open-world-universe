@@ -1,0 +1,49 @@
+// A02 candidate: authored pre-game content and validated genesis request.
+// Existing V2 profile is preserved. Additional world intentions must be handled
+// by the single reviewed genesis authority; never submit only profile and lose them.
+import {createNarrativeIntro} from './narrative_intro_controller.mjs';
+import {ageFreeProfileFromDraft} from './age_free_creation.mjs';
+const opt=(id,text,when)=>({id,text,...(when?{when}:{})});
+const choice=(id,passage,choices,when)=>({id,kind:'choice',passage,choices,...(when?{when}:{})});
+const input=(id,passage,when)=>({id,kind:'text',passage,...(when?{when}:{})});
+export function createGodseedOnboarding(catalog){
+ if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim())||new Set(catalog.map(c=>c.id)).size!==catalog.length)throw Error('Reviewed catalog required');
+ // Caller supplies ONLY currently admitted entries from the reviewed runtime catalog.
+ const family=['parents','caregiver','relatives','chosen'];
+ const together={familyNow:['together']};
+ const scenes=[
+ input('name','Every story begins with someone. Yours is still unwritten. Your name is…'),
+ choice('upbringing','When you think of the place you once called home, what memories come back first?',[
+ opt('parents','My parents coming home at the end of the day.'),opt('caregiver','The person who did everything they could to raise me.'),opt('relatives','Relatives who took me in.'),opt('chosen','People who became my family without sharing my blood.'),opt('unstable','Changing places and faces, never staying anywhere for long.')]),
+ choice('familyNow','Things have changed since those days. Some connections lasted; others did not.',[
+ opt('together','We still share a home.',{upbringing:family}),opt('apart','We live apart, but keep in touch.',{upbringing:family}),opt('estranged','We went our separate ways.',{upbringing:family}),opt('one','Only one of my parents remains in my life.',{upbringing:['parents']}),opt('deceased','The people who raised me are gone.',{upbringing:family}),opt('unsettled','I never found a lasting home with them.',{upbringing:['unstable']})]),
+ choice('siblings','Some memories carry the voice of someone who grew up beside you.',[opt('siblings','My siblings were part of those days.'),opt('close','Others felt like siblings to me.'),opt('none','I grew up without siblings.')]),
+ choice('familyFinance','Money had its own place in the rhythm of those days.',[opt('scarce','Even essentials could be difficult to afford.'),opt('tight','We made ends meet with effort.'),opt('stable','There was enough to live comfortably.'),opt('wealthy','Money was rarely a concern.')]),
+ choice('personalFinance','What belongs to you now tells a different story.',[opt('scarce','I have barely enough to get by.'),opt('savings','I managed to put a little aside.'),opt('stable','I have a stable financial footing.')]),
+ choice('obligations','Some commitments follow you even after leaving the past behind.',[opt('none','I have no outstanding financial obligations.'),opt('pending','There are payments I still need to make.')]),
+ choice('housing','At the end of the day, there is somewhere to return to.',[opt('family','The home I share with my family.',together),opt('rent','A place I rent.'),opt('shared','A shared place.'),opt('temporary','A temporary place to stay.')]),
+ choice('background','Certain experiences stayed with you, long after the ordinary days in which they began.',[opt('machinery','Tools and machines were always around me.'),opt('hardship','I learned to adapt when resources were scarce.'),opt('family','Familiar faces and everyday responsibilities shaped me.'),opt('healthcare','I grew familiar with healthcare settings.'),opt('moving','I became used to unfamiliar places.'),opt('custom','My story took another path.')]),
+ input('custom','There is more to that part of your story. In your own words…',{background:['custom']}),
+ choice('occupation','The days ahead have their own demands.',[opt('study','I want to pursue my studies.'),opt('work','I want to work.'),opt('seek','I am looking for an opportunity.'),opt('personal','I am attending to my own affairs.')]),
+ choice('aliasMode','Not everyone has to know you by the same name.',[opt('none','My name is enough.'),opt('custom','There is another name I use.')]),
+ input('alias','The other name people may know you by is…',{aliasMode:['custom']}),
+ choice('alignment','When no one else can decide for you, what matters is what you choose to do.',[opt('Hero','Help when I can.'),opt('Villain','Put my own interests first.'),opt('Undefined','Decide according to the circumstances.')]),
+ {id:'abilityIntent',kind:'ability',passage:'Among the extraordinary possibilities, one draws your attention.',choices:catalog.map(c=>opt(c.id,c.name+' — '+c.description))},
+ choice('discovery','Something made the extraordinary seem possible. The memory has stayed with you.',[opt('phenomenon','I remember an unusual phenomenon.'),opt('object','I remember encountering something I could not explain.'),opt('reports','I heard accounts that made me want to investigate.')]),
+ choice('begin','Everything until now belongs to your story. What happens next is yours to decide.',[opt('begin','Begin my story.')])
+ ];
+ const flow=createNarrativeIntro(scenes,catalog.map(c=>c.id));
+ function prepare(draft,allocation){
+  const {answers:a}=flow.prepare(draft);
+  // Reuse actual existing validated mastery allocation; no invented starting points.
+  const profile=ageFreeProfileFromDraft({name:a.name,alias:a.alias??'',background:a.background,custom:a.custom??'',allocation,alignment:a.alignment});
+  const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
+  return freeze({version:1,profile,initialConditions:{
+   family:{upbringing:a.upbringing,current:a.familyNow,siblingHistory:a.siblings},
+   finances:{familyHistory:a.familyFinance,personal:a.personalFinance,obligations:a.obligations},
+   housingIntent:a.housing,occupationIntent:a.occupation,
+   ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery}
+  }});
+ }
+ return Object.freeze({...flow,prepare});
+}
