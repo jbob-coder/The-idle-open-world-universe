@@ -17,6 +17,7 @@ import {UI_SETTINGS_DB,UI_PREF_KEY} from './ui_preferences_import_candidate.mjs'
 import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
+import {projectApprovedStatus} from './approved_status_model.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
 import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
 import {previewIdentity} from './preview_store.mjs';
@@ -386,4 +387,38 @@ test('explicit V4 opening finance review: initial balance, expiry, wages, purcha
  state=reopened.model;await act('WAIT',ref2.current.session);
  assert.equal(state.view.revision,root.revision+1);cold.close();assert.equal(f.creates(),1);
  console.log('V4 opening finance review: '+root.revision+' committed actions, opening50/wage30/purchase20/balance60; cold reopen and wrong-policy denial');
+});
+
+test('explicit V4 natural Balance: committed practice, Character projection and cold reopen',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const policyReview={version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2};
+ const reviewed=normalizeClockFeatureReview({...features,naturalBalanceReview:policyReview}),platform=f.platform(null,false,reviewed),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model;const game=ref.current.session;
+ const sheet=()=>projectApprovedStatus(state.view,profile);
+ const balance=()=>sheet().attributes.find(x=>x.id==='balance');
+ const record=()=>JSON.parse(f.record().bytes);
+ assert.equal(balance().value,7);assert.equal(balance().training,'0 / 2 sessions');
+ assert.ok(sheet().attributes.filter(x=>x.id!=='balance').every(x=>x.value===null));
+ assert.equal(sheet().level,null);assert.equal(sheet().availablePoints,null);
+ assert.equal(record().world.natural_balance.epoch_id,record().world.epoch_id);
+ const act=async(row,session=game)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();session.select(c.id);assert.deepEqual(f.record(),before);state=await session.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);return record().receipts.at(-1).receipt;};
+ for(let i=0;i<3;i++)await act('TRAIN_BALANCE');
+ assert.equal(balance().value,7);assert.equal(balance().training,'0 / 2 sessions');
+ await act('TRAIN_CONTROL');assert.equal(balance().value,7);assert.equal(balance().training,'1 / 2 sessions');
+ assert.ok(!state.view.choices.some(x=>x.id.startsWith('TRAIN_CONTROL-')));
+ await act('WAIT_MINUTE');assert.equal(balance().training,'1 / 2 sessions');
+ await act('TRAIN_CONTROL');assert.equal(balance().value,8);assert.equal(balance().training,'0 / 2 sessions');
+ assert.equal(record().world.natural_balance.value,8);assert.equal(record().world.natural_balance.revision,6);
+ assert.ok(sheet().attributes.filter(x=>x.id!=='balance').every(x=>x.value===null));
+ const committed=f.record(),passages=state.passages;platform.close();
+ const file=readFileSync(f.worldPath),wrong=f.platform(null,false,normalizeClockFeatureReview({...features,naturalBalanceReview:{...policyReview,initial_value:8}}));
+ assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),file);
+ const absent=f.platform(null,false,normalizeClockFeatureReview(features));assert.equal(absent.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),file);
+ const cold=f.platform(null,false,reviewed),ref2={current:null};
+ assert.equal(cold.inspectAll().clock.state,'ready');assert.deepEqual(readFileSync(f.worldPath),file);
+ const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});assert.equal(reopened.status,'open');state=reopened.model;
+ assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),committed);assert.equal(balance().value,8);
+ await act('WAIT',ref2.current.session);assert.equal(balance().value,8);assert.equal(balance().training,'0 / 2 sessions');cold.close();assert.equal(f.creates(),1);
+ console.log('V4 natural Balance: 6 committed actions, actual Character 7 -> 8, exact cold reopen, wrong policy denied; 27 other attributes unavailable');
 });

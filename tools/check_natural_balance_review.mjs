@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {openNaturalBalance,advanceNaturalBalance,projectNaturalBalance,validNaturalBalanceStatus,validNaturalBalancePolicy} from './b2_training.mjs';
+const policy={version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:19,sessions_per_point:2};
+const w={world_id:'M1A-FIX',epoch_id:'BALANCE-REVIEW',revision:0,now_ms:1000,player:{actor_id:'FIX-P'}};
+const receipt=(s,row='TRAIN_CONTROL',duration=60000)=>({world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,source_row_id:row,source_choice_id:row+'-'+s.revision,start_ms:s.through_ms,end_ms:s.through_ms+duration,outcome:'completed',own_effects:[],visible_counterparty_response:null,observed_facts:[],activity_view:null,resulting_public_head:{actor_visible_revision:s.revision+1}});
+test('natural Balance cap, exact practice spacing and replay scope',()=>{
+ assert.equal(validNaturalBalancePolicy(policy),true);
+ for(const bad of [{...policy,initial_value:21},{...policy,sessions_per_point:0},{...policy,age:18},{...policy,policy_id:'other'}])assert.equal(validNaturalBalancePolicy(bad),false);
+ assert.throws(()=>openNaturalBalance({...w,epoch_id:'E1'},policy));
+ const s=openNaturalBalance(w,policy),bytes=JSON.stringify(s),r=receipt(s),a=advanceNaturalBalance(s,r);
+ assert.equal(JSON.stringify(s),bytes);assert.equal(a.value,19);assert.equal(a.toward_next,1);
+ assert.throws(()=>advanceNaturalBalance(a,r));
+ assert.throws(()=>advanceNaturalBalance(a,receipt(a)));
+ assert.throws(()=>advanceNaturalBalance(s,{...r,epoch_id:'OTHER'}));
+ assert.throws(()=>advanceNaturalBalance(s,{...r,outcome:'refused'}));
+ assert.throws(()=>advanceNaturalBalance(s,{...r,end_ms:2000}));
+ const b=advanceNaturalBalance(a,receipt(a,'WAIT_MINUTE')),c=advanceNaturalBalance(b,receipt(b));
+ assert.equal(c.value,20);assert.equal(c.toward_next,0);
+ const d=advanceNaturalBalance(c,receipt(c,'WAIT_MINUTE')),e=advanceNaturalBalance(d,receipt(d));assert.equal(e.value,20);assert.equal(e.toward_next,0);
+ const view={world_id:e.world_id,epoch_id:e.epoch_id,actor_id:e.actor_id,actor_visible_revision:e.revision},p=projectNaturalBalance(e);
+ assert.equal(p.required,null);assert.equal(p.toward_next,null);assert.equal(validNaturalBalanceStatus(p,view),true);assert.equal(validNaturalBalanceStatus(p,{...view,actor_visible_revision:0}),false);
+});

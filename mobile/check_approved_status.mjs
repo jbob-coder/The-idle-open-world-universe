@@ -64,3 +64,16 @@ test('session memory is passed to status and resets only after successful host o
  assert.ok(ui.includes('rememberStatusGroup(memory,g)'));
  assert.ok(ui.includes('if(l.ready||l.viewport===null||l.content===null)return'));
 });
+
+test('natural Balance is scoped, bounded and pending-safe; other attributes remain unknown',()=>{
+ const s={version:1,world_id:'M1A-FIX',epoch_id:'BALANCE-REVIEW',actor_id:'FIX-P',revision:2,value:8,toward_next:1,required:2};
+ const v={actor:'FIX-P',worldId:'M1A-FIX',epochId:s.epoch_id,revision:2,ownStatus:{natural_balance:s}};
+ const get=(x=v,a={})=>projectApprovedStatus(x,null,a).attributes.find(a=>a.id==='balance');
+ assert.equal(get().value,8);assert.equal(get().training,'1 / 2 sessions');
+ assert.equal(get(v,{pending:true}).value,null);assert.equal(get(v,{busy:true}).value,null);
+ assert.equal(get({...v,revision:3}).value,null);
+ for(const bad of [{...s,epoch_id:'OTHER'},{...s,actor_id:'FIX-W'},{...s,value:21},{...s,toward_next:2},{...s,required:3},{...s,private:true}] )assert.equal(get({...v,ownStatus:{natural_balance:bad}}).value,null);
+ assert.equal(get({...v,ownStatus:{natural_balance:{...s,value:20,toward_next:null,required:null}}}).value,20);
+ assert.equal(get({...v,ownStatus:{natural_balance:{...s,value:20,toward_next:null,required:null}}}).training,null);
+ assert.ok(projectApprovedStatus(v,null).attributes.filter(a=>a.id!=='balance').every(a=>a.value===null&&a.training===null));
+});

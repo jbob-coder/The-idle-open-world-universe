@@ -98,8 +98,10 @@ function checkAbilityPage(p,view){
   seen.add(row.id);return true;
  })&&p.rows.length>0;
 }
+import {validNaturalBalanceStatus} from './b2_training.mjs';
 function checkOwnStatus(value,view) {
-  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries'])) return false;
+  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries','natural_balance'])) return false;
+  if (value.natural_balance !== undefined && !validNaturalBalanceStatus(value.natural_balance,view)) return false;
   if (value.ability_page !== undefined && !checkAbilityPage(value.ability_page,view)) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
   if (value.health !== undefined && (!record(value.health, ['current','max'], ['current','max']) ||
