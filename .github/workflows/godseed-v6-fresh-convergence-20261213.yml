@@ -1,0 +1,28 @@
+name: GODSEED V6 work conditioning and guarded genesis
+on:
+  push:
+    branches: [qa/godseed-v6-fresh-convergence-20261213]
+    paths: [.github/workflows/godseed-v6-fresh-convergence-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: af63c686b116af9bc28ce39b4cfd4ba06bde4d77
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "af63c686b116af9bc28ce39b4cfd4ba06bde4d77"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Endurance and fresh entry native regression
+        run: node --test tools/check_natural_endurance_review.mjs tools/check_natural_endurance_gateway.mjs mobile/check_fresh_app_admission_review.mjs tools/check_natural_tactical_review.mjs tools/check_maintenance_qualification_review.mjs
+      - name: Actual registry and SQLite work conditioning
+        run: node --experimental-sqlite --test --test-name-pattern='A02 V6 work conditioning and guarded genesis' mobile/check_full_app_admission_review.mjs
