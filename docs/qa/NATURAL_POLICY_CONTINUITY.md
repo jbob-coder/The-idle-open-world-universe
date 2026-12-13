@@ -1,6 +1,9 @@
 # CURRENT — natural policy continuity and mechanics-first handoff
 2026-12-13 AST. This is a bounded affected-review handoff, not a new runtime or release designation.
 
+## FINAL evidence update — supersedes in-progress observation below
+Actual original job 151111715185 logs read; run49124073541 on executable 85822254f0e6f86b9500e38d942b71222de7289d completed SUCCESS. Two native TAP groups: mapping 1/1 and actual file-SQLite combined 1/1, zero failures or skips. 39 actions, registry matched, two cold reopens, rollback recovered, 28 values, Balance8, other values preserved, wrong policy denied, opening90/wage30/purchase20/balance100, HP7, Agility7, heavy exchange qualified, one core/inert stone, Maintenance worker. This is peer native evidence independently read, not the new continuity runner or Android acceptance. Direct counterfactual probe on accepted simulated version5: quick=null, heavy=null, shared nested tactical limits=true. Actual V5 remains untested. Test and note commit 3759ce007c310b358d4709798a226f6a4035178f read back, test blob 07469eacc7d3971404cc20d9934ed8d1de4edbbe; baseline 2/2 adapted V8 rerun. Release handoff #108 7674514362. No competing workflow started.
+
 ## Start here
 - Owner direction: mechanics first, then exhaustive second-person narrator and natural NPC speech / all reachable text and rendered UI review. No artwork, age mechanics, runtime AI, competing APK or production activation.
 - Coordination #108: v8.4 Balance-only checkpoint 95689d84 is historical. Full 28-value V2 review 402ee474; native full-sheet run 49117537553 (reported 19+1 TAP, 39 actions); V3 Movement speed 2f8cee03 (reported native run49117872245 6/6); V4 Balance/Agility tactical source 65bd469710b57439f37ed29e648d5e056e59c50e (reported run49119789699 12/12). These test counts are from coordination, not rerun by this reviewer.
