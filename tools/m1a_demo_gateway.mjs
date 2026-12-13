@@ -22,7 +22,7 @@ import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
 import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
-import {openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
+import {assertB2OpeningFinance,openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
 import {canB2ExpiredJobReapply,stageB2FixtureJobReapply} from './b2_employment_reapplication_review.mjs';
 import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
@@ -48,7 +48,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -61,6 +61,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
+ ok(openingFinanceReview===null||(economyReview===true&&fresh&&npcClock&&exact(openingFinanceReview,['version','policy_id','amount_minor'])&&openingFinanceReview.version===1&&typeof openingFinanceReview.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(openingFinanceReview.policy_id)&&int(openingFinanceReview.amount_minor)&&openingFinanceReview.amount_minor<=Number.MAX_SAFE_INTEGER-100),'invalid opening finance policy');
  ok(awakeningReview===null||(fresh&&npcClock&&['open','choices','advance','capabilities'].every(k=>typeof awakeningReview[k]==='function')),'awakening requires explicit age-free review');
  // Explicit disposable health fixture only. No health assumed for legacy saves.
  const healthConfig=healthReview===null?null:copy(healthReview);
@@ -83,9 +84,18 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     npc:openM1aNpc(fixture,admission)};
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
- const stageEconomy=(e,p,row,start,end,revision)=>employmentReapplicationReview&&row==='APPLY_JOB'&&e.application!==null?stageB2FixtureJobReapply(e,p,start,end,revision):stageB2EconomyReview(e,p,row,start,end,revision);
+ const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
+ const stageEconomy=(e,p,row,start,end,revision)=>{
+   if(employmentReapplicationReview&&row==='APPLY_JOB'&&e.application!==null){
+     assertB2OpeningFinance(e,openingFinance);
+     const next=stageB2FixtureJobReapply(e,p,start,end,revision);
+     assertB2OpeningFinance(next.state,openingFinance);
+     return next;
+   }
+   return stageB2EconomyReview(e,p,row,start,end,revision,openingFinance);
+ };
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
- if(economyReview)initial.economy=openB2EconomyReview(initial);
+ if(economyReview)initial.economy=openB2EconomyReview(initial,openingFinance);
  if(awakeningReview)initial.awakening=awakeningReview.open(initial);
  if(healthStage){
    initial.health_review_config=copy(healthConfig);
