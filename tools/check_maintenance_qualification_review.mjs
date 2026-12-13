@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {NATURAL_ATTRIBUTE_IDS,openNaturalBalance} from './b2_training.mjs';
+import {validMaintenanceQualificationReview,qualifiesB2Maintenance,isMaintenanceJobRow} from './b2_economy_review.mjs';
+import {normalizeClockFeatureReview} from '../mobile/clock_feature_review_options.mjs';
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));
+const naturalPolicy=(strength=8,endurance=8)=>({version:2,policy_id:'NATURAL-SHEET-REVIEW',initial_value:8,sessions_per_point:2,initial_values:{...values,strength,endurance}});
+const policy={version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8};
+const world={world_id:'M1A-FIX',epoch_id:'E-MAINTENANCE',revision:0,now_ms:1000,player:{actor_id:'FIX-P'}};
+const scope={world_id:world.world_id,epoch_id:world.epoch_id,actor_id:'FIX-P',actor_visible_revision:0,now_ms:1000};
+test('maintenance uses scoped natural Strength and Endurance, not UI input or invented wages',()=>{
+ assert.equal(validMaintenanceQualificationReview(policy),true);
+ for(const [a,b,expected] of [[7,8,false],[8,7,false],[8,8,true],[20,20,true],[0,0,false]])assert.equal(qualifiesB2Maintenance(policy,openNaturalBalance(world,naturalPolicy(a,b)),scope),expected);
+ for(const bad of [null,{...policy,age:18},{...policy,minimum_strength:21},{...policy,minimum_endurance:-1},{...policy,minimum_endurance:8.5}])assert.equal(validMaintenanceQualificationReview(bad),false);
+ const s=openNaturalBalance(world,naturalPolicy());
+ for(const patch of [{actor_visible_revision:1},{now_ms:1001},{actor_id:'OTHER'},{epoch_id:'OTHER'}])assert.throws(()=>qualifiesB2Maintenance(policy,s,{...scope,...patch}));
+ assert.throws(()=>qualifiesB2Maintenance(policy,openNaturalBalance(world,{version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:8,sessions_per_point:2}),scope));
+ assert.equal(qualifiesB2Maintenance(null,undefined,{}),true);
+ assert.equal(isMaintenanceJobRow('BUY_SUPPLY'),false);for(const row of ['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT'])assert.equal(isMaintenanceJobRow(row),true);
+ const f=()=>null,config={economyReview:true,awakeningReview:{open:f,choices:f,advance:f,capabilities:f,status:f},healthReview:{policy:{},subjects:[],eligible:[]},encounterReview:{status:'review_only'}};
+ assert.throws(()=>normalizeClockFeatureReview({...config,maintenanceQualificationReview:policy}));
+ const input={...policy},n=normalizeClockFeatureReview({...config,naturalBalanceReview:naturalPolicy(),maintenanceQualificationReview:input});
+ input.minimum_strength=0;assert.equal(n.maintenanceQualificationReview.minimum_strength,8);assert.equal(Object.isFrozen(n.maintenanceQualificationReview),true);
+ assert.equal(Object.hasOwn(normalizeClockFeatureReview(config),'maintenanceQualificationReview'),false);
+});
