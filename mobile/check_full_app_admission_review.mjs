@@ -840,8 +840,19 @@ test('A02 V5 recovery and maintenance convergence: one persistent world',async t
  const reopen=async()=>{
   const before=f.record(),passages=state.passages;platform.close();
   const bytes=readFileSync(f.worldPath);
-  for(const changed of [{...balancePolicy,controlled_strike_min:{quick_agility:7,heavy_balance:8}},{version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2}]){
-   const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:changed}));
+  // V1 has no Strength/Endurance: this combination fails configuration admission.
+  const legacy={version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2};
+  assert.throws(()=>normalizeClockFeatureReview({...review,naturalBalanceReview:legacy}),/invalid maintenance qualification review/);
+  assert.deepEqual(readFileSync(f.worldPath),bytes);
+  const {maintenanceQualificationReview:omitted,...withoutMaintenance}=review;
+  const v2={version:2,policy_id:'NATURAL-SHEET-REVIEW',initial_value:7,sessions_per_point:2,initial_values:initialValues};
+  const mismatches=[
+   {...review,naturalBalanceReview:{...balancePolicy,controlled_strike_min:{quick_agility:7,heavy_balance:8}}},
+   {...review,naturalBalanceReview:v2},
+   {...withoutMaintenance,naturalBalanceReview:legacy}
+  ];
+  for(const changed of mismatches){
+   const wrong=f.platform(null,false,normalizeClockFeatureReview(changed));
    assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
   }
   const wrongFinance=f.platform(null,false,normalizeClockFeatureReview({...review,openingFinanceReview:{...finance,amount_minor:50}}));assert.equal(wrongFinance.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
