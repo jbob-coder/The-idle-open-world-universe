@@ -1,3 +1,5 @@
+import {validB2ClinicConfig} from '../tools/b2_economy_review.mjs';
+import {clinicTreatmentMs} from '../tools/b2_m2_receipt_contract.mjs';
 import {gripBraceDefinitionVersion} from '../tools/m3_encounter_review.mjs';
 // Review-only admission options for the EXISTING Clock gateway; no save or writer authority.
 // The trusted composition supplies a reviewed adapter and policy, never the UI or a saved record.
@@ -19,10 +21,12 @@ export function normalizeClockFeatureReview(config=null){
  const clinic=Object.hasOwn(config,'clinicApproachReview');
  const batching=Object.hasOwn(config,'clinicBatchedWalkingReview');
  const handcart=Object.hasOwn(config,'handcartReview');
- check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[]),...(batching?['clinicBatchedWalkingReview']:[]),...(handcart?['handcartReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true),'invalid explicit feature review');
+ const treatment=Object.hasOwn(config,'clinicTreatmentReview');
+ check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[]),...(batching?['clinicBatchedWalkingReview']:[]),...(handcart?['handcartReview']:[]),...(treatment?['clinicTreatmentReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true),'invalid explicit feature review');
  if(balance)check(validNaturalBalancePolicy(config.naturalBalanceReview),'invalid natural Balance policy');
  if(batching)check(clinic&&config.clinicBatchedWalkingReview===true&&balance&&[7,8].includes(config.naturalBalanceReview.version),'invalid batched clinic walking review');
  if(maintenance)check(balance&&config.naturalBalanceReview.version>=2&&validMaintenanceQualificationReview(config.maintenanceQualificationReview),'invalid maintenance qualification review');
+ if(treatment)check(clinic&&exact(config.clinicTreatmentReview,['config','roster'])&&validB2ClinicConfig(config.clinicTreatmentReview.config)&&config.clinicTreatmentReview.config.rule.duration_ms===clinicTreatmentMs&&config.healthReview?.policy?.version==='H1-synthetic-treatment-policy-v1','invalid explicit clinic treatment review');
  const opening=funded?config.openingFinanceReview:null;
  if(funded)check(exact(opening,['version','policy_id','amount_minor'])&&opening.version===1&&typeof opening.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(opening.policy_id)&&Number.isSafeInteger(opening.amount_minor)&&opening.amount_minor>=0&&opening.amount_minor<=Number.MAX_SAFE_INTEGER-100,'invalid opening finance policy');
  const a=config.awakeningReview;
@@ -32,7 +36,7 @@ export function normalizeClockFeatureReview(config=null){
  const brace=config.encounterReview.version===gripBraceDefinitionVersion;
  if(brace)check(balance&&config.naturalBalanceReview.version>=4&&typeof a.createGripBrace==='function','invalid explicit combat ability review');
  const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status',...(handcart?['createHandcart']:[]),...(brace?['createGripBrace']:[])].map(k=>[k,a[k]])));
- return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{}),...(balance?{naturalBalanceReview:copy(config.naturalBalanceReview)}:{}),...(maintenance?{maintenanceQualificationReview:copy(config.maintenanceQualificationReview)}:{}),...(clinic?{clinicApproachReview:true}:{}),...(batching?{clinicBatchedWalkingReview:true}:{}),...(handcart?{handcartReview:true}:{})});
+ return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{}),...(balance?{naturalBalanceReview:copy(config.naturalBalanceReview)}:{}),...(maintenance?{maintenanceQualificationReview:copy(config.maintenanceQualificationReview)}:{}),...(clinic?{clinicApproachReview:true}:{}),...(batching?{clinicBatchedWalkingReview:true}:{}),...(handcart?{handcartReview:true}:{}),...(treatment?{clinicTreatmentReview:copy(config.clinicTreatmentReview)}:{})});
 }
 export function selectClockFeatureReview(config,worldMode,epoch){
  // Historical/legacy scope never receives new options; no configuration is inferred from save bytes.

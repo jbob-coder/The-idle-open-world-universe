@@ -1,3 +1,6 @@
+import {openB2ClinicEconomyReview,openB2ClinicStaffReview,previewB2StaffedTreatmentReview,stageB2StaffedTreatmentReview} from './b2_clinic_service_review.mjs';
+import {validB2ClinicConfig} from './b2_economy_review.mjs';
+import {clinicTreatmentRow,clinicTreatmentMs} from './b2_m2_receipt_contract.mjs';
 import {handcartRows,isHandcartRow} from './rpg_handcart_receipt.mjs';
 // Developer-only M1-A B2 slice. Deliberately synthetic, not a production authority.
 // Pinned domain code is imported unchanged on the isolated integration branch.
@@ -51,7 +54,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -75,6 +78,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthBinding=healthConfig===null?null:validateH1ClockReview(healthConfig);
  ok(healthBinding===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
  const healthStage=healthBinding?.domainStage??null;
+ const clinicTreatment=clinicTreatmentReview===null?null:copy(clinicTreatmentReview);
+ ok(clinicTreatment===null||(fresh&&npcClock&&economyReview&&clinicApproachReview&&healthStage&&exact(clinicTreatment,['config','roster'])&&validB2ClinicConfig(clinicTreatment.config)&&clinicTreatment.config.rule.duration_ms===clinicTreatmentMs&&typeof healthStage.advanceTreatment==='function'),'invalid explicit clinic treatment review');
  ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&naturalBalanceReview?.version===8&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires explicit V8 clinic/health/mastery review');
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
@@ -124,6 +129,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    initial.health=healthBinding.open(initial);
    if(encounterStage){initial.encounter_review_config=copy(encounterConfig);initial.encounter=encounterStage.open(initial);}
  }
+ if(clinicTreatment){initial.economy=openB2ClinicEconomyReview(initial,clinicTreatment.config,healthConfig.policy,openingFinance);initial.clinic_staff_review=openB2ClinicStaffReview(initial,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,openingFinance);}
  // This initial review lane admits only positive-HP, damage-free recovery.
  // Each committed interval is evaluated once for both explicit subjects.
  const healthEligible=()=>copy(healthConfig.eligible);
@@ -140,6 +146,20 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function discoverHandcart(w,s){return handcartStage&&s===null&&w.player.location_id==='LOC-0006'&&w.player.transit===null?handcartStage.open(w):s;}
 
  const advanceHealth=(world,state,end)=>healthBinding.advance(world,state,end).state;
+ function clinicOffer(w){
+   if(!clinicTreatment||w.player.transit!==null||w.player.location_id!==clinicTreatment.config.rule.location_id||w.encounter?.phase==='active')return null;
+   try{return previewB2StaffedTreatmentReview(w,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,{eligible:healthEligible()},openingFinance);}catch{return null;}
+ }
+ // Only an already admitted Clock row can call this; reconstruct the exact consent
+ // from the current scoped choice, never accept staff or payment proof from UI.
+ function clinicAction(w,row,end){
+   if(row!==clinicTreatmentRow)return null;
+   const offer=clinicOffer(w);ok(offer&&offer.end_ms===end,'clinic treatment unavailable or stale');
+   const {world_id,epoch_id,actor_id,revision,service_id,provider_id,start_ms,end_ms,fee_minor}=offer;
+   const result=stageB2StaffedTreatmentReview(w,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,{eligible:healthEligible(),consent:{world_id,epoch_id,actor_id,revision,service_id,provider_id,start_ms,end_ms,fee_minor}},openingFinance);
+   return {state:result.economy,health:result.health,effects:[{kind:'clinic_treatment',...result.own_outcome}]};
+ }
+
  // Explicit synthetic consent is not production NPC consent. Require a complete
  // free five-second NPC clock window, with no concurrent recorded work.
  function encounterAvailability(w,clockAfter=null){
@@ -189,7 +209,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||r.source_row_id===STRENGTH_PRACTICE_ROW)?BALANCE_PRACTICE_MS:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||r.source_row_id===STRENGTH_PRACTICE_ROW)?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome=expectedEconomyEffects.some(e=>e.kind==='handcart_incident'&&e.result==='failed_actual')?'failed_actual':'completed';
    if(move){
      let transit=player.transit;
@@ -263,6 +283,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(encounterStage?equal(root.world.encounter_review_config,encounterConfig):!Object.hasOwn(root.world,'encounter_review_config'),'encounter review config mismatch');
    ok(employmentReapplicationReview?root.world.employment_reapplication_review===true:!Object.hasOwn(root.world,'employment_reapplication_review'),'employment reapplication config mismatch');
    ok(clinicApproachReview?root.world.clinic_approach_review===true:!Object.hasOwn(root.world,'clinic_approach_review'),'clinic approach config mismatch');
+    ok(clinicTreatment?equal(root.world.clinic_staff_review,initial.clinic_staff_review):!Object.hasOwn(root.world,'clinic_staff_review'),'clinic staff config mismatch');
    ok(clinicBatchedWalkingReview?root.world.clinic_batched_walking_review===true:!Object.hasOwn(root.world,'clinic_batched_walking_review'),'clinic batched walking config mismatch');
    ok(handcartStage?root.world.handcart_review===true:!Object.hasOwn(root.world,'handcart_review'),'handcart config mismatch');
    ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
@@ -278,7 +299,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -296,8 +317,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(isAwakeningRow(r.source_row_id))ok(awakeningReview,'awakening review not enabled');
       if(awakeningReview){const a=mergeHandcartMastery(awakeningReview.advance({...initial,player,revision:i,now_ms:r.start_ms},awakening,r.source_row_id,r.command_id,r.end_ms),incident);awakening=a.state;economyEffects.push(...a.effects);awakeningFacts=a.facts;}
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
-       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(naturalBalance?{natural_balance:naturalBalance}:{}),...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
-         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
+      if(r.source_row_id===clinicTreatmentRow)ok(clinicTreatment&&healthStage,'clinic review not enabled');
+       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,economy,health,encounter,...(naturalBalance?{natural_balance:naturalBalance}:{}),...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
+         const treatment=clinicAction(before,r.source_row_id,r.end_ms);if(treatment){economy=treatment.state;economyEffects.push(...treatment.effects);}
+         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=treatment?treatment.health:e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=treatment?treatment.health:advanceHealth(before,health,r.end_ms);}
       const walkContext=conditioningWalkContext(player,r.source_row_id);
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance);
      if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r,walkContext);
@@ -382,6 +405,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(employmentReapplicationReview&&maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms)&&canB2ExpiredJobReapply(world.economy,p,world.now_ms))choices.push(makeChoice(world,'APPLY_JOB','Reapply for the maintenance job',economyDuration('APPLY_JOB')));
    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
    if(handcartStage&&world.handcart)for(const c of handcartStage.choices(world,world.handcart))choices.push(makeChoice(world,c.row_id,c.label,c.duration_ms));
+   const offer=clinicOffer(world);if(offer)choices.push(makeChoice(world,clinicTreatmentRow,'Receive treatment — '+(offer.fee_minor/100).toFixed(2)+' CR',offer.duration_ms));
    return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];
  }
  function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null){
@@ -413,7 +437,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||choice.row_id===STRENGTH_PRACTICE_ROW)?BALANCE_PRACTICE_MS:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||choice.row_id===STRENGTH_PRACTICE_ROW)?BALANCE_PRACTICE_MS:choice.row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
    if(isHomeRest(choice.row_id))ok(canHomeRest(world.player,npcClock),'fixture home rest not authorized');
    if(isMinuteWait(choice.row_id))ok(canWaitMinute(world.player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
@@ -456,12 +480,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):choice.row_id==='ASK_WORK_ROLE'?replayM1aWorkRole(snapshot.npc,start,until,memory):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
-     const economy=isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null;
+     const treatment=clinicAction(world,choice.row_id,until);
+     const economy=treatment??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
      const incident=stageHandcart(world,choice.row_id,commandId,until);
      let awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
      const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock,commandId):null;
      if(encounter?.masteryPatch)awakening=mergeHandcartMastery(awakening,encounter);
-     const health=encounter?encounter.health:healthStage?advanceHealth(world,world.health,until):null;
+     // The noncombat encounter reducer advances its cursor; only the paid H1 state is committed for treatment.
+     const health=treatment?treatment.health:encounter?encounter.health:healthStage?advanceHealth(world,world.health,until):null;
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
      const player=moved?{actor_id:playerId,location_id:moved.location_id,transit:moved.transit}:s.player;
      const after=player.transit,arrived=isMove&&!after;
@@ -527,7 +553,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
-   const replayEconomy=isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null;
+   const replayTreatment=clinicAction(root.world,choice.row_id,receipt.end_ms);
+   const replayEconomy=replayTreatment??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
    const replayIncident=stageHandcart(root.world,choice.row_id,command.command_id,receipt.end_ms);
    if(handcartStage)ok(equal(discoverHandcart(result.state,replayIncident?.state??root.world.handcart),result.state.handcart),'handcart staged replay mismatch');
@@ -535,8 +562,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const replayEncounter=encounterStage?advanceEncounter(root.world,root.world.encounter,root.world.health,choice.row_id,receipt.end_ms,{npc:result.state.npc,cursor:result.state.npc_clock},command.command_id):null;
    if(replayEncounter?.masteryPatch)replayAwakening=mergeHandcartMastery(replayAwakening,replayEncounter);
    if(replayAwakening)ok(equal(replayAwakening.state,result.state.awakening),'awakening staged replay mismatch');
-   if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayEncounter.health,result.state.health),'encounter staged replay mismatch');
-   else if(healthStage)ok(equal(advanceHealth(root.world,root.world.health,receipt.end_ms),result.state.health),'health staged replay mismatch');
+   if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayTreatment?replayTreatment.health:replayEncounter.health,result.state.health),'encounter staged replay mismatch');
+   else if(healthStage)ok(equal(replayTreatment?replayTreatment.health:advanceHealth(root.world,root.world.health,receipt.end_ms),result.state.health),'health staged replay mismatch');
    ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance),result.state.player),
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);

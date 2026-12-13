@@ -1,3 +1,4 @@
+import {clinicTreatmentRow} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow} from './rpg_handcart_receipt.mjs';
 // Review-only daily accounting for an already validated M1-A controller frame.
 // No simulation, inferred needs, rewards, schedule, save changes or wall-clock time.
@@ -11,9 +12,10 @@ import {isDrillRow,isEncounterRow} from './b2_m2_receipt_contract.mjs';
 const DAY=86400000;
 const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms','awakening_ms','ability_practice_ms','encounter_ms'];
 const empty=()=>Object.fromEntries(fields.map(k=>[k,0]));
-const sum=row=>fields.reduce((n,k)=>n+row[k],0);
+const sum=row=>fields.reduce((n,k)=>n+row[k],0)+(row.medical_ms??0);
 const date=t=>{const d=fromTick(t);return [String(d.year).padStart(4,'0'),String(d.month).padStart(2,'0'),String(d.day).padStart(2,'0')].join('-');};
 function category(row){
+ if(row===clinicTreatmentRow)return 'medical_ms';
  if(['TRAVEL','RETURN','RESUME'].includes(row))return 'movement_ms';
  if(isHomeRest(row))return 'rest_ms';
  if(row==='WAIT'||isMinuteWait(row))return 'wait_ms';
@@ -40,17 +42,17 @@ export function projectB2DailyActivity(view,segments,expectedEpoch='E1'){
  for(const segment of segments){
   const r=JSON.parse(segment.receipt_bytes),key=category(r.source_row_id);
   if(key===null)return null;
-  all[key]+=r.end_ms-r.start_ms;
+  all[key]=(all[key]??0)+r.end_ms-r.start_ms;
   const strength=r.source_row_id===STRENGTH_PRACTICE_ROW;if(strength)strengthTotal+=r.end_ms-r.start_ms;
   // Half-open intervals; never count time before the recorded history.
   for(let t=Math.max(r.start_ms,first*DAY);t<r.end_ms;){
    const day=Math.floor(t/DAY),end=Math.min((day+1)*DAY,r.end_ms);
-   daily[day-first][key]+=end-t;if(strength)strengthDaily[day-first]+=end-t;t=end;
+   daily[day-first][key]=(daily[day-first][key]??0)+end-t;if(strength)strengthDaily[day-first]+=end-t;t=end;
   }
  }
  const a=exploration.activity;
  if(sum(all)!==a.elapsed_ms||all.movement_ms!==a.movement_ms||all.wait_ms+all.rest_ms!==a.wait_ms||
-    all.practice_ms!==practice.total_ms+strengthTotal||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms+all.ability_practice_ms+all.encounter_ms!==a.other_ms)return null;
+    all.practice_ms!==practice.total_ms+strengthTotal||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms+all.ability_practice_ms+all.encounter_ms+(all.medical_ms??0)!==a.other_ms)return null;
  const rows=daily.map((d,i)=>Object.freeze({date:date((first+i)*DAY),...d,recorded_ms:sum(d)}));
  if(rows.some((d,i)=>d.practice_ms!==practice.recent_days[i]?.practice_ms+strengthDaily[i]))return null;
  return Object.freeze({version:'b2-daily-activity-review-v1',total:Object.freeze({...all,recorded_ms:sum(all)}),today:rows.at(-1),recent_days:Object.freeze(rows)});

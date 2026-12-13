@@ -1,3 +1,4 @@
+import {clinicTreatmentVersion,validClinicTreatmentReceipt} from '../tools/b2_m2_receipt_contract.mjs';
 import {handcartVersion,handcartRestorationVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
@@ -36,6 +37,7 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version===clinicTreatmentVersion)return validClinicTreatmentReceipt(r)?{id:'clinic.treatment.v1',text:'You receive treatment at the clinic. You pay '+(eco.paid_minor/100).toFixed(2)+' CR and recover '+eco.hp_restored+' HP.'}:null;
  if(r.content_version===handcartRestorationVersion)return validHandcartReceipt(r)?{id:'handcart.restore.v1',text:'You release the wedge. The handcart still narrows the passage, but you can reach the clinic again.'}:null;
  if(r.content_version===handcartVersion){if(!validHandcartReceipt(r))return null;const use=eco.action.includes('_GRIP_');let text=eco.result==='declined'?'You leave the handcart where it stands.':eco.result==='failed_actual'?'You try to shift the handcart, but it stays in place.':eco.passage==='clear'?'You move the handcart aside, leaving the passage clear.':'You wedge the handcart across the passage. The way to the clinic is blocked.';if(use)text+=' You use Grip Bias during the attempt.';if(eco.unlocked.length)text+=' Your practice reveals a new technique.';return {id:'handcart.'+eco.action+'.'+eco.result,text};}
  if(r.content_version===STRENGTH_PRACTICE_VERSION)return validStrengthPracticeReceipt(r)?{id:'practice.strength.v1',text:'You spend a minute on controlled strength exercises, using your own body for resistance.'}:null;

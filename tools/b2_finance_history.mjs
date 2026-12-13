@@ -1,9 +1,10 @@
+import {clinicTreatmentRow} from './b2_m2_receipt_contract.mjs';
 import {clockContentVersion,drillRow} from './b2_m2_receipt_contract.mjs';
 // Read-only review projection: only from the session's authenticated committed frame.
 // Purchases are history, not inventory; last job event is not current employment authority.
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
-const kinds={APPLY_JOB:'job_offer',ACCEPT_JOB:'job_accepted',WORK_SHIFT:'work_wage',BUY_SUPPLY:'purchase'};
+const kinds={APPLY_JOB:'job_offer',ACCEPT_JOB:'job_accepted',WORK_SHIFT:'work_wage',BUY_SUPPLY:'purchase',[clinicTreatmentRow]:'clinic_treatment'};
 const add=(a,b)=>{const n=a+b;if(!nat(n))throw Error('finance history overflow');return n;};
 export function projectB2FinanceHistory(view,segments,expectedEpoch){
  try{
@@ -13,7 +14,7 @@ export function projectB2FinanceHistory(view,segments,expectedEpoch){
   const credits=view.own_status?.credits;
   if(!nat(credits?.clean_minor)||!nat(credits?.dirty_minor))return null;
   const seen=new Set(),commands=new Set(),items=new Map();
-  let end=null,lastJob=null,rate=null,earned=0,paid=0,payable=null,cleanSpent=0,dirtySpent=0,workActions=0;
+  let end=null,lastJob=null,rate=null,earned=0,paid=0,payable=null,cleanSpent=0,dirtySpent=0,workActions=0,medicalSpent=0;
   for(let i=0;i<segments.length;i++){
    const raw=JSON.parse(segments[i].receipt_bytes);
    if(raw.content_version!==clockContentVersion(raw.source_row_id)||seen.has(raw.receipt_id)||commands.has(raw.command_id)||
@@ -27,6 +28,7 @@ export function projectB2FinanceHistory(view,segments,expectedEpoch){
    const e=r.own_effects[0];
    if(kind==='job_offer'||kind==='job_accepted'){lastJob=kind;rate=e.rate_minor_per_hour;}
    else if(kind==='work_wage'){earned=add(earned,e.earned_minor);paid=add(paid,e.paid_minor);payable=e.payable_minor;workActions++;}
+   else if(kind==='clinic_treatment'){cleanSpent=add(cleanSpent,e.clean_spent_minor);dirtySpent=add(dirtySpent,e.dirty_spent_minor);medicalSpent=add(medicalSpent,e.paid_minor);}
    else{
     cleanSpent=add(cleanSpent,e.clean_spent_minor);dirtySpent=add(dirtySpent,e.dirty_spent_minor);
     const old=items.get(e.item_id)??{item_id:e.item_id,quantity:0,spent_minor:0};
@@ -36,6 +38,6 @@ export function projectB2FinanceHistory(view,segments,expectedEpoch){
   if(end!==null&&end!==view.now_ms)return null;
   return Object.freeze({version:'B2FinanceHistory-review-v1',last_job_event:lastJob,rate_minor_per_hour:rate,work_actions:workActions,
    earned_minor:earned,paid_minor:paid,last_reported_payable_minor:payable,clean_spent_minor:cleanSpent,dirty_spent_minor:dirtySpent,
-   purchases:Object.freeze([...items.values()].map(Object.freeze))});
+   ...(medicalSpent?{medical_spent_minor:medicalSpent}:{}),purchases:Object.freeze([...items.values()].map(Object.freeze))});
  }catch{return null;}
 }
