@@ -85,5 +85,5 @@ test('one memory world in native Node: awakening, economy, role, tactical encoun
   assert.equal(final.receipts.filter(r=>r.source_row_id==='ASK_WORK_ROLE').length,1);
   const before=store.read();assert.equal((await gateway.submit({choice_id:awakening.source_choice_id,command_id:'CROSS-STALE'})).status,'rejected');assert.equal(store.read(),before);
   console.log('CROSS_DOMAIN_RESULT '+JSON.stringify({actions:final.receipts.length,reopens,credits:money,inventory:owned,health:final.view.own_status.health.current,coreCount:final.view.known_capabilities.length}));
- }finally{store?.close();rmSync(dir,{recursive:true,force:true});}
+ }finally{store?.close?.();}
 });
