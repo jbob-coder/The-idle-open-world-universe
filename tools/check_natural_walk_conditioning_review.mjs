@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {NATURAL_ATTRIBUTE_IDS,validNaturalBalancePolicy,openNaturalBalance,advanceNaturalBalance,projectNaturalBalance,validNaturalBalanceStatus,naturalWalkingRate,naturalRecoveryPeriod,controlledStrikeRequirement} from './b2_training.mjs';
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));
+const v7=(endurance=7)=>({version:7,policy_id:'NATURAL-WALK-CONDITIONING-REVIEW',initial_value:8,sessions_per_point:2,initial_values:{...values,endurance},walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:60000});
+const w={world_id:'M1A-FIX',epoch_id:'E-WALK-TRAIN',revision:0,now_ms:1000,player:{actor_id:'FIX-P'}};
+const world=s=>({...w,natural_balance:s,revision:s.revision,now_ms:s.through_ms});
+const receipt=(s,row='TRAVEL',ms=5000,patch={})=>({world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,source_row_id:row,source_choice_id:row+'-'+s.revision,start_ms:s.through_ms,end_ms:s.through_ms+ms,outcome:'interrupted',own_effects:[{kind:'travel_progress',traversed_mm:5000,remaining_mm:1000}],visible_counterparty_response:null,observed_facts:[],activity_view:{remaining_mm:1000},resulting_public_head:{actor_visible_revision:s.revision+1},...patch});
+const walk=(s,ms=5000,patch={})=>advanceNaturalBalance(s,receipt(s,'TRAVEL',ms,patch));
+const arrive=(s,ms=1000)=>advanceNaturalBalance(s,receipt(s,'RESUME',ms,{outcome:'completed',own_effects:[{kind:'arrival',location_label:'Landing'}],activity_view:null}));
+const wait=s=>advanceNaturalBalance(s,receipt(s,'WAIT',5000,{outcome:'completed',own_effects:[],activity_view:null}));
+const work=s=>advanceNaturalBalance(s,receipt(s,'WORK_SHIFT',60000,{outcome:'completed',own_effects:[{kind:'work_wage',earned_minor:30,paid_minor:30,payable_minor:0}],activity_view:null}));
+test('V7 walking intervals raise low Endurance without a job; waits and zero movement do not',()=>{
+ const initial=openNaturalBalance(w,v7());let s=initial;
+ assert.equal(projectNaturalBalance(s).values.endurance,7);
+ for(let i=0;i<10;i++)s=walk(s);
+ s=arrive(s);s=wait(s);assert.equal(s.endurance_toward_next_ms,51000);
+ s=walk(s,5000,{own_effects:[{kind:'travel_progress',traversed_mm:0,remaining_mm:1000}]});assert.equal(s.endurance_toward_next_ms,51000);
+ s=walk(s);s=arrive(s,4000);assert.equal(s.endurance_value,8);assert.equal(s.endurance_toward_next_ms,0);
+ assert.equal(initial.endurance_value,7);assert.equal(initial.endurance_toward_next_ms,0);
+ assert.equal(projectNaturalBalance(s).values.endurance,8);
+ assert.deepEqual(projectNaturalBalance(JSON.parse(JSON.stringify(s))),projectNaturalBalance(s));
+ s=walk(s,3000);s=work(s);assert.equal(s.endurance_value,9);assert.equal(s.endurance_toward_next_ms,3000);
+ assert.equal(naturalWalkingRate(s),1000);assert.equal(naturalRecoveryPeriod(world(s),12345,true),60000);assert.equal(controlledStrikeRequirement(world(s),'light'),null);
+ assert.equal(validNaturalBalanceStatus(projectNaturalBalance(s),{world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,actor_visible_revision:s.revision}),true);
+});
+test('walking evidence is exact, scoped, bounded; V6 retains no walking credit',()=>{
+ const p=v7(),s=openNaturalBalance(w,p);
+ const old={...p,version:6,policy_id:'NATURAL-WORK-CONDITIONING-REVIEW',endurance_work_ms_per_point:60000};delete old.endurance_conditioning_ms_per_point;
+ const legacy=openNaturalBalance(w,old);assert.equal(walk(legacy).endurance_toward_next_ms,0);assert.equal(work(legacy).endurance_value,8);
+ assert.equal(validNaturalBalancePolicy(p),true);assert.equal(validNaturalBalancePolicy({...p,endurance_work_ms_per_point:60000}),false);assert.equal(validNaturalBalancePolicy({...p,endurance_conditioning_ms_per_point:59999}),false);
+ for(const patch of [{epoch_id:'FOREIGN'},{actor_id:'OTHER'},{outcome:'refused'},{activity_view:null},{own_effects:[]},{own_effects:[{kind:'travel_progress',traversed_mm:-1,remaining_mm:1000}]},{activity_view:{remaining_mm:999}},{observed_facts:['invented']},{end_ms:s.through_ms+5001}])assert.throws(()=>walk(s,5000,patch));
+ assert.throws(()=>walk(openNaturalBalance(w,{...p,initial_values:{...p.initial_values,movement_speed:0}})));assert.throws(()=>advanceNaturalBalance(walk(s),receipt(s)));
+ const limited=openNaturalBalance(w,{...p,initial_values:{...p.initial_values,agility:7}});assert.deepEqual(controlledStrikeRequirement(world(limited),'light'),{attribute:'Agility',minimum:8});
+ const cap=openNaturalBalance(w,v7(20));assert.equal(walk(cap).endurance_toward_next_ms,0);assert.equal(work(cap).endurance_value,20);
+ p.initial_values.endurance=20;p.hp_recovery_periods_ms[8]=1;p.controlled_strike_min.quick_agility=20;
+ assert.equal(s.endurance_value,7);assert.equal(naturalRecoveryPeriod(world(s),12345,true),60000);assert.equal(controlledStrikeRequirement(world(s),'light'),null);
+});

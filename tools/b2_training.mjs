@@ -52,6 +52,8 @@ const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).lengt
 // V5 recovery periods are explicit provisional calibration, never generated from a UI value.
 const validRecoveryPeriods=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).length===21&&Array.from({length:21},(_,i)=>i).every(i=>Object.hasOwn(r,i)&&balanceInt(r[i])&&r[i]<=86400000&&(i===0?r[i]===0:r[i]>0&&(i===1||r[i]<=r[i-1])));
 const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version>=3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{}),...(p.version>=4?{controlled_strike_min:{...p.controlled_strike_min}}:{}),...(p.version>=5?{hp_recovery_periods_ms:[...p.hp_recovery_periods_ms]}:{})};
+const validConditioningThreshold=n=>balanceInt(n)&&n>=60000&&n<=86400000&&n%60000===0;
+const conditioningThreshold=p=>p.version===7?p.endurance_conditioning_ms_per_point:p.endurance_work_ms_per_point;
 export function validNaturalBalancePolicy(p){
  const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
  if(!common)return false;
@@ -67,30 +69,47 @@ export function validNaturalBalancePolicy(p){
  const recoveryKeys=[...tacticalKeys,'hp_recovery_periods_ms'];
  const recovery=tactical&&validRecoveryPeriods(p.hp_recovery_periods_ms);
  if(p.version===5)return balanceExact(p,recoveryKeys)&&p.policy_id==='NATURAL-RECOVERY-REVIEW'&&recovery;
- return p.version===6&&balanceExact(p,[...recoveryKeys,'endurance_work_ms_per_point'])&&p.policy_id==='NATURAL-WORK-CONDITIONING-REVIEW'&&recovery&&balanceInt(p.endurance_work_ms_per_point)&&p.endurance_work_ms_per_point>=60000&&p.endurance_work_ms_per_point<=86400000&&p.endurance_work_ms_per_point%60000===0;
+ if(p.version===6)return balanceExact(p,[...recoveryKeys,'endurance_work_ms_per_point'])&&p.policy_id==='NATURAL-WORK-CONDITIONING-REVIEW'&&recovery&&validConditioningThreshold(p.endurance_work_ms_per_point);
+ return p.version===7&&balanceExact(p,[...recoveryKeys,'endurance_conditioning_ms_per_point'])&&p.policy_id==='NATURAL-WALK-CONDITIONING-REVIEW'&&recovery&&validConditioningThreshold(p.endurance_conditioning_ms_per_point);
 }
 export function openNaturalBalance(w,p){
  balanceCheck(validNaturalBalancePolicy(p)&&w?.world_id==='M1A-FIX'&&balanceId(w.epoch_id)&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.revision===0&&balanceInt(w.now_ms),'natural Balance requires explicit fresh review');
- return {version:1,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,revision:0,through_ms:w.now_ms,policy:copyNaturalPolicy(p),value:p.initial_value,toward_next:0,last_control_end_ms:null,...(p.version===6?{endurance_value:p.initial_values.endurance,endurance_toward_next_ms:0}:{})};
+ return {version:1,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:w.player.actor_id,revision:0,through_ms:w.now_ms,policy:copyNaturalPolicy(p),value:p.initial_value,toward_next:0,last_control_end_ms:null,...(p.version>=6?{endurance_value:p.initial_values.endurance,endurance_toward_next_ms:0}:{})};
 }
 function validNaturalBalanceState(s){
- const work=s?.policy?.version===6;
- return balanceExact(s,['version','world_id','epoch_id','actor_id','revision','through_ms','policy','value','toward_next','last_control_end_ms',...(work?['endurance_value','endurance_toward_next_ms']:[])])&&s.version===1&&s.world_id==='M1A-FIX'&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.actor_id==='FIX-P'&&balanceInt(s.revision)&&balanceInt(s.through_ms)&&validNaturalBalancePolicy(s.policy)&&balanceInt(s.value)&&s.value>=s.policy.initial_value&&s.value<=NATURAL_BALANCE_CAP&&balanceInt(s.toward_next)&&s.toward_next<s.policy.sessions_per_point&&(s.value!==NATURAL_BALANCE_CAP||s.toward_next===0)&&(s.last_control_end_ms===null||(balanceInt(s.last_control_end_ms)&&s.last_control_end_ms<=s.through_ms))&&(!work||(balanceInt(s.endurance_value)&&s.endurance_value>=s.policy.initial_values.endurance&&s.endurance_value<=NATURAL_BALANCE_CAP&&balanceInt(s.endurance_toward_next_ms)&&s.endurance_toward_next_ms%60000===0&&s.endurance_toward_next_ms<s.policy.endurance_work_ms_per_point&&(s.endurance_value!==NATURAL_BALANCE_CAP||s.endurance_toward_next_ms===0)));
+ const work=[6,7].includes(s?.policy?.version);
+ return balanceExact(s,['version','world_id','epoch_id','actor_id','revision','through_ms','policy','value','toward_next','last_control_end_ms',...(work?['endurance_value','endurance_toward_next_ms']:[])])&&s.version===1&&s.world_id==='M1A-FIX'&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.actor_id==='FIX-P'&&balanceInt(s.revision)&&balanceInt(s.through_ms)&&validNaturalBalancePolicy(s.policy)&&balanceInt(s.value)&&s.value>=s.policy.initial_value&&s.value<=NATURAL_BALANCE_CAP&&balanceInt(s.toward_next)&&s.toward_next<s.policy.sessions_per_point&&(s.value!==NATURAL_BALANCE_CAP||s.toward_next===0)&&(s.last_control_end_ms===null||(balanceInt(s.last_control_end_ms)&&s.last_control_end_ms<=s.through_ms))&&(!work||(balanceInt(s.endurance_value)&&s.endurance_value>=s.policy.initial_values.endurance&&s.endurance_value<=NATURAL_BALANCE_CAP&&balanceInt(s.endurance_toward_next_ms)&&(s.policy.version===7||s.endurance_toward_next_ms%60000===0)&&s.endurance_toward_next_ms<conditioningThreshold(s.policy)&&(s.endurance_value!==NATURAL_BALANCE_CAP||s.endurance_toward_next_ms===0)));
 }
 // Called only after authoritative receipt admission; reconstruct from genesis
 // in the same causal replay as economy/health. No new receipt version.
+function addConditioningTime(s,elapsed){
+ if(s.endurance_value===NATURAL_BALANCE_CAP)return;
+ const required=conditioningThreshold(s.policy),total=s.endurance_toward_next_ms+elapsed;
+ s.endurance_value=Math.min(NATURAL_BALANCE_CAP,s.endurance_value+Math.floor(total/required));
+ s.endurance_toward_next_ms=s.endurance_value===NATURAL_BALANCE_CAP?0:total%required;
+}
 export function advanceNaturalBalance(s,r){
  balanceCheck(validNaturalBalanceState(s)&&r?.world_id===s.world_id&&r.epoch_id===s.epoch_id&&r.actor_id===s.actor_id&&r.resulting_public_head?.actor_visible_revision===s.revision+1&&r.source_choice_id===r.source_row_id+'-'+s.revision&&r.start_ms===s.through_ms&&balanceInt(r.end_ms)&&r.end_ms>r.start_ms,'natural Balance receipt scope mismatch');
  const next={...s,policy:copyNaturalPolicy(s.policy),revision:s.revision+1,through_ms:r.end_ms};
  // Clock authenticates admission and effects before this reducer. Completed
  // conditioning work is independent of whether its wage has been paid.
- if(s.policy.version===6&&r.source_row_id==='WORK_SHIFT'){
+ if(s.policy.version>=6&&r.source_row_id==='WORK_SHIFT'){
   const e=r.own_effects?.[0];
   balanceCheck(r.outcome==='completed'&&r.end_ms-r.start_ms===60000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&balanceExact(e,['kind','earned_minor','paid_minor','payable_minor'])&&e.kind==='work_wage'&&[e.earned_minor,e.paid_minor,e.payable_minor].every(balanceInt)&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&r.activity_view===null,'invalid conditioning work receipt');
-  if(next.endurance_value<NATURAL_BALANCE_CAP){
-   next.endurance_toward_next_ms+=60000;
-   if(next.endurance_toward_next_ms===s.policy.endurance_work_ms_per_point){next.endurance_value++;next.endurance_toward_next_ms=0;}
+  addConditioningTime(next,60000);
+  return next;
+ }
+ // Clock authenticates the actual walking route, interval and outcome first.
+ // Arrival has no distance field; never invent a distance here.
+ if(s.policy.version===7&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)){
+  const e=r.own_effects?.[0],duration=r.end_ms-r.start_ms;
+  balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=5000&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
+  if(r.outcome==='completed')balanceCheck(balanceExact(e,['kind','location_label'])&&e.kind==='arrival'&&typeof e.location_label==='string'&&e.location_label.trim().length>0&&r.activity_view===null,'invalid conditioning arrival');
+  else {
+   balanceCheck(r.outcome==='interrupted'&&balanceExact(e,['kind','traversed_mm','remaining_mm'])&&e.kind==='travel_progress'&&balanceInt(e.traversed_mm)&&balanceInt(e.remaining_mm)&&e.remaining_mm>0&&balanceExact(r.activity_view,['remaining_mm'])&&r.activity_view.remaining_mm===e.remaining_mm,'invalid conditioning travel progress');
+   if(e.traversed_mm===0)return next;
   }
+  addConditioningTime(next,duration);
   return next;
  }
  if(r.source_row_id!==CONTROL_PRACTICE_ROW)return next;
@@ -104,7 +123,7 @@ export function advanceNaturalBalance(s,r){
 }
 export function projectNaturalBalance(s){
  balanceCheck(validNaturalBalanceState(s));
- return {version:s.policy.version===1?1:2,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point,...(s.policy.version!==1?{values:{...s.policy.initial_values,balance:s.value,...(s.policy.version===6?{endurance:s.endurance_value}:{})}}:{})};
+ return {version:s.policy.version===1?1:2,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point,...(s.policy.version!==1?{values:{...s.policy.initial_values,balance:s.value,...(s.policy.version>=6?{endurance:s.endurance_value}:{})}}:{})};
 }
 export function validNaturalBalanceStatus(s,v){
  return (s?.version===1||s?.version===2)&&balanceExact(s,['version','world_id','epoch_id','actor_id','revision','value','toward_next','required',...(s.version===2?['values']:[])])&&(s.version===1||(validNaturalValues(s.values)&&s.values.balance===s.value))&&s.world_id==='M1A-FIX'&&s.world_id===v?.world_id&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.epoch_id===v.epoch_id&&s.actor_id==='FIX-P'&&s.actor_id===v.actor_id&&balanceInt(s.revision)&&s.revision===v.actor_visible_revision&&balanceInt(s.value)&&s.value<=NATURAL_BALANCE_CAP&&(s.value===NATURAL_BALANCE_CAP?s.toward_next===null&&s.required===null:s.required===2&&balanceInt(s.toward_next)&&s.toward_next<s.required);
@@ -123,7 +142,7 @@ export function naturalWalkingRate(s){
 export function controlledStrikeRequirement(w,threat){
  if(!['light','heavy','opening'].includes(threat))throw Error('invalid tactical threat');
  const s=w?.natural_balance;
- if(![4,5,6].includes(s?.policy?.version))return null;
+ if(![4,5,6,7].includes(s?.policy?.version))return null;
  balanceCheck(validNaturalBalanceState(s)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.actor_id===w.player?.actor_id&&s.revision===w.revision&&s.through_ms===w.now_ms,'natural tactical state scope mismatch');
  if(threat==='opening')return null;
  const quick=threat==='light',attribute=quick?'Agility':'Balance',value=quick?s.policy.initial_values.agility:s.value,minimum=quick?s.policy.controlled_strike_min.quick_agility:s.policy.controlled_strike_min.heavy_balance;
