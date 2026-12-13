@@ -103,7 +103,7 @@ export function advanceNaturalBalance(s,r){
  // Arrival has no distance field; never invent a distance here.
  if(s.policy.version===7&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)){
   const e=r.own_effects?.[0],duration=r.end_ms-r.start_ms;
-  balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=5000&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
+  balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=3000&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
   if(r.outcome==='completed')balanceCheck(balanceExact(e,['kind','location_label'])&&e.kind==='arrival'&&typeof e.location_label==='string'&&e.location_label.trim().length>0&&r.activity_view===null,'invalid conditioning arrival');
   else {
    balanceCheck(r.outcome==='interrupted'&&balanceExact(e,['kind','traversed_mm','remaining_mm'])&&e.kind==='travel_progress'&&balanceInt(e.traversed_mm)&&balanceInt(e.remaining_mm)&&e.remaining_mm>0&&balanceExact(r.activity_view,['remaining_mm'])&&r.activity_view.remaining_mm===e.remaining_mm,'invalid conditioning travel progress');
