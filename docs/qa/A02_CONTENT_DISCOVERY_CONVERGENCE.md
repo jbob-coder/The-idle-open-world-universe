@@ -2,6 +2,17 @@
 
 Reservation #108 7668101889. Source pinned to `064b902133946489be5941152024dd28d9354076`; latest owner instruction [#108 7668070405](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7668070405), [#327](https://github.com/jbob-coder/The-idle-open-world-universe/pull/327). Existing #297 and #316 remain the completion ledger and continuity index. Other agents own actual fresh genesis mappings and tactical convergence; this branch is QA only. Local Node22.16.0 confirmed; Git DNS exit128 confirmed in this cycle. A short public standard-runner native job is configured; outcome must be read before claiming native tests. No APK, source gameplay or device changes.
 
+## Verified native execution receipt
+
+[Run 49081330614](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49081330614), job 150976798174, completed success on 2026-12-13 at 07:21 UTC. Exact checkout 064b902133946489be5941152024dd28d9354076, clean working tree gate passed. Workflow commit d6ed84b394c1e3f5ee3cb02db281246aa16fddcc. Actual Node v22.23.5 and SQLite 3.54.1 confirmed in job logs. No V8 compatibility adapters; standard ubuntu-latest public repository runner, no package installation, APK build or device access.
+
+| Actual command | Native results | Scope |
+|---|---|---|
+| `node --test tools/check_narrative_setup_review.mjs tools/check_narrative_intro_controller.mjs mobile/check_age_free_creation.mjs` | 12/12 TAP tests; controller 23 and converged content/discovery 75 internal checks (31 content subset, not additive) | Authored branches, actual V2 validation, reviewed encounter/acquisition domain, existing creation boundary |
+| `node --experimental-sqlite --test mobile/check_fresh_app_admission_review.mjs mobile/check_fresh_registry_installation_review.mjs` | 29/29 TAP tests; 13 app-caller tests and 16 actual file-SQLite registry tests | Synthetic platform outcomes for app caller; real temporary SQLite epoch registry, rollback, lost acknowledgement, reopen and competing writer |
+
+Total 41/41 native TAP tests, zero failed/cancelled/skipped/todo. Do not add nested assertion counts to TAP totals. These are separate suites, NOT a native end-to-end narrative-to-genesis transaction, full world persistence or Android rendering test. Native run validates released source without activating it. The actual fixed synthetic fixture still prevents reviewed family/finances/residence effects; #108 existing genesis owner must implement reviewed mappings and run the complete transaction test. Workflow runner warns legacy Node20 action runtime is deprecated (actions were executed under Node24; test runtime Node22), not a test failure. Rollback omit QA workflow/note; no gameplay or existing saves affected. No repeat unchanged gate unless source/acceptance changes.
+
 ## Self-prompt: mechanics first, editorial and UI acceptance second
 
 1. Inspect live #108, #297, latest owner decision, approved reference, selected source and existing domain notes. Distinguish actual implementation, integration, native verification, built APK and installed acceptance. Revise old technical notes only with new evidence; preserve previous receipts/history and explicit supersession. Do not copy the master ledger.
