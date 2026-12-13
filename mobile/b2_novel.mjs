@@ -22,8 +22,9 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-import {drillTechniques,isDrillRow,clockContentVersion} from '../tools/b2_m2_receipt_contract.mjs';
-const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1'});
+import {drillTechniques,isDrillRow,clockContentVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
+import {tacticalCue} from '../tools/m3_encounter_review.mjs';
+const versions=Object.freeze({'m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -37,6 +38,16 @@ function baseVariant(r){
  if(r.content_version==='m1a-work-role-review-v1'){
   if(r.source_row_id!=='ASK_WORK_ROLE'||r.own_effects.length!==0||!['completed','refused','failed_actual'].includes(r.outcome))return null;
   return {id:'work-role.'+r.outcome,text:'You ask about the person’s work in the building.'};
+ }
+ if(r.content_version===tacticalVersion){
+  if(!validTacticalReceipt(r))return null;
+  const row=r.source_row_id;
+  let text=row==='M3_TACTICAL_ENTER'?'You agree to a three-exchange practice bout.':row==='M3_TACTICAL_WITHDRAW'?'You end the practice bout.':row==='M3_TACTICAL_GUARD'?'You keep your guard and do not strike.':eco.threat==='opening'?'You strike during the exposed opening.':eco.threat==='heavy'?'You exchange a strike against the stronger attack.':'You exchange a quick strike.';
+  if(eco.own_hp_lost>0)text+=' You lose '+eco.own_hp_lost+' HP.';
+  if(eco.own_injury_added)text+=' The impact leaves you with a minor leg injury.';
+  if(eco.ending==='completed')text+=' The bout ends.';
+  if(eco.next_threat!==null)text+=' '+tacticalCue[eco.next_threat];
+  return {id:'M3-TACTICAL-'+row.slice(12)+'-01',text};
  }
  if(r.content_version==='m3-sparring-review-v1'){
   if(!eco||eco.kind!=='m3_encounter'||eco.action!==r.source_row_id||r.outcome!=='completed'||r.end_ms-r.start_ms!==5000)return null;
