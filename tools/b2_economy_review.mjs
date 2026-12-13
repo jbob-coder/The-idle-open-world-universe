@@ -5,6 +5,7 @@ import {stageM1aPlayerJobApplicationCandidate,stageM1aEmployerJobDecisionCandida
 import {stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
 import {stageM1aPurchaseWithOwnEffectCandidate} from './m1a_purchase_stage_candidate.mjs';
 import {MAX_TICK} from './world_calendar.mjs';
+import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(v,m)=>{if(!v)throw Error(m)};
 const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
@@ -97,4 +98,18 @@ export function stageB2EconomyReview(source,p,row,start,end,revision,openingRevi
  // Unique canonical accounts, finite synthetic opening funds. Never publish here.
  assertB2OpeningFinance(e,openingReview);
  return {state:e,effects:[effect]};
+}
+
+// Explicit reviewed job qualification, separate from natural stat generation.
+// No wage multiplier, automatic employment, or changes to other jobs.
+export const isMaintenanceJobRow=row=>['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT'].includes(row);
+export function validMaintenanceQualificationReview(p){
+ return p!==null&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===4&&['version','policy_id','minimum_strength','minimum_endurance'].every(k=>Object.hasOwn(p,k))&&p.version===1&&p.policy_id==='MAINTENANCE-QUALIFICATION-REVIEW'&&[p.minimum_strength,p.minimum_endurance].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=20);
+}
+export function qualifiesB2Maintenance(policy,natural,scope){
+ if(policy===null)return true;
+ ok(validMaintenanceQualificationReview(policy),'invalid maintenance qualification policy');
+ const value=projectNaturalBalance(natural);
+ ok(value.version===2&&natural.through_ms===scope.now_ms&&validNaturalBalanceStatus(value,scope),'maintenance attribute scope mismatch');
+ return value.values.strength>=policy.minimum_strength&&value.values.endurance>=policy.minimum_endurance;
 }
