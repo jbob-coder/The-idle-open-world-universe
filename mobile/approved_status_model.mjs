@@ -1,5 +1,6 @@
 // Read-only UI-03 projection for the actual pinned review host. Unknown fields remain unknown.
 import {statusFields} from './player_preferences.mjs';
+import {b2OccupationLabel} from '../tools/b2_employment_status.mjs';
 import {validOwnInjuryList} from '../tools/h1_health_review.mjs';
 import {projectBalanceEvidence} from './balance_status_evidence.mjs';
 import {backgrounds,validatePreviewProfile} from './character_draft.mjs';
@@ -17,7 +18,7 @@ export function buildApprovedStatus(view,profile,fields,backgrounds){
  const background=rawBackground==='custom'&&profile?.background==='custom'?text(profile.custom):backgrounds.find(([id])=>id===rawBackground)?.[1]??rawBackground;
  return {date:text(view?.date),location:text(view?.location),name,alias:profile?(profile.alias===null?'None':text(profile.alias)):null,background,declaredPath:text(fields.declaredPath),alignment:text(fields.alignment),health:validHealth?{current:h.current,max:h.max}:null,clean:fields.clean??null,dirty:fields.dirty??null,level:null,condition:null,species:null,occupation:null,affiliation:null,title:null,injuries:null,effects:null,availablePoints:null,attributes:ATTRIBUTE_CATALOG.map(a=>({...a,value:a.id==='balance'&&balance?balance.value:null,training:a.id==='balance'&&balance&&balance.required!==null?balance.toward_next+' / '+balance.required+' sessions':null,restriction:null}))};
 }
-export function projectApprovedStatus(view,sourceProfile,availability={}){const profile=validateAgeFreeProfile(sourceProfile)||validatePreviewProfile(sourceProfile)?sourceProfile:null;const data=buildApprovedStatus(view,profile,statusFields(view,profile),backgrounds);const injuries=!availability.busy&&!availability.pending&&data.health&&validOwnInjuryList(view?.injuryStatus)?view.injuryStatus.map(r=>({...r,limits:[...r.limits]})):null;return {...data,attributes:availability.busy||availability.pending?data.attributes.map(a=>({...a,value:null,training:null})):data.attributes,injuries,balanceEvidence:projectBalanceEvidence(view,availability)};}
+export function projectApprovedStatus(view,sourceProfile,availability={}){const profile=validateAgeFreeProfile(sourceProfile)||validatePreviewProfile(sourceProfile)?sourceProfile:null;const data=buildApprovedStatus(view,profile,statusFields(view,profile),backgrounds);const injuries=!availability.busy&&!availability.pending&&data.health&&validOwnInjuryList(view?.injuryStatus)?view.injuryStatus.map(r=>({...r,limits:[...r.limits]})):null;const occupation=!availability.busy&&!availability.pending&&view?.actor==='FIX-P'&&view?.worldId==='M1A-FIX'&&typeof view?.epochId==='string'&&view.epochId!=='E1'?b2OccupationLabel(view?.employmentStatus):null;return {...data,occupation,attributes:availability.busy||availability.pending?data.attributes.map(a=>({...a,value:null,training:null})):data.attributes,injuries,balanceEvidence:projectBalanceEvidence(view,availability)};}
 
  // Owner-approved display order. No progression denominators or new stat authority.
  export const CORE_STAT_IDS=Object.freeze(['strength','agility','endurance','intelligence','perception','charisma']);

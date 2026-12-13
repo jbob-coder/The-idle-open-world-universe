@@ -1,5 +1,6 @@
 // Portable player-side controller. The injected gateway is the only authority.
 // It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
+import {validB2EmploymentStatus} from './b2_employment_status.mjs';
 const fail = message => { throw Error(message); };
 const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const ms = value => Number.isSafeInteger(value) && value >= 0;
@@ -100,7 +101,8 @@ function checkAbilityPage(p,view){
 }
 import {validNaturalBalanceStatus} from './b2_training.mjs';
 function checkOwnStatus(value,view) {
-  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries','natural_balance'])) return false;
+  if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries','natural_balance','employment'])) return false;
+  if (value.employment !== undefined && (value.credits === undefined || view.world_id!=='M1A-FIX' || view.actor_id!=='FIX-P' || view.epoch_id==='E1' || !validB2EmploymentStatus(value.employment))) return false;
   if (value.natural_balance !== undefined && !validNaturalBalanceStatus(value.natural_balance,view)) return false;
   if (value.ability_page !== undefined && !checkAbilityPage(value.ability_page,view)) return false;
   if (value.display_name !== undefined && !safeText(value.display_name, 128)) return false;
