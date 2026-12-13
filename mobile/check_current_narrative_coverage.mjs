@@ -5,7 +5,7 @@ import {resolveNovelPassage,novelPassage} from './b2_novel.mjs';
 import {clockContentVersion,m2Rows,drillRows,drillTechniques,encounterRows,tacticalRows} from '../tools/b2_m2_receipt_contract.mjs';
 import {economyRows} from '../tools/b2_economy_review.mjs';
 import {messageRows,b2MessageText} from '../tools/b2_whisper.mjs';
-import {trainingRows,BALANCE_PRACTICE_ROW,CONTROL_PRACTICE_ROW} from '../tools/b2_training.mjs';
+import {trainingRows,BALANCE_PRACTICE_ROW,CONTROL_PRACTICE_ROW,STRENGTH_PRACTICE_ROW} from '../tools/b2_training.mjs';
 import {MINUTE_WAIT_ROW,HOME_REST_ROW} from '../tools/b2_wait.mjs';
 const base={world_id:'M1A-FIX',epoch_id:'REVIEW-NARRATIVE',actor_id:'FIX-P',start_ms:1000,end_ms:6000,outcome:'completed',visible_counterparty_response:null,observed_facts:[],own_effects:[],activity_view:null,resulting_public_head:{actor_visible_revision:1}};
 const render=r=>resolveNovelPassage({text:'Committed factual fallback.',receipt_bytes:JSON.stringify(r)});
@@ -21,6 +21,7 @@ const cases=[
  ...messageRows.map(r=>[r,receipt(r),'message.'+r,/No delivery or reply has been recorded/]),
  [BALANCE_PRACTICE_ROW,receipt(BALANCE_PRACTICE_ROW,{end_ms:61000}),'practice.balance.v1',/practice is recorded/],
  [CONTROL_PRACTICE_ROW,receipt(CONTROL_PRACTICE_ROW,{end_ms:61000}),'practice.control.v1',/practice is recorded/],
+ [STRENGTH_PRACTICE_ROW,receipt(STRENGTH_PRACTICE_ROW,{end_ms:61000}),'practice.strength.v1',/^You spend a minute on controlled strength exercises/],
  ['WAIT',receipt('WAIT'),'wait.0',/remain where you are/],
  [MINUTE_WAIT_ROW,receipt(MINUTE_WAIT_ROW,{end_ms:61000}),'wait.minute.v1',/full minute/],
  [HOME_REST_ROW,receipt(HOME_REST_ROW,{end_ms:301000}),'rest.home.five.v1',/five minutes resting/],
@@ -39,8 +40,8 @@ const cases=[
 test('every current declared row has deterministic authored receipt projection',()=>{
  const gateway=readFileSync(new URL('../tools/m1a_demo_gateway.mjs',import.meta.url),'utf8');
  const declared=[...gateway.matchAll(/makeChoice\(world,'([A-Z_]+)'/g)].map(m=>m[1]);
- const rows=new Set([...declared,'TRAVEL','RETURN','GREET','GREET_AGAIN',...messageRows,...trainingRows,MINUTE_WAIT_ROW,HOME_REST_ROW,...economyRows,...m2Rows,...encounterRows,...tacticalRows]);
- assert.equal(rows.size,36);
+ const rows=new Set([...declared,'TRAVEL','RETURN','GREET','GREET_AGAIN',...messageRows,...trainingRows,STRENGTH_PRACTICE_ROW,MINUTE_WAIT_ROW,HOME_REST_ROW,...economyRows,...m2Rows,...encounterRows,...tacticalRows]);
+ assert.equal(rows.size,37);
  assert.deepEqual([...new Set(cases.map(c=>c[0]))].sort(),[...rows].sort());
  for(const [row,r,variant,pattern] of cases){
   const before=JSON.stringify(r),v=render(r);

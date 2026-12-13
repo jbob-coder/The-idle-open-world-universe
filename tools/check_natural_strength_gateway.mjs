@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NATURAL_ATTRIBUTE_IDS,STRENGTH_PRACTICE_ROW} from './b2_training.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {projectB2DailyActivity} from './b2_daily_activity_candidate.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const fixture=read('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=read('../data/world/local_route_design.json');
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));values.strength=7;
+const naturalBalanceReview={version:8,policy_id:'NATURAL-STRENGTH-PRACTICE-REVIEW',initial_value:8,sessions_per_point:2,initial_values:values,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:600000,strength_sessions_per_point:2};
+test('actual Clock: independent home Strength qualifies for work, history and replay remain coherent',async()=>{
+ const store=createAtomicMemoryStore(),opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-STRENGTH-PRACTICE',economyReview:true,naturalBalanceReview,maintenanceQualificationReview:{version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8}};
+ let reject=false,n=0;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
+ const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
+ const strength=async()=> (await g.readView()).own_status.natural_balance.values.strength;
+ const act=async(row,fault=false)=>{const v=await g.readView(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'STRENGTH-'+(++n)},before=store.read();
+  if(fault){reject=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);assert.equal(await strength(),7);reject=false;}
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');const bytes=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),bytes);return result.receipt;
+ };
+ const walk=async(target)=>{for(let i=0;i<20;i++){const v=await g.readView();if(v.location.anchor_id===target)return;await act(v.location.route_id?'RESUME':target==='LOC-0001'?'RETURN':'TRAVEL');}assert.fail('route did not complete');};
+ await walk('LOC-0003');assert.equal((await g.readView()).choices.some(c=>c.row_id==='APPLY_JOB'),false);assert.equal((await g.readView()).choices.some(c=>c.row_id===STRENGTH_PRACTICE_ROW),false);await walk('LOC-0001');
+ const first=await act(STRENGTH_PRACTICE_ROW);assert.equal(await strength(),7);
+ assert.equal((await g.readView()).choices.some(c=>c.row_id===STRENGTH_PRACTICE_ROW),false);assert.equal(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(first)}).variant_id,'practice.strength.v1');
+ await act('WAIT_MINUTE');await act(STRENGTH_PRACTICE_ROW,true);assert.equal(await strength(),8);
+ const before=store.read(),frame=await g.readFrame();g=open();assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),before);
+ const segments=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));const exploration=projectB2Exploration(frame.view,segments,opts.expectedEpoch);assert.ok(exploration);assert.equal(exploration.activity.balance_sessions,0);assert.equal(exploration.activity.balance_practice_ms,0);
+ const day=projectB2DailyActivity(frame.view,segments,opts.expectedEpoch);assert.ok(day);assert.equal(day.total.practice_ms,120000);
+ await walk('LOC-0003');await act('APPLY_JOB');await act('ACCEPT_JOB');await act('WORK_SHIFT');assert.equal((await g.readView()).own_status.credits.clean_minor,30);
+ const final=store.read(),last=await g.readFrame();g=open();assert.deepEqual(await g.readFrame(),last);assert.equal(store.read(),final);
+ assert.throws(()=>open({naturalBalanceReview:{...naturalBalanceReview,strength_sessions_per_point:3}}));assert.equal(store.read(),final);
+ const bad=JSON.parse(final);bad.world.natural_balance.strength_value=9;assert.throws(()=>open({store:{read:()=>canonicalWorldJson(bad),compareAndSwap:()=>{throw Error('must not write');}}}));
+});

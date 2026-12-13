@@ -99,7 +99,7 @@ function checkAbilityPage(p,view){
   seen.add(row.id);return true;
  })&&p.rows.length>0;
 }
-import {validNaturalBalanceStatus} from './b2_training.mjs';
+import {validNaturalBalanceStatus,STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION,validStrengthPracticeReceipt} from './b2_training.mjs';
 function checkOwnStatus(value,view) {
   if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries','natural_balance','employment'])) return false;
   if (value.employment !== undefined && (value.credits === undefined || view.world_id!=='M1A-FIX' || view.actor_id!=='FIX-P' || view.epoch_id==='E1' || !validB2EmploymentStatus(value.employment))) return false;
@@ -275,6 +275,7 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
+  if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
