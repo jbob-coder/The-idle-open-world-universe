@@ -1,5 +1,6 @@
 // Review-only feature configuration for the existing native Clock host.
 // No storage, gameplay writer, UI, Node built-ins, or production admission.
+import {createNarrativeSetup} from './narrative_setup_review.mjs';
 import {canonicalWorldJson as canon} from '../tools/world_persistence_reference.mjs';
 import {encodeUtf8} from './preview_store.mjs';
 import {createB2AwakeningReview} from '../tools/b2_awakening_review.mjs';
@@ -26,4 +27,25 @@ export function createSkeletonFeatureReview(definitions,digest){
  const subjects=[{actor_id:'FIX-P',current_hp:10,max_hp:10,initialization_id:'H1-INIT-P'},{actor_id:'FIX-W',current_hp:10,max_hp:10,initialization_id:'H1-INIT-W'}];
  const healthReview=freeze({policy:data.healthPolicy,subjects,eligible:subjects.map(a=>({actor_id:a.actor_id,allowed:true}))});
  return Object.freeze({economyReview:true,awakeningReview,healthReview,encounterReview:freeze(data.encounterDefinition)});
+}
+
+// Component admission only: the same pinned data builds the offered catalog,
+// narrative scenario and actual native awakening adapter. Never admits the
+// unresolved family, housing, obligations or other genesis fields as complete.
+export function createSkeletonNarrativeDiscoveryReview(definitions,digest,financeMapping=null){
+ check(definitions&&Object.keys(definitions).length===keys.length&&keys.every(k=>Object.hasOwn(definitions,k)),'exact skeleton review definitions required');
+ const data=freeze(JSON.parse(canon(definitions)));
+ const featureReview=createSkeletonFeatureReview(data,digest);
+ const {definition,catalog,policy}=data;
+ const setup=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),{definition,abilityCatalog:catalog,policy},financeMapping);
+ function prepareDiscovery(draft){
+  check(arguments.length===1,'discovery must originate in setup');
+  const completed=setup.prepare(draft),intent=completed.genesisIntent.ability;
+  const expected={version:1,sceneId:definition.sceneId,coreId:definition.initialAllocation.coreId,definitionVersion:definition.version,catalogVersion:catalog.version,policyVersion:policy.version};
+  check(completed.readyForWorld===false&&intent.intendedId===expected.coreId&&canon(intent.scenario)===canon(expected),'reviewed discovery intent mismatch');
+  // This envelope is intentionally not an admission token for New Game.
+  // Only the component can be exercised by the existing review host.
+  return Object.freeze({profile:completed.profile,genesisIntent:completed.genesisIntent,readyForWorld:false,featureReview});
+ }
+ return Object.freeze({setup,prepareDiscovery});
 }
