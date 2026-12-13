@@ -22,7 +22,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
- let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null,lastStrengthEnd=null,handcart=null;
+ let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null,lastStrengthEnd=null,handcart=null,handcartRecord=null;
  const visited=new Set(), traversed=new Set();
  const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,rest_ms:0,work_elapsed_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
  for(let i=0;i<segments.length;i++){
@@ -62,7 +62,8 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    if(isB2Message(r.source_row_id))activity.messages_sent++;
    continue;
   }
-  if(isHandcartRow(r.source_row_id)){if(position!==5||target!==null||handcart!==null||!validHandcartReceipt(r,expectedEpoch))return null;handcart=r.own_effects[0].passage;continue;}
+  if(isHandcartRow(r.source_row_id)){if(position!==5||target!==null||handcart!==null||!validHandcartReceipt(r,expectedEpoch))return null;handcart=r.own_effects[0].passage;const e=r.own_effects[0];
+   handcartRecord={title:'Handcart obstruction',status:e.result,description:e.result==='declined'?'You left the handcart where it was.':e.result==='failed_actual'?'You tried to move the handcart, but the passage remained partly blocked.':e.passage==='clear'?'You cleared the passage.':'You blocked the passage completely.',at:date(r.end_ms)};continue;}
   if(isTacticalRow(r.source_row_id)){if(position!==2||target!==null||!validTacticalReceipt(r,expectedEpoch))return null;continue;}
   if(isEncounterRow(r.source_row_id)){
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==5000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='m3_encounter'||r.own_effects[0].action!==r.source_row_id)return null;
@@ -155,6 +156,12 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  const journal={objective:{title:'Explore the building lobby',status:completed?'completed':movement?'available':'unavailable',
    instruction:completed?null:movement?.label??null,deadline:null},
    entries,questAvailability:'not_connected'};
+ // A live observation is grounded in the current authorized incident choices, not simply visiting a location.
+ // Away from the unresolved offer, do not invent a persistent discovery record from old arrival bytes.
+ const offered=view.choices.filter(c=>isHandcartRow(c?.row_id));
+ const offerValid=target===null&&position===5&&expectedEpoch!=='E1'&&offered.some(c=>c.row_id==='INCIDENT_DECLINE')&&new Set(offered.map(c=>c.row_id)).size===offered.length&&offered.every(c=>c.actor_visible_revision===view.actor_visible_revision&&c.choice_id===c.row_id+'-'+view.actor_visible_revision&&typeof c.label==='string'&&c.label.trim()&&view.choices.filter(x=>x?.choice_id===c.choice_id).length===1);
+ if(handcartRecord)journal.handcartOpportunity=handcartRecord;
+ else if(offerValid)journal.handcartOpportunity={title:'Handcart obstruction',status:'available',description:'You find a handcart partly blocking the passage.',at:null};
  const map={current:target===null?locations[position]:'In transit',remaining_mm:target===null?null:view.location.remaining_mm,
    locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
    routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),

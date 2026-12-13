@@ -1,6 +1,7 @@
 // Read-only presentation of the current authorized session choices, never a command source.
-export const ACTION_CATEGORIES=Object.freeze(['All','Movement','Conversation','Work and trade','Training and abilities','Combat','Rest and wait','Other']);
-const category=row=>['TRAVEL','RETURN','RESUME'].includes(row)?'Movement':['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)?'Conversation':['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY'].includes(row)?'Work and trade':/^(TRAIN_|M2_|BALANCE|CONTROL_)/.test(row)?'Training and abilities':row.startsWith('M3_')?'Combat':/^(WAIT|REST_HOME)/.test(row)?'Rest and wait':'Other';
+import {isHandcartRow} from '../tools/rpg_handcart_receipt.mjs';
+export const ACTION_CATEGORIES=Object.freeze(['All','Opportunities','Movement','Conversation','Work and trade','Training and abilities','Combat','Rest and wait','Other']);
+const category=row=>isHandcartRow(row)?'Opportunities':['TRAVEL','RETURN','RESUME'].includes(row)?'Movement':['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)?'Conversation':['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY'].includes(row)?'Work and trade':/^(TRAIN_|M2_|BALANCE|CONTROL_)/.test(row)?'Training and abilities':row.startsWith('M3_')?'Combat':/^(WAIT|REST_HOME)/.test(row)?'Rest and wait':'Other';
 export function catalogRows(view){
  if(!Number.isSafeInteger(view?.revision)||view.revision<0||!Array.isArray(view.choices))return [];
  const counts=new Map();for(const c of view.choices)if(typeof c?.id==='string')counts.set(c.id,(counts.get(c.id)??0)+1);
@@ -17,7 +18,13 @@ export function filterCatalog(rows,{scope='current',category='All',query=''}={})
  const q=query.trim().toLowerCase();
  return rows.filter(c=>c.scope===scope&&(category==='All'||c.category===category)&&(!q||c.label.toLowerCase().includes(q)));
 }
-export const shortcutRows=rows=>rows.slice(0,2);
+export function shortcutRows(rows){
+ const opportunities=rows.filter(c=>c.category==='Opportunities');
+ // At a local incident, make all genuine alternatives visible; keep a return action
+ // if one is currently available. Everything else remains in the full catalog.
+ if(opportunities.length){const leave=rows.find(c=>/^RETURN-\d+$/.test(c.id));return leave?[...opportunities,leave]:opportunities;}
+ return rows.slice(0,2);
+}
 export function canSelectCatalogRow(view,id){return catalogRows(view).some(c=>c.id===id);}
 
 export function actionTimeLabel(row){

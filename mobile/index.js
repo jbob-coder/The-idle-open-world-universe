@@ -231,6 +231,7 @@ function App(){
           <Control label="Skip tutorial" compact disabled={storyOverlay} onPress={skipGuide}/>
         </View>}
         {!!guideError&&<Text accessibilityRole="alert" style={styles.note}>{guideError}</Text>}
+        {!locked&&model?.journal?.handcartOpportunity?.status==='available'&&<Text style={[styles.paragraph,storyStyle]}>{model.journal.handcartOpportunity.description}</Text>}
         <Text accessibilityRole="header" style={styles.storySectionTitle}>Available actions</Text>
         {shortcuts.map(c=><View key={c.id}><Control label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/><Text style={styles.note}>{actionTimeLabel(c)}</Text></View>)}
         {!!availableActions.length&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('catalog')}/>}

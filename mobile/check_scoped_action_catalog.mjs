@@ -46,3 +46,13 @@ assert.equal(actionTimeLabel({expected_duration_ms:'5000'}),'Expected time: unav
 assert.ok(app.includes('<ActionCatalogPanel Control={Control}'));
 assert.ok(app.includes('actionTimeLabel(selectedAction)'));
 console.log('54 scoped catalog checks passed; no React/Android test');
+
+// Contextual choices surface without changing the generic action order or adding commands.
+const eventView={revision:7,location:'Town services junction',choices:[...view.choices,{id:'RETURN-7',label:'Return toward street'},{id:'INCIDENT_CLEAR-7',label:'Move the handcart'},{id:'INCIDENT_WEDGE-7',label:'Wedge the handcart'},{id:'INCIDENT_DECLINE-7',label:'Do not intervene'},{id:'INCIDENT_FAKE-7',label:'Unknown action'}]};
+const eventRows=catalogRows(eventView);
+assert.deepEqual(shortcutRows(eventRows).map(c=>c.id),['INCIDENT_CLEAR-7','INCIDENT_WEDGE-7','INCIDENT_DECLINE-7','RETURN-7']);
+assert.equal(filterCatalog(eventRows,{category:'Opportunities'}).length,3);
+assert.equal(eventRows.find(c=>c.id==='INCIDENT_FAKE-7').category,'Other');
+assert.equal(canSelectCatalogRow(eventView,'INCIDENT_GRIP_CLEAR-7'),false);
+assert.ok(app.includes('model.journal.handcartOpportunity.description'));
+console.log('5 contextual catalog checks passed; no rendered device proof');
