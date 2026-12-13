@@ -50,7 +50,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -61,6 +61,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
  ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
+ ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8].includes(naturalBalanceReview?.version)),'batched clinic walking requires explicit conditioning review');
  ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
@@ -95,6 +96,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // Pinned genesis speed; immutable until a future versioned speed-growth policy.
  const walkingRate=naturalWalkingRate(initial.natural_balance);
  if(clinicApproachReview)initial.clinic_approach_review=true;
+ if(clinicBatchedWalkingReview)initial.clinic_batched_walking_review=true;
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -156,9 +158,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');
    const remaining=r.distance_m*1000-(t?.progress_mm??0);
    ok(int(remaining)&&remaining>0,'invalid remaining distance');
-   return clinicApproachReview&&isClinicApproachRoute(r.id)?clinicApproachSliceMs(remaining,t?.carry??0,walkingRate,initial.natural_balance?.policy.version??0):clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
+   return clinicApproachReview&&isClinicApproachRoute(r.id)?clinicApproachSliceMs(remaining,t?.carry??0,walkingRate,initial.natural_balance?.policy.version??0,clinicBatchedWalkingReview):clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
+ const conditioningWalkContext=(p,row)=>{
+   if(!clinicBatchedWalkingReview||!moving(row))return null;
+   const route=p.transit?.route_id??nextLeg(p.location_id,row)?.[0];
+   return isClinicApproachRoute(route)?{route_id:route,duration_ms:movementDuration(p,row)}:null;
+ };
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
@@ -238,6 +245,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(encounterStage?equal(root.world.encounter_review_config,encounterConfig):!Object.hasOwn(root.world,'encounter_review_config'),'encounter review config mismatch');
    ok(employmentReapplicationReview?root.world.employment_reapplication_review===true:!Object.hasOwn(root.world,'employment_reapplication_review'),'employment reapplication config mismatch');
    ok(clinicApproachReview?root.world.clinic_approach_review===true:!Object.hasOwn(root.world,'clinic_approach_review'),'clinic approach config mismatch');
+   ok(clinicBatchedWalkingReview?root.world.clinic_batched_walking_review===true:!Object.hasOwn(root.world,'clinic_batched_walking_review'),'clinic batched walking config mismatch');
    ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
    ok(maintenance===null?!Object.hasOwn(root.world,'maintenance_qualification_review'):equal(root.world.maintenance_qualification_review,maintenance),'maintenance qualification policy mismatch');
    let naturalBalance=initial.natural_balance;
@@ -267,8 +275,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
        if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(naturalBalance?{natural_balance:naturalBalance}:{}),...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
          if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
+      const walkContext=conditioningWalkContext(player,r.source_row_id);
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance);
-     if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r);
+     if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r,walkContext);
      foundation=advanceFoundation(foundation,r.source_row_id);
      if(r.source_row_id===CONTROL_PRACTICE_ROW)lastControlEnd=r.end_ms;
      if(r.source_row_id==='ASK_WORK_ROLE'&&r.outcome==='completed')knownWorkRole={fact_id:'FIX-WORK-ROLE-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
@@ -500,7 +509,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);
    if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
-   const naturalBalance=root.world.natural_balance?advanceNaturalBalance(root.world.natural_balance,receipt):null;
+   const naturalBalance=root.world.natural_balance?advanceNaturalBalance(root.world.natural_balance,receipt,conditioningWalkContext(root.world.player,receipt.source_row_id)):null;
    const next={...root,revision:result.state.revision,world:naturalBalance?{...result.state,natural_balance:naturalBalance}:result.state,
      receipts:[...root.receipts,{command_id:command.command_id,
        choice_id:command.choice_id,receipt}]};

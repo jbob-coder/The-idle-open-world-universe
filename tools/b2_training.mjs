@@ -1,3 +1,4 @@
+import {isClinicApproachRoute} from './clinic_approach_review.mjs';
 // Review-only local training action. A completed practice interval is
 // evidence of practice, not proof of improved attributes, earned credits or XP.
 export const BALANCE_PRACTICE_ROW='TRAIN_BALANCE';
@@ -104,8 +105,12 @@ function addConditioningTime(s,elapsed){
  s.endurance_value=Math.min(NATURAL_BALANCE_CAP,s.endurance_value+Math.floor(total/required));
  s.endurance_toward_next_ms=s.endurance_value===NATURAL_BALANCE_CAP?0:total%required;
 }
-export function advanceNaturalBalance(s,r){
+export function advanceNaturalBalance(s,r,walkContext=null){
  balanceCheck(validNaturalBalanceState(s)&&r?.world_id===s.world_id&&r.epoch_id===s.epoch_id&&r.actor_id===s.actor_id&&r.resulting_public_head?.actor_visible_revision===s.revision+1&&r.source_choice_id===r.source_row_id+'-'+s.revision&&r.start_ms===s.through_ms&&balanceInt(r.end_ms)&&r.end_ms>r.start_ms,'natural Balance receipt scope mismatch');
+ // This optional context is supplied only by the trusted Clock, from its
+ // pre-action route and exact duration after causal admission/replay. It is
+ // not a receipt field or a player-supplied authorization.
+ if(walkContext!==null)balanceCheck([7,8].includes(s.policy.version)&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)&&balanceExact(walkContext,['route_id','duration_ms'])&&isClinicApproachRoute(walkContext.route_id)&&balanceInt(walkContext.duration_ms)&&walkContext.duration_ms>0&&walkContext.duration_ms<=30000&&walkContext.duration_ms===r.end_ms-r.start_ms,'invalid batched conditioning context');
  const next={...s,policy:copyNaturalPolicy(s.policy),revision:s.revision+1,through_ms:r.end_ms};
  if(r.source_row_id===STRENGTH_PRACTICE_ROW){
   balanceCheck(s.policy.version===8&&validStrengthPracticeReceipt(r)&&s.strength_value<NATURAL_BALANCE_CAP&&controlSpacingRemaining(s.last_strength_end_ms,r.start_ms)===0,'strength practice not qualified');
@@ -126,7 +131,7 @@ export function advanceNaturalBalance(s,r){
  // Arrival has no distance field; never invent a distance here.
  if(s.policy.version>=7&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)){
   const e=r.own_effects?.[0],duration=r.end_ms-r.start_ms;
-  balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=3000&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
+  balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=(walkContext===null?3000:walkContext.duration_ms)&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
   if(r.outcome==='completed')balanceCheck(balanceExact(e,['kind','location_label'])&&e.kind==='arrival'&&typeof e.location_label==='string'&&e.location_label.trim().length>0&&r.activity_view===null,'invalid conditioning arrival');
   else {
    balanceCheck(r.outcome==='interrupted'&&balanceExact(e,['kind','traversed_mm','remaining_mm'])&&e.kind==='travel_progress'&&balanceInt(e.traversed_mm)&&balanceInt(e.remaining_mm)&&e.remaining_mm>0&&balanceExact(r.activity_view,['remaining_mm'])&&r.activity_view.remaining_mm===e.remaining_mm,'invalid conditioning travel progress');

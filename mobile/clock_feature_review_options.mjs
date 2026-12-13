@@ -16,8 +16,10 @@ export function normalizeClockFeatureReview(config=null){
  const balance=config!==null&&Object.hasOwn(config,'naturalBalanceReview');
  const maintenance=Object.hasOwn(config,'maintenanceQualificationReview');
  const clinic=Object.hasOwn(config,'clinicApproachReview');
- check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true),'invalid explicit feature review');
+ const batching=Object.hasOwn(config,'clinicBatchedWalkingReview');
+ check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[]),...(batching?['clinicBatchedWalkingReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true),'invalid explicit feature review');
  if(balance)check(validNaturalBalancePolicy(config.naturalBalanceReview),'invalid natural Balance policy');
+ if(batching)check(clinic&&config.clinicBatchedWalkingReview===true&&balance&&[7,8].includes(config.naturalBalanceReview.version),'invalid batched clinic walking review');
  if(maintenance)check(balance&&config.naturalBalanceReview.version>=2&&validMaintenanceQualificationReview(config.maintenanceQualificationReview),'invalid maintenance qualification review');
  const opening=funded?config.openingFinanceReview:null;
  if(funded)check(exact(opening,['version','policy_id','amount_minor'])&&opening.version===1&&typeof opening.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(opening.policy_id)&&Number.isSafeInteger(opening.amount_minor)&&opening.amount_minor>=0&&opening.amount_minor<=Number.MAX_SAFE_INTEGER-100,'invalid opening finance policy');
@@ -25,7 +27,7 @@ export function normalizeClockFeatureReview(config=null){
  check(a&&['open','choices','advance','capabilities','status'].every(k=>typeof a[k]==='function'),'missing reviewed awakening/status adapter');
  check(exact(config.healthReview,['policy','subjects','eligible'])&&config.encounterReview?.status==='review_only','missing reviewed health/encounter policy');
  const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status'].map(k=>[k,a[k]])));
- return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{}),...(balance?{naturalBalanceReview:copy(config.naturalBalanceReview)}:{}),...(maintenance?{maintenanceQualificationReview:copy(config.maintenanceQualificationReview)}:{}),...(clinic?{clinicApproachReview:true}:{})});
+ return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{}),...(balance?{naturalBalanceReview:copy(config.naturalBalanceReview)}:{}),...(maintenance?{maintenanceQualificationReview:copy(config.maintenanceQualificationReview)}:{}),...(clinic?{clinicApproachReview:true}:{}),...(batching?{clinicBatchedWalkingReview:true}:{})});
 }
 export function selectClockFeatureReview(config,worldMode,epoch){
  // Historical/legacy scope never receives new options; no configuration is inferred from save bytes.

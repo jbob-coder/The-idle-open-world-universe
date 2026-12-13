@@ -17,10 +17,10 @@ export function clinicApproachLeg(location,row){
 }
 // Existing short interior intervals stay 3s; public approaches use a provisional
 // 30s upper interval without passing the exact arrival boundary.
-export function clinicApproachSliceMs(remaining,carry,rate,naturalPolicyVersion=0){
+export function clinicApproachSliceMs(remaining,carry,rate,naturalPolicyVersion=0,batched=false){
  if(!Number.isSafeInteger(remaining)||remaining<=0||remaining>1000000000||!Number.isSafeInteger(carry)||carry<0||carry>=1000||!Number.isSafeInteger(rate)||rate<=0||rate>3000)throw RangeError('invalid clinic approach interval');
  // V7's receipt reducer authenticates at most 3s. Preserve that boundary
  // until a separately reviewed route-aware conditioning contract exists.
- if(!Number.isSafeInteger(naturalPolicyVersion)||naturalPolicyVersion<0)throw RangeError('invalid natural policy version');
- return Math.min(naturalPolicyVersion>=7?3000:30000,Math.ceil((remaining*1000-carry)/rate));
+ if(typeof batched!=='boolean'||!Number.isSafeInteger(naturalPolicyVersion)||naturalPolicyVersion<0||(batched&&![7,8].includes(naturalPolicyVersion)))throw RangeError('invalid natural policy version');
+ return Math.min(naturalPolicyVersion>=7&&!batched?3000:30000,Math.ceil((remaining*1000-carry)/rate));
 }
