@@ -1,0 +1,26 @@
+name: GODSEED natural tactical native review
+on:
+  push:
+    branches: [qa/godseed-natural-tactical-native-20261213]
+    paths: [.github/workflows/godseed-natural-tactical-native-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 65bd469710b57439f37ed29e648d5e056e59c50e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "65bd469710b57439f37ed29e648d5e056e59c50e"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Natural tactical consumer and prior regression tests
+        run: node --test tools/check_natural_tactical_review.mjs tools/check_natural_tactical_gateway.mjs tools/check_natural_movement_review.mjs tools/check_natural_movement_gateway.mjs tools/check_full_natural_sheet_review.mjs tools/check_natural_balance_review.mjs tools/check_m3_tactical_review.mjs
