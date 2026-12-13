@@ -1,0 +1,34 @@
+name: GODSEED cross-domain native review gate
+on:
+  push:
+    branches: [qa/godseed-tactical-employment-mastery-20261213]
+    paths: [.github/workflows/godseed-cross-domain-20261213.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-cross-domain-native-review
+  cancel-in-progress: false
+jobs:
+  native-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8b1fa68a05d939d6f5797865e1b98d0e35ed5999
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "8b1fa68a05d939d6f5797865e1b98d0e35ed5999"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Native setup mastery
+        run: node --test tools/check_narrative_setup_review.mjs tools/check_narrative_intro_controller.mjs mobile/check_age_free_creation.mjs
+      - name: Native tactical and employment separate regressions
+        run: node --experimental-sqlite --test tools/check_b2_employment_gateway_review.mjs tools/check_m3_tactical_gateway_review.mjs mobile/check_combat_context.mjs
+      - name: Simultaneous review flags and reopen
+        if: ${{ !cancelled() }}
+        run: node --experimental-sqlite --test tools/check_tactical_employment_convergence.mjs
