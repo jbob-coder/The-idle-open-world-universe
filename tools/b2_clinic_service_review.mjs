@@ -61,3 +61,19 @@ export function stageB2ClinicTreatmentReview(w,config,healthPolicy,input,opening
  ok(gain&&gain.amount>0&&health.state.revision===revision&&health.state.through_ms===end,'clinic treatment effect mismatch');
  return {economy:e,health:health.state,end_ms:end,revision,own_outcome:{paid_minor:clean+dirty,clean_spent_minor:clean,dirty_spent_minor:dirty,hp_restored:gain.amount},private_health_effects:health.effects};
 }
+
+// Read-only offer preparation for the trusted existing Clock host.
+// A hypothetical consent is used only to exercise the actual detached stage.
+// The returned offer is not consent, a receipt, a reservation or payment proof.
+// On selection the host must reauthenticate staff and real player consent at
+// the same current revision, then stage/commit both states in its existing CAS.
+export function previewB2ClinicTreatmentReview(w,config,healthPolicy,input,openingReview=null){
+ ok(exact(input,['staff','eligible']),'invalid clinic offer input');
+ const rule=config?.rule;
+ ok(validB2ClinicConfig(config),'invalid clinic offer policy');
+ const consent={world_id:w?.world_id,epoch_id:w?.epoch_id,actor_id:w?.player?.actor_id,revision:w?.revision,service_id:rule.service_id,provider_id:rule.provider_id,start_ms:w?.now_ms,end_ms:w?.now_ms+rule.duration_ms,fee_minor:rule.fee_minor};
+ // No independent eligibility/price formula. The authoritative detached
+ // transaction checks actual affordability, staffing, health and elapsed recovery.
+ stageB2ClinicTreatmentReview(w,config,healthPolicy,{staff:input.staff,eligible:input.eligible,consent},openingReview);
+ return Object.freeze({kind:'clinic_treatment_offer_review',world_id:consent.world_id,epoch_id:consent.epoch_id,actor_id:consent.actor_id,revision:consent.revision,service_id:consent.service_id,provider_id:consent.provider_id,start_ms:consent.start_ms,end_ms:consent.end_ms,fee_minor:consent.fee_minor,duration_ms:rule.duration_ms});
+}
