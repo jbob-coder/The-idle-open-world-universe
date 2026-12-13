@@ -17,6 +17,7 @@ const rows=Object.freeze({
  INCIDENT_DECLINE:['Do not intervene','decline',false]
 });
 export const handcartIncidentRows=Object.freeze(Object.keys(rows));
+const restorationRow='CART_RELEASE_WEDGE';
 export function createRpgHandcartReview({catalog,policy,health,review}){
  ok(review===version&&typeof health?.ownHealth==='function','explicit incident review required');
  const mastery=createPilotMasteryReview(policy),modifier=createContactBiasReview(catalog,policy);
@@ -44,27 +45,43 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
   return {version,offer:{...sc,definition_id:'FIX-HANDCART',offer_event_id:'HANDCART-OFFER',offered_ms:w.now_ms,accept_by_ms:null,prior_instance_id:null},facts:[],passage:'partly_obstructed',result:null};
  }
  function validate(w,s){
-  const sc=scope(w);ok(exact(s,['version','offer','facts','passage','result'])&&s.version===version&&Object.keys(sc).every(k=>s.offer?.[k]===sc[k])&&s.offer.definition_id==='FIX-HANDCART'&&s.offer.offer_event_id==='HANDCART-OFFER'&&s.offer.accept_by_ms===null&&s.offer.prior_instance_id===null&&Array.isArray(s.facts)&&s.facts.length<=2);
+  const sc=scope(w);ok(exact(s,['version','offer','facts','passage','result',...(Object.hasOwn(s??{},'restoration')?['restoration']:[])])&&s.version===version&&Object.keys(sc).every(k=>s.offer?.[k]===sc[k])&&s.offer.definition_id==='FIX-HANDCART'&&s.offer.offer_event_id==='HANDCART-OFFER'&&s.offer.accept_by_ms===null&&s.offer.prior_instance_id===null&&Array.isArray(s.facts)&&s.facts.length<=2);
   const q=projectQuestLifecycle(s.offer,s.facts,w.now_ms);
-  if(s.result===null)ok(q.status==='available'&&s.facts.length===0&&s.passage==='partly_obstructed');
+  if(s.result===null)ok(q.status==='available'&&s.facts.length===0&&s.passage==='partly_obstructed'&&!Object.hasOwn(s,'restoration'));
   else{
    const z=s.result;ok(exact(z,['row','revision','at_ms','outcome'])&&Object.hasOwn(rows,z.row)&&Number.isSafeInteger(z.revision)&&z.revision>0&&z.revision<=w.revision&&z.at_ms===q.terminal_ms&&['completed','failed_actual','declined'].includes(z.outcome));
    const intent=rows[z.row][1],decline=z.outcome==='declined',done=z.outcome==='completed',evidence='HANDCART-'+z.revision;
    ok(decline===(intent==='decline')&&s.facts.every(f=>f.evidence_id===evidence&&f.at_ms===z.at_ms)&&
      (decline?(q.status==='closed'&&q.terminal_reason==='cancelled'&&s.facts.length===1&&s.facts[0].event_id==='CART-CLOSE-'+z.revision):
-       (s.facts.length===2&&q.terminal_reason===z.outcome&&q.status===(done?'completed':'closed')&&s.facts[0].event_id==='CART-ACCEPT-'+z.revision&&s.facts[1].event_id==='CART-RESOLVE-'+z.revision))&&s.passage===(done?(intent==='help'?'clear':'fully_obstructed'):'partly_obstructed'),'incident outcome inconsistent');
+       (s.facts.length===2&&q.terminal_reason===z.outcome&&q.status===(done?'completed':'closed')&&s.facts[0].event_id==='CART-ACCEPT-'+z.revision&&s.facts[1].event_id==='CART-RESOLVE-'+z.revision)),'incident outcome inconsistent');
+   const original=done?(intent==='help'?'clear':'fully_obstructed'):'partly_obstructed';
+   if(Object.hasOwn(s,'restoration')){
+    const x=s.restoration;
+    ok(original==='fully_obstructed'&&exact(x,['revision','start_ms','end_ms','evidence_id'])&&Number.isSafeInteger(x.revision)&&x.revision>z.revision&&x.revision<=w.revision&&tick(x.start_ms)&&tick(x.end_ms)&&x.start_ms>=z.at_ms&&x.end_ms-x.start_ms===5000&&x.end_ms<=w.now_ms&&x.evidence_id==='HANDCART-RESTORE-'+x.revision&&s.passage==='partly_obstructed','invalid passage restoration');
+   }else ok(s.passage===original,'incident passage mismatch');
   }
   return q;
  }
  function choices(w,s){
-  if(validate(w,s).status!=='available'||!local(w)||w.now_ms>MAX_TICK-5000)return [];
+  const q=validate(w,s);if(!local(w)||w.now_ms>MAX_TICK-5000||(q.status!=='available'&&s.passage!=='fully_obstructed'))return [];
   const h=health.ownHealth(w,w.health),usable=h.health.current>0&&!h.limits.includes('grip');
+  // Releasing an existing wedge only restores the original narrow passage.
+  // No physical mastery, new success award or second incident is created.
+  if(s.passage==='fully_obstructed'&&!Object.hasOwn(s,'restoration'))return h.health.current>0?[{row_id:restorationRow,choice_id:restorationRow+'-'+w.revision,label:'Release the wedge to reopen the passage',duration_ms:5000}]:[];
+  if(q.status!=='available')return [];
   if(usable)stats(w);const a=usable?ability(w):null;
   return handcartIncidentRows.filter(row=>row==='INCIDENT_DECLINE'||(usable&&(!rows[row][2]||a!==null))).map(row=>({row_id:row,choice_id:row+'-'+w.revision,label:rows[row][0],duration_ms:5000}));
  }
  function advance(w,s,input){
   const sc=scope(w);ok(exact(input,['row_id','command_id','end_ms','contact'])&&id(input.command_id)&&input.end_ms===w.now_ms+5000&&choices(w,s).some(c=>c.row_id===input.row_id),'unavailable incident action');
-  const [,intent,use]=rows[input.row_id],n=copy(s),revision=w.revision+1,end=input.end_ms;
+  const n=copy(s),revision=w.revision+1,end=input.end_ms;
+  if(input.row_id===restorationRow){
+   ok(input.contact===null,'restoration cannot claim contact mastery');
+   n.passage='partly_obstructed';n.restoration={revision,start_ms:w.now_ms,end_ms:end,evidence_id:'HANDCART-RESTORE-'+revision};
+   validate({...w,revision,now_ms:end},n);
+   return {state:n,masteryPatch:null,end_ms:end,revision,outcome:{intent:'restore',outcome:'restored',passage:n.passage},private_resolution:{traction_index:null}};
+  }
+  const [,intent,use]=rows[input.row_id];
   let outcome='declined',traction=null,masteryPatch=null;
   if(intent!=='decline'){
    const v=stats(w);let coefficient=500;

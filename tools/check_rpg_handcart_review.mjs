@@ -57,3 +57,22 @@ test('contact, locality, scope, replay, shared daily budget and midnight',()=>{
  a.awakenedAtMs=1000;a.masteryHistory=[{id:'EARLIER',technique:'AB-00001-N01',dayStart:0,start:1000,end:1801000}];a.progression=mastery.replay('AB-00001','E',a.masteryHistory,{awakenedAtMs:a.awakenedAtMs,asOfMs:tired.w.now_ms});
  assert.equal(act(tired,'INCIDENT_GRIP_CLEAR').masteryPatch.mastery_delta,10000);
 });
+
+test('restoration preserves the original result, is local, once-only and gives no mastery',()=>{
+ const x=setup(8,8,false),wedge=act(x,'INCIDENT_WEDGE');
+ const w={...head(x,wedge),health:health.advance(x.w,x.w.health,{end_ms:wedge.end_ms,eligible:[{actor_id:'FIX-P',allowed:true}],damage:[]}).state};
+ const before=JSON.stringify(wedge.state);
+ assert.deepEqual(review.choices(w,wedge.state).map(c=>c.row_id),['CART_RELEASE_WEDGE']);
+ assert.equal(review.choices({...w,player:{...w.player,location_id:'LOC-0005'}},wedge.state).length,0);
+ assert.throws(()=>act({w:x.w,s:x.s},'CART_RELEASE_WEDGE'));
+ assert.throws(()=>act({w,s:wedge.state},'CART_RELEASE_WEDGE',{contact:contact(w)}));
+ const restore=act({w,s:wedge.state},'CART_RELEASE_WEDGE',{command_id:'RESTORE-1'});
+ assert.equal(JSON.stringify(wedge.state),before);assert.equal(restore.masteryPatch,null);assert.equal(restore.state.passage,'partly_obstructed');
+ assert.deepEqual(restore.state.result,wedge.state.result);assert.deepEqual(restore.state.facts,wedge.state.facts);
+ const after=head({w},restore);
+ assert.equal(review.choices(after,restore.state).length,0);assert.equal(review.project(after,restore.state).passage,'partly_obstructed');
+ assert.throws(()=>act({w:after,s:restore.state},'CART_RELEASE_WEDGE'));
+ for(const patch of [{revision:wedge.revision},{start_ms:wedge.end_ms-1},{end_ms:restore.end_ms+1},{evidence_id:'FAKE'}]){
+  const forged=JSON.parse(JSON.stringify(restore.state));Object.assign(forged.restoration,patch);assert.throws(()=>review.project(after,forged));
+ }
+});
