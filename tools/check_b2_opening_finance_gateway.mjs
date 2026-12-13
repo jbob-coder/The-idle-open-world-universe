@@ -21,16 +21,16 @@ rejects(()=>normalizeClockFeatureReview({...config,employmentReapplicationReview
 let gateway,session,s,seq=0;
 async function reopen(){gateway=createM1aDemoGateway(opts);session=createM1aPlayerSession({gateway,expectedEpoch:opts.expectedEpoch,newCommandId:()=>'FIN-'+(++seq)});s=await session.refresh();eq(s.recoveryRequired,false);}
 async function act(row){const c=s.view.choices.find(c=>c.id===row+'-'+s.view.revision);yes(c);const before=store.read();session.select(c.id);eq(store.read(),before);s=await session.continue();eq(s.recoveryRequired,false);eq(s.pending,false);}
-await reopen();eq(s.view.own_status.credits.clean_minor,50);
+await reopen();eq((await gateway.readView()).own_status.credits.clean_minor,50);
 const root=JSON.parse(store.read());eq(root.world.revision,0);eq(root.receipts,[]);
 eq(root.world.economy.opening_finance.epoch_id,opts.expectedEpoch);
 for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','BUY_SUPPLY','APPLY_JOB'])await act(row);
-eq(s.view.own_status.credits.clean_minor,30);
+eq((await gateway.readView()).own_status.credits.clean_minor,30);
 const old=JSON.parse(store.read()).world.economy.jobOffer;
 for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME','REST_HOME','TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
 await act('APPLY_JOB');eq(JSON.parse(store.read()).world.economy.employment_history[0].offer.id,old.id);
 await act('ACCEPT_JOB');await act('WORK_SHIFT');
-eq(s.view.own_status.credits.clean_minor,60);
+eq((await gateway.readView()).own_status.credits.clean_minor,60);
 const before=store.read(),frame=await gateway.readFrame();await reopen();eq(store.read(),before);eq(await gateway.readFrame(),frame);
 for(const p of [null,{...policy,amount_minor:51},{...policy,policy_id:'OTHER'}])rejects(()=>createM1aDemoGateway({...opts,openingFinanceReview:p}));
 eq(store.read(),before);
