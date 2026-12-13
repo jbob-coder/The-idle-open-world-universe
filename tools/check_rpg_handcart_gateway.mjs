@@ -24,7 +24,10 @@ for(const row of ['INCIDENT_CLEAR','INCIDENT_GRIP_CLEAR','INCIDENT_WEDGE','INCID
  await go('LOC-0002','TRAVEL');if(row==='INCIDENT_GRIP_CLEAR'){for(const x of ['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'])await act(x);}
  for(const target of ['LOC-0003','LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
  assert.equal(state().handcart.passage,'partly_obstructed');assert.equal((await g.readView()).choices.some(c=>c.row_id==='INCIDENT_GRIP_CLEAR'),row==='INCIDENT_GRIP_CLEAR');
- const before=store.read(),economy=state().economy,receipt=await act(row),e=receipt.own_effects[0];assert.equal(e.action,row);
+ const before=store.read(),economy=state().economy,choice=(await g.readView()).choices.find(c=>c.row_id===row),cmd={choice_id:choice.choice_id,command_id:'CART-'+(++seq)};
+ const fault=createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}});
+ assert.equal((await fault.submit(cmd)).status,'pending');assert.equal(store.read(),before);
+ const outcome=await g.submit(cmd);assert.equal(outcome.status,'committed');const receipt=outcome.receipt,e=receipt.own_effects[0];assert.equal(e.action,row);
  assert.equal(e.result,row==='INCIDENT_CLEAR'?'failed_actual':row==='INCIDENT_DECLINE'?'declined':'completed');
  assert.equal(e.passage,row==='INCIDENT_GRIP_CLEAR'?'clear':row==='INCIDENT_WEDGE'?'fully_obstructed':'partly_obstructed');
  assert.equal(e.mastery_delta,row==='INCIDENT_GRIP_CLEAR'?20000:0);assert.deepEqual(state().economy,economy);

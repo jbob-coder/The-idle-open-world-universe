@@ -11,5 +11,5 @@ export function validHandcartEffect(e){
 }
 export function validHandcartReceipt(r,expectedEpoch){
  const e=r?.own_effects?.[0];
- return !!r&&r.world_id==='M1A-FIX'&&r.actor_id==='FIX-P'&&typeof r.epoch_id==='string'&&r.epoch_id!=='E1'&&(expectedEpoch===undefined||r.epoch_id===expectedEpoch)&&isHandcartRow(r.source_row_id)&&r.content_version===handcartVersion&&r.own_effects.length===1&&validHandcartEffect(e)&&e.action===r.source_row_id&&r.outcome===(e.result==='failed_actual'?'failed_actual':'completed')&&Number.isSafeInteger(r.start_ms)&&Number.isSafeInteger(r.end_ms)&&r.end_ms-r.start_ms===5000&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
+ return !!r&&r.world_id==='M1A-FIX'&&r.actor_id==='FIX-P'&&typeof r.epoch_id==='string'&&r.epoch_id!=='E1'&&(expectedEpoch===undefined||r.epoch_id===expectedEpoch)&&isHandcartRow(r.source_row_id)&&r.content_version===handcartVersion&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validHandcartEffect(e)&&e.action===r.source_row_id&&r.outcome===(e.result==='failed_actual'?'failed_actual':'completed')&&Number.isSafeInteger(r.start_ms)&&Number.isSafeInteger(r.end_ms)&&r.end_ms-r.start_ms===5000&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
 }
