@@ -1,4 +1,4 @@
-import {clockContentVersion,drillRows,isDrillRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
+import {clockContentVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
 import {STRENGTH_PRACTICE_ROW,validStrengthPracticeReceipt,validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
@@ -67,7 +67,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    continue;
   }
   if(isDrillRow(r.source_row_id)){
-   if(position!==0||target!==null||r.outcome!=='completed'||duration!==60000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='contact_drill')return null;
+   if(position!==0||target!==null||r.outcome!=='completed'||duration!==m2Duration(r.source_row_id)||r.own_effects.length!==1||r.own_effects[0]?.kind!=='contact_drill'||r.own_effects[0]?.qualifying_ms!==(r.source_row_id===drillBlockRow?150000:30000))return null;
    continue;
   }
   if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(r.source_row_id)){

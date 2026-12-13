@@ -5,26 +5,28 @@ import {createContactDrillReview} from './contact_drill_review.mjs';
 import {createPilotMasteryReview} from './pilot_mastery_review.mjs';
 import {nextMasteryDaySlice} from '../docs/qa/m2_mastery_day_slice_review.mjs';
 import {CALENDAR_VERSION,fromTick,toTick,MAX_TICK} from './world_calendar.mjs';
-import {m2Rows,drillRow,drillRows,isDrillRow,drillTechniques} from './b2_m2_receipt_contract.mjs';
+import {m2Rows,drillRow,drillRows,isDrillRow,drillTechniques,drillBlockRow} from './b2_m2_receipt_contract.mjs';
 export const awakeningRows=m2Rows;
 export const isAwakeningRow=row=>awakeningRows.includes(row);
 export const awakeningVersion='m2-awakening-review-v1';
 const ok=(x,m='invalid awakening review state')=>{if(!x)throw Error(m);};
 const copy=x=>JSON.parse(JSON.stringify(x));
-export function createB2AwakeningReview({definition,catalog,policy,createAcquisition,masteryReview=false,statusReviewPins=null}){
+export function createB2AwakeningReview({definition,catalog,policy,createAcquisition,masteryReview=false,statusReviewPins=null,practiceBlockReview=false}){
  const scene=createMeteoriteEncounterReview(definition,catalog,policy);
  const d=copy(definition),f=d.initialAllocation,core=catalog.abilities.find(a=>a.id===f.coreId);
  ok(core&&typeof core.root==='string'&&typeof createAcquisition==='function');
  const acquire=createAcquisition(catalog.abilities.map(a=>({core:a.id,potentials:policy.ranks}))).stage;
  ok(typeof masteryReview==='boolean','invalid mastery review option');
+ ok(typeof practiceBlockReview==='boolean'&&(!practiceBlockReview||masteryReview),'invalid block review option');
  const drill=masteryReview?createContactDrillReview(catalog,policy,(start,end)=>nextMasteryDaySlice({CALENDAR_VERSION,fromTick,toTick},start,end),{unlockedTechniques:true}):null;
  const mastery=masteryReview?createPilotMasteryReview(policy):null;
  ok(statusReviewPins===null||(masteryReview&&validStatusPins(statusReviewPins)),'status requires pinned mastery review');
  const statusPins=statusReviewPins===null?null:copy(statusReviewPins);
  const statusCatalog=statusPins?copy(catalog):null,statusPolicy=statusPins?copy(policy):null;
- const open=w=>({known:null,...(masteryReview?{awakenedAtMs:null,masteryHistory:[],progression:null}:{}),acquisition:{world:w.world_id,epoch:w.epoch_id,revision:w.revision,actors:{[w.player.actor_id]:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{[f.fragmentId]:{id:f.fragmentId,core:f.coreId,potential:f.potentialRank,custodian:null,inert:false}},ops:[],evidence:[]}});
+ const open=w=>({known:null,...(practiceBlockReview?{practiceBlockReview:true}:{}),...(masteryReview?{awakenedAtMs:null,masteryHistory:[],progression:null}:{}),acquisition:{world:w.world_id,epoch:w.epoch_id,revision:w.revision,actors:{[w.player.actor_id]:{core:null,potential:null,basicUnderstanding:false,acquisition:null}},fragments:{[f.fragmentId]:{id:f.fragmentId,core:f.coreId,potential:f.potentialRank,custodian:null,inert:false}},ops:[],evidence:[]}});
  const actor=(w,s)=>s.acquisition.actors[w.player.actor_id];
  function frame(w,s){
+  ok(practiceBlockReview?s.practiceBlockReview===true:!Object.hasOwn(s,'practiceBlockReview'),'practice block config mismatch');
   ok(s.acquisition.world===w.world_id&&s.acquisition.epoch===w.epoch_id&&s.acquisition.revision===w.revision&&actor(w,s));
   return {worldId:w.world_id,epochId:w.epoch_id,actorId:w.player.actor_id,revision:w.revision,locationId:w.player.location_id,inTransit:w.player.transit!==null,clock:true,access:w.player.location_id===d.locationId&&w.player.transit===null,visible:w.player.location_id===d.locationId&&w.player.transit===null,knownFragmentId:s.known,awakened:actor(w,s).core!==null};
  }
@@ -35,10 +37,26 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
  }
  function canDrill(w,s){const a=actor(w,s);return masteryReview&&a.core==='AB-00001'&&s.awakenedAtMs!==null&&w.player.location_id==='LOC-0001'&&w.player.transit===null&&w.now_ms<=MAX_TICK-60000;}
  function choices(w,s){const rows=scene.project(frame(w,s),fragment(w,s)).choices;
-  if(canDrill(w,s))for(const row of drillRows){const technique=drillTechniques[row];if(!s.progression.available.includes(technique))continue;const node=core.nodes.find(n=>n.id===technique);rows.push({choiceId:row+'-'+w.revision,rowId:row,label:'Practise '+node.name+(node.level===2?' level 2':'')+' for one minute',durationMs:60000});}return rows;}
+  if(canDrill(w,s))for(const row of drillRows){if(row===drillBlockRow&&(!practiceBlockReview||w.now_ms>MAX_TICK-300000))continue;const technique=drillTechniques[row];if(!s.progression.available.includes(technique))continue;const node=core.nodes.find(n=>n.id===technique);rows.push({choiceId:row+'-'+w.revision,rowId:row,label:'Practise '+node.name+(node.level===2?' level 2':'')+(row===drillBlockRow?' for five minutes':' for one minute'),durationMs:row===drillBlockRow?300000:60000});}return rows;}
  function advance(w,s,row,commandId,end){
   const a=frame(w,s),n=copy(s),effects=[],facts=[];
-  if(isDrillRow(row)){
+  if(row===drillBlockRow){
+   ok(practiceBlockReview&&canDrill(w,s)&&s.progression.available.includes(drillTechniques[row])&&end===w.now_ms+300000,'practice block unavailable');
+   // The same trusted review drill is executed in five contiguous minute stages.
+   // No new effect, rate, writer or credit for elapsed time without contact.
+   let total=0,qualified=0;const unlocked=new Set();
+   for(let i=0;i<5;i++){
+    const start=w.now_ms+i*60000,sub={...w,now_ms:start};
+    // Separate internal IDs from all public command IDs (at most 40 chars).
+    ok(typeof commandId==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(commandId),'invalid practice block command');
+    const internal='B'+commandId.length+'-'+commandId+'-'.repeat(40-commandId.length)+'-'+i;
+    const staged=advance(sub,n,drillRow,internal,start+60000);
+    const e=staged.effects[0];ok(e?.kind==='contact_drill'&&e.qualifying_ms===30000);
+    total+=e.mastery_delta;qualified+=e.qualifying_ms;for(const x of e.unlocked)unlocked.add(x);
+    n.masteryHistory=staged.state.masteryHistory;n.progression=staged.state.progression;
+   }
+   effects.push({kind:'contact_drill',qualifying_ms:qualified,mastery_delta:total,unlocked:[...unlocked],coefficient_permille:700,patch_mm2:1000});
+  }else if(isDrillRow(row)){
    ok(canDrill(w,s)&&s.progression.available.includes(drillTechniques[row])&&end===w.now_ms+60000,'contact drill unavailable');
    const own=actor(w,s),scope={worldId:w.world_id,epochId:w.epoch_id,actorId:w.player.actor_id,revision:w.revision};
    // Authored disposable fixture contact surface and deterministic six five-second holds.
