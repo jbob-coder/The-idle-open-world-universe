@@ -1,0 +1,26 @@
+name: GODSEED natural movement native review
+on:
+  push:
+    branches: [qa/godseed-natural-movement-native-20261213]
+    paths: [.github/workflows/godseed-natural-movement-native-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2f8cee03961f1757855b36c55994a00642fe4ed9
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "2f8cee03961f1757855b36c55994a00642fe4ed9"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Natural movement and prior attribute regressions
+        run: node --test tools/check_natural_movement_review.mjs tools/check_natural_movement_gateway.mjs tools/check_full_natural_sheet_review.mjs tools/check_natural_balance_review.mjs
