@@ -1,3 +1,4 @@
+import {isHandcartRow} from './rpg_handcart_receipt.mjs';
 // Review-only daily accounting for an already validated M1-A controller frame.
 // No simulation, inferred needs, rewards, schedule, save changes or wall-clock time.
 import {projectB2Exploration} from './b2_chronicle.mjs';
@@ -21,7 +22,7 @@ function category(row){
  if(row==='APPLY_JOB'||row==='ACCEPT_JOB')return 'employment_ms';
  if(row==='WORK_SHIFT')return 'work_ms';
  if(row==='BUY_SUPPLY')return 'purchase_ms';
- if(isEncounterRow(row))return 'encounter_ms';
+ if(isEncounterRow(row)||isHandcartRow(row))return 'encounter_ms';
  if(isDrillRow(row))return 'ability_practice_ms';
  if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(row))return 'awakening_ms';
  if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
