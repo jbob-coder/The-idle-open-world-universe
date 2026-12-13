@@ -63,7 +63,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    continue;
   }
   if(isHandcartRow(r.source_row_id)){if(position!==5||target!==null||handcart!==null||!validHandcartReceipt(r,expectedEpoch))return null;handcart=r.own_effects[0].passage;const e=r.own_effects[0];
-   handcartRecord={title:'Handcart obstruction',status:e.result,description:e.result==='declined'?'You left the handcart where it was.':e.result==='failed_actual'?'You tried to move the handcart, but the passage remained partly blocked.':e.passage==='clear'?'You cleared the passage.':'You blocked the passage completely.',at:date(r.end_ms)};continue;}
+   handcartRecord={title:'Handcart obstruction',status:e.result,description:e.result==='declined'?'You left the handcart where it was.':e.result==='failed_actual'?(e.action.endsWith('WEDGE')?'You tried to block the passage, but it remained partly open.':'You tried to clear the passage, but the handcart still blocks part of it.'):e.passage==='clear'?'You cleared the passage.':'You blocked the passage completely.',at:date(r.end_ms)};continue;}
   if(isTacticalRow(r.source_row_id)){if(position!==2||target!==null||!validTacticalReceipt(r,expectedEpoch))return null;continue;}
   if(isEncounterRow(r.source_row_id)){
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==5000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='m3_encounter'||r.own_effects[0].action!==r.source_row_id)return null;
