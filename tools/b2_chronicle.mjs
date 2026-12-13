@@ -1,4 +1,4 @@
-import {handcartRows,isHandcartRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
+import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 import {clockContentVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
@@ -62,7 +62,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    if(isB2Message(r.source_row_id))activity.messages_sent++;
    continue;
   }
-  if(isHandcartRow(r.source_row_id)){if(position!==5||target!==null||handcart!==null||!validHandcartReceipt(r,expectedEpoch))return null;handcart=r.own_effects[0].passage;continue;}
+  if(isHandcartRow(r.source_row_id)){if(position!==5||target!==null||!validHandcartReceipt(r,expectedEpoch)||(r.source_row_id===handcartRestorationRow?handcart!=='fully_obstructed':handcart!==null))return null;handcart=r.own_effects[0].passage;continue;}
   if(isTacticalRow(r.source_row_id)){if(position!==2||target!==null||!validTacticalReceipt(r,expectedEpoch))return null;continue;}
   if(isEncounterRow(r.source_row_id)){
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==5000||r.own_effects.length!==1||r.own_effects[0]?.kind!=='m3_encounter'||r.own_effects[0].action!==r.source_row_id)return null;

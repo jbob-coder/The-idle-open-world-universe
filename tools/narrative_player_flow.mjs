@@ -1,4 +1,4 @@
-import {isHandcartRow,handcartVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
+import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
 // It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
 import {validB2EmploymentStatus} from './b2_employment_status.mjs';
@@ -278,7 +278,7 @@ function checkReceipt(receipt, pending) {
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
-  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
+  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
