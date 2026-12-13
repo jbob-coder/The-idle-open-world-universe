@@ -967,3 +967,80 @@ test('A02 V6 work conditioning and guarded genesis: one persistent world',async 
  console.log('A02_V6_CONVERGENCE_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,naturalAttributes:28,endurance:9,balance:7,opening:90,wage:60,purchase:20,credits:130,genesisEnvelopeDenied:true,selectedDiscovery:true,oneCore:true,inertStone:true,occupation:'Maintenance worker'}));
 });
 
+
+test('A02 V7 walking conditioning unlocks employment: one persistent world',async t=>{
+ const f=setup(t,false);
+ 
+ const tactical=load('../data/combat/m3_tactical_native_fixture.review.json');
+ const mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'parents',familyNow:'apart',siblings:'none',familyFinance:'wealthy',personalFinance:'stable',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:catalog.abilities[0].id,discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const s=flow.current(d);if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[s.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(prepared.readyForWorld,false);assert.equal(finance.amount_minor,90);assert.equal(prepared.genesisIntent.finances.familyHistory,'wealthy');
+ // Synthetic calibration only; never a default production character.
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initialValues=Object.fromEntries(ids.map((id,i)=>[id,6+i%6]));
+ initialValues.balance=7;initialValues.flexibility=0;initialValues.recovery=8;initialValues.agility=7;initialValues.movement_speed=8;initialValues.strength=8;initialValues.endurance=7;
+ const balancePolicy={version:7,policy_id:'NATURAL-WALK-CONDITIONING-REVIEW',initial_value:7,sessions_per_point:2,initial_values:initialValues,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:60000};
+ const maintenance={version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8};
+ const review=normalizeClockFeatureReview({...prepared.featureReview,encounterReview:tactical,employmentReapplicationReview:true,openingFinanceReview:finance,naturalBalanceReview:balancePolicy,maintenanceQualificationReview:maintenance});
+ let platform=f.platform(null,false,review),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ await assert.rejects(()=>openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll,genesisIntent:prepared.genesisIntent,readyForWorld:prepared.readyForWorld}),/unsupported fresh genesis request/);
+ assert.equal(f.creates(),0);assert.equal(ref.current,null);assert.equal(platform.inspectAll().clock.state,'absent');
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes);
+ const epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const balance=()=>sheet().attributes.find(a=>a.id==='balance');
+ const statValues=()=>Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value]));
+ const checkSheet=value=>{const elapsed=root().receipts.reduce((n,x)=>{const r=x.receipt;return n+(['TRAVEL','RETURN','RESUME','WORK_SHIFT'].includes(r.source_row_id)?r.end_ms-r.start_ms:0);},0);const expectedEndurance=Math.min(20,7+Math.floor(elapsed/60000));assert.deepEqual(statValues(),{...initialValues,balance:value,endurance:expectedEndurance});assert.equal(root().world.natural_balance.endurance_value,expectedEndurance);assert.equal(root().world.natural_balance.endurance_toward_next_ms,expectedEndurance===20?0:elapsed%60000);assert.deepEqual(root().world.natural_balance.policy.initial_values,initialValues);};
+ assert.equal(balance().value,7);assert.equal(sheet().occupation,'Not employed');checkSheet(7);
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ assert.match(epoch,/^E-[a-f0-9]{32}$/);assert.equal(registry(),epoch);
+ assert.equal(root().revision,0);assert.equal(root().world.economy.opening_finance.epoch_id,epoch);assert.equal(root().world.economy.opening_finance.policy_id,finance.policy_id);assert.deepEqual(root().world.maintenance_qualification_review,maintenance);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);assert.equal(root().world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),90);
+ const act=async(row,rollback=false)=>{
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev+' choices '+state.view.choices.map(c=>c.id).join(','));
+  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(rollback){const d=new DatabaseSync(f.worldPath);try{d.exec("CREATE TRIGGER combined_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected world rollback'); END");}finally{d.close();}}
+  state=await game.continue();
+  if(rollback){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);assert.ok(sheet().attributes.every(a=>a.value===null));assert.equal(sheet().occupation,null);const d=new DatabaseSync(f.worldPath);try{d.exec('DROP TRIGGER combined_fail');}finally{d.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const receipt=root().receipts.at(-1).receipt;assert.equal(receipt.source_row_id,row);assert.equal(receipt.epoch_id,epoch);checkSheet(root().world.natural_balance.value);return receipt;
+ };
+ const reopen=async()=>{
+  const before=f.record(),passages=state.passages;platform.close();
+  const bytes=readFileSync(f.worldPath);
+  const {endurance_conditioning_ms_per_point:omitted,...prior}=balancePolicy;
+  for(const wrongPolicy of [{...balancePolicy,endurance_conditioning_ms_per_point:120000},{...prior,version:6,policy_id:'NATURAL-WORK-CONDITIONING-REVIEW',endurance_work_ms_per_point:120000}]){
+   const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:wrongPolicy}));
+   assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  }
+  platform=f.platform(null,false,review);ref={current:null};assert.equal(platform.inspectAll().clock.state,'ready');
+  opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),before);assert.equal(registry(),epoch);checkSheet(root().world.natural_balance.value);
+ };
+ // Walk the actual two admitted routes, including partial slices and arrivals.
+ const forward=['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'],back=['RETURN','RESUME','RESUME','RETURN','RESUME'];
+ for(const row of forward)await act(row);
+ assert.equal(statValues().endurance,7);assert.equal(root().world.natural_balance.endurance_toward_next_ms,15000);
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('APPLY_JOB-')));assert.equal(sheet().occupation,'Not employed');
+ await act('WAIT');assert.equal(root().world.natural_balance.endurance_toward_next_ms,15000);
+ await reopen();assert.equal(statValues().endurance,7);
+ for(const rows of [back,forward,back])for(const row of rows)await act(row,rows===back&&row==='RETURN');
+ assert.equal(statValues().endurance,8);assert.equal(root().world.natural_balance.endurance_toward_next_ms,0);
+ // Same selected discovery, still no ability before deliberate activation.
+ await act('TRAVEL');await act('RESUME');await act('M2_INSPECT');await act('M2_CLAIM');assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);
+ await act('M2_ACTIVATE');for(const row of ['TRAVEL','RESUME','RESUME'])await act(row);
+ assert.ok(state.view.choices.some(c=>c.id.startsWith('APPLY_JOB-')));await act('APPLY_JOB');await act('ACCEPT_JOB');assert.equal(sheet().occupation,'Maintenance worker');
+ const work=await act('WORK_SHIFT',true);assert.equal(work.own_effects[0].paid_minor,30);assert.equal(statValues().endurance,9);assert.equal(root().world.natural_balance.endurance_toward_next_ms,15000);
+ await act('BUY_SUPPLY');assert.equal(root().world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),100);
+ const final=root(),record=f.record();await reopen();assert.deepEqual(f.record(),record);assert.equal(statValues().endurance,9);assert.equal(sheet().occupation,'Maintenance worker');
+ await act('WAIT');assert.equal(root().world.natural_balance.endurance_toward_next_ms,15000);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='M2_ACTIVATE').length,1);assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);
+ platform.close();assert.equal(f.creates(),1);
+ console.log('A02_V7_WALK_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,endurance:9,walkQualification:true,opening:90,wage:30,purchase:20,credits:100,genesisEnvelopeDenied:true,oneCore:true}));
+});

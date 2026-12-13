@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NATURAL_ATTRIBUTE_IDS} from './b2_training.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const fixture=read('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=read('../data/world/local_route_design.json');
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));
+const natural={version:7,policy_id:'NATURAL-WALK-CONDITIONING-REVIEW',initial_value:8,sessions_per_point:2,initial_values:{...values,endurance:7},walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:60000};
+test('actual Clock walking unlocks maintenance eligibility without a job, replay preserves growth',async()=>{
+ const store=createAtomicMemoryStore(),opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-WALK-TRAIN',economyReview:true,openingFinanceReview:{version:1,policy_id:'TEST-WALK-FUNDS',amount_minor:50},naturalBalanceReview:natural,maintenanceQualificationReview:{version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8}};
+ let n=0,reject=false;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
+ const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
+ const stat=()=>JSON.parse(store.read()).world.natural_balance;
+ const has=async row=>(await g.readView()).choices.some(c=>c.row_id===row);
+ const act=async(row,fault=false)=>{const v=await g.readView(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'WALK-COND-'+(++n)},before=store.read();
+  if(fault){reject=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);reject=false;}
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');const bytes=store.read();assert.equal((await g.submit(cmd)).status,'committed');assert.equal(store.read(),bytes);const frame=await g.readFrame();g=open();assert.deepEqual(await g.readFrame(),frame);return result.receipt;};
+ const forward=['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'],back=['RETURN','RESUME','RESUME','RETURN','RESUME'];
+ for(const row of forward)await act(row);assert.equal(stat().endurance_value,7);assert.equal(stat().endurance_toward_next_ms,15000);assert.equal(await has('APPLY_JOB'),false);
+ await act('WAIT');assert.equal(stat().endurance_toward_next_ms,15000);
+ for(const rows of [back,forward,back])for(const row of rows)await act(row,true);
+ assert.equal(stat().endurance_value,8);assert.equal(stat().endurance_toward_next_ms,0);
+ for(const row of forward)await act(row);
+ assert.equal(await has('APPLY_JOB'),true);await act('APPLY_JOB');await act('ACCEPT_JOB');const work=await act('WORK_SHIFT',true);assert.equal(work.own_effects[0].paid_minor,30);
+ assert.equal(stat().endurance_value,9);assert.equal(stat().endurance_toward_next_ms,15000);
+ const bytes=store.read();assert.throws(()=>open({naturalBalanceReview:{...natural,endurance_conditioning_ms_per_point:120000}}));assert.equal(store.read(),bytes);
+ const bad=JSON.parse(bytes);bad.world.natural_balance.endurance_value=10;assert.throws(()=>open({store:{read:()=>canonicalWorldJson(bad),compareAndSwap:()=>{throw Error('must not write');}}}));
+});
