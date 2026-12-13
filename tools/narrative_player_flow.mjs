@@ -164,7 +164,9 @@ const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
 import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
+import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
 function checkEffect(value) {
+  if(value?.kind==='job_resigned')return validEmploymentExitEffect(value);
   if(value?.kind==='m3_tactical')return validTacticalEffect(value);
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&!isTacticalRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
     if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
@@ -275,6 +277,7 @@ function checkReceipt(receipt, pending) {
       !ms(receipt.resulting_public_head.actor_visible_revision) ||
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
+  if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');

@@ -50,7 +50,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,employmentExitReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -62,6 +62,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
  ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
  ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
+ ok(employmentExitReview===false||(employmentExitReview===true&&economyReview===true&&fresh&&npcClock),'employment exit requires explicit economy review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
  ok(openingFinanceReview===null||(economyReview===true&&fresh&&npcClock&&exact(openingFinanceReview,['version','policy_id','amount_minor'])&&openingFinanceReview.version===1&&typeof openingFinanceReview.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(openingFinanceReview.policy_id)&&int(openingFinanceReview.amount_minor)&&openingFinanceReview.amount_minor<=Number.MAX_SAFE_INTEGER-100),'invalid opening finance policy');
@@ -97,6 +98,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(clinicApproachReview)initial.clinic_approach_review=true;
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
+ if(employmentExitReview)initial.employment_exit_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
  const stageEconomy=(e,p,row,start,end,revision,natural)=>{
    ok(!isMaintenanceJobRow(row)||maintenanceAllowed(natural,p,revision-1,start),'maintenance qualification not met');
@@ -106,7 +108,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      assertB2OpeningFinance(next.state,openingFinance);
      return next;
    }
-   return stageB2EconomyReview(e,p,row,start,end,revision,openingFinance);
+   return stageB2EconomyReview(e,p,row,start,end,revision,openingFinance,employmentExitReview);
  };
  if(npcClock)initial.npc_clock=openNpcClockWindows(initial.npc);
  if(economyReview)initial.economy=openB2EconomyReview(initial,openingFinance);
@@ -236,6 +238,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const commands = new Set();
    ok(healthStage?equal(root.world.health_review_config,healthConfig):!Object.hasOwn(root.world,'health_review_config'),'health review config mismatch');
    ok(encounterStage?equal(root.world.encounter_review_config,encounterConfig):!Object.hasOwn(root.world,'encounter_review_config'),'encounter review config mismatch');
+   ok(employmentExitReview?root.world.employment_exit_review===true:!Object.hasOwn(root.world,'employment_exit_review'),'employment exit config mismatch');
    ok(employmentReapplicationReview?root.world.employment_reapplication_review===true:!Object.hasOwn(root.world,'employment_reapplication_review'),'employment reapplication config mismatch');
    ok(clinicApproachReview?root.world.clinic_approach_review===true:!Object.hasOwn(root.world,'clinic_approach_review'),'clinic approach config mismatch');
    ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
@@ -343,7 +346,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
    if(canWaitMinute(p,npcClock)&&world.now_ms+MINUTE_WAIT_MS<=MAX_TICK)choices.push(makeChoice(world,MINUTE_WAIT_ROW,'Wait here for one minute',MINUTE_WAIT_MS));
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
-   if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms))if(!isMaintenanceJobRow(choice.row)||maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
+   if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms,employmentExitReview))if(!isMaintenanceJobRow(choice.row)||maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
    if(employmentReapplicationReview&&maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms)&&canB2ExpiredJobReapply(world.economy,p,world.now_ms))choices.push(makeChoice(world,'APPLY_JOB','Reapply for the maintenance job',economyDuration('APPLY_JOB')));
    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
    return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];

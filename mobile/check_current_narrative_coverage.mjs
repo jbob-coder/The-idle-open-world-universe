@@ -27,6 +27,8 @@ const cases=[
  [HOME_REST_ROW,receipt(HOME_REST_ROW,{end_ms:301000}),'rest.home.five.v1',/five minutes resting/],
  ['APPLY_JOB',effect('APPLY_JOB',{kind:'job_offer',rate_minor_per_hour:1800}),'economy.offer.v1',/18 CR per hour/],
  ['ACCEPT_JOB',effect('ACCEPT_JOB',{kind:'job_accepted',rate_minor_per_hour:1800}),'economy.accept.v1',/accept the maintenance position/],
+ ['RESIGN_JOB',effect('RESIGN_JOB',{kind:'job_resigned',payable_minor:20}),'employment.resign.v1',/^You resign from the maintenance job\. You are still owed 0\.20 CR\./],
+ ['RESIGN_JOB',effect('RESIGN_JOB',{kind:'job_resigned',payable_minor:0}),'employment.resign.v1',/^You resign from the maintenance job\.$/],
  ['WORK_SHIFT',effect('WORK_SHIFT',{kind:'work_wage',earned_minor:30,paid_minor:10,payable_minor:20},{end_ms:61000}),'economy.work.v1',/Paid: 0\.10 CR\. Outstanding wages: 0\.20 CR/],
  ['BUY_SUPPLY',effect('BUY_SUPPLY',{kind:'purchase',quantity:1,clean_spent_minor:10,dirty_spent_minor:10}),'economy.purchase.v1',/0\.20 CR/],
  ['M2_INSPECT',effect('M2_INSPECT',{kind:'inspected',fragment},{observed_facts:[{fact_id:'FACT-2',source_id:'FIX-P',as_of_ms:6000,text:'A dark stone.',certainty:'observed'}]}),'M2-METEORITE-INSPECT-01',/has not awakened/],
@@ -41,7 +43,7 @@ test('every current declared row has deterministic authored receipt projection',
  const gateway=readFileSync(new URL('../tools/m1a_demo_gateway.mjs',import.meta.url),'utf8');
  const declared=[...gateway.matchAll(/makeChoice\(world,'([A-Z_]+)'/g)].map(m=>m[1]);
  const rows=new Set([...declared,'TRAVEL','RETURN','GREET','GREET_AGAIN',...messageRows,...trainingRows,STRENGTH_PRACTICE_ROW,MINUTE_WAIT_ROW,HOME_REST_ROW,...economyRows,...m2Rows,...encounterRows,...tacticalRows]);
- assert.equal(rows.size,37);
+ assert.equal(rows.size,38);
  assert.deepEqual([...new Set(cases.map(c=>c[0]))].sort(),[...rows].sort());
  for(const [row,r,variant,pattern] of cases){
   const before=JSON.stringify(r),v=render(r);

@@ -24,7 +24,8 @@ const waits=Object.freeze([
 // Only validated actor-visible facts are supplied; never consult private state.
 import {drillTechniques,isDrillRow,clockContentVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
 import {tacticalCue} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1'});
+import {EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt} from '../tools/b2_employment_exit.mjs';
+const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -35,6 +36,7 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version===EMPLOYMENT_EXIT_VERSION)return validEmploymentExitReceipt(r)?{id:'employment.resign.v1',text:'You resign from the maintenance job.'+(eco.payable_minor>0?' You are still owed '+(eco.payable_minor/100).toFixed(2)+' CR.':'')}:null;
  if(r.content_version===STRENGTH_PRACTICE_VERSION)return validStrengthPracticeReceipt(r)?{id:'practice.strength.v1',text:'You spend a minute on controlled strength exercises, using your own body for resistance.'}:null;
  if(r.content_version==='m1a-work-role-review-v1'){
   if(r.source_row_id!=='ASK_WORK_ROLE'||r.own_effects.length!==0||!['completed','refused','failed_actual'].includes(r.outcome))return null;
