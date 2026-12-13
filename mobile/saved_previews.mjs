@@ -152,8 +152,13 @@ function sameCreationProfile(a,b){
 }
 // Fresh Clock application caller. The UI owns a synchronous operation fence
 // and supplies reviewed read-only inspection. No previous host is replaced.
-export async function openFreshMigratedPreview({platform,activeRef,profile,inspectAll}){
+export async function openFreshMigratedPreview(request){
  const check=(ok,message)=>{if(!ok)throw Error(message);};
+ // This legacy review entry admits a profile only. Do not silently discard
+ // an unresolved A02 envelope or any future unadmitted genesis fields.
+ const keys=['platform','activeRef','profile','inspectAll'];
+ check(request!==null&&typeof request==='object'&&!Array.isArray(request)&&Reflect.ownKeys(request).length===keys.length&&keys.every(k=>Object.hasOwn(request,k)),'unsupported fresh genesis request');
+ const {platform,activeRef,profile,inspectAll}=request;
  const idle=()=>activeRef?.current===null&&platform.state()==='idle';
  check(idle()&&typeof platform.createFreshClock==='function'&&typeof inspectAll==='function','fresh application admission unavailable');
  check(validateAgeFreeProfile(profile),'invalid fresh application profile');
