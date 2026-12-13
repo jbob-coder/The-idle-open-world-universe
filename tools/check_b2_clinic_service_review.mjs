@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {MAX_TICK} from './world_calendar.mjs';
 import {createH1HealthReview} from './h1_health_review.mjs';
 import {openB2EconomyReview,stageB2EconomyReview,assertB2OpeningFinance,economyBalance} from './b2_economy_review.mjs';
-import {openB2ClinicEconomyReview,stageB2ClinicTreatmentReview,previewB2ClinicTreatmentReview} from './b2_clinic_service_review.mjs';
+import {openB2ClinicEconomyReview,stageB2ClinicTreatmentReview,previewB2ClinicTreatmentReview,openB2ClinicStaffReview,previewB2StaffedTreatmentReview,stageB2StaffedTreatmentReview} from './b2_clinic_service_review.mjs';
 const policy={...JSON.parse(readFileSync(new URL('../data/health/h1_synthetic_policy.review.json',import.meta.url),'utf8')),version:'H1-synthetic-treatment-policy-v1',hp_treatment_rule:{service_id:'FIX-HP-SERVICE',provider_id:'FIX-CLINICIAN',location_id:'LOC-0009',duration_ms:30000,fee_minor:25,hp_restore:3}};
 const config={version:'B2-clinic-paid-review-v1',organization_id:'ECO-CLINIC',account_id:'ECO-CLINIC-ACCOUNT',rule:policy.hp_treatment_rule};
 const H=createH1HealthReview(policy),eligible=[{actor_id:'FIX-P',allowed:true},{actor_id:'FIX-W',allowed:true}];
@@ -90,4 +91,52 @@ test('clinic offer denies unavailable, unaffordable and naturally unnecessary tr
  const ready={...almost,revision:1,now_ms:pass.state.through_ms,health:pass.state},r=command(ready),snap=JSON.stringify(ready);
  assert.throws(()=>previewB2ClinicTreatmentReview(ready,config,policy,{staff:r.staff,eligible:r.eligible},opening(90)));
  assert.equal(JSON.stringify(ready),snap);
+});
+
+const staffRoster=(windows=[{from_offset_ms:0,until_offset_ms:30000}])=>({version:'B2-clinic-authored-staff-review-v1',provider_id:config.rule.provider_id,organization_id:config.organization_id,location_id:config.rule.location_id,service_id:config.rule.service_id,life_status:'living',windows});
+const staffed=(w,roster,amount=90)=>({...w,clinic_staff_review:openB2ClinicStaffReview(w,config,policy,roster,opening(amount))});
+const staffOffer=(w,roster,amount=90)=>previewB2StaffedTreatmentReview(w,config,policy,roster,{eligible},opening(amount));
+const staffStage=(w,roster,input=command(w).consent,amount=90)=>stageB2StaffedTreatmentReview(w,config,policy,roster,{eligible,consent:input},opening(amount));
+test('admitted authored provider enables actual quote and paid H1 stage, without trusting supplied staff evidence',()=>{
+ const roster=staffRoster(),w=staffed(setup(),roster),before=JSON.stringify(w);
+ const quote=staffOffer(w,roster);
+ assert.equal(quote.fee_minor,25);assert.equal(quote.duration_ms,30000);assert.equal(JSON.stringify(w),before);
+ assert.throws(()=>staffStage(w,roster,quote));
+ assert.throws(()=>previewB2StaffedTreatmentReview(w,config,policy,roster,{eligible,staff:command(w).staff},opening(90)));
+ assert.throws(()=>stageB2StaffedTreatmentReview(w,config,policy,roster,{eligible,staff:command(w).staff,consent:command(w).consent},opening(90)));
+ const result=staffStage(w,roster),next=head(w,result);
+ assert.equal(result.own_outcome.paid_minor,25);assert.equal(result.own_outcome.hp_restored,3);
+ assert.equal(H.ownHealth(next,result.health).health.current,8);assert.deepEqual(economyBalance(result.economy),{clean_minor:65,dirty_minor:0});
+ assert.equal(result.economy.clinic.settlements.length,1);assert.equal(JSON.stringify(w),before);
+ assert.deepEqual(staffStage(JSON.parse(before),roster),result);
+ assert.throws(()=>staffOffer(next,roster));assert.throws(()=>staffStage(next,roster,command(w).consent));
+ assert.throws(()=>openB2ClinicStaffReview(w,config,policy,roster,opening(90)));
+});
+test('staff admission rejects unpinned, changed, foreign and malformed provider schedules',()=>{
+ const roster=staffRoster(),bare=setup(),w=staffed(bare,roster),before=JSON.stringify(w);
+ assert.throws(()=>staffOffer(bare,roster));
+ for(const patch of [{provider_id:'FIX-W'},{life_status:'dead'},{location_id:'LOC-0003'},{organization_id:'ECO-SELLER'},{service_id:'OTHER'},{version:'OTHER'},{extra:1}]){
+  assert.throws(()=>openB2ClinicStaffReview(bare,config,policy,{...roster,...patch},opening(90)));
+  assert.throws(()=>staffOffer(w,{...roster,...patch}));
+ }
+ for(const windows of [[],[{from_offset_ms:0,until_offset_ms:0}],[{from_offset_ms:-1,until_offset_ms:30000}],[{from_offset_ms:0,until_offset_ms:MAX_TICK}],[{from_offset_ms:0,until_offset_ms:30000},{from_offset_ms:29999,until_offset_ms:60000}],Array(1)]){
+  assert.throws(()=>openB2ClinicStaffReview(bare,config,policy,staffRoster(windows),opening(90)));
+ }
+ const wrong=staffRoster([{from_offset_ms:0,until_offset_ms:60000}]);assert.throws(()=>staffOffer(w,wrong));
+ for(const change of [s=>s.world_id='OTHER',s=>s.epoch_id='OTHER',s=>s.provider_id='FIX-W',s=>s.windows[0].until_offset_ms=60000,s=>s.opening_ms++,s=>s.extra=true]){
+  const forged=JSON.parse(before);change(forged.clinic_staff_review);const snap=JSON.stringify(forged);
+  assert.throws(()=>staffOffer(forged,roster));assert.throws(()=>staffStage(forged,roster));assert.equal(JSON.stringify(forged),snap);
+ }
+ assert.equal(JSON.stringify(w),before);
+});
+test('staff windows cover full interval, with no implied availability in gaps or forced spending',()=>{
+ for(const window of [{from_offset_ms:1,until_offset_ms:60000},{from_offset_ms:0,until_offset_ms:29999}]){
+  const roster=staffRoster([window]),w=staffed(setup(),roster),before=JSON.stringify(w);
+  assert.throws(()=>staffOffer(w,roster));assert.throws(()=>staffStage(w,roster));assert.equal(JSON.stringify(w),before);
+ }
+ const roster=staffRoster([{from_offset_ms:0,until_offset_ms:30000},{from_offset_ms:60000,until_offset_ms:90000}]),w=staffed(setup(),roster);
+ const paid=staffStage(w,roster),next=head(w,paid),before=JSON.stringify(next);
+ assert.throws(()=>staffOffer(next,roster));assert.equal(JSON.stringify(next),before);
+ const poor=staffed(setup(0),roster,0),snapshot=JSON.stringify(poor);
+ assert.throws(()=>staffOffer(poor,roster,0));assert.equal(JSON.stringify(poor),snapshot);
 });
