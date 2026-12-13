@@ -17,6 +17,7 @@ import {UI_SETTINGS_DB,UI_PREF_KEY} from './ui_preferences_import_candidate.mjs'
 import {GUIDE_KEY} from './opening_guide.mjs';
 import {nativeInspectionFileInfo} from './readonly_snapshot_candidate.mjs';
 import {novelPassage} from './b2_novel.mjs';
+import {createNarrativeSetup} from './narrative_setup_review.mjs';
 import {projectApprovedStatus} from './approved_status_model.mjs';
 import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
 import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
@@ -614,4 +615,127 @@ test('full natural sheet V4: 28 attributes, employment, awakening, tactical roll
  assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);
  await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');platform.close();assert.equal(f.creates(),1);
  console.log('FULL_NATURAL_SHEET_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,naturalAttributes:28,naturalBalance:8,allOtherValuesPreserved:true,wrongAttributePolicyDenied:true,opening:50,wage:30,purchase:20,balance:60,health:9,oneCore:true,inertStone:true,occupation:'Maintenance worker'}));
+});
+
+ // Partial finance vertical: actual narrative selection determines opening policy;
+ // remaining setup intents are deliberately NOT admitted as complete character genesis.
+test('A02 narrative personal finance choice maps to two distinct V4 SQLite worlds',async t=>{
+ const mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const flow=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),null,mapping);
+ const answers={name:'Rowan',upbringing:'parents',familyNow:'apart',siblings:'none',familyFinance:'wealthy',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:catalog.abilities[0].id,discovery:'reports',begin:'begin'};
+ const completed=personalFinance=>{
+  let d=flow.start();while(flow.current(d)){const s=flow.current(d);if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,{...answers,personalFinance}[s.id]);}return d;
+ };
+ const features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const epochs=[];
+ for(const [choice,amount] of [['scarce',0],['stable',90]]){
+  const d=completed(choice),prepared=flow.prepare(d),openingFinanceReview=flow.prepareOpeningFinance(d);
+  assert.equal(prepared.readyForWorld,false);
+  assert.equal(prepared.genesisIntent.finances.familyHistory,'wealthy');
+  const f=setup(t,false),reviewed=normalizeClockFeatureReview({...features,openingFinanceReview});
+  const platform=f.platform(null,false,reviewed),ref={current:null};
+  const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile:prepared.profile,inspectAll:platform.inspectAll});
+  assert.equal(opened.status,'open');const initial=JSON.parse(f.record().bytes);
+  assert.equal(initial.revision,0);epochs.push(initial.world.epoch_id);
+  assert.equal(initial.world.economy.opening_finance.policy_id,'A02-TEST-'+choice);
+  assert.equal(initial.world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),amount);
+  let state=opened.model;
+  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME']){
+   const c=state.view.choices.find(x=>x.id===row+'-'+state.view.revision);assert.ok(c);
+   ref.current.session.select(c.id);state=await ref.current.session.continue();assert.equal(state.recoveryRequired,false);
+  }
+  assert.equal(state.view.choices.some(x=>x.id.startsWith('BUY_SUPPLY-')),amount>=20);
+  if(amount>=20){const c=state.view.choices.find(x=>x.id.startsWith('BUY_SUPPLY-'));ref.current.session.select(c.id);state=await ref.current.session.continue();assert.equal(state.recoveryRequired,false);}
+  const committed=f.record(),root=JSON.parse(committed.bytes);assert.equal(root.world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),amount>=20?amount-20:amount);
+  platform.close();const file=readFileSync(f.worldPath);
+  const other=flow.prepareOpeningFinance(completed(choice==='scarce'?'stable':'scarce'));
+  const wrong=f.platform(null,false,normalizeClockFeatureReview({...features,openingFinanceReview:other}));
+  assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),file);
+  const cold=f.platform(null,false,reviewed),ref2={current:null};
+  assert.equal(cold.inspectAll().clock.state,'ready');
+  const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});
+  assert.equal(reopened.status,'open');assert.deepEqual(f.record(),committed);assert.deepEqual(reopened.model.passages,state.passages);
+  cold.close();assert.equal(f.creates(),1);
+ }
+ assert.notEqual(epochs[0],epochs[1]);
+ console.log('A02 finance choices: opening 0 vs 90, purchase denial vs purchase20, balances 0 vs 70; both cold reopen, wrong choice denied');
+});
+
+test('A02 finance choice and V4 natural tactical policy: one persistent world',async t=>{
+ const f=setup(t,false);
+ const features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const tactical=load('../data/combat/m3_tactical_native_fixture.review.json');
+ const mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const flow=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),null,mapping);
+ const answers={name:'Rowan',upbringing:'parents',familyNow:'apart',siblings:'none',familyFinance:'wealthy',personalFinance:'stable',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:catalog.abilities[0].id,discovery:'reports',begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const s=flow.current(d);if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[s.id]);}
+ const prepared=flow.prepare(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(prepared.readyForWorld,false);assert.equal(finance.amount_minor,90);assert.equal(prepared.genesisIntent.finances.familyHistory,'wealthy');
+ // Synthetic calibration only; never a default production character.
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initialValues=Object.fromEntries(ids.map((id,i)=>[id,6+i%6]));
+ initialValues.balance=7;initialValues.flexibility=0;initialValues.recovery=20;initialValues.agility=7;initialValues.movement_speed=8;
+ const balancePolicy={version:4,policy_id:'NATURAL-TACTICAL-REVIEW',initial_value:7,sessions_per_point:2,initial_values:initialValues,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8}};
+ const review=normalizeClockFeatureReview({...features,encounterReview:tactical,employmentReapplicationReview:true,openingFinanceReview:finance,naturalBalanceReview:balancePolicy});
+ let platform=f.platform(null,false,review),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes);
+ const epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const balance=()=>sheet().attributes.find(a=>a.id==='balance');
+ const statValues=()=>Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value]));
+ const checkSheet=value=>{assert.deepEqual(statValues(),{...initialValues,balance:value});assert.deepEqual(root().world.natural_balance.policy.initial_values,initialValues);};
+ assert.equal(balance().value,7);assert.equal(sheet().occupation,'Not employed');checkSheet(7);
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ assert.match(epoch,/^E-[a-f0-9]{32}$/);assert.equal(registry(),epoch);
+ assert.equal(root().revision,0);assert.equal(root().world.economy.opening_finance.epoch_id,epoch);assert.equal(root().world.economy.opening_finance.policy_id,finance.policy_id);assert.equal(root().world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),90);
+ const act=async(row,rollback=false)=>{
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev+' choices '+state.view.choices.map(c=>c.id).join(','));
+  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(rollback){const d=new DatabaseSync(f.worldPath);try{d.exec("CREATE TRIGGER combined_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected world rollback'); END");}finally{d.close();}}
+  state=await game.continue();
+  if(rollback){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);assert.ok(sheet().attributes.every(a=>a.value===null));assert.equal(sheet().occupation,null);const d=new DatabaseSync(f.worldPath);try{d.exec('DROP TRIGGER combined_fail');}finally{d.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const receipt=root().receipts.at(-1).receipt;assert.equal(receipt.source_row_id,row);assert.equal(receipt.epoch_id,epoch);checkSheet(root().world.natural_balance.value);return receipt;
+ };
+ const reopen=async()=>{
+  const before=f.record(),passages=state.passages;platform.close();
+  const bytes=readFileSync(f.worldPath);
+  for(const changed of [{...balancePolicy,controlled_strike_min:{quick_agility:7,heavy_balance:8}},{version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2}]){
+   const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:changed}));
+   assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  }
+  const wrongFinance=f.platform(null,false,normalizeClockFeatureReview({...review,openingFinanceReview:{...finance,amount_minor:50}}));assert.equal(wrongFinance.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};assert.equal(platform.inspectAll().clock.state,'ready');
+  opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),before);assert.equal(registry(),epoch);assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');checkSheet(8);
+ };
+ for(let i=0;i<3;i++)await act('TRAIN_BALANCE');
+ assert.equal(balance().value,7);await act('TRAIN_CONTROL');assert.equal(balance().training,'1 / 2 sessions');
+ await act('WAIT_MINUTE');await act('TRAIN_CONTROL',true);assert.equal(balance().value,8);assert.equal(balance().training,'0 / 2 sessions');
+ for(const row of ['TRAVEL','RESUME','M2_INSPECT','M2_CLAIM','M2_ACTIVATE','TRAVEL','RESUME','RESUME'])await act(row);
+ const first=await act('APPLY_JOB'),old=root().world.economy.jobOffer;
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])await act(row);
+ for(let i=0;i<6;i++)await act('REST_HOME');
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('ACCEPT_JOB-')));
+ assert.deepEqual((await act('APPLY_JOB')).own_effects,first.own_effects);assert.deepEqual(root().world.economy.employment_history[0].offer,old);
+ assert.equal(sheet().occupation,'Not employed');await act('ACCEPT_JOB');assert.equal(sheet().occupation,'Maintenance worker');await act('WORK_SHIFT');await act('BUY_SUPPLY');
+ const economy=root().world.economy;assert.equal(economy.worker.agreement.paid_minor,30);assert.equal(economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),100);
+ assert.equal(economy.shop.inventory[0].quantity,1);assert.equal(root().world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
+ for(let i=0;i<24&&!state.view.choices.some(c=>c.id.startsWith('M3_TACTICAL_ENTER-'));i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');assert.ok(!state.view.choices.some(c=>c.id.startsWith('WORK_SHIFT-')));
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('M3_TACTICAL_STRIKE-')),'agility7 denies quick exchange');await act('M3_TACTICAL_GUARD');assert.ok(state.view.choices.some(c=>c.id.startsWith('M3_TACTICAL_STRIKE-')),'trained Balance8 permits heavy exchange');
+ const strike=await act('M3_TACTICAL_STRIKE',true);assert.equal(strike.own_effects[0].own_hp_lost,3);assert.equal(strike.own_effects[0].own_injury_added,true);
+ await reopen();const finish=await act('M3_TACTICAL_STRIKE');assert.equal(finish.own_effects[0].ending,'completed');
+ assert.deepEqual(root().world.economy,economy);assert.equal(root().world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
+ const final=root(),record=f.record();assert.equal(final.world.natural_balance.value,8);assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');assert.equal(sheet().level,null);assert.equal(final.world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,7);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='M2_ACTIVATE').length,1);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='BUY_SUPPLY').length,1);
+ assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);
+ await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');platform.close();assert.equal(f.creates(),1);
+ console.log('A02_NATURAL_TACTICAL_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,naturalAttributes:28,naturalBalance:8,allOtherValuesPreserved:true,wrongAttributePolicyDenied:true,opening:90,wage:30,purchase:20,balance:100,health:7,agility:7,heavyExchangeQualified:true,oneCore:true,inertStone:true,occupation:'Maintenance worker'}));
 });

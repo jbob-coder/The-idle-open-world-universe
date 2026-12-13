@@ -8,7 +8,20 @@ import {ageFreeProfileFromDraft,validAgeFreeStage,newAgeFreeDraft} from './age_f
 const opt=(id,text,when)=>({id,text,...(when?{when}:{})});
 const choice=(id,passage,choices,when)=>({id,kind:'choice',passage,choices,...(when?{when}:{})});
 const input=(id,passage,when)=>({id,kind:'text',passage,...(when?{when}:{})});
-export function createNarrativeSetup(catalog,discoveryReview=null){
+// Trusted review composition supplies this mapping; no amounts from UI or save.
+function pinFinanceMapping(mapping){
+ if(mapping===null)return null;
+ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+ if(!exact(mapping,['version','policy_id','personal_minor'])||mapping.version!==1||
+    typeof mapping.policy_id!=='string'||!/^[A-Za-z0-9_-]{1,32}$/.test(mapping.policy_id)||
+    !exact(mapping.personal_minor,['scarce','savings','stable']))throw Error('Invalid reviewed finance mapping');
+ const amounts=mapping.personal_minor;
+ if(!Object.values(amounts).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER-100)||
+    !(amounts.scarce<amounts.savings&&amounts.savings<amounts.stable))throw Error('Invalid reviewed finance amounts');
+ return Object.freeze({version:1,policy_id:mapping.policy_id,personal_minor:Object.freeze({...amounts})});
+}
+export function createNarrativeSetup(catalog,discoveryReview=null,financeMapping=null){
+ const finance=pinFinanceMapping(financeMapping);
  if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||!/^AB-\d{5}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim())||new Set(catalog.map(c=>c.id)).size!==catalog.length)throw Error('Reviewed catalog required');
  const reviewedCatalog=Object.freeze(catalog.map(c=>Object.freeze({id:c.id,name:c.name,description:c.description})));
  // The optional binding is supplied by the trusted review composition, not a
@@ -113,5 +126,13 @@ export function createNarrativeSetup(catalog,discoveryReview=null){
    ability:{intendedId:a.abilityIntent,discoveryContext:a.discovery,...(discovery?{scenario:discovery}:{})}
   }});
  }
- return Object.freeze({start:()=>attach(flow.start(),{}),current,choose,adjustMastery,back:draft=>attach(flow.back(draft),read(draft)),prepare});
+ // Component-level policy only; other genesis intentions still require resolution.
+ // Never call the live creation path with only this policy and V2 profile.
+ function prepareOpeningFinance(draft){
+  if(arguments.length!==1||finance===null)throw Error('Reviewed finance mapping unavailable');
+  const completed=prepare(draft),intent=completed.genesisIntent.finances;
+  if(intent.obligations!=='none')throw Error('Opening obligations require reviewed liability admission');
+  return Object.freeze({version:1,policy_id:finance.policy_id+'-'+intent.personal,amount_minor:finance.personal_minor[intent.personal]});
+ }
+ return Object.freeze({start:()=>attach(flow.start(),{}),current,choose,adjustMastery,back:draft=>attach(flow.back(draft),read(draft)),prepare,prepareOpeningFinance});
 }
