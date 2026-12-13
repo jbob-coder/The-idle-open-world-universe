@@ -12,6 +12,7 @@ const sameRule=(a,b)=>a&&b&&['service_id','provider_id','location_id','duration_
 const sameConfig=(a,b)=>validB2ClinicConfig(a)&&validB2ClinicConfig(b)&&a.version===b.version&&a.organization_id===b.organization_id&&a.account_id===b.account_id&&sameRule(a.rule,b.rule);
 function authority(w,config,healthPolicy,openingReview){
  ok(w?.version==='m1a-clock-h1-review-v1'&&w.clinic_approach_review===true&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.economy?.world_id===w.world_id&&w.economy?.epoch_id===w.epoch_id&&nat(w.revision)&&tick(w.now_ms),'clinic world scope mismatch');
+ ok(w.economy.worker?.condition?.life_status==='living','clinic requires living buyer');
  ok(validB2ClinicConfig(config)&&healthPolicy?.version==='H1-synthetic-treatment-policy-v1'&&sameRule(config.rule,healthPolicy.hp_treatment_rule),'clinic health policy mismatch');
  const H=createH1HealthReview(healthPolicy);H.ownHealth(w,w.health);
  assertB2OpeningFinance(w.economy,openingReview);return H;

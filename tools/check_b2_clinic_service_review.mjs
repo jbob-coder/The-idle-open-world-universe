@@ -51,6 +51,12 @@ test('unavailable provider, stale consent, insufficient funds and useless servic
  for(const p of [{location_id:'LOC-0003',transit:null},{location_id:null,transit:{} }])assert.throws(()=>stage({...w,player:{...w.player,...p}}));
  const poor=setup(20),poorBefore=JSON.stringify(poor);assert.throws(()=>stage(poor,command(poor),20));assert.equal(JSON.stringify(poor),poorBefore);
  const almost=setup(90,9),pass=H.advance(almost,almost.health,{end_ms:almost.now_ms+40000,eligible,damage:[]});const ready={...almost,revision:1,now_ms:pass.state.through_ms,health:pass.state};const readyBefore=JSON.stringify(ready);assert.throws(()=>stage(ready));assert.equal(JSON.stringify(ready),readyBefore);
+ // Even a structurally plausible replacement buyer or forged living status
+ // must not authorize debit of another actor's Credits.
+ for(const change of [e=>e.worker.accounts.worker.owner_id='OTHER',e=>e.worker.accounts.worker.id='OTHER-ACCOUNT',e=>e.worker.actor_id='FIX-W',e=>e.worker.epoch_id='OTHER',e=>e.worker.condition.life_status='dead']){
+  const forged=JSON.parse(before);change(forged.economy);const bytes=JSON.stringify(forged);
+  assert.throws(()=>stage(forged));assert.equal(JSON.stringify(forged),bytes);
+ }
  const zero=setup(90,0);assert.throws(()=>stage(zero));const full=setup(90,10);assert.throws(()=>stage(full));
  assert.throws(()=>openB2ClinicEconomyReview(w,config,policy,opening(90)));assert.throws(()=>stageB2ClinicTreatmentReview(w,{...config,rule:{...config.rule,fee_minor:26}},policy,c,opening(90)));
 });

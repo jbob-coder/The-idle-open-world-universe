@@ -37,6 +37,7 @@ function clinicFinanceLots(e){
  const c=e.clinic;
  ok(clinicExact(c,['config','account','settlements'])&&validB2ClinicConfig(c.config)&&clinicExact(c.account,['id','owner_id','lots'])&&c.account.id===c.config.account_id&&c.account.owner_id===c.config.organization_id&&Array.isArray(c.account.lots)&&Array.isArray(c.settlements),'invalid clinic account');
  const accounts=[e.worker.accounts.worker,e.worker.accounts.employer,e.shop.seller,c.account],all=accounts.flatMap(a=>a.lots);
+ ok(e.worker.world_id===e.world_id&&e.worker.epoch_id===e.epoch_id&&e.worker.actor_id==='FIX-P'&&accounts[0].id==='ECO-PLAYER'&&accounts[0].owner_id===e.worker.actor_id,'foreign clinic buyer account');
  ok(new Set(accounts.map(a=>a.id)).size===accounts.length&&new Set(accounts.map(a=>a.owner_id)).size===accounts.length&&all.every(l=>clinicId(l.id)&&['clean','dirty'].includes(l.class)&&clinicNat(l.amount_minor)&&clinicId(l.origin_kind)&&clinicId(l.origin_event_id))&&new Set(all.map(l=>l.id)).size===all.length,'clinic account or lot identity mismatch');
  const seen=new Set();let priorRevision=0,priorEnd=e.opening_ms;
  for(const r of c.settlements){
