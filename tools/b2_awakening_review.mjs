@@ -47,7 +47,10 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
    let total=0,qualified=0;const unlocked=new Set();
    for(let i=0;i<5;i++){
     const start=w.now_ms+i*60000,sub={...w,now_ms:start};
-    const staged=advance(sub,n,drillRow,commandId+'-B'+i,start+60000);
+    // Separate internal IDs from all public command IDs (at most 40 chars).
+    ok(typeof commandId==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(commandId),'invalid practice block command');
+    const internal='B'+commandId.length+'-'+commandId+'-'.repeat(40-commandId.length)+'-'+i;
+    const staged=advance(sub,n,drillRow,internal,start+60000);
     const e=staged.effects[0];ok(e?.kind==='contact_drill'&&e.qualifying_ms===30000);
     total+=e.mastery_delta;qualified+=e.qualifying_ms;for(const x of e.unlocked)unlocked.add(x);
     n.masteryHistory=staged.state.masteryHistory;n.progression=staged.state.progression;
