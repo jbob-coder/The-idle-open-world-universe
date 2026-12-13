@@ -5,6 +5,8 @@ const legs=Object.freeze([
  Object.freeze(['RTE-0008','LOC-0006','LOC-0009',80,'Town services junction','Community clinic'])
 ]);
 export const isClinicApproachRoute=id=>legs.some(l=>l[0]===id);
+// Structural projection only. Chronicle exposes these destinations solely after actual arrival.
+export const clinicApproachProjectionPath=Object.freeze(legs.map(([route_id,,location_id,distance_m,,label])=>Object.freeze({route_id,location_id,distance_m,label})));
 export function verifyClinicApproachGraph(graph){
  for(const [id,from,to,distance,fromName,toName] of legs){
   const r=graph.route(id);

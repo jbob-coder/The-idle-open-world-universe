@@ -1,3 +1,9 @@
+# CURRENT review checkpoint — clinic route and discovered history (2026-12-13 AST)
+
+Start with [clinic approach current evidence](qa/CLINIC_APPROACH_REVIEW.md) for the native V8+clinic review source `2f1940fcc2ad8cea6cb1833f5b2a7e4d53ca0b57`. Native run49127619746: 13/13, actual gateway/session map and Chronicle, seven discovered locations, six first-visit records, round-trip 806m and Endurance7→9 at synthetic rate; previous V8 registry/SQLite 34+1 accepted separately. This is not the designated APK or full game. Clinic approach only, medical service not implemented. Batching reservation #108 7674966644; continue with latest released source, not this fixed checkpoint if superseded. Other ordinary-life rows below are historical v8.0 evidence, not a claim of latest runtime state. Keep no artwork, no age, no runtime AI and no competing build. Final editorial acceptance remains after all mechanics.
+
+---
+
 # CURRENT v8.0 — ordinary-life activity records (2026-12-12 AST)
 
 Reservation #108 7659294818. Exact combined comparison 4594f6eb2780ff0e7ec2a971edca197c404b7bc1; scoped source/test head a17424cc7a635671dffd0cac457cc31d094eed95. Not the selected APK. Latest owner authority: docs/OWNER_DECISIONS.md dated 2026-12-12; docs/ABILITY_DESIGN_CURRENT.md at ef908feb8af0b2d59653741a7ec65b41d7b49518; latest #108. Age fields, old 10,000-core target, phone UI, artwork/placeholder and historical reference schedules are NOT current gameplay requirements. No new needs, HP recovery or wage rules inferred.

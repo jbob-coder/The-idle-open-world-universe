@@ -1131,3 +1131,92 @@ test('A02 V8 strength and walking unlock employment: one persistent world',async
  platform.close();assert.equal(f.creates(),1);
  console.log('A02_V8_STRENGTH_WALK_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,endurance:9,strength:8,strengthQualification:true,walkQualification:true,opening:90,wage:30,purchase:20,credits:100,genesisEnvelopeDenied:true,oneCore:true}));
 });
+
+test('V8 batched clinic and Chronicle: persistent round trip',async t=>{
+ const f=setup(t,false);
+ 
+ const tactical=load('../data/combat/m3_tactical_native_fixture.review.json');
+ const mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'parents',familyNow:'apart',siblings:'none',familyFinance:'wealthy',personalFinance:'stable',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'seek',aliasMode:'none',alignment:'Undefined',abilityIntent:catalog.abilities[0].id,discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const s=flow.current(d);if(s.kind==='allocation')for(let i=0;i<s.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[s.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(prepared.readyForWorld,false);assert.equal(finance.amount_minor,90);assert.equal(prepared.genesisIntent.finances.familyHistory,'wealthy');
+ // Synthetic calibration only; never a default production character.
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initialValues=Object.fromEntries(ids.map((id,i)=>[id,6+i%6]));
+ initialValues.balance=7;initialValues.flexibility=0;initialValues.recovery=8;initialValues.agility=7;initialValues.movement_speed=8;initialValues.strength=7;initialValues.endurance=7;
+ const balancePolicy={version:8,policy_id:'NATURAL-STRENGTH-PRACTICE-REVIEW',initial_value:7,sessions_per_point:2,initial_values:initialValues,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:120000,strength_sessions_per_point:2};
+ const maintenance={version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8};
+ const review=normalizeClockFeatureReview({...prepared.featureReview,encounterReview:tactical,employmentReapplicationReview:true,openingFinanceReview:finance,naturalBalanceReview:balancePolicy,maintenanceQualificationReview:maintenance,clinicApproachReview:true,clinicBatchedWalkingReview:true});
+ let platform=f.platform(null,false,review),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ await assert.rejects(()=>openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll,genesisIntent:prepared.genesisIntent,readyForWorld:prepared.readyForWorld}),/unsupported fresh genesis request/);
+ assert.equal(f.creates(),0);assert.equal(ref.current,null);assert.equal(platform.inspectAll().clock.state,'absent');
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes);
+ const epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const balance=()=>sheet().attributes.find(a=>a.id==='balance');
+ const statValues=()=>Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value]));
+ const checkSheet=value=>{const elapsed=root().receipts.reduce((n,x)=>{const r=x.receipt;return n+(['TRAVEL','RETURN','RESUME','WORK_SHIFT'].includes(r.source_row_id)?r.end_ms-r.start_ms:0);},0);const expectedEndurance=Math.min(20,7+Math.floor(elapsed/120000));const sessions=root().receipts.filter(x=>x.receipt.source_row_id==='TRAIN_STRENGTH').length;const expectedStrength=Math.min(20,7+Math.floor(sessions/2));assert.deepEqual(statValues(),{...initialValues,balance:value,endurance:expectedEndurance,strength:expectedStrength});assert.equal(root().world.natural_balance.strength_value,expectedStrength);assert.equal(root().world.natural_balance.strength_toward_next,expectedStrength===20?0:sessions%2);assert.equal(root().world.natural_balance.endurance_value,expectedEndurance);assert.equal(root().world.natural_balance.endurance_toward_next_ms,expectedEndurance===20?0:elapsed%120000);assert.deepEqual(root().world.natural_balance.policy.initial_values,initialValues);};
+ assert.equal(balance().value,7);assert.equal(sheet().occupation,'Not employed');checkSheet(7);
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ assert.match(epoch,/^E-[a-f0-9]{32}$/);assert.equal(registry(),epoch);
+ assert.equal(root().revision,0);assert.equal(root().world.economy.opening_finance.epoch_id,epoch);assert.equal(root().world.economy.opening_finance.policy_id,finance.policy_id);assert.deepEqual(root().world.maintenance_qualification_review,maintenance);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);assert.equal(root().world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),90);
+ const act=async(row,rollback=false)=>{
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev+' choices '+state.view.choices.map(c=>c.id).join(','));
+  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(rollback){const d=new DatabaseSync(f.worldPath);try{d.exec("CREATE TRIGGER combined_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected world rollback'); END");}finally{d.close();}}
+  state=await game.continue();
+  if(rollback){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);assert.ok(sheet().attributes.every(a=>a.value===null));assert.equal(sheet().occupation,null);const d=new DatabaseSync(f.worldPath);try{d.exec('DROP TRIGGER combined_fail');}finally{d.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const receipt=root().receipts.at(-1).receipt;assert.equal(receipt.source_row_id,row);assert.equal(receipt.epoch_id,epoch);checkSheet(root().world.natural_balance.value);return receipt;
+ };
+ const reopen=async()=>{
+  const before=f.record(),passages=state.passages,map=state.map,journal=state.journal;platform.close();
+  const bytes=readFileSync(f.worldPath);
+  const {strength_sessions_per_point:omitted,...prior}=balancePolicy;
+  for(const wrongPolicy of [{...balancePolicy,strength_sessions_per_point:3},{...balancePolicy,endurance_conditioning_ms_per_point:180000},{...prior,version:7,policy_id:'NATURAL-WALK-CONDITIONING-REVIEW'}]){
+   const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:wrongPolicy}));
+   assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  }
+  const {clinicBatchedWalkingReview:omittedBatch,...unbatched}=review;
+  const wrongBatch=f.platform(null,false,normalizeClockFeatureReview(unbatched));assert.equal(wrongBatch.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};assert.equal(platform.inspectAll().clock.state,'ready');
+  opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(state.map,map);assert.deepEqual(state.journal,journal);assert.deepEqual(f.record(),before);assert.equal(registry(),epoch);checkSheet(root().world.natural_balance.value);
+ };
+ const starting=root().world.now_ms,initialEconomy=root().world.economy;
+ assert.deepEqual(state.map.locations.map(p=>p.id),['LOC-0001']);
+ const legs=[['LOC-0002',6000,3000],['LOC-0003',9000,3000],['LOC-0004',8000,3000],['LOC-0005',100000,30000],['LOC-0006',200000,30000],['LOC-0009',80000,30000]];
+ async function move(target,mm,max,direction,inject=false){
+  let remaining=mm,steps=0;
+  while(remaining>0){const dt=Math.min(remaining,max),r=await act(steps===0?direction:'RESUME',inject&&steps===0);
+   assert.equal(r.end_ms-r.start_ms,dt);remaining-=dt;steps++;
+   const effect=r.own_effects[0];assert.equal(effect.kind,remaining===0?'arrival':'travel_progress');
+   if(remaining>0){assert.equal(effect.traversed_mm,dt);assert.equal(effect.remaining_mm,remaining);assert.equal(state.map.current,'In transit');assert.equal(state.map.remaining_mm,remaining);}
+  }
+  assert.equal(root().world.player.location_id,target);assert.ok(state.map.locations.some(p=>p.id===target));assert.ok(state.passages.at(-1).text.startsWith('You '));return steps;
+ }
+ for(const [target,mm,max] of legs){
+  if(target==='LOC-0005'){assert.equal(state.map.locations.length,4);assert.equal(state.map.routes.length,3);}
+  await move(target,mm,max,'TRAVEL',target==='LOC-0005');
+ }
+ assert.equal(root().revision,22);assert.equal(root().world.now_ms-starting,403000);
+ assert.equal(state.map.current,'Community clinic');assert.equal(state.map.locations.length,7);assert.equal(state.map.routes.length,6);assert.equal(state.journal.entries.length,6);assert.equal(state.view.activity.walked_mm,403000);
+ assert.ok(!state.view.choices.some(c=>/TREAT|BUY_SUPPLY|WORK_SHIFT/.test(c.id)));assert.equal(statValues().endurance,10);assert.equal(statValues().strength,7);
+ assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);assert.deepEqual(root().world.economy,initialEconomy);
+ await reopen();
+ const targets=['LOC-0006','LOC-0005','LOC-0004','LOC-0003','LOC-0002','LOC-0001'];
+ for(const [i,leg] of [...legs].reverse().entries())await move(targets[i],leg[1],leg[2],'RETURN');
+ const final=root(),record=f.record();assert.equal(final.revision,44);assert.equal(final.world.now_ms-starting,806000);assert.equal(state.view.activity.walked_mm,806000);
+ assert.equal(state.map.current,'Apartment B2');assert.equal(state.map.locations.length,7);assert.equal(state.journal.entries.length,6);assert.equal(statValues().endurance,13);assert.equal(final.world.natural_balance.endurance_toward_next_ms,86000);
+ assert.deepEqual(final.world.economy,initialEconomy);assert.equal(final.world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,10);
+ assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,44);
+ await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(statValues().endurance,13);assert.equal(state.view.activity.walked_mm,806000);
+ platform.close();assert.equal(f.creates(),1);
+ console.log('CLINIC_BATCH_SQLITE_RESULT '+JSON.stringify({actions:final.revision,walkedMm:806000,elapsedMs:806000,endurance:13,carryMs:86000,strength:7,discovered:7,firstVisits:6,coldReopens:2,registryMatched:true,rollbackRecovered:true,health:10,genesisEnvelopeDenied:true,noTreatment:true}));
+});
