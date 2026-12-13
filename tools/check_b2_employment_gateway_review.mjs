@@ -6,11 +6,12 @@ import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {createM1aPlayerSession} from './m1a_player_session.mjs';
 const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
 const options=(store,enabled=true)=>({store,fixture:load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'JOB-REVIEW',economyReview:true,employmentReapplicationReview:enabled});
-async function atLobby(enabled=true){
- const store=createAtomicMemoryStore(),opts=options(store,enabled);let gateway=createM1aDemoGateway(opts),seq=0;
+async function atLobby(enabled=true,extra={},homeRests=0){
+ const store=createAtomicMemoryStore(),opts={...options(store,enabled),...extra};let gateway=createM1aDemoGateway(opts),seq=0;
  let session,s;const reopen=async()=>{gateway=createM1aDemoGateway(opts);session=createM1aPlayerSession({gateway,expectedEpoch:opts.expectedEpoch,newCommandId:()=>'JOB-'+(++seq)});s=await session.refresh();assert.equal(s.recoveryRequired,false);};
  await reopen();
  const act=async row=>{const choice=s.view.choices.find(c=>c.id===row+'-'+s.view.revision);assert.ok(choice,'missing '+row);const before=store.read(),rev=s.view.revision;session.select(choice.id);assert.equal(store.read(),before);s=await session.continue();assert.equal(s.recoveryRequired,false);assert.equal(s.pending,false);assert.equal(s.view.revision,rev+1);return (await gateway.readFrame()).receipts.at(-1);};
+ for(let i=0;i<homeRests;i++)await act('REST_HOME');
  for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
  assert.equal(s.view.location,'Building lobby');
  return {store,opts,act,reopen,state:()=>s,gateway:()=>gateway};
@@ -44,4 +45,25 @@ test('default-off retains original history and explicit review requires economy'
  assert.ok(!Object.hasOwn(JSON.parse(x.store.read()).world,'employment_reapplication_review'));
  assert.throws(()=>createM1aDemoGateway({...x.opts,employmentReapplicationReview:true}),/employment reapplication config mismatch/);
  assert.throws(()=>createM1aDemoGateway({...x.opts,store:createAtomicMemoryStore(),economyReview:false,employmentReapplicationReview:true}));
+});
+
+test('same world: tactical outcomes and renewed employment persist together',async()=>{
+ const healthReview={policy:load('../data/health/h1_synthetic_policy.review.json'),subjects:[{actor_id:'FIX-P',current_hp:10,max_hp:10,initialization_id:'INIT-P'},{actor_id:'FIX-W',current_hp:10,max_hp:10,initialization_id:'INIT-W'}],eligible:[{actor_id:'FIX-P',allowed:true},{actor_id:'FIX-W',allowed:true}]};
+ const encounterReview=load('../data/combat/m3_tactical_fixture.review.json');
+ const x=await atLobby(true,{healthReview,encounterReview,expectedEpoch:'M3-TACTICAL-B'},6),{act,store}=x;
+ for(let i=0;i<360&&!x.state().view.choices.some(c=>c.id.startsWith('M3_TACTICAL_ENTER-'));i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');const strike=await act('M3_TACTICAL_STRIKE');assert.equal(strike.own_effects[0].own_hp_lost,1);
+ await act('M3_TACTICAL_GUARD');const final=await act('M3_TACTICAL_STRIKE');assert.equal(final.own_effects[0].ending,'completed');
+ assert.equal((await x.gateway().readView()).own_status.health.current,9);
+ await act('APPLY_JOB');const old=JSON.parse(store.read()).world.economy.jobOffer;
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME','REST_HOME','TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ await act('APPLY_JOB');await act('ACCEPT_JOB');await act('WORK_SHIFT');await act('BUY_SUPPLY');
+ const frame=await x.gateway().readFrame(),bytes=store.read(),world=JSON.parse(bytes).world;
+ assert.equal(world.economy.employment_history[0].offer.id,old.id);
+ assert.equal(world.economy.worker.agreement.paid_minor,30);
+ assert.equal(world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),10);
+ assert.equal(x.state().view.dailyActivity.total.encounter_ms,20000);
+ assert.ok(frame.receipts.some(r=>r.receipt_id===strike.receipt_id));
+ assert.ok(frame.receipts.some(r=>r.receipt_id===final.receipt_id));
+ await x.reopen();assert.deepEqual(await x.gateway().readFrame(),frame);assert.equal(store.read(),bytes);
 });

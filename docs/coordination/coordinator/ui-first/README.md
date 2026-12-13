@@ -1,3 +1,8 @@
+# CURRENT — v8.2 mechanics-first convergence (2026-12-13 AST)
+Exact combined source 4eceb6fdf5c8d6c826bb6ad63519e98bcb821942, released A02 064b902133946489be5941152024dd28d9354076. See [current M3 evidence](../../../qa/M3_AUTHORED_ENCOUNTER_REVIEW.md), [A02 content/discovery](../../../qa/A02_CONTENT_DISCOVERY_CONVERGENCE.md), [owner decisions](../../../OWNER_DECISIONS.md), [self-prompt](SELF_PROMPT.md). 1,112 adapted assertion calls on combined source, native SQLite/Android pending. A02 actual genesis still incomplete; native A02 QA and employment reservations separate. No broad editorial review until mechanics completed per #327. Historical dated pointers in adopted owner section are lookup history, A02 064b9021 supersedes sibling pointers. Delivered APK remains 17b8da35. #316 owner requested to refresh existing current-state pointer, no duplicate tracker.
+
+---
+
 # CURRENT — v8.1 convergence (2026-12-13 AST)
 Combined source f95615e70556f33cc53bbb02340dbca6d3dacca0, delivered baseline 17b8da353add64eb0eaf9c0f94d9201d3b24bbb9, parents A02 346955e3d00854330c5d7a199e65d600a1b0acc7, relationship 16f8ad0c9b7c43504db9ba60c14b4bfbc2ed28d0, Cheats a4e1df38bacf9f6bb2edb2a98dc27c2d319620fc. See [current evidence](../../../qa/NARRATIVE_CURRENT_CONCORDANCE.md) and [self-prompt](SELF_PROMPT.md). 424 adapted assertion calls passed across affected suites, no native acceptance of combined candidate. Latest owner setup amendment recorded; intended selection not acquisition, A02 readyForWorld=false. Next actual genesis/UI binding with affected owner; no forced build. Current selected APK unchanged.
 

@@ -28,7 +28,7 @@ import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
-import {createM3EncounterReview,encounterRows,isEncounterRow} from './m3_encounter_review.mjs';
+import {createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -223,7 +223,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,...messageRows,...economyRows,...awakeningRows,...encounterRows].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,...messageRows,...economyRows,...awakeningRows,...allEncounterRows].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -237,7 +237,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(isAwakeningRow(r.source_row_id))ok(awakeningReview,'awakening review not enabled');
       if(awakeningReview){const a=awakeningReview.advance({...initial,player,revision:i,now_ms:r.start_ms},awakening,r.source_row_id,r.command_id,r.end_ms);awakening=a.state;economyEffects.push(...a.effects);awakeningFacts=a.facts;}
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
-       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&r.source_row_id==='M3_WITHDRAW'),'health-dependent replay action denied');
+       if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
          if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole);
      foundation=advanceFoundation(foundation,r.source_row_id);
