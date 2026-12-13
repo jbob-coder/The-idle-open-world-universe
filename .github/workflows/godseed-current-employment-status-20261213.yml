@@ -1,0 +1,25 @@
+name: GODSEED current employment status native review
+on:
+  push:
+    branches: [review/godseed-current-employment-status-20261213]
+    paths: [.github/workflows/godseed-current-employment-status-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 61c2c7b8c64afc837ae546fca612546b34162cba
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and actual economy gateway and Character tests
+        run: |
+          test "$(git rev-parse HEAD)" = "61c2c7b8c64afc837ae546fca612546b34162cba"
+          git rev-parse HEAD
+          node --version
+          node --test tools/check_b2_current_employment_status.mjs tools/check_b2_finance_history.mjs
