@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NATURAL_ATTRIBUTE_IDS} from './b2_training.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const fixture=read('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=read('../data/world/local_route_design.json');
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));
+const policy={version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:8};
+test('actual Clock V6: completed work conditioning survives rollback, retry and reopen',async()=>{
+ const store=createAtomicMemoryStore(),opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-CONDITIONING',economyReview:true,employmentReapplicationReview:true,openingFinanceReview:{version:1,policy_id:'TEST-CONDITIONING',amount_minor:50},naturalBalanceReview:{version:6,policy_id:'NATURAL-WORK-CONDITIONING-REVIEW',initial_value:8,sessions_per_point:2,initial_values:values,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_work_ms_per_point:120000},maintenanceQualificationReview:policy};
+ let n=0,reject=false;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
+ const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
+ const endurance=async()=> (await g.readView()).own_status.natural_balance.values.endurance;
+ const act=async(row,fault=false)=>{const v=await g.readView(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'CONDITION-'+(++n)},before=store.read();
+  if(fault){reject=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);assert.equal(await endurance(),8);reject=false;}
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');const bytes=store.read();assert.equal((await g.submit(cmd)).status,'committed');assert.equal(store.read(),bytes);
+  const frame=await g.readFrame();g=open();assert.deepEqual(await g.readFrame(),frame);return result.receipt;
+ };
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ assert.equal(await endurance(),8);await act('APPLY_JOB');await act('ACCEPT_JOB');
+ const first=await act('WORK_SHIFT');assert.equal(first.own_effects[0].paid_minor,30);assert.equal(await endurance(),8);
+ await act('WAIT');assert.equal(await endurance(),8);
+ const second=await act('WORK_SHIFT',true);assert.equal(second.own_effects[0].paid_minor,30);assert.equal(await endurance(),9);
+ assert.equal((await g.readView()).own_status.credits.clean_minor,110);
+ const bytes=store.read();assert.throws(()=>open({naturalBalanceReview:{...opts.naturalBalanceReview,endurance_work_ms_per_point:180000}}));assert.equal(store.read(),bytes);
+ const bad=JSON.parse(bytes);bad.world.natural_balance.endurance_value=10;
+ assert.throws(()=>open({store:{read:()=>canonicalWorldJson(bad),compareAndSwap:()=>{throw Error('must not write');}}}));
+});

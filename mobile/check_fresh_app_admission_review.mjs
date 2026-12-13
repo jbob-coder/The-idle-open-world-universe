@@ -29,3 +29,18 @@ test('failed initial refresh retains session and explicit retry only',async()=>{
 test('initial pending projection requires recovery without recreation',async()=>{const f=fixture();f.model({pending:true});assert.equal((await f.fresh()).status,'recovery');await assert.rejects(f.fresh());f.model({pending:false});assert.equal((await f.resume()).status,'recovery');assert.equal((await f.resume(true)).status,'resume');assert.equal(f.counts().created,1);});
 test('parallel fresh call cannot allocate twice',async()=>{const f=fixture();let release;f.flags.defer=new Promise(r=>release=r);const first=f.fresh();await assert.rejects(f.fresh());release();await first;assert.equal(f.counts().created,1);});
 test('caller mutation during awaited admission does not change retained expectation',async()=>{const f=fixture();let release;f.flags.defer=new Promise(r=>release=r);const p={...profile,allocation:{...profile.allocation}};const first=f.fresh(p);p.name='Other';p.allocation['0:0']=1;release();await first;assert.equal(f.activeRef.current.expectedFreshProfile.name,'Jack');assert.equal(f.activeRef.current.expectedFreshProfile.allocation['0:0'],6);});
+
+test('unresolved narrative genesis cannot be discarded by profile-only admission',async()=>{
+ const genesisIntent={family:{upbringing:'parents',current:'apart',siblingHistory:'none'},finances:{familyHistory:'wealthy',personal:'stable',obligations:'pending'},housingIntent:'rent',occupationIntent:'seek',ability:{intendedId:'AB-00001',discoveryContext:'reports'}};
+ const prepared={version:2,profile,readyForWorld:false,genesisIntent};
+ for(const extra of [prepared,{genesisIntent},{readyForWorld:false},{readyForWorld:true},{futureGenesisPolicy:null},{[Symbol('unadmitted')]:true}]){
+  const f=fixture();let inspected=0;
+  await assert.rejects(openFreshMigratedPreview({platform:f.platform,activeRef:f.activeRef,profile,inspectAll:()=>{inspected++;return {legacy:ready,clock:absent};},...extra}),/unsupported fresh genesis request/);
+  assert.equal(inspected,0);
+  assert.deepEqual(f.counts(),{created:0,started:0,refreshed:0,inspected:0});
+  assert.equal(f.activeRef.current,null);
+  assert.equal(f.platform.state(),'idle');
+ }
+ // No new admission token: the existing reviewed profile-only fixture still works.
+ const f=fixture();assert.equal((await f.fresh()).status,'open');assert.equal(f.counts().created,1);
+});

@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {NATURAL_ATTRIBUTE_IDS,validNaturalBalancePolicy,openNaturalBalance,advanceNaturalBalance,projectNaturalBalance,validNaturalBalanceStatus,naturalWalkingRate,naturalRecoveryPeriod,controlledStrikeRequirement} from './b2_training.mjs';
+import {qualifiesB2Maintenance} from './b2_economy_review.mjs';
+const initial=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,8]));
+const v5=()=>({version:5,policy_id:'NATURAL-RECOVERY-REVIEW',initial_value:8,sessions_per_point:2,initial_values:{...initial},walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500))});
+const policy=(endurance=8)=>({...v5(),version:6,policy_id:'NATURAL-WORK-CONDITIONING-REVIEW',initial_values:{...initial,endurance},endurance_work_ms_per_point:120000});
+const w={world_id:'M1A-FIX',epoch_id:'E-CONDITIONING',revision:0,now_ms:1000,player:{actor_id:'FIX-P'}};
+const world=s=>({...w,natural_balance:s,revision:s.revision,now_ms:s.through_ms});
+const scope=s=>({world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,actor_visible_revision:s.revision,now_ms:s.through_ms});
+const receipt=(s,row='WORK_SHIFT',patch={})=>({world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,source_row_id:row,source_choice_id:row+'-'+s.revision,start_ms:s.through_ms,end_ms:s.through_ms+60000,outcome:'completed',own_effects:row==='WORK_SHIFT'?[{kind:'work_wage',earned_minor:30,paid_minor:0,payable_minor:30}]:[],visible_counterparty_response:null,observed_facts:[],activity_view:null,resulting_public_head:{actor_visible_revision:s.revision+1},...patch});
+const act=(s,row,patch)=>advanceNaturalBalance(s,receipt(s,row,patch));
+const q={version:1,policy_id:'MAINTENANCE-QUALIFICATION-REVIEW',minimum_strength:8,minimum_endurance:9};
+test('explicit V6 conditioning policy and historical versions remain distinct',()=>{
+ for(const x of [policy(),v5()])assert.equal(validNaturalBalancePolicy(x),true);
+ for(const x of [0,1,60001,86460000,-60000,Infinity])assert.equal(validNaturalBalancePolicy({...policy(),endurance_work_ms_per_point:x}),false);
+ assert.equal(validNaturalBalancePolicy({...v5(),endurance_work_ms_per_point:120000}),false);
+ const old=openNaturalBalance(w,v5()),done=act(act(old));assert.equal(Object.hasOwn(done,'endurance_value'),false);assert.equal(projectNaturalBalance(done).values.endurance,8);
+ const p=policy(),s=openNaturalBalance(w,p);
+ p.initial_values.endurance=20;p.hp_recovery_periods_ms[8]=1;p.controlled_strike_min.quick_agility=20;
+ assert.equal(s.endurance_value,8);assert.equal(naturalRecoveryPeriod(world(s),12345,true),60000);
+ assert.equal(naturalWalkingRate(s),1000);assert.equal(controlledStrikeRequirement(world(s),'light'),null);
+ const restricted=openNaturalBalance(w,{...policy(),initial_values:{...initial,agility:7}});
+ assert.deepEqual(controlledStrikeRequirement(world(restricted),'light'),{attribute:'Agility',minimum:8});
+});
+test('completed work changes actual Endurance and qualification; waiting and Balance drills do not',()=>{
+ const s=openNaturalBalance(w,policy()),a=act(s),b=act(a,'WAIT_MINUTE'),c=act(b,'TRAIN_BALANCE'),d=act(c);
+ assert.equal(s.endurance_value,8);assert.equal(s.endurance_toward_next_ms,0);
+ assert.equal(a.endurance_toward_next_ms,60000);assert.equal(b.endurance_toward_next_ms,60000);assert.equal(c.endurance_toward_next_ms,60000);
+ assert.equal(d.endurance_value,9);assert.equal(d.endurance_toward_next_ms,0);
+ assert.deepEqual(projectNaturalBalance(d).values,{...initial,endurance:9});
+ assert.equal(validNaturalBalanceStatus(projectNaturalBalance(d),scope(d)),true);
+ assert.equal(qualifiesB2Maintenance(q,s,scope(s)),false);assert.equal(qualifiesB2Maintenance(q,d,scope(d)),true);
+ assert.equal(qualifiesB2Maintenance(q,JSON.parse(JSON.stringify(d)),scope(d)),true);
+ assert.throws(()=>qualifiesB2Maintenance(q,d,scope(s)));
+ assert.throws(()=>advanceNaturalBalance(a,receipt(s)));
+ for(const patch of [{outcome:'refused'},{end_ms:s.through_ms+5000},{own_effects:[]},{epoch_id:'OTHER'},{own_effects:[{kind:'work_wage',earned_minor:-1,paid_minor:0,payable_minor:0}]},{observed_facts:['invented']}])assert.throws(()=>act(s,'WORK_SHIFT',patch));
+ const e=act(act(d,'TRAIN_CONTROL'),'WAIT_MINUTE'),f=act(e,'TRAIN_CONTROL');assert.equal(f.value,9);assert.equal(f.endurance_value,9);
+ assert.throws(()=>projectNaturalBalance({...f,endurance_value:21}));assert.throws(()=>projectNaturalBalance({...f,endurance_toward_next_ms:120000}));
+});
+test('Endurance cap, unpaid completed work, no banked progress and detached state',()=>{
+ const s=openNaturalBalance(w,policy(19)),a=act(s),b=act(a),c=act(b);
+ assert.equal(b.endurance_value,20);assert.equal(c.endurance_value,20);assert.equal(c.endurance_toward_next_ms,0);
+ assert.notEqual(a.policy.hp_recovery_periods_ms,b.policy.hp_recovery_periods_ms);
+ assert.notEqual(a.policy.controlled_strike_min,b.policy.controlled_strike_min);
+ assert.equal(s.endurance_value,19);assert.equal(a.endurance_value,19);
+ const cap=openNaturalBalance(w,policy(20));assert.equal(act(cap).endurance_toward_next_ms,0);
+});
