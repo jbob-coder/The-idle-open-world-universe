@@ -9,13 +9,16 @@ export function normalizeClockFeatureReview(config=null){
  if(config===null)return null;
  // Preserve the original exact four-key contract. The fifth key is an explicit
  // reviewed opt-in, not inferred from persisted state or a UI preference.
- const reapply=exact(config,[...keys,'employmentReapplicationReview'])&&config.employmentReapplicationReview===true;
- check((exact(config,keys)||reapply)&&config.economyReview===true,'invalid explicit feature review');
+ const reapply=config!==null&&Object.hasOwn(config,'employmentReapplicationReview');
+ const funded=config!==null&&Object.hasOwn(config,'openingFinanceReview');
+ check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(funded?['openingFinanceReview']:[])])&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true),'invalid explicit feature review');
+ const opening=funded?config.openingFinanceReview:null;
+ if(funded)check(exact(opening,['version','policy_id','amount_minor'])&&opening.version===1&&typeof opening.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(opening.policy_id)&&Number.isSafeInteger(opening.amount_minor)&&opening.amount_minor>=0&&opening.amount_minor<=Number.MAX_SAFE_INTEGER-100,'invalid opening finance policy');
  const a=config.awakeningReview;
  check(a&&['open','choices','advance','capabilities','status'].every(k=>typeof a[k]==='function'),'missing reviewed awakening/status adapter');
  check(exact(config.healthReview,['policy','subjects','eligible'])&&config.encounterReview?.status==='review_only','missing reviewed health/encounter policy');
  const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status'].map(k=>[k,a[k]])));
- return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{})});
+ return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{})});
 }
 export function selectClockFeatureReview(config,worldMode,epoch){
  // Historical/legacy scope never receives new options; no configuration is inferred from save bytes.
