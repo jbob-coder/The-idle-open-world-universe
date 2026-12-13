@@ -543,3 +543,75 @@ test('combined V4 Character status: Balance, employment, awakening, economy, tac
  await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');platform.close();assert.equal(f.creates(),1);
  console.log('COMBINED_CHARACTER_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,opening:50,wage:30,purchase:20,balance:60,health:9,oneCore:true,inertStone:true,naturalBalance:8,occupation:'Maintenance worker'}));
 });
+
+test('full natural sheet V4: 28 attributes, employment, awakening, tactical rollback and cold Continue',async t=>{
+ const f=setup(t,false);
+ const features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const tactical=load('../data/combat/m3_tactical_native_fixture.review.json');
+ const finance={version:1,policy_id:'TEST-COMBINED-FUNDS',amount_minor:50};
+ // Synthetic calibration only; never a default production character.
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initialValues=Object.fromEntries(ids.map((id,i)=>[id,6+i%6]));
+ initialValues.balance=7;initialValues.flexibility=0;initialValues.recovery=20;
+ const balancePolicy={version:2,policy_id:'NATURAL-SHEET-REVIEW',initial_value:7,sessions_per_point:2,initial_values:initialValues};
+ const review=normalizeClockFeatureReview({...features,encounterReview:tactical,employmentReapplicationReview:true,openingFinanceReview:finance,naturalBalanceReview:balancePolicy});
+ let platform=f.platform(null,false,review),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes);
+ const epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const balance=()=>sheet().attributes.find(a=>a.id==='balance');
+ const statValues=()=>Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value]));
+ const checkSheet=value=>{assert.deepEqual(statValues(),{...initialValues,balance:value});assert.deepEqual(root().world.natural_balance.policy.initial_values,initialValues);};
+ assert.equal(balance().value,7);assert.equal(sheet().occupation,'Not employed');checkSheet(7);
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ assert.match(epoch,/^E-[a-f0-9]{32}$/);assert.equal(registry(),epoch);
+ assert.equal(root().revision,0);assert.equal(root().world.economy.opening_finance.epoch_id,epoch);
+ const act=async(row,rollback=false)=>{
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev+' choices '+state.view.choices.map(c=>c.id).join(','));
+  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(rollback){const d=new DatabaseSync(f.worldPath);try{d.exec("CREATE TRIGGER combined_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected world rollback'); END");}finally{d.close();}}
+  state=await game.continue();
+  if(rollback){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);assert.ok(sheet().attributes.every(a=>a.value===null));assert.equal(sheet().occupation,null);const d=new DatabaseSync(f.worldPath);try{d.exec('DROP TRIGGER combined_fail');}finally{d.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const receipt=root().receipts.at(-1).receipt;assert.equal(receipt.source_row_id,row);assert.equal(receipt.epoch_id,epoch);checkSheet(root().world.natural_balance.value);return receipt;
+ };
+ const reopen=async()=>{
+  const before=f.record(),passages=state.passages;platform.close();
+  const bytes=readFileSync(f.worldPath);
+  for(const changed of [{...balancePolicy,initial_values:{...initialValues,strength:initialValues.strength+1}},{version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2}]){
+   const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:changed}));
+   assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  }
+  platform=f.platform(null,false,review);ref={current:null};assert.equal(platform.inspectAll().clock.state,'ready');
+  opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),before);assert.equal(registry(),epoch);assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');checkSheet(8);
+ };
+ for(let i=0;i<3;i++)await act('TRAIN_BALANCE');
+ assert.equal(balance().value,7);await act('TRAIN_CONTROL');assert.equal(balance().training,'1 / 2 sessions');
+ await act('WAIT_MINUTE');await act('TRAIN_CONTROL',true);assert.equal(balance().value,8);assert.equal(balance().training,'0 / 2 sessions');
+ for(const row of ['TRAVEL','RESUME','M2_INSPECT','M2_CLAIM','M2_ACTIVATE','TRAVEL','RESUME','RESUME'])await act(row);
+ const first=await act('APPLY_JOB'),old=root().world.economy.jobOffer;
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME'])await act(row);
+ for(let i=0;i<6;i++)await act('REST_HOME');
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('ACCEPT_JOB-')));
+ assert.deepEqual((await act('APPLY_JOB')).own_effects,first.own_effects);assert.deepEqual(root().world.economy.employment_history[0].offer,old);
+ assert.equal(sheet().occupation,'Not employed');await act('ACCEPT_JOB');assert.equal(sheet().occupation,'Maintenance worker');await act('WORK_SHIFT');await act('BUY_SUPPLY');
+ const economy=root().world.economy;assert.equal(economy.worker.agreement.paid_minor,30);assert.equal(economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),60);
+ assert.equal(economy.shop.inventory[0].quantity,1);assert.equal(root().world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
+ for(let i=0;i<24&&!state.view.choices.some(c=>c.id.startsWith('M3_TACTICAL_ENTER-'));i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');assert.ok(!state.view.choices.some(c=>c.id.startsWith('WORK_SHIFT-')));
+ const strike=await act('M3_TACTICAL_STRIKE',true);assert.equal(strike.own_effects[0].own_hp_lost,1);
+ await reopen();await act('M3_TACTICAL_GUARD');const finish=await act('M3_TACTICAL_STRIKE');assert.equal(finish.own_effects[0].ending,'completed');
+ assert.deepEqual(root().world.economy,economy);assert.equal(root().world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
+ const final=root(),record=f.record();assert.equal(final.world.natural_balance.value,8);assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');assert.equal(sheet().level,null);assert.equal(final.world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,9);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='M2_ACTIVATE').length,1);
+ assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='BUY_SUPPLY').length,1);
+ assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);
+ await reopen();assert.deepEqual(f.record(),record);await act('WAIT');assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');platform.close();assert.equal(f.creates(),1);
+ console.log('FULL_NATURAL_SHEET_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,naturalAttributes:28,naturalBalance:8,allOtherValuesPreserved:true,wrongAttributePolicyDenied:true,opening:50,wage:30,purchase:20,balance:60,health:9,oneCore:true,inertStone:true,occupation:'Maintenance worker'}));
+});
