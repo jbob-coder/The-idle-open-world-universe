@@ -1,0 +1,22 @@
+name: GODSEED V8 clinic convergence
+on:
+  push:
+    branches: [review/godseed-v8-clinic-convergence-20261213]
+    paths: ['.github/workflows/godseed-v8-clinic-convergence-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and clinic and V8 regression
+        run: |
+          git log -1 --format=%H
+          node --test tools/check_clinic_approach_review.mjs tools/check_clinic_natural_conditioning_review.mjs tools/check_clinic_approach_gateway.mjs tools/check_natural_strength_gateway.mjs tools/check_clock_feature_review_options.mjs
