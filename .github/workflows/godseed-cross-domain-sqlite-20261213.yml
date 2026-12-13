@@ -1,0 +1,32 @@
+name: GODSEED cross-domain native SQLite
+on:
+  push:
+    branches: [qa/godseed-cross-domain-sqlite-20261213]
+    paths: [.github/workflows/godseed-cross-domain-sqlite-20261213.yml, tools/check_cross_domain_sqlite_review.mjs]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-cross-domain-sqlite-review
+  cancel-in-progress: false
+jobs:
+  native-cross-domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify test-only source delta
+        run: |
+          git merge-base --is-ancestor 3b6c40233f5b1389643d3c9835875b1c0dc11e25 HEAD
+          test -z "$(git status --porcelain)"
+          git diff --name-only 3b6c40233f5b1389643d3c9835875b1c0dc11e25 HEAD
+          test -z "$(git diff --name-only 3b6c40233f5b1389643d3c9835875b1c0dc11e25 HEAD -- . ':!tools/check_cross_domain_sqlite_review.mjs' ':!.github/workflows/godseed-cross-domain-sqlite-20261213.yml' ':!docs/qa/M3_AUTHORED_ENCOUNTER_REVIEW.md')"
+          node --version
+      - name: Actual file SQLite cross-domain acceptance
+        run: node --experimental-sqlite --test tools/check_cross_domain_sqlite_review.mjs
