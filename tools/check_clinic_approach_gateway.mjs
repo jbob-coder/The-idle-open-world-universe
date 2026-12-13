@@ -24,7 +24,8 @@ test('actual Clock clinic approach opt-in, authority, time, retry and reopen',as
   const first=v.choices.find(c=>c.row_id==='TRAVEL'),fault=open({store:{read:()=>store.read(),compareAndSwap:()=>false}});
   assert.equal((await fault.submit({choice_id:first.choice_id,command_id:'CLINIC-FAULT'})).status,'pending');assert.equal(store.read(),before);
   await act('TRAVEL');const partial=await project();assert.ok(partial);assert.equal(partial.map.current,'In transit');assert.equal(partial.map.locations.length,4);assert.equal(partial.map.routes.length,3);assert.equal(partial.map.remaining_mm,70000);
-  while((await g.readView()).location.anchor_id!=='LOC-0005')await act('RESUME');
+  for(let i=0;i<100&&(await g.readView()).location.anchor_id!=='LOC-0005';i++)await act('RESUME');
+  assert.equal((await g.readView()).location.anchor_id,'LOC-0005');
   assert.equal((await project()).map.locations.length,5);assert.equal((await project()).map.routes.length,4);
   for(const to of ['LOC-0006','LOC-0009'])await leg('TRAVEL',to);
   const arrived=await g.readView();assert.equal(arrived.now_ms-v.now_ms,380000);assert.equal(arrived.choices.some(c=>c.row_id==='TRAVEL'),false);assert.equal(arrived.choices.some(c=>/TREAT|BUY_SUPPLY|WORK_SHIFT/.test(c.row_id)),false);
@@ -33,8 +34,8 @@ test('actual Clock clinic approach opt-in, authority, time, retry and reopen',as
   assert.equal(explored.map.current,'Community clinic');assert.equal(explored.map.routes.length,6);assert.equal(explored.journal.entries.length,6);assert.equal(explored.activity.walked_mm,403000);
   const seg=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));const idx=frame.receipts.findIndex(r=>r.own_effects[0]?.remaining_mm===70000);const forged=JSON.parse(seg[idx].receipt_bytes);forged.own_effects[0].remaining_mm++;seg[idx].receipt_bytes=JSON.stringify(forged);
   assert.equal(projectB2Exploration(frame.view,seg,opts.expectedEpoch),null);
-  const session=createM1aPlayerSession({gateway:g,newCommandId:()=> 'CLINIC-SESSION',expectedEpoch:opts.expectedEpoch});const state=await session.refresh();assert.deepEqual(state.map,explored.map);assert.equal(state.view.activity.walked_mm,403000);assert.equal(state.journal.entries.length,6);
-  assert.equal(store.read(),canonicalWorldJson(JSON.parse(store.read())));
+  const sessionBytes=store.read(),session=createM1aPlayerSession({gateway:g,newCommandId:()=> 'CLINIC-SESSION',expectedEpoch:opts.expectedEpoch});const state=await session.refresh();assert.deepEqual(state.map,explored.map);assert.equal(state.view.activity.walked_mm,403000);assert.equal(state.journal.entries.length,6);
+  assert.equal(store.read(),sessionBytes);
   g=open();assert.deepEqual(await g.readFrame(),frame);assert.deepEqual(await project(),explored);
   for(const to of ['LOC-0006','LOC-0005','LOC-0004'])await leg('RETURN',to);
   assert.equal((await g.readView()).now_ms-v.now_ms,760000);

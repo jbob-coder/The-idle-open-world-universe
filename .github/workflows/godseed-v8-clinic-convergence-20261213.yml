@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact source and clinic and V8 regression
+      - name: Verify discovered clinic map and legacy Chronicle regression
         run: |
           git log -1 --format=%H
-          node --test tools/check_clinic_approach_review.mjs tools/check_clinic_natural_conditioning_review.mjs tools/check_clinic_approach_gateway.mjs tools/check_natural_strength_gateway.mjs tools/check_clock_feature_review_options.mjs
+          node --test tools/check_clinic_approach_gateway.mjs tools/check_b2_chronicle.mjs tools/check_b2_activity_breakdown.mjs tools/check_natural_strength_gateway.mjs
