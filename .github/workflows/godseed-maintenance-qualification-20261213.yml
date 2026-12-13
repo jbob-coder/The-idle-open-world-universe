@@ -1,0 +1,26 @@
+name: GODSEED maintenance qualification native review
+on:
+  push:
+    branches: [qa/godseed-maintenance-qualification-20261213]
+    paths: [.github/workflows/godseed-maintenance-qualification-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e9be189774d024679110986d869b2125f4c946ad
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "e9be189774d024679110986d869b2125f4c946ad"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Maintenance and prior natural and employment regressions
+        run: node --test tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural_tactical_review.mjs tools/check_natural_movement_gateway.mjs tools/check_full_natural_sheet_review.mjs tools/check_natural_balance_review.mjs tools/check_clock_feature_review_options.mjs tools/check_b2_current_employment_status.mjs
