@@ -1,0 +1,20 @@
+name: GODSEED contextual Grip combat
+on:
+  push:
+    branches: [review/godseed-grip-combat-context-20261213]
+    paths: [.github/workflows/godseed-grip-combat-context-20261213.yml, tools/m3_grip_brace_review.mjs, tools/m3_encounter_review.mjs, tools/check_m3_grip_brace_gateway.mjs, mobile/check_full_app_admission_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_m3_grip_brace_gateway.mjs tools/check_m3_tactical_review.mjs tools/check_m3_tactical_counter_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_grip_practice_block_gateway.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='RPG-first contextual combat ability' mobile/check_full_app_admission_review.mjs
