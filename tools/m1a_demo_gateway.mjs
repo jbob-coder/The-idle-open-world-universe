@@ -5,6 +5,7 @@
 import {toTick,fromTick,CALENDAR_VERSION,MAX_TICK} from './world_calendar.mjs';
 import {compileLocalRouteDesign} from './local_route_design.mjs';
 import {stageLocalTravelInterval,clockWalkSliceMs} from './local_travel_interval.mjs';
+import {isClinicApproachRoute,verifyClinicApproachGraph,clinicApproachLeg,clinicApproachSliceMs} from './clinic_approach_review.mjs';
 import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
@@ -49,7 +50,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -59,6 +60,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     'unsupported demo actor or trusted policy');
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
+ ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
  ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
@@ -78,6 +80,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
+ if(clinicApproachReview)verifyClinicApproachGraph(graph);
  const admission={world_id:'M1A-FIX',epoch_id:expectedEpoch,region_id:'FIX-REGION',
     reservation_id:'FIX-RESERVATION',generation_version:fresh?'g2-review':'g1',opening_key:fixture.opening_key,
     opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'};
@@ -91,6 +94,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const maintenanceAllowed=(natural,p,revision,now_ms)=>qualifiesB2Maintenance(maintenance,natural,{world_id:initial.world_id,epoch_id:initial.epoch_id,actor_id:p.actor_id,actor_visible_revision:revision,now_ms});
  // Pinned genesis speed; immutable until a future versioned speed-growth policy.
  const walkingRate=naturalWalkingRate(initial.natural_balance);
+ if(clinicApproachReview)initial.clinic_approach_review=true;
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -132,9 +136,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
  const replayHistoricalClock=encounterStage?createHistoricalNpcClockReplay():null;
- const nextLeg=(location,row)=>row==='RETURN'?
+ const nextLeg=(location,row)=>(clinicApproachReview?clinicApproachLeg(location,row):null)??(row==='RETURN'?
    (location==='LOC-0004'?['RTE-0003','LOC-0003']:location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
-   row==='TRAVEL'?(location==='LOC-0003'?['RTE-0003','LOC-0004']:location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null;
+   row==='TRAVEL'?(location==='LOC-0003'?['RTE-0003','LOC-0004']:location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null);
  // Clock-mode review fixture only: the living worker remains at its opening
  // anchor throughout deterministic clock replay. A shared lobby is the only
  // admitted visibility area. Do not infer general perception from co-location.
@@ -152,7 +156,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');
    const remaining=r.distance_m*1000-(t?.progress_mm??0);
    ok(int(remaining)&&remaining>0,'invalid remaining distance');
-   return clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
+   return clinicApproachReview&&isClinicApproachRoute(r.id)?clinicApproachSliceMs(remaining,t?.carry??0,walkingRate,initial.natural_balance?.policy.version??0):clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);
@@ -232,6 +236,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(healthStage?equal(root.world.health_review_config,healthConfig):!Object.hasOwn(root.world,'health_review_config'),'health review config mismatch');
    ok(encounterStage?equal(root.world.encounter_review_config,encounterConfig):!Object.hasOwn(root.world,'encounter_review_config'),'encounter review config mismatch');
    ok(employmentReapplicationReview?root.world.employment_reapplication_review===true:!Object.hasOwn(root.world,'employment_reapplication_review'),'employment reapplication config mismatch');
+   ok(clinicApproachReview?root.world.clinic_approach_review===true:!Object.hasOwn(root.world,'clinic_approach_review'),'clinic approach config mismatch');
    ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
    ok(maintenance===null?!Object.hasOwn(root.world,'maintenance_qualification_review'):equal(root.world.maintenance_qualification_review,maintenance),'maintenance qualification policy mismatch');
    let naturalBalance=initial.natural_balance;
