@@ -14,6 +14,7 @@ const masteryKeys=new Map(masteryOptions.map(o=>[o.id,o.id.slice(1).replace('-',
 // Display text is descriptive only; catalog inclusion does not grant an ability.
 export function createNarrativeSetup(catalog){
  if(!Array.isArray(catalog)||!catalog.length||catalog.some(c=>!c||typeof c.id!=='string'||!/^AB-\d{5}$/.test(c.id)||typeof c.name!=='string'||!c.name.trim()||typeof c.description!=='string'||!c.description.trim()))throw Error('Missing reviewed ability choices');
+ const reviewedCatalog=Object.freeze(catalog.map(c=>Object.freeze({id:c.id,name:c.name,description:c.description})));
  const scenes=[
   text('name','Your story has yet to begin. What name will you carry into it?'),
   scene('aliasMode','Some people go by another name. Is that part of your identity?',[choice('none','Use my own name'),choice('named','Use an alias as well')]),
@@ -25,10 +26,10 @@ export function createNarrativeSetup(catalog){
   scene('alignment','As you consider the life ahead, which direction interests you?',alignments.map(([id])=>choice(id,id))),
   text('goal','What do you want to work toward? This is a personal intention, not a completed objective.'),
   ...Array.from({length:BUDGET},(_,i)=>scene('mastery'+(i+1),'Recall something you have learned through experience. Select one field of knowledge ('+(i+1)+' of '+BUDGET+'). You may deepen the same skill or broaden your experience.',masteryOptions)),
-  {id:'abilityIntent',kind:'ability',passage:'Consider the ability you would like to discover. Choosing it establishes an intention, not possession or activation.',choices:catalog.map(c=>choice(c.id,c.name+' — '+c.description))},
+  {id:'abilityIntent',kind:'ability',passage:'Consider the ability you would like to discover. Choosing it establishes an intention, not possession or activation.',choices:reviewedCatalog.map(c=>choice(c.id,c.name+' — '+c.description))},
   scene('review','Your choices describe the life you intend to begin. Review them before the existing world initialization can establish actual circumstances.',[choice('confirm','Confirm this narrative setup')])
  ];
- const flow=createNarrativeIntro(scenes,catalog.map(c=>c.id));
+ const flow=createNarrativeIntro(scenes,reviewedCatalog.map(c=>c.id));
  function choose(d,value){
   const current=flow.current(d);
   if(!current)throw Error('Setup complete');
@@ -47,7 +48,7 @@ export function createNarrativeSetup(catalog){
    allocation[key]=(allocation[key]??0)+1;
   }
   const profile=ageFreeProfileFromDraft({...newAgeFreeDraft(),name:a.name,alias:a.aliasMode==='named'?a.alias:'',background:a.background,custom:a.background==='custom'?a.custom:'',allocation,alignment:a.alignment});
-  if(!familyModes.includes(a.family)||!catalog.some(c=>c.id===a.abilityIntent))throw Error('Invalid initial intention');
+  if(!familyModes.includes(a.family)||!reviewedCatalog.some(c=>c.id===a.abilityIntent))throw Error('Invalid initial intention');
   // The V2 profile cannot encode new family actors, discovery selection or goals.
   // Keep all these choices separate and refuse to imply that genesis is ready.
   return Object.freeze({profile:Object.freeze({...profile,allocation:Object.freeze({...profile.allocation})}),genesisIntent:Object.freeze({familyMode:a.family,familyDetail:a.familyDetail??null,goal:a.goal,intendedCoreId:a.abilityIntent}),readyForWorld:false});

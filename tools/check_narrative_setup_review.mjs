@@ -63,4 +63,19 @@ eq(setup.current(ability).choices.map(c=>c.id),['AB-00001']);
 rejects(()=>setup.choose(ability,'AB-99999'));
 eq(setup.prepare(JSON.parse(JSON.stringify(a.d))),a.result);
 eq(setup.prepare(a.d),a.result);
+const supplied=catalog.map(c=>({...c}));
+const pinned=createNarrativeSetup(supplied);
+supplied[0].id='AB-99999';
+supplied[0].name='Changed externally';
+supplied.length=0;
+let pinnedDraft=pinned.start();
+while(pinned.current(pinnedDraft)){
+ const current=pinned.current(pinnedDraft);
+ if(current.id==='abilityIntent'){
+  eq(current.choices.map(c=>c.id),['AB-00001']);
+  eq(current.choices[0].text.startsWith('Contact Bias — '),true);
+ }
+ pinnedDraft=pinned.choose(pinnedDraft,answers[current.id]);
+}
+eq(pinned.prepare(pinnedDraft).genesisIntent.intendedCoreId,'AB-00001');
 console.log(checks+' narrative setup review checks passed');
