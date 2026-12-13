@@ -51,3 +51,10 @@ export function stageLocalTravelInterval(graph,transit,rawInterval){
   const next=Object.freeze({...t,last_ms:i.end_ms,progress_mm:t.progress_mm+advanced,carry:Number(numerator%1000n),paused:i.interrupt_at_end});
   return Object.freeze({status:i.interrupt_at_end?"interrupted":"in_transit",elapsed_ms:elapsed,advanced_mm:advanced,location_id:null,transit:next});
 }
+
+// Integer millisecond boundary for the Clock's interrupted walk choice.
+// Remainder carry is in thousandths of a millimetre, as in the reducer.
+export function clockWalkSliceMs(remaining_mm,carry,rate){
+ if(!nonnegative(remaining_mm)||remaining_mm===0||remaining_mm>1000000000||!nonnegative(carry)||carry>=1000||!nonnegative(rate)||rate===0||rate>3000)fail();
+ return Math.min(3000,Math.ceil((remaining_mm*1000-carry)/rate));
+}

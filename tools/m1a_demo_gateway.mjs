@@ -4,7 +4,7 @@
 // Store may be memory or the shared SQLite adapter. No production auth/scheduler/rewind.
 import {toTick,fromTick,CALENDAR_VERSION,MAX_TICK} from './world_calendar.mjs';
 import {compileLocalRouteDesign} from './local_route_design.mjs';
-import {stageLocalTravelInterval} from './local_travel_interval.mjs';
+import {stageLocalTravelInterval,clockWalkSliceMs} from './local_travel_interval.mjs';
 import {stageM1aTravelWorkBoundary} from './m1a_travel_work_boundary.mjs';
 import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
@@ -20,7 +20,7 @@ import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
 import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
-import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining,validNaturalBalancePolicy,openNaturalBalance,advanceNaturalBalance,projectNaturalBalance} from './b2_training.mjs';
+import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining,validNaturalBalancePolicy,openNaturalBalance,advanceNaturalBalance,projectNaturalBalance,naturalWalkingRate} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {assertB2OpeningFinance,openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows} from './b2_economy_review.mjs';
 import {canB2ExpiredJobReapply,stageB2FixtureJobReapply} from './b2_employment_reapplication_review.mjs';
@@ -85,6 +85,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     player:{actor_id:playerId,location_id:'LOC-0001',transit:null},
     npc:openM1aNpc(fixture,admission)};
  if(naturalBalanceReview!==null)initial.natural_balance=openNaturalBalance(initial,naturalBalanceReview);
+ // Pinned genesis speed; immutable until a future versioned speed-growth policy.
+ const walkingRate=naturalWalkingRate(initial.natural_balance);
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -138,14 +140,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return [{fact_id:'FIX-LOOK-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,
       text:'Someone else is present in the shared lobby.',certainty:'observed'}];
  };
- // Fixed fixture speed is 1000 mm/s; one remaining mm requires one ms.
+ // V1/V2 fixed fixture speed preserved; V3 uses the explicit admitted rate table.
  const movementDuration=(p,row)=>{
    const t=p.transit,leg=t===null?nextLeg(p.location_id,row):null;
    const r=graph.route(t?.route_id??leg?.[0]);
    ok(r&&(t===null||row==='RESUME'&&t.paused),'invalid movement duration route');
    const remaining=r.distance_m*1000-(t?.progress_mm??0);
    ok(int(remaining)&&remaining>0,'invalid remaining distance');
-   return Math.min(3000,remaining);
+   return clockWalkSliceMs(remaining,t?.carry??0,walkingRate);
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);
@@ -164,7 +166,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
          to:leg[1],mode:'walk',started_ms:start,last_ms:start,progress_mm:0,carry:0,paused:false};
      }else ok(r.source_row_id==='RESUME'&&transit.paused,'fixture receipt route mismatch');
      const moved=stageLocalTravelInterval(graph,transit,{calendar_version:CALENDAR_VERSION,
-       start_ms:start,end_ms:end,rate_mm_per_s:1000,can_traverse:true,resume:transit.paused,
+       start_ms:start,end_ms:end,rate_mm_per_s:walkingRate,can_traverse:true,resume:transit.paused,
        interrupt_at_end:true});
      next={actor_id:playerId,location_id:moved.location_id,transit:moved.transit};
      if(moved.transit){
@@ -299,13 +301,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(encounterStage&&world.encounter.phase==='active')return encounterChoices;
    if(p.transit){
      const t=p.transit,r=graph.route(t.route_id);
-     if(t.paused&&r&&routeAllowed({actor_id:playerId,route_id:t.route_id,
+     if(walkingRate>0&&t.paused&&r&&routeAllowed({actor_id:playerId,route_id:t.route_id,
           from:t.from,to:t.to,at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,'RESUME')<=MAX_TICK)
        choices.push(makeChoice(world,'RESUME',`Resume toward ${graph.location(t.to).name}`,movementDuration(p,'RESUME')));
    }else {
      for(const row of ['TRAVEL','RETURN']){
        const next=nextLeg(p.location_id,row);
-       if(next&&routeAllowed({actor_id:playerId,route_id:next[0],
+       if(walkingRate>0&&next&&routeAllowed({actor_id:playerId,route_id:next[0],
             from:p.location_id,to:next[1],at_ms:world.now_ms})===true&&world.now_ms+movementDuration(p,row)<=MAX_TICK)
          choices.push(makeChoice(world,row,`${row==='RETURN'?'Return toward':'Walk toward'} ${graph.location(next[1]).name}`,movementDuration(p,row)));
      }
@@ -388,7 +390,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      }
      before=s.player.transit.progress_mm;
      travel={calendar_version:CALENDAR_VERSION,start_ms:start,end_ms:until,
-       rate_mm_per_s:1000,can_traverse:true,resume:s.player.transit.paused,
+       rate_mm_per_s:walkingRate,can_traverse:true,resume:s.player.transit.paused,
        interrupt_at_end:true};
    }
    // The fixture clock mode stages the NPC independently of player action boundaries.

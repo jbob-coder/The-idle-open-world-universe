@@ -47,12 +47,16 @@ export const NATURAL_ATTRIBUTE_IDS=Object.freeze(["strength","agility","enduranc
 function validNaturalValues(v){
  return balanceExact(v,NATURAL_ATTRIBUTE_IDS)&&NATURAL_ATTRIBUTE_IDS.every(id=>balanceInt(v[id])&&v[id]<=NATURAL_BALANCE_CAP);
 }
-const copyNaturalPolicy=p=>p.version===2?{...p,initial_values:{...p.initial_values}}:{...p};
+// V3 is a separate opt-in calibration; old V1/V2 worlds retain fixed travel.
+const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&r.every((v,i)=>balanceInt(v)&&v<=3000&&(i===0?v===0:v>0&&v>=r[i-1]))&&Object.keys(r).length===21;
+const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version===3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{})};
 export function validNaturalBalancePolicy(p){
  const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
  if(!common)return false;
  if(p.version===1)return balanceExact(p,['version','policy_id','initial_value','sessions_per_point'])&&p.policy_id==='BALANCE-VERTICAL-REVIEW';
- return p.version===2&&balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values'])&&p.policy_id==='NATURAL-SHEET-REVIEW'&&validNaturalValues(p.initial_values)&&p.initial_values.balance===p.initial_value;
+ const full=validNaturalValues(p.initial_values)&&p.initial_values.balance===p.initial_value;
+ if(p.version===2)return balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values'])&&p.policy_id==='NATURAL-SHEET-REVIEW'&&full;
+ return p.version===3&&balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values','walking_rates_mm_per_s'])&&p.policy_id==='NATURAL-MOVEMENT-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s);
 }
 export function openNaturalBalance(w,p){
  balanceCheck(validNaturalBalancePolicy(p)&&w?.world_id==='M1A-FIX'&&balanceId(w.epoch_id)&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.revision===0&&balanceInt(w.now_ms),'natural Balance requires explicit fresh review');
@@ -77,8 +81,17 @@ export function advanceNaturalBalance(s,r){
 }
 export function projectNaturalBalance(s){
  balanceCheck(validNaturalBalanceState(s));
- return {version:s.policy.version,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point,...(s.policy.version===2?{values:{...s.policy.initial_values,balance:s.value}}:{})};
+ return {version:s.policy.version===1?1:2,world_id:s.world_id,epoch_id:s.epoch_id,actor_id:s.actor_id,revision:s.revision,value:s.value,toward_next:s.value===NATURAL_BALANCE_CAP?null:s.toward_next,required:s.value===NATURAL_BALANCE_CAP?null:s.policy.sessions_per_point,...(s.policy.version!==1?{values:{...s.policy.initial_values,balance:s.value}}:{})};
 }
 export function validNaturalBalanceStatus(s,v){
  return (s?.version===1||s?.version===2)&&balanceExact(s,['version','world_id','epoch_id','actor_id','revision','value','toward_next','required',...(s.version===2?['values']:[])])&&(s.version===1||(validNaturalValues(s.values)&&s.values.balance===s.value))&&s.world_id==='M1A-FIX'&&s.world_id===v?.world_id&&balanceId(s.epoch_id)&&s.epoch_id!=='E1'&&s.epoch_id===v.epoch_id&&s.actor_id==='FIX-P'&&s.actor_id===v.actor_id&&balanceInt(s.revision)&&s.revision===v.actor_visible_revision&&balanceInt(s.value)&&s.value<=NATURAL_BALANCE_CAP&&(s.value===NATURAL_BALANCE_CAP?s.toward_next===null&&s.required===null:s.required===2&&balanceInt(s.toward_next)&&s.toward_next<s.required);
+}
+
+// Read only from the existing replay-validated attribute state. For this
+// version Movement speed is fixed at genesis; a future growth policy must
+// consume the historical value at each receipt, not today's value.
+export function naturalWalkingRate(s){
+ if(s===undefined||s===null)return 1000;
+ balanceCheck(validNaturalBalanceState(s));
+ return s.policy.version===3?s.policy.walking_rates_mm_per_s[s.policy.initial_values.movement_speed]:1000;
 }
