@@ -1,0 +1,20 @@
+name: GODSEED contextual event combat convergence
+on:
+  push:
+    branches: [review/godseed-contextual-event-combat-convergence-20261213]
+    paths: [.github/workflows/godseed-contextual-event-combat-convergence-20261213.yml, mobile/check_full_app_admission_review.mjs, tools/b2_chronicle.mjs, tools/check_rpg_handcart_gateway.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_m3_grip_brace_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_rpg_handcart_review.mjs mobile/check_scoped_action_catalog.mjs tools/check_grip_practice_block_gateway.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='RPG-first (contextual combat ability|contextual pacing convergence|reversible passage SQLite|combined combat and restoration SQLite)' mobile/check_full_app_admission_review.mjs

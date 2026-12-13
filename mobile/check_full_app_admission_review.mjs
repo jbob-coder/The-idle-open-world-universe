@@ -1535,6 +1535,116 @@ test('RPG-first contextual combat ability: actual Grip Bias and shared mastery',
 });
 
 
+test('RPG-first reversible passage SQLite: retain original choice and no reward',async t=>{
+ const incidentRow='INCIDENT_WEDGE';
+ const f=setup(t,false),mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'unstable',familyNow:'unsettled',siblings:'none',familyFinance:'tight',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'personal',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const step=flow.current(d);if(step.kind==='allocation')for(let i=0;i<step.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[step.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(prepared.genesisIntent.occupationIntent,'personal');assert.equal(finance.amount_minor,0);assert.equal(prepared.readyForWorld,false);
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initial_values=Object.fromEntries(ids.map(id=>[id,8]));
+ const balancePolicy={version:8,policy_id:'NATURAL-STRENGTH-PRACTICE-REVIEW',initial_value:8,sessions_per_point:2,initial_values,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:120000,strength_sessions_per_point:2};
+ const options={...prepared.featureReview,openingFinanceReview:finance,naturalBalanceReview:balancePolicy,clinicApproachReview:true,clinicBatchedWalkingReview:true,handcartReview:true};
+ assert.throws(()=>normalizeClockFeatureReview({...options,handcartReview:false}));assert.throws(()=>normalizeClockFeatureReview({...options,clinicApproachReview:false}));
+ const review=normalizeClockFeatureReview(options);assert.equal(review.handcartReview,true);assert.equal(typeof review.awakeningReview.createHandcart,'function');assert.equal(normalizeClockFeatureReview(review).handcartReview,true);
+ let platform=f.platform(null,false,review),ref={current:null};
+ await assert.rejects(()=>openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll,genesisIntent:prepared.genesisIntent,readyForWorld:prepared.readyForWorld}),/unsupported fresh genesis request/);assert.equal(f.creates(),0);
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,economy=root().world.economy;
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ const check=()=>{assert.equal(registry(),epoch);assert.deepEqual(root().world.economy,economy);assert.equal(projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired}).occupation,'Not employed');};
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER incident_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected incident rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER incident_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();const r=root().receipts.at(-1).receipt;assert.equal(r.source_row_id,row);assert.equal(r.end_ms-r.start_ms,c.expected_duration_ms);return r;};
+ const go=async(target,row)=>{for(let i=0;i<40&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':row);assert.equal(root().world.player.location_id,target);};
+ const reopen=async()=>{const before=f.record(),passages=state.passages,map=state.map,journal=state.journal;platform.close();const bytes=readFileSync(f.worldPath),{handcartReview:omitted,...without}=review;
+  const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),before);assert.deepEqual(state.passages,passages);assert.deepEqual(state.map,map);assert.deepEqual(state.journal,journal);check();};
+ assert.equal(root().world.handcart,null);assert.ok(!available(incidentRow));check();
+ const start=root().world.now_ms;
+ await go('LOC-0002','TRAVEL');if(incidentRow==='INCIDENT_GRIP_CLEAR')for(const row of ['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'])await act(row);
+ for(const target of ['LOC-0003','LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
+ assert.equal(root().world.now_ms-start,323000+(incidentRow==='INCIDENT_GRIP_CLEAR'?15000:0));assert.equal(root().world.handcart.passage,'partly_obstructed');assert.ok(available(incidentRow));assert.equal(available('INCIDENT_GRIP_CLEAR'),incidentRow==='INCIDENT_GRIP_CLEAR');
+ await reopen();
+ const receipt=await act(incidentRow,true),effect=receipt.own_effects[0],clear=incidentRow==='INCIDENT_GRIP_CLEAR';
+ assert.equal(effect.kind,'handcart_incident');assert.equal(effect.passage,clear?'clear':'fully_obstructed');assert.equal(effect.mastery_delta,clear?20000:0);assert.equal(receipt.content_version,'rpg-handcart-receipt-v1');assert.match(state.passages.at(-1).text,clear?/You move the handcart aside/:/The way to the clinic is blocked/);
+ assert.equal(available('TRAVEL'),clear);assert.ok(available('RETURN'));assert.ok(!available(incidentRow));
+ assert.equal(state.view.dailyActivity.total.encounter_ms,5000);assert.equal(state.map.locations.length,6);
+ if(clear){assert.equal(root().world.awakening.progression.core,20000);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,'AB-00001');await go('LOC-0009','TRAVEL');await go('LOC-0006','RETURN');}else assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);
+ const original=JSON.parse(JSON.stringify(root().world.handcart)),beforeMastery=JSON.stringify(root().world.awakening.progression);
+ assert.ok(available('CART_RELEASE_WEDGE'));await go('LOC-0005','RETURN');assert.ok(!available('CART_RELEASE_WEDGE'));await reopen();
+ await go('LOC-0006','TRAVEL');assert.ok(available('CART_RELEASE_WEDGE'));assert.ok(!available('TRAVEL'));
+ const restore=await act('CART_RELEASE_WEDGE',true);assert.equal(restore.content_version,'rpg-handcart-restoration-v1');assert.deepEqual(restore.own_effects,[{kind:'handcart_incident',action:'CART_RELEASE_WEDGE',result:'restored',passage:'partly_obstructed',mastery_delta:0,unlocked:[]}]);
+ assert.deepEqual(root().world.handcart.result,original.result);assert.deepEqual(root().world.handcart.facts,original.facts);assert.equal(JSON.stringify(root().world.awakening.progression),beforeMastery);assert.equal(root().world.handcart.restoration.evidence_id,'HANDCART-RESTORE-'+root().revision);
+ assert.match(state.passages.at(-1).text,/you can reach the clinic again/);assert.equal(state.view.dailyActivity.total.encounter_ms,10000);assert.ok(available('TRAVEL'));assert.ok(!available('CART_RELEASE_WEDGE'));assert.ok(!available(incidentRow));
+ await reopen();await go('LOC-0009','TRAVEL');await go('LOC-0006','RETURN');assert.ok(!available('CART_RELEASE_WEDGE'));assert.ok(!available(incidentRow));await go('LOC-0005','RETURN');await reopen();assert.equal(root().world.handcart.passage,'partly_obstructed');
+ const final=root();assert.equal(final.receipts.filter(x=>x.receipt.own_effects.some(e=>e.kind==='handcart_incident')).length,2);assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='CART_RELEASE_WEDGE').length,1);assert.equal(final.receipts.filter(x=>/^(APPLY_JOB|ACCEPT_JOB|WORK_SHIFT|BUY_SUPPLY)$/.test(x.receipt.source_row_id)).length,0);assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);platform.close();assert.equal(f.creates(),1);
+ console.log('PASSAGE_RESTORATION_RESULT '+JSON.stringify({actions:final.revision,original:effect.passage,current:final.world.handcart.passage,mastery:0,employmentActions:0,coldReopens:4,rollbackRecovered:true,clinicReached:true,completeGenesis:false}));
+});
+
+
+test('RPG-first combined combat and restoration SQLite: preserve both histories',async t=>{
+ const incidentRow='INCIDENT_WEDGE';
+ const f=setup(t,false),mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'unstable',familyNow:'unsettled',siblings:'none',familyFinance:'tight',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'personal',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const step=flow.current(d);if(step.kind==='allocation')for(let i=0;i<step.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[step.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(prepared.genesisIntent.occupationIntent,'personal');assert.equal(finance.amount_minor,0);assert.equal(prepared.readyForWorld,false);
+ const ids=["strength","agility","endurance","movement_speed","durability","dexterity","flexibility","coordination","balance","recovery","intelligence","perception","willpower","awareness","composure","memory","concentration","reasoning","creativity","adaptability","charisma","persuasion","empathy","leadership","deception","intimidation","negotiation","social_awareness"];
+ const initial_values=Object.fromEntries(ids.map(id=>[id,8]));
+ const balancePolicy={version:8,policy_id:'NATURAL-STRENGTH-PRACTICE-REVIEW',initial_value:8,sessions_per_point:2,initial_values,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:120000,strength_sessions_per_point:2};
+ const options={...prepared.featureReview,encounterReview:load('../data/combat/m3_tactical_grip_brace_native_fixture.review.json'),openingFinanceReview:finance,naturalBalanceReview:balancePolicy,clinicApproachReview:true,clinicBatchedWalkingReview:true,handcartReview:true};
+ assert.throws(()=>normalizeClockFeatureReview({...options,handcartReview:false}));assert.throws(()=>normalizeClockFeatureReview({...options,clinicApproachReview:false}));
+ const review=normalizeClockFeatureReview(options);assert.equal(review.handcartReview,true);assert.equal(typeof review.awakeningReview.createHandcart,'function');assert.equal(normalizeClockFeatureReview(review).handcartReview,true);
+ let platform=f.platform(null,false,review),ref={current:null};
+ await assert.rejects(()=>openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll,genesisIntent:prepared.genesisIntent,readyForWorld:prepared.readyForWorld}),/unsupported fresh genesis request/);assert.equal(f.creates(),0);
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,economy=root().world.economy;
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ const check=()=>{assert.equal(registry(),epoch);assert.deepEqual(root().world.economy,economy);assert.equal(projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired}).occupation,'Not employed');};
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER incident_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected incident rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER incident_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();const r=root().receipts.at(-1).receipt;assert.equal(r.source_row_id,row);assert.equal(r.end_ms-r.start_ms,c.expected_duration_ms);return r;};
+ const go=async(target,row)=>{for(let i=0;i<40&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':row);assert.equal(root().world.player.location_id,target);};
+ const reopen=async()=>{const before=f.record(),passages=state.passages,map=state.map,journal=state.journal;platform.close();const bytes=readFileSync(f.worldPath),{handcartReview:omitted,...without}=review;
+  const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),before);assert.deepEqual(state.passages,passages);assert.deepEqual(state.map,map);assert.deepEqual(state.journal,journal);check();};
+ assert.equal(root().world.handcart,null);assert.ok(!available(incidentRow));check();
+ for(let i=0;i<6;i++)await act('REST_HOME');
+ await go('LOC-0002','TRAVEL');for(const row of ['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'])await act(row);
+ await go('LOC-0003','TRAVEL');for(let i=0;i<24&&!available('M3_TACTICAL_ENTER');i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');await act('M3_TACTICAL_GUARD');assert.ok(available('M3_TACTICAL_GRIP_BRACE'));
+ const brace=await act('M3_TACTICAL_GRIP_BRACE',true);assert.equal(brace.own_effects[0].mastery_delta,20000);assert.equal(brace.own_effects[0].own_hp_lost,1);
+ await act('M3_TACTICAL_STRIKE');assert.equal(state.journal.tacticalOpportunity.status,'completed');
+ for(const target of ['LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
+ assert.equal(state.journal.handcartOpportunity.status,'available');assert.equal(root().world.handcart.passage,'partly_obstructed');assert.ok(available(incidentRow));assert.equal(available('INCIDENT_GRIP_CLEAR'),true);
+ await reopen();
+ const receipt=await act(incidentRow,true),effect=receipt.own_effects[0],clear=incidentRow==='INCIDENT_GRIP_CLEAR';
+ assert.equal(effect.kind,'handcart_incident');assert.equal(effect.passage,clear?'clear':'fully_obstructed');assert.equal(effect.mastery_delta,clear?20000:0);assert.equal(receipt.content_version,'rpg-handcart-receipt-v1');assert.match(state.passages.at(-1).text,clear?/You move the handcart aside/:/The way to the clinic is blocked/);
+ assert.equal(available('TRAVEL'),clear);assert.ok(available('RETURN'));assert.ok(!available(incidentRow));
+ assert.equal(state.view.dailyActivity.total.encounter_ms,25000);assert.equal(state.map.locations.length,6);
+ if(clear){assert.equal(root().world.awakening.progression.core,20000);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,'AB-00001');await go('LOC-0009','TRAVEL');await go('LOC-0006','RETURN');}else assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,'AB-00001');
+ const original=JSON.parse(JSON.stringify(root().world.handcart)),beforeMastery=JSON.stringify(root().world.awakening.progression);
+ assert.ok(available('CART_RELEASE_WEDGE'));const originalJournal=state.journal.handcartOpportunity;assert.match(originalJournal.description,/blocked the passage completely/);const {catalogRows,shortcutRows}=await import('./scoped_action_catalog.mjs');assert.ok(shortcutRows(catalogRows(state.view)).some(c=>c.id.startsWith('CART_RELEASE_WEDGE-')));await go('LOC-0005','RETURN');assert.ok(!available('CART_RELEASE_WEDGE'));await reopen();
+ await go('LOC-0006','TRAVEL');assert.ok(available('CART_RELEASE_WEDGE'));assert.ok(!available('TRAVEL'));
+ const restore=await act('CART_RELEASE_WEDGE',true);assert.equal(restore.content_version,'rpg-handcart-restoration-v1');assert.deepEqual(restore.own_effects,[{kind:'handcart_incident',action:'CART_RELEASE_WEDGE',result:'restored',passage:'partly_obstructed',mastery_delta:0,unlocked:[]}]);
+ assert.deepEqual(root().world.handcart.result,original.result);assert.deepEqual(root().world.handcart.facts,original.facts);assert.equal(JSON.stringify(root().world.awakening.progression),beforeMastery);assert.equal(root().world.handcart.restoration.evidence_id,'HANDCART-RESTORE-'+root().revision);
+ assert.match(state.passages.at(-1).text,/you can reach the clinic again/);assert.equal(state.view.dailyActivity.total.encounter_ms,30000);assert.deepEqual(state.journal.handcartOpportunity,originalJournal);assert.match(state.journal.handcartRestoration.description,/reopening the way/);assert.equal(root().world.awakening.progression.core,20000);assert.ok(available('TRAVEL'));assert.ok(!available('CART_RELEASE_WEDGE'));assert.ok(!available(incidentRow));
+ await reopen();await go('LOC-0009','TRAVEL');await go('LOC-0006','RETURN');assert.ok(!available('CART_RELEASE_WEDGE'));assert.ok(!available(incidentRow));await go('LOC-0005','RETURN');await reopen();assert.equal(root().world.handcart.passage,'partly_obstructed');
+ const final=root();assert.equal(final.receipts.filter(x=>x.receipt.own_effects.some(e=>e.kind==='handcart_incident')).length,2);assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='CART_RELEASE_WEDGE').length,1);assert.equal(final.receipts.filter(x=>/^(APPLY_JOB|ACCEPT_JOB|WORK_SHIFT|BUY_SUPPLY)$/.test(x.receipt.source_row_id)).length,0);assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);platform.close();assert.equal(f.creates(),1);
+ console.log('COMBAT_RESTORATION_RESULT '+JSON.stringify({actions:final.revision,original:effect.passage,current:final.world.handcart.passage,mastery:final.world.awakening.progression.core,employmentActions:0,coldReopens:4,rollbackRecovered:true,clinicReached:true,completeGenesis:false}));
+});
+
+
 for(const background of ['machinery','moving'])test('A02 background natural SQLite '+background,async t=>{
  const {backgroundReviewFixture}=await import('./background_natural_review_fixture.mjs');
  const f=setup(t,false),mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}},backgroundNaturalReview=backgroundReviewFixture();
