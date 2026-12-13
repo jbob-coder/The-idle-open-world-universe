@@ -63,7 +63,7 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
   return q;
  }
  function choices(w,s){
-  const q=validate(w,s);if(!local(w)||w.now_ms>MAX_TICK-5000)return [];
+  const q=validate(w,s);if(!local(w)||w.now_ms>MAX_TICK-5000||(q.status!=='available'&&s.passage!=='fully_obstructed'))return [];
   const h=health.ownHealth(w,w.health),usable=h.health.current>0&&!h.limits.includes('grip');
   // Releasing an existing wedge only restores the original narrow passage.
   // No physical mastery, new success award or second incident is created.
