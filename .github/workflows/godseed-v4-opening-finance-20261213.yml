@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6894fd41b4bb8f6f5d359e38b09f4adfed46061a
+          ref: 746eea04e4e502388287c2d3372ec1d5f5b0dd8b
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify source and domain
         run: |
-          test "$(git rev-parse HEAD)" = "6894fd41b4bb8f6f5d359e38b09f4adfed46061a"
+          test "$(git rev-parse HEAD)" = "746eea04e4e502388287c2d3372ec1d5f5b0dd8b"
           test -z "$(git status --porcelain)"
           node --version
           node tools/check_b2_opening_finance_review.mjs
