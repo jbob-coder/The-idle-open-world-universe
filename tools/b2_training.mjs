@@ -49,7 +49,9 @@ function validNaturalValues(v){
 }
 // V3 is a separate opt-in calibration; old V1/V2 worlds retain fixed travel.
 const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).length===21&&Array.from({length:21},(_,i)=>i).every(i=>Object.hasOwn(r,i)&&balanceInt(r[i])&&r[i]<=3000&&(i===0?r[i]===0:r[i]>0&&r[i]>=r[i-1]));
-const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version>=3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{}),...(p.version===4?{controlled_strike_min:{...p.controlled_strike_min}}:{})};
+// V5 recovery periods are explicit provisional calibration, never generated from a UI value.
+const validRecoveryPeriods=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).length===21&&Array.from({length:21},(_,i)=>i).every(i=>Object.hasOwn(r,i)&&balanceInt(r[i])&&r[i]<=86400000&&(i===0?r[i]===0:r[i]>0&&(i===1||r[i]<=r[i-1])));
+const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version>=3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{}),...(p.version>=4?{controlled_strike_min:{...p.controlled_strike_min}}:{}),...(p.version===5?{hp_recovery_periods_ms:[...p.hp_recovery_periods_ms]}:{})};
 export function validNaturalBalancePolicy(p){
  const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
  if(!common)return false;
@@ -59,7 +61,10 @@ export function validNaturalBalancePolicy(p){
  const movementKeys=['version','policy_id','initial_value','sessions_per_point','initial_values','walking_rates_mm_per_s'];
  if(p.version===3)return balanceExact(p,movementKeys)&&p.policy_id==='NATURAL-MOVEMENT-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s);
  const limits=p.controlled_strike_min;
- return p.version===4&&balanceExact(p,[...movementKeys,'controlled_strike_min'])&&p.policy_id==='NATURAL-TACTICAL-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s)&&balanceExact(limits,['quick_agility','heavy_balance'])&&Object.values(limits).every(x=>balanceInt(x)&&x<=NATURAL_BALANCE_CAP);
+ const tacticalKeys=[...movementKeys,'controlled_strike_min'];
+ const tactical=full&&validWalkingRates(p.walking_rates_mm_per_s)&&balanceExact(limits,['quick_agility','heavy_balance'])&&Object.values(limits).every(x=>balanceInt(x)&&x<=NATURAL_BALANCE_CAP);
+ if(p.version===4)return balanceExact(p,tacticalKeys)&&p.policy_id==='NATURAL-TACTICAL-REVIEW'&&tactical;
+ return p.version===5&&balanceExact(p,[...tacticalKeys,'hp_recovery_periods_ms'])&&p.policy_id==='NATURAL-RECOVERY-REVIEW'&&tactical&&validRecoveryPeriods(p.hp_recovery_periods_ms);
 }
 export function openNaturalBalance(w,p){
  balanceCheck(validNaturalBalancePolicy(p)&&w?.world_id==='M1A-FIX'&&balanceId(w.epoch_id)&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.revision===0&&balanceInt(w.now_ms),'natural Balance requires explicit fresh review');
@@ -103,9 +108,19 @@ export function naturalWalkingRate(s){
 export function controlledStrikeRequirement(w,threat){
  if(!['light','heavy','opening'].includes(threat))throw Error('invalid tactical threat');
  const s=w?.natural_balance;
- if(s?.policy?.version!==4)return null;
+ if(s?.policy?.version!==4&&s?.policy?.version!==5)return null;
  balanceCheck(validNaturalBalanceState(s)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.actor_id===w.player?.actor_id&&s.revision===w.revision&&s.through_ms===w.now_ms,'natural tactical state scope mismatch');
  if(threat==='opening')return null;
  const quick=threat==='light',attribute=quick?'Agility':'Balance',value=quick?s.policy.initial_values.agility:s.value,minimum=quick?s.policy.controlled_strike_min.quick_agility:s.policy.controlled_strike_min.heavy_balance;
  return value<minimum?{attribute,minimum}:null;
+}
+
+// Recovery is fixed at genesis in V5. H1 post-stage projection may use the
+// pre-action natural snapshot; advance itself must authenticate its revision.
+export function naturalRecoveryPeriod(w,fallback,strict=false){
+ const s=w?.natural_balance;
+ if(s===undefined||s===null)return fallback;
+ balanceCheck(validNaturalBalanceState(s)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.actor_id===w.player?.actor_id,'natural recovery state scope mismatch');
+ if(strict)balanceCheck(s.revision===w.revision&&s.through_ms===w.now_ms,'natural recovery state revision mismatch');
+ return s.policy.version===5?s.policy.hp_recovery_periods_ms[s.policy.initial_values.recovery]:fallback;
 }
