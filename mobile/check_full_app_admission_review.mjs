@@ -77,7 +77,7 @@ function setup(t,withKv){
   create(options){assert.deepEqual(options,{overwrite:false,intermediates:false});assert.equal(this.path,worldPath);if(race)writeFileSync(this.path,'preserve rival bytes',{flag:'wx'});closeSync(openSync(this.path,'wx'));creates++;}
  }
  const createAndroid=nativeFactory(sqlite,File,Paths,randomUUID,b=>createHash('sha256').update(b).digest(),previewIdentity,prepareHostLockCandidate,openUnifiedPreviewHostCandidate,createPlatformComposition,createNativeHostConnections,createNativeMenuInspection,nativeInspectionFileInfo,novelPassage,fixture,freshFixture,routeCatalog,normalizeClockFeatureReview,createSkeletonFeatureReview,definition,catalog,policy,healthPolicy,encounterDefinition);
- const platform=(preparePreferences=null,enableSkeletonFeatureReview=false)=>createAndroid({assertLegacyRetired:retired,preparePreferences,enableSkeletonFeatureReview});
+ const platform=(preparePreferences=null,enableSkeletonFeatureReview=false,featureReview=null)=>createAndroid({assertLegacyRetired:retired,preparePreferences,enableSkeletonFeatureReview,featureReview});
  const appSource=readFileSync(new URL('./native_p02_review_app.js',import.meta.url),'utf8');
  const createApp=new Function('Platform','Paths','SQLite','isolatedReviewScope','reviewScopeEvidence','proveReviewDocumentUri','createAndroidPlatformComposition','createAndroidUiPreferences','createP02UiController','__DEV__',appSource.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')+'\nreturn getP02ReviewApp;');
  const settings=opts=>createUiPreferencesBootstrap({sqlite,documentUri:opts.documentUri,fileFor:path=>({info:()=>new File(pathToFileURL(path).href).info(),bytesSync:()=>readFileSync(path),create:o=>{assert.equal(path,join(directory,UI_SETTINGS_DB));assert.deepEqual(o,{overwrite:false,intermediates:false});closeSync(openSync(path,'wx'));}}),directoryFor:path=>({info:()=>({exists:existsSync(path),uri:pathToFileURL(path).href})}),...opts});
@@ -280,4 +280,54 @@ test('mixed synthetic package scope denies app admission without touching dispos
  assert.equal(app.scope(),false);assert.equal(app.controller.availability(),'blocked');assert.equal(app.settings(),null);
  assert.deepEqual(f.opens,[]);assert.equal(f.creates(),0);
  assert.equal(existsSync(f.worldPath),false);assert.equal(existsSync(f.lockPath),false);
+});
+
+test('explicit V4 employment reapplication review: actual expiry, wages, purchase, cold reopen and wrong policy denial',async t=>{
+ const f=setup(t,false);
+ const features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const reviewed=normalizeClockFeatureReview({...features,employmentReapplicationReview:true});
+ const platform=f.platform(null,false,reviewed),ref={current:null};
+ assert.equal(platform.inspectAll().clock.state,'absent');
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ const game=ref.current.session;
+ let state=opened.model;
+ const initial=JSON.parse(f.record().bytes);
+ assert.match(initial.world.epoch_id,/^E-[a-f0-9]{32}$/);
+ assert.equal(initial.world.employment_reapplication_review,true);
+ assert.equal(initial.revision,0);
+ const act=async(row,session=game)=>{
+  const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);
+  assert.ok(c,'missing '+row);const before=f.record();session.select(c.id);assert.deepEqual(f.record(),before);
+  state=await session.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  return JSON.parse(f.record().bytes).receipts.at(-1).receipt;
+ };
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ const first=await act('APPLY_JOB'),old=JSON.parse(f.record().bytes).world.economy.jobOffer;
+ assert.ok(state.view.choices.some(c=>c.id.startsWith('ACCEPT_JOB-')));
+ for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME','REST_HOME','TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+ assert.ok(!state.view.choices.some(c=>c.id.startsWith('ACCEPT_JOB-')));
+ assert.ok(state.view.choices.some(c=>c.label==='Reapply for the maintenance job'));
+ const renewed=await act('APPLY_JOB');
+ assert.deepEqual(renewed.own_effects,first.own_effects);
+ const economy=JSON.parse(f.record().bytes).world.economy;
+ assert.equal(economy.employment_history.length,1);
+ assert.deepEqual(economy.employment_history[0].offer,old);
+ assert.notEqual(economy.jobOffer.id,old.id);
+ await act('ACCEPT_JOB');await act('WORK_SHIFT');await act('BUY_SUPPLY');
+ const committed=f.record(),root=JSON.parse(committed.bytes);
+ assert.equal(root.world.economy.worker.agreement.paid_minor,30);
+ assert.equal(root.world.economy.worker.accounts.worker.lots.reduce((n,l)=>n+l.amount_minor,0),10);
+ assert.equal(root.world.economy.shop.inventory[0].quantity,1);
+ assert.equal(root.world.epoch_id,initial.world.epoch_id);
+ const passages=state.passages;platform.close();
+ const file=readFileSync(f.worldPath),wrong=f.platform(null,true);
+ assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),file);
+ const cold=f.platform(null,false,reviewed),ref2={current:null};
+ assert.equal(cold.inspectAll().clock.state,'ready');assert.deepEqual(readFileSync(f.worldPath),file);
+ const reopened=await openExistingMigratedPreview({platform:cold,activeRef:ref2,targetMode:'clock',inspectAll:cold.inspectAll});
+ assert.equal(reopened.status,'open');assert.deepEqual(reopened.model.passages,passages);assert.deepEqual(f.record(),committed);
+ state=reopened.model;await act('WAIT',ref2.current.session);
+ assert.equal(state.view.revision,root.revision+1);cold.close();assert.equal(f.creates(),1);
+ console.log('V4 employment review: '+root.revision+' committed actions, wage30/purchase20/balance10; cold reopen and wrong-policy denial');
 });

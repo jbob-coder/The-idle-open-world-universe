@@ -7,12 +7,15 @@ const copy=v=>freezeJson(JSON.parse(JSON.stringify(v)));
 const keys=['economyReview','awakeningReview','healthReview','encounterReview'];
 export function normalizeClockFeatureReview(config=null){
  if(config===null)return null;
- check(exact(config,keys)&&config.economyReview===true,'invalid explicit feature review');
+ // Preserve the original exact four-key contract. The fifth key is an explicit
+ // reviewed opt-in, not inferred from persisted state or a UI preference.
+ const reapply=exact(config,[...keys,'employmentReapplicationReview'])&&config.employmentReapplicationReview===true;
+ check((exact(config,keys)||reapply)&&config.economyReview===true,'invalid explicit feature review');
  const a=config.awakeningReview;
  check(a&&['open','choices','advance','capabilities','status'].every(k=>typeof a[k]==='function'),'missing reviewed awakening/status adapter');
  check(exact(config.healthReview,['policy','subjects','eligible'])&&config.encounterReview?.status==='review_only','missing reviewed health/encounter policy');
  const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status'].map(k=>[k,a[k]])));
- return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview)});
+ return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{})});
 }
 export function selectClockFeatureReview(config,worldMode,epoch){
  // Historical/legacy scope never receives new options; no configuration is inferred from save bytes.
