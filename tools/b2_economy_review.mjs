@@ -15,14 +15,34 @@ const player={actor_id:'FIX-P',control:'player',life_status:'living',account_id:
 const employer={entity_id:'ECO-EMPLOYER',account_id:'ECO-EMPLOYER-ACCOUNT',account_owner_id:'ECO-EMPLOYER',representative_actor_id:'ECO-REP'};
 const worksite='LOC-0003',price=20,rate=1800;
 const labels={APPLY_JOB:'Apply for the maintenance job',ACCEPT_JOB:'Accept the maintenance offer (18 CR/hour)',WORK_SHIFT:'Work for one minute',BUY_SUPPLY:'Buy one supply item (0.20 CR)'};
-export function openB2EconomyReview(world){
+// Optional reviewed opening endowment is a trusted genesis input, not a
+// player-supplied amount or a claim that balance policy is production-approved.
+const openingKeys=['version','world_id','epoch_id','actor_id','policy_id','amount_minor'];
+function openingFinance(scope,config){
+ if(config===null)return null;
+ ok(config&&typeof config==='object'&&!Array.isArray(config)&&Object.keys(config).length===openingKeys.length&&openingKeys.every(k=>Object.hasOwn(config,k))&&config.version===1&&config.world_id===scope.world_id&&config.epoch_id===scope.epoch_id&&config.actor_id==='FIX-P'&&typeof config.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(config.policy_id)&&Number.isSafeInteger(config.amount_minor)&&config.amount_minor>=0&&config.amount_minor<=Number.MAX_SAFE_INTEGER-100,'invalid opening finance review');
+ return Object.fromEntries(openingKeys.map(k=>[k,config[k]]));
+}
+export function assertB2OpeningFinance(e,config=null){
+ const expected=openingFinance(e,config);
+ const pinned=e.opening_finance;
+ ok(expected===null?!Object.hasOwn(e,'opening_finance'):pinned&&Object.keys(pinned).length===openingKeys.length&&openingKeys.every(k=>Object.hasOwn(pinned,k)&&pinned[k]===expected[k]),'opening finance authority mismatch');
+ const lots=[e.worker.accounts.worker,e.worker.accounts.employer,e.shop.seller].flatMap(a=>a.lots);
+ ok(lots.every(l=>Number.isSafeInteger(l.amount_minor)&&l.amount_minor>=0)&&lots.reduce((n,l)=>n+BigInt(l.amount_minor),0n)===100n+BigInt(expected?.amount_minor??0),'economy conservation');
+}
+export function openB2EconomyReview(world,openingReview=null){
  ok(['m1a-clock-review-v1','m1a-clock-h1-review-v1'].includes(world?.version)&&world.player?.actor_id==='FIX-P'&&world.epoch_id!=='E1'&&tick(world.now_ms),'requires age-free Clock review');
+ const opening=openingFinance(world,openingReview);
+ if(opening!==null)ok(world.revision===0,'opening finance requires revision zero');
  const t=world.now_ms,closes=Math.min(MAX_TICK,t+86400000);
- return {world_id:world.world_id,epoch_id:world.epoch_id,opening_ms:t,application:null,jobOffer:null,
+ const initial={world_id:world.world_id,epoch_id:world.epoch_id,opening_ms:t,application:null,jobOffer:null,
   vacancy:{id:'ECO-JOB',version:1,world_id:world.world_id,epoch_id:world.epoch_id,status:'open',role_id:'ECO-MAINTENANCE',worksite_id:worksite,task_id:'ECO-TASK',employer_entity_id:employer.entity_id,employer_account_id:employer.account_id,closes_ms:closes},
   worker:{version:'npc-m1a-state-v1',world_id:world.world_id,epoch_id:world.epoch_id,actor_id:player.actor_id,region_id:'FIX-REGION',opening_ms:t,opening_event_id:'ECO-OPEN',revision:0,location_id:worksite,history:[],condition:{life_status:'living',basic_maintenance_eligible:true},agreement:null,
-   accounts:{worker:{id:player.account_id,owner_id:player.actor_id,lots:[]},employer:{id:employer.account_id,owner_id:employer.entity_id,lots:[{id:'ECO-ENDOW-LOT',class:'clean',amount_minor:100,origin_kind:'once_only_initial_endowment',origin_event_id:'ECO-OPEN'}]}},allocations:[],decisions:[],settlements:[],processed:{}},
+   accounts:{worker:{id:player.account_id,owner_id:player.actor_id,lots:opening?.amount_minor?[{id:'ECO-PLAYER-OPEN-LOT',class:'clean',amount_minor:opening.amount_minor,origin_kind:'once_only_initial_endowment',origin_event_id:'ECO-OPEN'}]:[]},employer:{id:employer.account_id,owner_id:employer.entity_id,lots:[{id:'ECO-ENDOW-LOT',class:'clean',amount_minor:100,origin_kind:'once_only_initial_endowment',origin_event_id:'ECO-OPEN'}]}},allocations:[],decisions:[],settlements:[],processed:{}},
   shop:{revision:0,seller:{id:'ECO-SELLER-ACCOUNT',owner_id:'ECO-SELLER',lots:[]},offer:{id:'ECO-SUPPLY-OFFER',version:1,seller_account_id:'ECO-SELLER-ACCOUNT',location_id:worksite,item_id:'ECO-SUPPLY',unit_price_minor:price,currency:'CR',expires_ms:closes,stock:3,open:true},inventory:[],processed:{}}};
+ if(opening!==null)initial.opening_finance=opening;
+ assertB2OpeningFinance(initial,opening);
+ return initial;
 }
 export function economyBalance(e){
  const b={clean_minor:0,dirty_minor:0};
@@ -40,7 +60,8 @@ export function economyChoices(e,p,now){
  if(balance.clean_minor+balance.dirty_minor>=price&&e.shop.offer.stock>0&&now+5000<e.shop.offer.expires_ms)rows.push('BUY_SUPPLY');
  return rows.map(row=>({row,label:labels[row],duration:economyDuration(row)}));
 }
-export function stageB2EconomyReview(source,p,row,start,end,revision){
+export function stageB2EconomyReview(source,p,row,start,end,revision,openingReview=null){
+ assertB2OpeningFinance(source,openingReview);
  ok(economyChoices(source,p,start).some(c=>c.row===row)&&tick(end)&&end-start===economyDuration(row),'economy action unavailable');
  const e=copy(source),scope={world_id:e.world_id,epoch_id:e.epoch_id,actor_id:player.actor_id},event='ECO-'+revision;
  const ctx={version:'m1a-job-application-review-v1',world_id:e.world_id,epoch_id:e.epoch_id,revision:revision-1,now_ms:end,player,employer,vacancy:e.vacancy,application:e.application};
@@ -74,7 +95,6 @@ export function stageB2EconomyReview(source,p,row,start,end,revision){
   const s=result.state;e.worker.accounts.worker=s.buyer;e.shop={revision:s.revision,seller:s.seller,offer:s.offer,inventory:s.inventory,processed:s.processed};effect=result.own_effect;
  }
  // Unique canonical accounts, finite synthetic opening funds. Never publish here.
- const total=[e.worker.accounts.worker,e.worker.accounts.employer,e.shop.seller].flatMap(a=>a.lots).reduce((n,l)=>n+l.amount_minor,0);
- ok(total===100,'economy conservation');
+ assertB2OpeningFinance(e,openingReview);
  return {state:e,effects:[effect]};
 }
