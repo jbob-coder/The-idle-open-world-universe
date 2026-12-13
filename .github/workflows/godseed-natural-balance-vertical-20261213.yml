@@ -1,0 +1,30 @@
+name: GODSEED natural Balance vertical review
+on:
+  push:
+    branches: [review/godseed-natural-balance-vertical-20261213]
+    paths: [.github/workflows/godseed-natural-balance-vertical-20261213.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-natural-balance-vertical-review
+  cancel-in-progress: false
+jobs:
+  native-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 362d6c1b304f0a7c400faf708500a4ce084029d6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source and domain/projection regressions
+        run: |
+          test "$(git rev-parse HEAD)" = "362d6c1b304f0a7c400faf708500a4ce084029d6"
+          test -z "$(git status --porcelain)"
+          node --version
+          node --test tools/check_natural_balance_review.mjs tools/check_clock_feature_review_options.mjs mobile/check_approved_status.mjs
+      - name: Actual V4 Balance and unchanged employment/finance
+        run: node --experimental-sqlite --test --test-name-pattern='explicit pinned feature review|feature review must not reinterpret|explicit V4 employment reapplication|explicit V4 opening finance|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs
