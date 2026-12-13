@@ -1,0 +1,24 @@
+name: GODSEED V8 guarded convergence
+on:
+  push:
+    branches: [review/godseed-v8-guard-convergence-20261213]
+    paths: ['.github/workflows/godseed-v8-guard-convergence-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source and scoped native regressions
+        run: |
+          git log -1 --format=%H
+          node --test tools/check_natural_strength_review.mjs tools/check_natural_strength_gateway.mjs tools/check_natural_walk_conditioning_gateway.mjs tools/check_natural_walk_conditioning_review.mjs tools/check_natural_endurance_gateway.mjs mobile/check_current_narrative_coverage.mjs mobile/check_fresh_app_admission_review.mjs tools/check_b2_chronicle.mjs tools/check_b2_activity_breakdown.mjs
+      - name: Combined registry and file-SQLite V8 acceptance
+        run: node --experimental-sqlite --test --test-name-pattern='A02 V8 strength and walking unlock employment' mobile/check_full_app_admission_review.mjs
