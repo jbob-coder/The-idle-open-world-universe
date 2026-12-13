@@ -31,7 +31,7 @@ import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
-import {createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
+import {gripBraceDefinitionVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -79,7 +79,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
- const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch});
+ const brace=encounterConfig?.version===gripBraceDefinitionVersion;
+ ok(!brace||(naturalBalanceReview?.version>=4&&typeof awakeningReview?.createGripBrace==='function'),'combat ability requires scoped natural and mastery review');
+ const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch,gripBraceReview:brace?awakeningReview.createGripBrace():null});
  const worldVersion=healthBinding?'m1a-clock-h1-review-v1':npcClock?'m1a-clock-review-v1':'m1a-boundary-review-v1';
  const graph=compileLocalRouteDesign(routeCatalog), opening=toTick(fixture.opening_civil);
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
@@ -149,7 +151,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    return {world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,actor_id:playerId,partner_id:'FIX-W',location_id:'LOC-0003',present,consented:present,contact_available:free};
  }
- function advanceEncounter(world,state,h,row,end,clockAfter){return encounterStage.advance(world,state,h,{row_id:row,end_ms:end,availability:encounterAvailability(world,isEncounterRow(row)?clockAfter:null),eligible:healthEligible()});}
+ function advanceEncounter(world,state,h,row,end,clockAfter,commandId=null){return encounterStage.advance(world,state,h,{row_id:row,command_id:commandId,end_ms:end,availability:encounterAvailability(world,isEncounterRow(row)?clockAfter:null),eligible:healthEligible()});}
  // Validate every claimed NPC state against deterministic replay. Reuse only
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
@@ -295,7 +297,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(awakeningReview){const a=mergeHandcartMastery(awakeningReview.advance({...initial,player,revision:i,now_ms:r.start_ms},awakening,r.source_row_id,r.command_id,r.end_ms),incident);awakening=a.state;economyEffects.push(...a.effects);awakeningFacts=a.facts;}
       if(isEncounterRow(r.source_row_id))ok(encounterStage,'encounter review not enabled');
        if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,...(naturalBalance?{natural_balance:naturalBalance}:{}),...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
-         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter(before,encounter,health,r.source_row_id,r.end_ms,nextClock);encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
+         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=advanceHealth(before,health,r.end_ms);}
       const walkContext=conditioningWalkContext(player,r.source_row_id);
       player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance);
      if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r,walkContext);
@@ -456,8 +458,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      const clock=snapshot;
      const economy=isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null;
      const incident=stageHandcart(world,choice.row_id,commandId,until);
-     const awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
-     const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock):null;
+     let awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
+     const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock,commandId):null;
+     if(encounter?.masteryPatch)awakening=mergeHandcartMastery(awakening,encounter);
      const health=encounter?encounter.health:healthStage?advanceHealth(world,world.health,until):null;
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
      const player=moved?{actor_id:playerId,location_id:moved.location_id,transit:moved.transit}:s.player;
@@ -528,9 +531,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
    const replayIncident=stageHandcart(root.world,choice.row_id,command.command_id,receipt.end_ms);
    if(handcartStage)ok(equal(discoverHandcart(result.state,replayIncident?.state??root.world.handcart),result.state.handcart),'handcart staged replay mismatch');
-   const replayAwakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(root.world,root.world.awakening,choice.row_id,command.command_id,receipt.end_ms),replayIncident):null;
+   let replayAwakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(root.world,root.world.awakening,choice.row_id,command.command_id,receipt.end_ms),replayIncident):null;
+   const replayEncounter=encounterStage?advanceEncounter(root.world,root.world.encounter,root.world.health,choice.row_id,receipt.end_ms,{npc:result.state.npc,cursor:result.state.npc_clock},command.command_id):null;
+   if(replayEncounter?.masteryPatch)replayAwakening=mergeHandcartMastery(replayAwakening,replayEncounter);
    if(replayAwakening)ok(equal(replayAwakening.state,result.state.awakening),'awakening staged replay mismatch');
-   const replayEncounter=encounterStage?advanceEncounter(root.world,root.world.encounter,root.world.health,choice.row_id,receipt.end_ms,{npc:result.state.npc,cursor:result.state.npc_clock}):null;
    if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayEncounter.health,result.state.health),'encounter staged replay mismatch');
    else if(healthStage)ok(equal(advanceHealth(root.world,root.world.health,receipt.end_ms),result.state.health),'health staged replay mismatch');
    ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance),result.state.player),

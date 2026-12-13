@@ -1,3 +1,4 @@
+import {gripBraceDefinitionVersion} from '../tools/m3_encounter_review.mjs';
 // Review-only admission options for the EXISTING Clock gateway; no save or writer authority.
 // The trusted composition supplies a reviewed adapter and policy, never the UI or a saved record.
 import {validNaturalBalancePolicy} from '../tools/b2_training.mjs';
@@ -28,7 +29,9 @@ export function normalizeClockFeatureReview(config=null){
  check(a&&['open','choices','advance','capabilities','status'].every(k=>typeof a[k]==='function'),'missing reviewed awakening/status adapter');
  check(exact(config.healthReview,['policy','subjects','eligible'])&&config.encounterReview?.status==='review_only','missing reviewed health/encounter policy');
  if(handcart)check(config.handcartReview===true&&clinic&&balance&&config.naturalBalanceReview.version===8&&typeof a.createHandcart==='function','invalid explicit handcart review');
- const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status',...(handcart?['createHandcart']:[])].map(k=>[k,a[k]])));
+ const brace=config.encounterReview.version===gripBraceDefinitionVersion;
+ if(brace)check(balance&&config.naturalBalanceReview.version>=4&&typeof a.createGripBrace==='function','invalid explicit combat ability review');
+ const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status',...(handcart?['createHandcart']:[]),...(brace?['createGripBrace']:[])].map(k=>[k,a[k]])));
  return Object.freeze({economyReview:true,awakeningReview,healthReview:copy(config.healthReview),encounterReview:copy(config.encounterReview),...(reapply?{employmentReapplicationReview:true}:{}),...(funded?{openingFinanceReview:copy(opening)}:{}),...(balance?{naturalBalanceReview:copy(config.naturalBalanceReview)}:{}),...(maintenance?{maintenanceQualificationReview:copy(config.maintenanceQualificationReview)}:{}),...(clinic?{clinicApproachReview:true}:{}),...(batching?{clinicBatchedWalkingReview:true}:{}),...(handcart?{handcartReview:true}:{})});
 }
 export function selectClockFeatureReview(config,worldMode,epoch){

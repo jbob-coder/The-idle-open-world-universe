@@ -1,0 +1,15 @@
+{
+  "version": "m3-tactical-grip-brace-native-fixture-v1",
+  "status": "review_only",
+  "location_id": "LOC-0003",
+  "partner_id": "FIX-W",
+  "duration_ms": 5000,
+  "threats": [
+    "light",
+    "heavy",
+    "opening"
+  ],
+  "authority": "synthetic consenting partner, authored native review-only sequence; no canonical balance or hostile NPC AI",
+  "counter_min_agility": 12,
+  "brace_contact": "sustained conscious palm contact on solid lobby floor"
+}

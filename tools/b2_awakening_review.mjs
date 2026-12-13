@@ -1,3 +1,4 @@
+import {createM3GripBraceReview} from './m3_grip_brace_review.mjs';
 import {createRpgHandcartReview} from './rpg_handcart_review.mjs';
 // Explicit disposable fixture. No writer, live discovery authority or runtime AI.
 import {projectB2VerifiedAbilityPage,validStatusPins} from './b2_verified_ability_page.mjs';
@@ -88,5 +89,5 @@ export function createB2AwakeningReview({definition,catalog,policy,createAcquisi
  }
  function capabilities(w,s){const a=actor(w,s);return a.core===null?[]:(masteryReview?s.progression.available:[core.root]).map(id=>({core_id:a.core,technique_id:id,learned_level:core.nodes.find(n=>n.id===id).level}));}
  function status(w,s){if(!statusPins)return null;frame(w,s);return projectB2VerifiedAbilityPage(w,s,statusCatalog,statusPolicy,statusPins);}
- return Object.freeze({open,choices,advance,capabilities,status,createHandcart:health=>{ok(masteryReview,'handcart requires mastery review');return createRpgHandcartReview({catalog:copy(catalog),policy:copy(policy),health,review:'RPG-handcart-review-v1'});}});
+ return Object.freeze({open,choices,advance,capabilities,status,createGripBrace:()=>{ok(masteryReview,'brace requires mastery review');return createM3GripBraceReview(copy(catalog),copy(policy));},createHandcart:health=>{ok(masteryReview,'handcart requires mastery review');return createRpgHandcartReview({catalog:copy(catalog),policy:copy(policy),health,review:'RPG-handcart-review-v1'});}});
 }
