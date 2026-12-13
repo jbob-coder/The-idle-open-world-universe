@@ -1,0 +1,29 @@
+name: GODSEED full natural sheet native review
+on:
+  push:
+    branches: [qa/godseed-full-natural-sheet-20261213]
+    paths: [.github/workflows/godseed-full-natural-sheet-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 059ef7b8752307752a56c06b918d7c99e6563067
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "059ef7b8752307752a56c06b918d7c99e6563067"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Natural sheet domain and existing regressions
+        run: node --test tools/check_full_natural_sheet_review.mjs tools/check_natural_balance_review.mjs mobile/check_approved_status.mjs tools/check_b2_current_employment_status.mjs
+      - name: Full sheet same-world native SQLite acceptance
+        if: ${{ !cancelled() }}
+        run: node --experimental-sqlite --test --test-name-pattern='full natural sheet V4' mobile/check_full_app_admission_review.mjs
