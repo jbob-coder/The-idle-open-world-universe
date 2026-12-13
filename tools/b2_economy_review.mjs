@@ -24,11 +24,41 @@ function openingFinance(scope,config){
  ok(config&&typeof config==='object'&&!Array.isArray(config)&&Object.keys(config).length===openingKeys.length&&openingKeys.every(k=>Object.hasOwn(config,k))&&config.version===1&&config.world_id===scope.world_id&&config.epoch_id===scope.epoch_id&&config.actor_id==='FIX-P'&&typeof config.policy_id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(config.policy_id)&&Number.isSafeInteger(config.amount_minor)&&config.amount_minor>=0&&config.amount_minor<=Number.MAX_SAFE_INTEGER-100,'invalid opening finance review');
  return Object.fromEntries(openingKeys.map(k=>[k,config[k]]));
 }
+// Review-only clinic account, part of this SAME economy. No extra funds,
+// fake stock item, independent ledger or production service authorization.
+const clinicExact=(x,keys)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const clinicId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const clinicNat=x=>Number.isSafeInteger(x)&&x>=0;
+export function validB2ClinicConfig(c){
+ const t=c?.rule;
+ return clinicExact(c,['version','organization_id','account_id','rule'])&&c.version==='B2-clinic-paid-review-v1'&&c.organization_id==='ECO-CLINIC'&&c.account_id==='ECO-CLINIC-ACCOUNT'&&clinicExact(t,['service_id','provider_id','location_id','duration_ms','fee_minor','hp_restore'])&&clinicId(t.service_id)&&clinicId(t.provider_id)&&!['FIX-P','FIX-W'].includes(t.provider_id)&&t.location_id==='LOC-0009'&&[t.duration_ms,t.fee_minor,t.hp_restore].every(x=>clinicNat(x)&&x>0)&&t.duration_ms<=86400000;
+}
+function clinicFinanceLots(e){
+ const c=e.clinic;
+ ok(clinicExact(c,['config','account','settlements'])&&validB2ClinicConfig(c.config)&&clinicExact(c.account,['id','owner_id','lots'])&&c.account.id===c.config.account_id&&c.account.owner_id===c.config.organization_id&&Array.isArray(c.account.lots)&&Array.isArray(c.settlements),'invalid clinic account');
+ const accounts=[e.worker.accounts.worker,e.worker.accounts.employer,e.shop.seller,c.account],all=accounts.flatMap(a=>a.lots);
+ ok(new Set(accounts.map(a=>a.id)).size===accounts.length&&new Set(accounts.map(a=>a.owner_id)).size===accounts.length&&all.every(l=>clinicId(l.id)&&['clean','dirty'].includes(l.class)&&clinicNat(l.amount_minor)&&clinicId(l.origin_kind)&&clinicId(l.origin_event_id))&&new Set(all.map(l=>l.id)).size===all.length,'clinic account or lot identity mismatch');
+ const seen=new Set();let priorRevision=0,priorEnd=e.opening_ms;
+ for(const r of c.settlements){
+  ok(clinicExact(r,['payment_event_id','service_event_id','revision','start_ms','end_ms','fee_minor','allocations'])&&clinicNat(r.revision)&&r.revision>priorRevision&&tick(r.start_ms)&&tick(r.end_ms)&&r.start_ms>=priorEnd&&r.end_ms-r.start_ms===c.config.rule.duration_ms&&r.payment_event_id==='CLINIC-PAY-'+r.revision&&r.service_event_id==='H1-TREAT-'+r.revision&&r.fee_minor===c.config.rule.fee_minor&&Array.isArray(r.allocations)&&r.allocations.length>0&&r.allocations.length<=32,'invalid clinic settlement');
+  const sources=new Set();let sum=0n;
+  for(const [i,a] of r.allocations.entries()){
+   ok(clinicExact(a,['source_lot_id','transfer_lot_id','amount_minor'])&&clinicId(a.source_lot_id)&&!sources.has(a.source_lot_id)&&a.transfer_lot_id===r.payment_event_id+'-'+i&&!seen.has(a.transfer_lot_id)&&clinicNat(a.amount_minor)&&a.amount_minor>0,'invalid clinic allocation');
+   const source=e.worker.accounts.worker.lots.find(l=>l.id===a.source_lot_id),lot=c.account.lots.find(l=>l.id===a.transfer_lot_id);
+   ok(source&&lot&&lot.amount_minor===a.amount_minor&&lot.class===source.class&&lot.origin_kind===source.origin_kind&&lot.origin_event_id===source.origin_event_id&&lot.source_lot_id===source.id&&lot.transfer_event_id===r.payment_event_id,'clinic transfer provenance mismatch');
+   seen.add(a.transfer_lot_id);sources.add(a.source_lot_id);sum+=BigInt(a.amount_minor);
+  }
+  ok(sum===BigInt(r.fee_minor),'clinic payment total mismatch');priorRevision=r.revision;priorEnd=r.end_ms;
+ }
+ ok(seen.size===c.account.lots.length,'unmatched clinic funds');
+ return c.account.lots;
+}
 export function assertB2OpeningFinance(e,config=null){
  const expected=openingFinance(e,config);
  const pinned=e.opening_finance;
  ok(expected===null?!Object.hasOwn(e,'opening_finance'):pinned&&Object.keys(pinned).length===openingKeys.length&&openingKeys.every(k=>Object.hasOwn(pinned,k)&&pinned[k]===expected[k]),'opening finance authority mismatch');
  const lots=[e.worker.accounts.worker,e.worker.accounts.employer,e.shop.seller].flatMap(a=>a.lots);
+ if(Object.hasOwn(e,'clinic'))lots.push(...clinicFinanceLots(e));
  ok(lots.every(l=>Number.isSafeInteger(l.amount_minor)&&l.amount_minor>=0)&&lots.reduce((n,l)=>n+BigInt(l.amount_minor),0n)===100n+BigInt(expected?.amount_minor??0),'economy conservation');
 }
 export function openB2EconomyReview(world,openingReview=null){
