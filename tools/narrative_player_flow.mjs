@@ -1,4 +1,4 @@
-import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt} from './b2_m2_receipt_contract.mjs';
+import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
 // It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
@@ -233,6 +233,7 @@ function elapsed(msValue) {
 }
 
 function renderReceipt(receipt) {
+  if(receipt.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(receipt);if(!text)fail('invalid clinic narration');return text;}
   const duration = receipt.end_ms - receipt.start_ms;
   const effects = receipt.own_effects;
   const arrival = effects.find(effect => effect.kind === 'arrival');

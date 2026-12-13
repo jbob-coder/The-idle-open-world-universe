@@ -10,6 +10,11 @@ export function validClinicTreatmentEffect(e){
 export function validClinicTreatmentReceipt(r){
  return !!r&&r.source_row_id===clinicTreatmentRow&&r.content_version===clinicTreatmentVersion&&r.epoch_id!=='E1'&&r.outcome==='completed'&&clinicNat(r.start_ms)&&clinicNat(r.end_ms)&&r.end_ms-r.start_ms===clinicTreatmentMs&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validClinicTreatmentEffect(r.own_effects[0])&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
 }
+export function clinicTreatmentNarration(r){
+ if(!validClinicTreatmentReceipt(r))return null;
+ const e=r.own_effects[0];
+ return 'You receive treatment at the clinic. You pay '+(e.paid_minor/100).toFixed(2)+' CR and recover '+e.hp_restored+' HP.';
+}
 import {isHandcartRow,handcartVersion,handcartRestorationRow,handcartRestorationVersion} from './rpg_handcart_receipt.mjs';
 // Shared exact row/version dispatch for the Clock review lineage, not authorization.
 import {tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt} from './m3_encounter_review.mjs';
