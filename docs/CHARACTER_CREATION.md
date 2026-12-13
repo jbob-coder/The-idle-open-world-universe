@@ -1,3 +1,21 @@
+# Current — A02 opening finance and A06 natural tactical convergence, 2026-12-13 AST
+
+Reservation #108 7674437964. Current parent 65bd469710b57439f37ed29e648d5e056e59c50e, adopts the exact released setup mapping and unit runner from e2add554ef694712f8cf389caf89ce1788ed8192. Executable source 85822254f0e6f86b9500e38d942b71222de7289d. Prior verified V4 combined run49115259682 (33 actions, registry matched, two cold reopens, rollback, one core) is closed in 2a89d0e3. Prior full natural sheet run49117537553 (19/19 scoped +1/1 SQLite, 39 actions, all 28 values, Balance7→8, two cold reopens, wrong policy denied) and Movement speed run49117872245 (6/6) and tactical stat run49119789699 (12/12) independently confirmed original logs. These are different source versions; do not add counts or claim Android proof.
+
+Adoption: exact narrative_setup_review and finance mapping test, exact finance decision record from sibling; existing full-app harness retains all tests and adds sibling finance scenario plus one same-world test. No second initializer, stat authority or new formula. The new scenario completes actual narrative setup, selects personal stable (synthetic 90 minor units, wealthy family independently represented), derives openingFinanceReview using the trusted mapping, admits existing V4 world with explicit natural policy V4 and same character profile. It verifies all 28 values, Balance7→8 via controlled practice, Agility7 denies quick exchange, trained Balance8 permits heavy exchange, actual HP loss and injury, awakening, reapplication, wages and purchase, two rollback/recovery points, exact same reserved epoch and cold reopen, wrong finance/tactical policy denial. No final starting values or thresholds approved; no UI activation or new family money. Full prepare remains readyForWorld=false; partial finance component harness only.
+
+Native run [49124073541](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49124073541), job151111715185: mapping step successful; combined registry test in progress at checkpoint, no final pass claim. Read original logs before adoption, preserve any failed evidence, do not duplicate dispatch. Exact five paths read back; compare to parent five changed paths. Latest A06 owner retains stat consumer work; request narrow adoption of this mapping into subsequent lineage, not replacing newer stat code.
+
+## Self-prompt and completion gate
+
+Verify live #108 and current source before each implementation; inspect latest owner #327, #297 and continuity #316. Use one authoritative world transaction, actual actions/receipts/state/effects/controls, independent source and test evidence; preserve older saves and superseded decisions without using age proxies or unapproved values. Full A02 still requires family actors/household, debt, housing, occupation, actual intended discovery binding and all-intent genesis, not just opening funds. Do not infer production approval from provisional 28-stat values, or confuse three stat consumers with all stat progression. Advance existing medical/treatment/provider and appointment/news requirements only with verified provenance, no fabricated NPCs/items/reports. Preserve single APK lane, no runtime AI, no artwork, 50 meaningful executable cores.
+
+After all required mechanics are connected, perform the full [editorial/UI audit](https://github.com/jbob-coder/The-idle-open-world-universe/blob/c4df0c115f0be1e4ef85760472022a17293e6012/docs/qa/A02_CONTENT_DISCOVERY_CONVERGENCE.md): enumerate every reachable line, paragraph, variant, choice and rendered screen; second-person narration, natural speaker-specific dialogue, concrete world evidence, coherent themes, no cliché/repetition/developer jargon. Record old/new wording, reason to remove or retain, source condition, alternative, test or screenshot and rollback. Check actual layout/wrapping/scroll/navigation/touch targets/accessibility. Revise prior notes when new evidence supersedes them; preserve historical receipts. Do not begin broad polish before mechanical acceptance.
+
+Rollback: omit isolated adoption and test files, no main/peer/real-save or delivered APK changes.
+
+---
+
 # CURRENT — narrative setup content and V2 handoff review (2026-12-13 AST)
 
 ## CURRENT — A02 narrative financial choice to real V4 review (2026-12-13 AST)
