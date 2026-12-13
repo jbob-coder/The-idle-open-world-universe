@@ -6,9 +6,12 @@ import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt,HOME_REST_ROW,isHome
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {economyRows,isEconomyRow,economyDuration} from './b2_economy_review.mjs';
 import {fromTick,MAX_TICK} from './world_calendar.mjs';
+import {clinicApproachProjectionPath} from './clinic_approach_review.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
 const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
-const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby','Building entrance']);
+const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby','Building entrance',...clinicApproachProjectionPath.map(x=>x.label)]);
+const ids=Object.freeze(['LOC-0001','LOC-0002','LOC-0003','LOC-0004',...clinicApproachProjectionPath.map(x=>x.location_id)]);
+const routes=Object.freeze(['RTE-0001','RTE-0002','RTE-0003',...clinicApproachProjectionPath.map(x=>x.route_id)]);
 const date=t=>{
  const d=fromTick(t),pad=n=>String(n).padStart(2,'0');
  return String(d.year).padStart(4,'0')+'-'+pad(d.month)+'-'+pad(d.day)+' '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);
@@ -100,11 +103,15 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   }else if(r.source_row_id!=='RESUME')return null;
   if(r.own_effects.length!==1)return null;
   const effect=r.own_effects[0];
+  // Legacy distance semantics stay unchanged. The added approach is pinned.
+  // This validates projected evidence, not route access or action admission.
+  const approach=clinicApproachProjectionPath[Math.min(position,target)-3];
   if(r.outcome==='interrupted'&&effect?.kind==='travel_progress'){
    const {traversed_mm:delta,remaining_mm:rest}=effect;
    if(!Number.isSafeInteger(delta)||delta<0||!Number.isSafeInteger(rest)||rest<=0||
       !Number.isSafeInteger(delta+rest)||!Number.isSafeInteger(legProgress+delta)||
-      (remaining!==null&&remaining!==delta+rest))return null;
+      (remaining!==null&&remaining!==delta+rest)||
+      (approach&&legProgress+delta+rest!==approach.distance_m*1000))return null;
    legProgress+=delta;remaining=rest;
    if(activity.walked_mm!==null){
     if(!Number.isSafeInteger(activity.walked_mm+delta))return null;
@@ -133,7 +140,6 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  if(end!==null&&end!==view.now_ms)return null;
  // A stale or inconsistent public location is not a completed objective.
  const anchor=view.location?.anchor_id;
- const ids=['LOC-0001','LOC-0002','LOC-0003','LOC-0004'],routes=['RTE-0001','RTE-0002','RTE-0003'];
  if(anchor!==undefined){
   if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
  }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0||view.location.remaining_mm!==remaining||view.location.traversed_mm!==legProgress)return null;
