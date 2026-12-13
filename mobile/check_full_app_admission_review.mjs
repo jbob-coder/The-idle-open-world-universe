@@ -849,7 +849,8 @@ test('A02 V5 recovery and maintenance convergence: one persistent world',async t
   const mismatches=[
    {...review,naturalBalanceReview:{...balancePolicy,controlled_strike_min:{quick_agility:7,heavy_balance:8}}},
    {...review,naturalBalanceReview:v2},
-   {...withoutMaintenance,naturalBalanceReview:legacy}
+   {...withoutMaintenance,naturalBalanceReview:legacy},
+   withoutMaintenance
   ];
   for(const changed of mismatches){
    const wrong=f.platform(null,false,normalizeClockFeatureReview(changed));
@@ -881,7 +882,11 @@ test('A02 V5 recovery and maintenance convergence: one persistent world',async t
  await reopen();const finish=await act('M3_TACTICAL_STRIKE');assert.equal(finish.own_effects[0].ending,'completed');
  assert.deepEqual(root().world.economy,economy);assert.equal(root().world.awakening.acquisition.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);
  assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,7);
- await act('WAIT_MINUTE');assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,8);
+ assert.equal(root().world.player.location_id,'LOC-0003');
+ const recoveryStart=root().world.now_ms;
+ // Minute wait is home-only. Use actual available lobby waits, not a bypass.
+ for(let i=0;i<12;i++)await act('WAIT');
+ assert.equal(root().world.now_ms-recoveryStart,60000);assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,8);
  const final=root(),record=f.record();assert.equal(final.world.natural_balance.value,8);assert.equal(balance().value,8);assert.equal(sheet().occupation,'Maintenance worker');assert.equal(sheet().level,null);assert.equal(final.world.health.actors.find(a=>a.actor_id==='FIX-P').current_hp,8);
  assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='M2_ACTIVATE').length,1);
  assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='BUY_SUPPLY').length,1);
