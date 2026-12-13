@@ -165,8 +165,8 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  const offered=view.choices.filter(c=>isHandcartRow(c?.row_id)&&c.row_id!==handcartRestorationRow);
  const offerValid=target===null&&position===5&&expectedEpoch!=='E1'&&offered.some(c=>c.row_id==='INCIDENT_DECLINE')&&new Set(offered.map(c=>c.row_id)).size===offered.length&&offered.every(c=>c.actor_visible_revision===view.actor_visible_revision&&c.choice_id===c.row_id+'-'+view.actor_visible_revision&&typeof c.label==='string'&&c.label.trim()&&view.choices.filter(x=>x?.choice_id===c.choice_id).length===1);
  if(handcartRecord)journal.handcartOpportunity=handcartRecord;
- if(restorationRecord)journal.handcartRestoration=restorationRecord;
  else if(offerValid)journal.handcartOpportunity={title:'Handcart obstruction',status:'available',description:'You find a handcart partly blocking the passage.',at:null};
+ if(restorationRecord)journal.handcartRestoration=restorationRecord;
  const map={current:target===null?locations[position]:'In transit',remaining_mm:target===null?null:view.location.remaining_mm,
    locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
    routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),

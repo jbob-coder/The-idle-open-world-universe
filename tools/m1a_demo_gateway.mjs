@@ -154,8 +154,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // from the current scoped choice, never accept staff or payment proof from UI.
  function clinicAction(w,row,end){
    if(row!==clinicTreatmentRow)return null;
-   const offer=clinicOffer(w);ok(offer&&offer.end_ms===end,'clinic treatment unavailable or stale');
-   const {world_id,epoch_id,actor_id,revision,service_id,provider_id,start_ms,end_ms,fee_minor}=offer;
+   ok(clinicTreatment&&w.encounter?.phase!=='active'&&end===w.now_ms+clinicTreatmentMs,'clinic treatment unavailable or stale');
+   const {service_id,provider_id,fee_minor}=clinicTreatment.config.rule;
+   const {world_id,epoch_id,revision}=w,actor_id=w.player.actor_id,start_ms=w.now_ms,end_ms=end;
    const result=stageB2StaffedTreatmentReview(w,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,{eligible:healthEligible(),consent:{world_id,epoch_id,actor_id,revision,service_id,provider_id,start_ms,end_ms,fee_minor}},openingFinance);
    return {state:result.economy,health:result.health,effects:[{kind:'clinic_treatment',...result.own_outcome}]};
  }

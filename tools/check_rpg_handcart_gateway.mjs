@@ -43,6 +43,13 @@ for(const row of ['INCIDENT_CLEAR','INCIDENT_GRIP_CLEAR','INCIDENT_WEDGE','INCID
  const saved=store.read();assert.deepEqual((await g.submit({choice_id:receipt.source_choice_id,command_id:receipt.command_id})).receipt,receipt);assert.equal(store.read(),saved);
  const frame=await g.readFrame();g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);
  const session=createM1aPlayerSession({gateway:g,newCommandId:()=> 'SESSION',expectedEpoch:opts.expectedEpoch});const v=await session.refresh();assert.equal(v.recoveryRequired,false);assert.ok(v.map);assert.ok(v.view.dailyActivity);assert.equal(v.view.dailyActivity.total.encounter_ms,5000);assert.equal(v.journal.handcartOpportunity.status,e.result);assert.ok(v.journal.handcartOpportunity.at);assert.ok(v.journal.handcartOpportunity.description.startsWith('You '));assert.equal(shortcutRows(catalogRows(v.view)).some(c=>c.category==='Opportunities'),row==='INCIDENT_WEDGE');if(row==='INCIDENT_WEDGE')assert.ok(shortcutRows(catalogRows(v.view)).some(c=>c.id.startsWith('CART_RELEASE_WEDGE-')));
+ // Even an internally inconsistent projected current-revision offer cannot
+ // replace the actual committed outcome. This is a read-only guard, not admission.
+ const resolved=await g.readFrame(),resolvedSegments=resolved.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));
+ const forged={...decline,actor_visible_revision:resolved.view.actor_visible_revision,choice_id:'INCIDENT_DECLINE-'+resolved.view.actor_visible_revision};
+ const projection=projectB2Exploration({...resolved.view,choices:[...resolved.view.choices,forged]},resolvedSegments,opts.expectedEpoch);
+ assert.deepEqual(projection.journal.handcartOpportunity,v.journal.handcartOpportunity);
+ assert.equal(store.read(),saved);
  assert.ok(!(await g.readView()).choices.some(c=>c.row_id.startsWith('INCIDENT_')));
  assert.equal((await g.readView()).choices.some(c=>c.row_id==='TRAVEL'),row!=='INCIDENT_WEDGE');assert.ok((await g.readView()).choices.some(c=>c.row_id==='RETURN'));
  if(row!=='INCIDENT_WEDGE'){await go('LOC-0009','TRAVEL');await go('LOC-0006','RETURN');}

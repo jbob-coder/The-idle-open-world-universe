@@ -56,3 +56,10 @@ assert.equal(eventRows.find(c=>c.id==='INCIDENT_FAKE-7').category,'Other');
 assert.equal(canSelectCatalogRow(eventView,'INCIDENT_GRIP_CLEAR-7'),false);
 assert.ok(app.includes('model.journal.handcartOpportunity.description'));
 console.log('5 contextual catalog checks passed; no rendered device proof');
+
+const clinicView={revision:7,location:'Community clinic',choices:[{id:'RETURN-7',label:'Return toward junction'},{id:'WAIT-7',label:'Wait here'},{id:'CLINIC_TREAT_HP-7',label:'Receive treatment — 0.25 CR',expected_duration_ms:30000}]};
+const clinicRows=catalogRows(clinicView);
+assert.deepEqual(shortcutRows(clinicRows).map(c=>c.id),['CLINIC_TREAT_HP-7','RETURN-7']);
+assert.equal(filterCatalog(clinicRows,{category:'Health'})[0].id,'CLINIC_TREAT_HP-7');
+assert.equal(actionTimeLabel(filterCatalog(clinicRows,{category:'Health'})[0]),'Expected time: 30 s');
+assert.equal(canSelectCatalogRow(clinicView,'CLINIC_TREAT_HP-6'),false);
