@@ -1,3 +1,8 @@
+# CURRENT — v8.3 employment V4 native review (2026-12-13 AST)
+Exact source e62817a16937a5c7920902b9a1f28ceb752323a4, native run 49082895484/job150981700747. See [employment evidence](../../../qa/B2_EMPLOYMENT_REAPPLICATION_REVIEW.md) and [self-prompt](SELF_PROMPT.md). 4 TAP cases PASS; 36 option assertions; actual V4 SQLite employment 21 actions, cold reopen and wrong-policy denial. Explicit opt-in, no production activation. A02 genesis and tactical epoch binding open; no broad editorial until all required mechanics integrated. Delivered APK unchanged.
+
+---
+
 # CURRENT — v8.2 mechanics-first convergence (2026-12-13 AST)
 Exact combined source 4eceb6fdf5c8d6c826bb6ad63519e98bcb821942, released A02 064b902133946489be5941152024dd28d9354076. See [current M3 evidence](../../../qa/M3_AUTHORED_ENCOUNTER_REVIEW.md), [A02 content/discovery](../../../qa/A02_CONTENT_DISCOVERY_CONVERGENCE.md), [owner decisions](../../../OWNER_DECISIONS.md), [self-prompt](SELF_PROMPT.md). 1,112 adapted assertion calls on combined source, native SQLite/Android pending. A02 actual genesis still incomplete; native A02 QA and employment reservations separate. No broad editorial review until mechanics completed per #327. Historical dated pointers in adopted owner section are lookup history, A02 064b9021 supersedes sibling pointers. Delivered APK remains 17b8da35. #316 owner requested to refresh existing current-state pointer, no duplicate tracker.
 
