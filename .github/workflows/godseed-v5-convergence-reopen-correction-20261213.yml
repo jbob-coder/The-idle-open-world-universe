@@ -1,0 +1,26 @@
+name: GODSEED corrected V5 convergence
+on:
+  push:
+    branches: [qa/godseed-v5-convergence-reopen-correction-20261213]
+    paths: [.github/workflows/godseed-v5-convergence-reopen-correction-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3c0c304f12f33495e28eab9e654eaec7ec0451bb
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "3c0c304f12f33495e28eab9e654eaec7ec0451bb"
+          test -z "$(git status --porcelain)"
+          node --version
+      - name: Combined file-SQLite acceptance with corrected test
+        run: node --experimental-sqlite --test --test-name-pattern='A02 V5 recovery and maintenance convergence' mobile/check_full_app_admission_review.mjs
