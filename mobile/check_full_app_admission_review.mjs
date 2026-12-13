@@ -1643,3 +1643,54 @@ test('RPG-first combined combat and restoration SQLite: preserve both histories'
  const final=root();assert.equal(final.receipts.filter(x=>x.receipt.own_effects.some(e=>e.kind==='handcart_incident')).length,2);assert.equal(final.receipts.filter(x=>x.receipt.source_row_id==='CART_RELEASE_WEDGE').length,1);assert.equal(final.receipts.filter(x=>/^(APPLY_JOB|ACCEPT_JOB|WORK_SHIFT|BUY_SUPPLY)$/.test(x.receipt.source_row_id)).length,0);assert.equal(new Set(final.receipts.map(x=>x.command_id)).size,final.revision);platform.close();assert.equal(f.creates(),1);
  console.log('COMBAT_RESTORATION_RESULT '+JSON.stringify({actions:final.revision,original:effect.passage,current:final.world.handcart.passage,mastery:final.world.awakening.progression.core,employmentActions:0,coldReopens:4,rollbackRecovered:true,clinicReached:true,completeGenesis:false}));
 });
+
+
+// Independent A08 disposable full app gate; no production policy or Android claim.
+test('A08 paid clinic file SQLite: consent rollback and cold reopen',async t=>{
+ const f=setup(t,false),baseReview=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const rule={service_id:'FIX-HP-SERVICE',provider_id:'FIX-CLINICIAN',location_id:'LOC-0009',duration_ms:30000,fee_minor:25,hp_restore:3};
+ const config={version:'B2-clinic-paid-review-v1',organization_id:'ECO-CLINIC',account_id:'ECO-CLINIC-ACCOUNT',rule};
+ const roster={version:'B2-clinic-authored-staff-review-v1',provider_id:rule.provider_id,organization_id:config.organization_id,location_id:rule.location_id,service_id:rule.service_id,life_status:'living',windows:[{from_offset_ms:0,until_offset_ms:3600000}]};
+ const healthReview={...baseReview.healthReview,policy:{...healthPolicy,version:'H1-synthetic-treatment-policy-v1',hp_treatment_rule:rule,hp_period_ms:3600000},subjects:baseReview.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:5}:s)};
+ const review=normalizeClockFeatureReview({...baseReview,healthReview,openingFinanceReview:{version:1,policy_id:'CLINIC-CLOCK',amount_minor:90},clinicApproachReview:true,clinicTreatmentReview:{config,roster}});
+ let platform=f.platform(null,false,review),ref={current:null};
+ const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,opening=root().world.now_ms;
+ assert.equal(state.view.ownStatus.health.current,5);
+ assert.equal(state.view.ownStatus.credits.clean_minor,90);
+ assert.equal(root().world.economy.clinic.settlements.length,0);
+ for(let i=0;i<200&&root().world.player.location_id!=='LOC-0009';i++){
+  const row=root().world.player.transit?'RESUME':'TRAVEL',rev=state.view.revision;
+  const choice=state.view.choices.find(c=>c.id===row+'-'+rev);assert.ok(choice,row);
+  const before=f.record();game.select(choice.id);assert.deepEqual(f.record(),before);
+  state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+ }
+ assert.equal(root().world.player.location_id,'LOC-0009');assert.equal(root().world.now_ms-opening,403000);
+ const pre=f.record(),beforeRoot=root(),rev=state.view.revision,choice=state.view.choices.find(c=>c.id==='CLINIC_TREAT_HP-'+rev);
+ assert.ok(choice,'funded injured player must have authorized clinic offer');assert.equal(choice.expected_duration_ms,30000);assert.match(choice.label,/0\.25/);
+ assert.equal(state.view.ownStatus.health.current,5);assert.equal(state.view.ownStatus.credits.clean_minor,90);
+ assert.equal(game.select(choice.id).selected,choice.id);assert.deepEqual(f.record(),pre);
+ const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER clinic_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected clinic rollback'); END");}finally{db.close();}
+ state=await game.continue();assert.equal(state.pending,true);assert.deepEqual(f.record(),pre);
+ const db2=new DatabaseSync(f.worldPath);try{db2.exec('DROP TRIGGER clinic_fail');}finally{db2.close();}
+ state=await game.refresh();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+ const final=root(),receipt=final.receipts.at(-1).receipt;
+ assert.equal(final.receipts.length,beforeRoot.receipts.length+1);assert.equal(receipt.source_row_id,'CLINIC_TREAT_HP');assert.equal(receipt.epoch_id,epoch);assert.equal(receipt.end_ms-receipt.start_ms,30000);
+ assert.deepEqual(receipt.own_effects,[{kind:'clinic_treatment',paid_minor:25,clean_spent_minor:25,dirty_spent_minor:0,hp_restored:3}]);
+ assert.equal(state.view.ownStatus.health.current,8);assert.equal(state.view.ownStatus.credits.clean_minor,65);assert.equal(final.world.economy.clinic.settlements.length,1);
+ assert.equal(final.world.economy.clinic.account.lots.reduce((n,l)=>n+l.amount_minor,0),25);
+ assert.equal(state.view.financeHistory.medical_spent_minor,25);assert.equal(state.view.dailyActivity.total.medical_ms,30000);
+ assert.equal(final.receipts.some(x=>['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT'].includes(x.receipt.source_row_id)),false);
+ assert.ok(state.passages.at(-1).text.startsWith('You receive treatment'));
+ const committed=f.record(),passages=state.passages;
+ platform.close();platform=f.platform(null,false,review);ref={current:null};
+ const cold=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(cold.status,'open');assert.deepEqual(f.record(),committed);assert.deepEqual(cold.model.passages,passages);
+ assert.equal(cold.model.view.ownStatus.health.current,8);assert.equal(cold.model.view.ownStatus.credits.clean_minor,65);
+ assert.equal(root().world.economy.clinic.settlements.length,1);
+ const lock=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(lock.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{lock.close();}
+ platform.close();assert.equal(f.creates(),1);
+ console.log('A08_CLINIC_FILE_RESULT '+JSON.stringify({actions:final.revision,hpBefore:5,hpAfter:8,feeMinor:25,creditsAfter:65,settlements:1,rollbackRecovered:true,coldReopens:1,employmentActions:0,completeGenesis:false}));
+});
