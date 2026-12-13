@@ -17,13 +17,14 @@ export const SKELETON_REVIEW_PINS=Object.freeze({
  encounterDefinition:'ff3df4cfef040580b9c524e84e6a1a331782fc7c2d312ebb40359adbb6c3585b'
 });
 const freeze=v=>{if(v&&typeof v==='object'){for(const x of Object.values(v))freeze(x);Object.freeze(v);}return v;};
-export function createSkeletonFeatureReview(definitions,digest){
+export function createSkeletonFeatureReview(definitions,digest,{practiceBlockReview=false}={}){
+ check(typeof practiceBlockReview==='boolean','invalid explicit practice block review option');
  check(definitions&&Object.keys(definitions).length===keys.length&&keys.every(k=>Object.hasOwn(definitions,k))&&typeof digest==='function','exact skeleton review definitions required');
  const data={};
  for(const k of keys){const bytes=canon(definitions[k]);check(digest(encodeUtf8(bytes))===SKELETON_REVIEW_PINS[k],'skeleton definition digest mismatch: '+k);data[k]=JSON.parse(bytes);}
  // First-playtest allowlist, not a full-release catalog. Reject even if a caller supplies a dishonest digest.
  check(data.catalog.abilities.length===1&&data.catalog.abilities[0].id==='AB-00001'&&data.policy.abilities.length===1&&data.policy.abilities[0].coreId==='AB-00001'&&data.definition.initialAllocation.coreId==='AB-00001','unapproved first-playtest core');
- const awakeningReview=createB2AwakeningReview({definition:data.definition,catalog:data.catalog,policy:data.policy,createAcquisition:createCoreAcquisitionReview,masteryReview:true,statusReviewPins:PLAYTEST_STATUS_PINS});
+ const awakeningReview=createB2AwakeningReview({definition:data.definition,catalog:data.catalog,policy:data.policy,createAcquisition:createCoreAcquisitionReview,masteryReview:true,statusReviewPins:PLAYTEST_STATUS_PINS,practiceBlockReview});
  const subjects=[{actor_id:'FIX-P',current_hp:10,max_hp:10,initialization_id:'H1-INIT-P'},{actor_id:'FIX-W',current_hp:10,max_hp:10,initialization_id:'H1-INIT-W'}];
  const healthReview=freeze({policy:data.healthPolicy,subjects,eligible:subjects.map(a=>({actor_id:a.actor_id,allowed:true}))});
  return Object.freeze({economyReview:true,awakeningReview,healthReview,encounterReview:freeze(data.encounterDefinition)});
@@ -32,10 +33,10 @@ export function createSkeletonFeatureReview(definitions,digest){
 // Component admission only: the same pinned data builds the offered catalog,
 // narrative scenario and actual native awakening adapter. Never admits the
 // unresolved family, housing, obligations or other genesis fields as complete.
-export function createSkeletonNarrativeDiscoveryReview(definitions,digest,financeMapping=null){
+export function createSkeletonNarrativeDiscoveryReview(definitions,digest,financeMapping=null,reviewOptions={}){
  check(definitions&&Object.keys(definitions).length===keys.length&&keys.every(k=>Object.hasOwn(definitions,k)),'exact skeleton review definitions required');
  const data=freeze(JSON.parse(canon(definitions)));
- const featureReview=createSkeletonFeatureReview(data,digest);
+ const featureReview=createSkeletonFeatureReview(data,digest,reviewOptions);
  const {definition,catalog,policy}=data;
  const setup=createNarrativeSetup(catalog.abilities.map(a=>({id:a.id,name:a.name,description:a.activation})),{definition,abilityCatalog:catalog,policy},financeMapping);
  function prepareDiscovery(draft){
