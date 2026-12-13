@@ -2,6 +2,7 @@
 // Caller supplies authenticated current world/consent/contact and recovery eligibility.
 // The existing Clock CAS must commit both returned states and receipt once.
 import {MAX_TICK} from './world_calendar.mjs';
+import {controlledStrikeRequirement} from './b2_training.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const exact=(x,keys)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -123,8 +124,11 @@ function createTacticalEncounterReview(definition,health,expectedEpoch){
   const t=d.threats[s.exchanges],canAct=local&&own.health_dependent_actions&&partner.current_hp>0;
   if(s.phase==='offered'){if(canAct&&partner.current_hp>1)add('M3_TACTICAL_ENTER','Accept a three-exchange practice bout');return list;}
   add('M3_TACTICAL_WITHDRAW','End the practice bout');
-  if(canAct){add('M3_TACTICAL_GUARD',t==='opening'?'Keep your guard during the opening':t==='heavy'?'Guard against the stronger strike':'Guard against the quick strike');
-   if(own.health.current>threatLoss[t]&&partner.current_hp>1&&!own.limits.includes('grip'))add('M3_TACTICAL_STRIKE',t==='opening'?'Strike during the exposed opening':t==='heavy'?'Exchange a strike against the stronger attack':'Exchange a strike against the quick attack');}
+  if(canAct){
+   const requirement=controlledStrikeRequirement(w,t);
+   const guard=t==='opening'?'Keep your guard during the opening':t==='heavy'?'Guard against the stronger strike':'Guard against the quick strike';
+   add('M3_TACTICAL_GUARD',guard+(requirement?' (controlled exchange requires '+requirement.attribute+' '+requirement.minimum+')':''));
+   if(!requirement&&own.health.current>threatLoss[t]&&partner.current_hp>1&&!own.limits.includes('grip'))add('M3_TACTICAL_STRIKE',t==='opening'?'Strike during the exposed opening':t==='heavy'?'Exchange a strike against the stronger attack':'Exchange a strike against the quick attack');}
   return list;
  }
  function advance(w,s,h,{row_id,end_ms,availability,eligible}){

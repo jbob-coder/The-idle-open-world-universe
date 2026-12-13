@@ -49,14 +49,17 @@ function validNaturalValues(v){
 }
 // V3 is a separate opt-in calibration; old V1/V2 worlds retain fixed travel.
 const validWalkingRates=r=>Array.isArray(r)&&r.length===21&&Object.keys(r).length===21&&Array.from({length:21},(_,i)=>i).every(i=>Object.hasOwn(r,i)&&balanceInt(r[i])&&r[i]<=3000&&(i===0?r[i]===0:r[i]>0&&r[i]>=r[i-1]));
-const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version===3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{})};
+const copyNaturalPolicy=p=>p.version===1?{...p}:{...p,initial_values:{...p.initial_values},...(p.version>=3?{walking_rates_mm_per_s:[...p.walking_rates_mm_per_s]}:{}),...(p.version===4?{controlled_strike_min:{...p.controlled_strike_min}}:{})};
 export function validNaturalBalancePolicy(p){
  const common=balanceInt(p?.initial_value)&&p.initial_value<=NATURAL_BALANCE_CAP&&p.sessions_per_point===2;
  if(!common)return false;
  if(p.version===1)return balanceExact(p,['version','policy_id','initial_value','sessions_per_point'])&&p.policy_id==='BALANCE-VERTICAL-REVIEW';
  const full=validNaturalValues(p.initial_values)&&p.initial_values.balance===p.initial_value;
  if(p.version===2)return balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values'])&&p.policy_id==='NATURAL-SHEET-REVIEW'&&full;
- return p.version===3&&balanceExact(p,['version','policy_id','initial_value','sessions_per_point','initial_values','walking_rates_mm_per_s'])&&p.policy_id==='NATURAL-MOVEMENT-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s);
+ const movementKeys=['version','policy_id','initial_value','sessions_per_point','initial_values','walking_rates_mm_per_s'];
+ if(p.version===3)return balanceExact(p,movementKeys)&&p.policy_id==='NATURAL-MOVEMENT-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s);
+ const limits=p.controlled_strike_min;
+ return p.version===4&&balanceExact(p,[...movementKeys,'controlled_strike_min'])&&p.policy_id==='NATURAL-TACTICAL-REVIEW'&&full&&validWalkingRates(p.walking_rates_mm_per_s)&&balanceExact(limits,['quick_agility','heavy_balance'])&&Object.values(limits).every(x=>balanceInt(x)&&x<=NATURAL_BALANCE_CAP);
 }
 export function openNaturalBalance(w,p){
  balanceCheck(validNaturalBalancePolicy(p)&&w?.world_id==='M1A-FIX'&&balanceId(w.epoch_id)&&w.epoch_id!=='E1'&&w.player?.actor_id==='FIX-P'&&w.revision===0&&balanceInt(w.now_ms),'natural Balance requires explicit fresh review');
@@ -93,5 +96,16 @@ export function validNaturalBalanceStatus(s,v){
 export function naturalWalkingRate(s){
  if(s===undefined||s===null)return 1000;
  balanceCheck(validNaturalBalanceState(s));
- return s.policy.version===3?s.policy.walking_rates_mm_per_s[s.policy.initial_values.movement_speed]:1000;
+ return s.policy.version>=3?s.policy.walking_rates_mm_per_s[s.policy.initial_values.movement_speed]:1000;
+}
+
+// Controlled practice qualification only; not a damage or hit probability formula.
+export function controlledStrikeRequirement(w,threat){
+ if(!['light','heavy','opening'].includes(threat))throw Error('invalid tactical threat');
+ const s=w?.natural_balance;
+ if(s?.policy?.version!==4)return null;
+ balanceCheck(validNaturalBalanceState(s)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.actor_id===w.player?.actor_id&&s.revision===w.revision&&s.through_ms===w.now_ms,'natural tactical state scope mismatch');
+ if(threat==='opening')return null;
+ const quick=threat==='light',attribute=quick?'Agility':'Balance',value=quick?s.policy.initial_values.agility:s.value,minimum=quick?s.policy.controlled_strike_min.quick_agility:s.policy.controlled_strike_min.heavy_balance;
+ return value<minimum?{attribute,minimum}:null;
 }
