@@ -1,3 +1,17 @@
+## CURRENT — Strength progression through meaningful exertion, 2026-12-14 AST
+
+Owner approved in the 2026-12-14 voice design review: replace the current repeat-exercise Strength progression as the intended final design. Strength develops through meaningful physical exertion relative to the character's current capability, not merely by selecting a training action a fixed number of times. This decision concerns Strength only; do not silently apply it to other attributes.
+
+- Relative challenge: trivial exertion yields no meaningful growth; appropriate challenging exertion contributes accumulated adaptation.
+- Diminishing returns: repeated easy activities lose progression value as the character adapts. Repeating a choice is not itself evidence of development.
+- Graduated growth: higher Strength levels require progressively more development than early levels. Keep RPG pacing engaging rather than simulating real-world athletic schedules.
+- Meaningful opportunities: carrying challenging loads, moving obstacles, physically demanding exploration and combat may contribute when actual exertion is established. Optional purposeful training remains possible; neither employment nor repetitive exercise is mandatory.
+- Mechanical value: Strength must influence actual force-dependent actions (lifting/carrying, pushing, holding and applicable physical combat). Strength alone must not guarantee success; relevant contextual constraints and other mechanics still apply.
+
+Supersedes the two qualifying one-minute sessions per point as final balance, not as historical test evidence. All 28 natural player attributes still begin at 1 in new games. Preserve existing saves, the current reviewed natural cap of 20, and one authoritative world clock/receipt/persistence path. Exact difficulty model, adaptation thresholds, diminishing-return schedule, force/damage/carrying rules and tuning remain engineering proposals to calibrate and test; no new numerical values approved.
+
+Engineering acceptance: trivial/repeated easy actions do not grant meaningful progression; challenging approved actions accumulate evidence; higher levels require greater development; growth changes an actual force-dependent outcome; exploration/combat can progress Strength without employment; failed writes, duplicate commands and reopening cannot duplicate gains. Preserve the existing V9 regression as historical review evidence ([35/35](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49414314888)). Version any new progression policy explicitly; do not reinterpret earlier saves or receipts. Documentation decision only: no runtime implementation, test rerun, or main merge in this change.
+
 ## CURRENT — starting attributes, 2026-12-14 AST
 
 Owner decision [#108 7687340554](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7687340554): all 28 natural player attributes start at exactly 1. Background-dependent initial modifiers and the old 224-point fixture are superseded for new games; retain historical evidence and existing saves. This does not reset health, currency, mastery, progression counters or established NPC values. Recalibrate action gates and progression before production acceptance. See [A02 current review](qa/A02_STARTING_ATTRIBUTES_ONE.md).
