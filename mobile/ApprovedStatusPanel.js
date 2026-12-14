@@ -41,9 +41,9 @@ function FinanceHistory({report}){
  if(!report)return <Text style={s.paperNote}>Verified employment and purchase history unavailable.</Text>;
  const money=n=>n===null?null:formatMinor(n)+' CR';
  return <><Text style={s.paperHeading}>Recorded employment and finances</Text>
- <Row label="Last recorded job event" value={report.last_job_event==='job_accepted'?'Offer accepted':report.last_job_event==='job_offer'?'Offer received':'No recorded offer'}/>
+ <Row label="Last recorded job event" value={report.last_job_event==='job_resigned'?'Resigned':report.last_job_event==='job_accepted'?'Offer accepted':report.last_job_event==='job_offer'?'Offer received':'No recorded offer'}/>
  <Row label="Recorded hourly rate" value={report.rate_minor_per_hour===null?null:money(report.rate_minor_per_hour)+'/hour'}/>
- <Row label="Completed work actions" value={report.work_actions}/><Row label="Wages earned" value={money(report.earned_minor)}/><Row label="Wages paid" value={money(report.paid_minor)}/><Row label="Payable at last work" value={money(report.last_reported_payable_minor)}/>
+ <Row label="Completed work actions" value={report.work_actions}/><Row label="Wages earned" value={money(report.earned_minor)}/><Row label="Wages paid" value={money(report.paid_minor)}/><Row label={report.last_job_event==='job_resigned'?'Unpaid wages at resignation':'Payable at last work'} value={money(report.last_reported_payable_minor)}/>
  <Row label="Clean credits spent" value={money(report.clean_spent_minor)}/><Row label="Dirty credits spent" value={money(report.dirty_spent_minor)}/>
  <Text style={s.paperHeading}>Recorded purchases</Text>{report.purchases.length===0?<Text style={s.paperText}>No recorded purchases.</Text>:report.purchases.map(p=><Row key={p.item_id} label={p.item_id==='ECO-SUPPLY'?'Supply item':p.item_id} value={p.quantity+' purchased / '+money(p.spent_minor)}/>)}
  <Text style={s.paperNote}>History only. Purchases do not establish current inventory or active employment.</Text></>;

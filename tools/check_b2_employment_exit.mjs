@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {projectApprovedStatus} from '../mobile/approved_status_model.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+import {normalizeClockFeatureReview} from '../mobile/clock_feature_review_options.mjs';
+import {validEmploymentExitReceipt} from './b2_employment_exit.mjs';
+import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
+const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const fixture=load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=load('../data/world/local_route_design.json');
+const config={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'JOB-EXIT-REVIEW',economyReview:true,employmentExitReview:true,employmentReapplicationReview:true};
+const available=(v,row)=>v.choices.some(c=>c.row_id===row);
+test('actual Clock: voluntary exit keeps unpaid wages, prevents new work and survives rollback/reopen',async()=>{
+ const store=createAtomicMemoryStore();let blocked=false,seq=0;const port={read:()=>store.read(),compareAndSwap:(a,b)=>blocked?false:store.compareAndSwap(a,b)};
+ const opts={...config,store:port};let g=createM1aDemoGateway(opts),session=createM1aPlayerSession({gateway:g,expectedEpoch:opts.expectedEpoch,newCommandId:()=>'EXIT-'+(++seq)}),state=await session.refresh();
+ const act=async row=>{const c=state.view.choices.find(c=>c.id===row+'-'+state.view.revision);assert.ok(c,row);const before=store.read();session.select(c.id);assert.equal(store.read(),before);state=await session.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);return (await g.readFrame()).receipts.at(-1);};
+ assert.equal(available(await g.readView(),'RESIGN_JOB'),false);
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','APPLY_JOB','ACCEPT_JOB'])await act(row);
+ assert.equal(projectApprovedStatus(state.view,null).occupation,'Maintenance worker');
+ for(let i=0;i<4;i++)await act('WORK_SHIFT');
+ const before=store.read(),prior=JSON.parse(before).world.economy;
+ assert.equal(prior.worker.agreement.earned_minor,120);assert.equal(prior.worker.agreement.paid_minor,100);assert.equal(prior.worker.agreement.payable_minor,20);
+ const c=(await g.readView()).choices.find(c=>c.row_id==='RESIGN_JOB');assert.ok(c);
+ const cmd={choice_id:c.choice_id,command_id:'EXIT-ROLLBACK'};
+ blocked=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);blocked=false;
+ const result=await g.submit(cmd);assert.equal(result.status,'committed');const r=result.receipt;assert.deepEqual(r.own_effects,[{kind:'job_resigned',payable_minor:20}]);assert.ok(validEmploymentExitReceipt(r));
+ const bytes=store.read(),e=JSON.parse(bytes).world.economy;assert.equal(e.worker.agreement.status,'ended');assert.equal(e.worker.agreement.effective_until_ms,r.end_ms);assert.equal(e.worker.agreement.ended_reason,'voluntary_resignation');
+ for(const key of ['earned_minor','paid_minor','payable_minor','carry_numerator'])assert.equal(e.worker.agreement[key],prior.worker.agreement[key]);
+ for(const key of ['accounts','allocations','settlements','processed'])assert.deepEqual(e.worker[key],prior.worker[key]);assert.deepEqual(e.vacancy,prior.vacancy);assert.deepEqual(e.jobOffer,prior.jobOffer);
+ assert.deepEqual((await g.submit(cmd)).receipt,r);assert.equal(store.read(),bytes);
+ assert.equal((await g.submit({choice_id:'RESIGN_JOB-'+r.resulting_public_head.actor_visible_revision,command_id:'EXIT-AGAIN'})).status,'rejected');
+ const frame=await g.readFrame();for(const row of ['RESIGN_JOB','WORK_SHIFT','APPLY_JOB','ACCEPT_JOB'])assert.equal(available(frame.view,row),false,row);
+ g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),bytes);
+ session=createM1aPlayerSession({gateway:g,expectedEpoch:opts.expectedEpoch,newCommandId:()=>'EXIT-'+(++seq)});state=await session.refresh();assert.equal(state.recoveryRequired,false);assert.equal(projectApprovedStatus(state.view,null).occupation,'Not employed');
+ assert.equal(state.view.financeHistory.last_job_event,'job_resigned');assert.equal(state.view.financeHistory.last_reported_payable_minor,20);assert.equal(state.view.financeHistory.earned_minor,120);assert.equal(state.view.financeHistory.paid_minor,100);
+ assert.equal(state.view.dailyActivity.total.employment_ms,15000);assert.equal(state.view.dailyActivity.total.work_ms,240000);
+ assert.match(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(r)}).text,/You are still owed 0\.20 CR/);
+ await act('BUY_SUPPLY');assert.equal((await g.readView()).own_status.credits.clean_minor,80);
+ const final=store.read();assert.throws(()=>createM1aDemoGateway({...opts,employmentExitReview:false}),/employment exit config mismatch/);assert.equal(store.read(),final);
+ const bad=JSON.parse(final);bad.world.economy.worker.agreement.payable_minor=0;assert.throws(()=>createM1aDemoGateway({...opts,store:{read:()=>canonicalWorldJson(bad),compareAndSwap:()=>{throw Error('must not write');}}}));assert.equal(store.read(),final);
+ const binding={command_id:r.command_id,choice_id:r.source_choice_id,row_id:r.source_row_id,world_id:r.world_id,epoch_id:r.epoch_id,actor_id:r.actor_id,actor_visible_revision:r.resulting_public_head.actor_visible_revision-1,prepared_ms:r.start_ms};
+ for(const bad of [{...r,content_version:'m1a-demo-v1'},{...r,outcome:'refused'},{...r,own_effects:[{kind:'job_resigned',payable_minor:-1}]},{...r,own_effects:[{kind:'job_resigned',payable_minor:0,private:true}]}])assert.throws(()=>validateM1aScopedReceipt(bad,binding));
+});
+test('default-off and invalid opt-in cannot change old job or save',async()=>{
+ const store=createAtomicMemoryStore(),opts={...config,store,employmentExitReview:false};const g=createM1aDemoGateway(opts);let i=0;
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','APPLY_JOB','ACCEPT_JOB']){const c=(await g.readView()).choices.find(x=>x.row_id===row);assert.ok(c,row);assert.equal((await g.submit({choice_id:c.choice_id,command_id:'OLD-'+(++i)})).status,'committed');}
+ assert.equal(available(await g.readView(),'WORK_SHIFT'),true);assert.equal(available(await g.readView(),'RESIGN_JOB'),false);
+ const bytes=store.read();assert.equal(Object.hasOwn(JSON.parse(bytes).world,'employment_exit_review'),false);assert.throws(()=>createM1aDemoGateway({...opts,employmentExitReview:true}),/employment exit config mismatch/);assert.equal(store.read(),bytes);
+ assert.throws(()=>createM1aDemoGateway({...config,store:createAtomicMemoryStore(),economyReview:false,employmentReapplicationReview:false}),/employment exit requires/);
+});
+test('explicit feature normalization preserves absence and rejects false/nonboolean opt-in',()=>{
+ const fn=()=>{},c={economyReview:true,awakeningReview:{open:fn,choices:fn,advance:fn,capabilities:fn,status:fn},healthReview:{policy:{},subjects:[],eligible:[]},encounterReview:{status:'review_only'}};
+ assert.equal(Object.hasOwn(normalizeClockFeatureReview(c),'employmentExitReview'),false);assert.equal(normalizeClockFeatureReview({...c,employmentExitReview:true}).employmentExitReview,true);
+ for(const value of [false,null,1,'true'])assert.throws(()=>normalizeClockFeatureReview({...c,employmentExitReview:value}));
+});
