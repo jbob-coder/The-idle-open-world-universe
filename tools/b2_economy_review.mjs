@@ -1,3 +1,4 @@
+import {FIELD_DRESSING_ID} from './b2_field_dressing_review.mjs';
 import {RESIGN_JOB_ROW} from './b2_employment_exit.mjs';
 // Review-only finite B2 economy. Pure stage, no independent store or clock.
 // All records belong to the existing world transaction, including the single buyer account.
@@ -92,7 +93,7 @@ export function economyChoices(e,p,now,employmentExitReview=false){
  if(employmentExitReview===true&&e.worker.agreement?.status==='accepted_active'&&now>=e.worker.agreement.effective_from_ms&&now+5000<=MAX_TICK)rows.push(RESIGN_JOB_ROW);
  const balance=economyBalance(e);
  if(balance.clean_minor+balance.dirty_minor>=price&&e.shop.offer.stock>0&&now+5000<e.shop.offer.expires_ms)rows.push('BUY_SUPPLY');
- return rows.map(row=>({row,label:labels[row],duration:economyDuration(row)}));
+ return rows.map(row=>({row,label:row==='BUY_SUPPLY'&&e.shop.offer.item_id===FIELD_DRESSING_ID?'Buy one field dressing (0.20 CR)':labels[row],duration:economyDuration(row)}));
 }
 export function stageB2EconomyReview(source,p,row,start,end,revision,openingReview=null,employmentExitReview=false){
  assertB2OpeningFinance(source,openingReview);

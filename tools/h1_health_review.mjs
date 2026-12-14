@@ -1,3 +1,4 @@
+import {canUseFieldDressing,FIELD_DRESSING_MS} from './b2_field_dressing_review.mjs';
 // H1 review-only domain stage. The existing world transaction is the sole writer.
 // Resolved damage and recovery eligibility MUST come from trusted host authority.
 // No player-submitted damage, autonomous time, new save store, age or runtime AI.
@@ -169,5 +170,19 @@ export function createH1HealthReview(policy){
   validate({...w,revision:w.revision+1,now_ms:input.end_ms},result.state);
   return result;
  }
- return Object.freeze({open,advance,ownHealth,ownInjuries,...(treatment?{treatmentEligible,advanceTreatment}:{})});
+ // Existing H1 is the sole health authority; caller stages inventory in same CAS.
+ function advanceFieldDressing(w,s,input){
+  validate(w,s);
+  ok(canUseFieldDressing(w)&&exact(input,['end_ms','eligible'])&&input.end_ms===w.now_ms+FIELD_DRESSING_MS,'field dressing unavailable');
+  const before=s.actors.find(x=>x.actor_id===w.player.actor_id);
+  ok(before.current_hp>0&&before.current_hp<before.max_hp,'field dressing requires missing HP');
+  const result=advance(w,s,{end_ms:input.end_ms,eligible:input.eligible,damage:[]});
+  const a=result.state.actors.find(x=>x.actor_id===w.player.actor_id);
+  ok(a.current_hp>0&&a.current_hp<a.max_hp,'no field dressing effect');
+  a.current_hp++;if(a.current_hp===a.max_hp)a.carry_ms=0;
+  result.effects.push({kind:'hp_field_dressing',actor_id:a.actor_id,at_ms:input.end_ms,amount:1});
+  validate({...w,revision:w.revision+1,now_ms:input.end_ms},result.state);
+  return result;
+ }
+ return Object.freeze({open,advance,ownHealth,ownInjuries,advanceFieldDressing,...(treatment?{treatmentEligible,advanceTreatment}:{})});
 }
