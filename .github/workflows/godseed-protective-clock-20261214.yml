@@ -1,0 +1,26 @@
+name: GODSEED protective event Clock acceptance
+on:
+  push:
+    branches: [review/godseed-d02-current-value-20261213]
+    paths: ['.github/workflows/godseed-protective-clock-20261214.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Domain and journal receipts
+        run: |
+          git log -1 --format=%H
+          node --test tools/check_rpg_intervention_review.mjs tools/check_intervention_receipt.mjs tools/check_protective_intervention_projection.mjs
+      - name: Actual memory Clock and replay
+        run: node --test tools/check_protective_intervention_gateway.mjs
+      - name: Actual file SQLite starter intervention
+        run: node --experimental-sqlite --test --test-name-pattern='RPG-first all-one protective intervention' mobile/check_full_app_admission_review.mjs
