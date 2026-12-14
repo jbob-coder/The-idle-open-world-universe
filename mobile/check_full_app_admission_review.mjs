@@ -1772,7 +1772,8 @@ test('RPG-first background combat event clinic: one persistent world',async t=>{
  const brace=await act('M3_TACTICAL_GRIP_BRACE');assert.equal(brace.own_effects[0].own_hp_lost,1);assert.equal(brace.own_effects[0].mastery_delta,20000);
  await act('M3_TACTICAL_STRIKE');assert.equal(state.journal.tacticalOpportunity.status,'completed');assert.equal(state.journal.tacticalOpportunity.landed_strikes,3);assert.equal(state.journal.tacticalOpportunity.hp_lost,2);
  for(const target of ['LOC-0004','LOC-0005','LOC-0006'])await go(target);
- assert.equal(state.journal.handcartOpportunity.status,'available');const clear=await act('INCIDENT_GRIP_CLEAR');assert.equal(clear.own_effects[0].passage,'clear');assert.equal(clear.own_effects[0].mastery_delta,20000);
+ // Moving background trades Strength for Agility: Grip helps, but 7 * 700 < 5000.
+ assert.equal(state.journal.handcartOpportunity.status,'available');const attempt=await act('INCIDENT_GRIP_CLEAR');assert.equal(attempt.own_effects[0].result,'failed_actual');assert.equal(attempt.own_effects[0].passage,'partly_obstructed');assert.equal(attempt.own_effects[0].mastery_delta,20000);assert.equal(state.journal.handcartOpportunity.status,'failed_actual');assert.ok(available('TRAVEL'));
  assert.equal(root().world.awakening.progression.core,40000);await go('LOC-0009');assert.equal(state.view.ownStatus.health.current,7);assert.equal(state.view.ownStatus.credits.clean_minor,90);
  const receipt=await act('CLINIC_TREAT_HP',true);assert.deepEqual(receipt.own_effects,[{kind:'clinic_treatment',paid_minor:25,clean_spent_minor:25,dirty_spent_minor:0,hp_restored:3}]);
  assert.equal(state.view.ownStatus.health.current,10);assert.equal(state.view.ownStatus.credits.clean_minor,65);assert.equal(state.view.financeHistory.medical_spent_minor,25);assert.equal(state.view.dailyActivity.total.medical_ms,30000);assert.equal(root().world.economy.clinic.settlements.length,1);

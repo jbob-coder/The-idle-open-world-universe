@@ -20,7 +20,7 @@ const contact=w=>({actorId:'FIX-P',contactId:'CART-1-C',surfaceId:'FIX-CART-HAND
 const act=(x,row,patch={})=>review.advance(x.w,x.s,{row_id:row,command_id:'CART-1',end_ms:x.w.now_ms+5000,contact:row.includes('GRIP')?contact(x.w):null,...patch});
 const head=(x,r)=>({...x.w,revision:r.revision,now_ms:r.end_ms});
 test('same incident: relevant current stats and actual Grip modifier change outcome',()=>{
- for(const [strength,balance,row,expected] of [[6,8,'INCIDENT_CLEAR','failed_actual'],[8,8,'INCIDENT_CLEAR','failed_actual'],[8,8,'INCIDENT_GRIP_CLEAR','completed'],[12,8,'INCIDENT_CLEAR','completed'],[20,6,'INCIDENT_GRIP_CLEAR','failed_actual']]){
+ for(const [strength,balance,row,expected] of [[6,8,'INCIDENT_CLEAR','failed_actual'],[8,8,'INCIDENT_CLEAR','failed_actual'],[7,8,'INCIDENT_GRIP_CLEAR','failed_actual'],[8,8,'INCIDENT_GRIP_CLEAR','completed'],[12,8,'INCIDENT_CLEAR','completed'],[20,6,'INCIDENT_GRIP_CLEAR','failed_actual']]){
   const x=setup(strength,balance),before=JSON.stringify(x),r=act(x,row);
   assert.equal(r.outcome.outcome,expected);assert.equal(r.state.passage,expected==='completed'?'clear':'partly_obstructed');
   assert.equal(JSON.stringify(x),before);assert.deepEqual(act(JSON.parse(before),row),r);

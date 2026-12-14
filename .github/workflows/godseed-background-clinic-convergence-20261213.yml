@@ -16,4 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test tools/check_rpg_handcart_review.mjs
       - run: node --experimental-sqlite --test --test-name-pattern='RPG-first background combat event clinic' mobile/check_full_app_admission_review.mjs
