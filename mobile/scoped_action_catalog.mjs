@@ -2,7 +2,7 @@ import {clinicTreatmentRow} from '../tools/b2_m2_receipt_contract.mjs';
 // Read-only presentation of the current authorized session choices, never a command source.
 import {isHandcartRow} from '../tools/rpg_handcart_receipt.mjs';
 export const ACTION_CATEGORIES=Object.freeze(['All','Opportunities','Movement','Conversation','Work and trade','Training and abilities','Combat','Health','Rest and wait','Other']);
-const category=row=>row===clinicTreatmentRow?'Health':isHandcartRow(row)?'Opportunities':['TRAVEL','RETURN','RESUME'].includes(row)?'Movement':['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)?'Conversation':['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY','RESIGN_JOB'].includes(row)?'Work and trade':/^(TRAIN_|M2_|BALANCE|CONTROL_)/.test(row)?'Training and abilities':row.startsWith('M3_')?'Combat':/^(WAIT|REST_HOME)/.test(row)?'Rest and wait':'Other';
+const category=row=>row===clinicTreatmentRow?'Health':isHandcartRow(row)?'Opportunities':['TRAVEL','RETURN','RESUME'].includes(row)?'Movement':['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)?'Conversation':['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY','RESIGN_JOB','REAPPLY_AFTER_RESIGN'].includes(row)?'Work and trade':/^(TRAIN_|M2_|BALANCE|CONTROL_)/.test(row)?'Training and abilities':row.startsWith('M3_')?'Combat':/^(WAIT|REST_HOME)/.test(row)?'Rest and wait':'Other';
 export function catalogRows(view){
  if(!Number.isSafeInteger(view?.revision)||view.revision<0||!Array.isArray(view.choices))return [];
  const counts=new Map();for(const c of view.choices)if(typeof c?.id==='string')counts.set(c.id,(counts.get(c.id)??0)+1);

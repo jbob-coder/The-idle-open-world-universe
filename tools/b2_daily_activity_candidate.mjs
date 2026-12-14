@@ -21,7 +21,7 @@ function category(row){
  if(row==='WAIT'||isMinuteWait(row))return 'wait_ms';
  if(isTrainingPractice(row)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(row))return 'practice_ms';
  if(row==='LOOK')return 'observation_ms';
- if(row==='APPLY_JOB'||row==='ACCEPT_JOB'||row==='RESIGN_JOB')return 'employment_ms';
+ if(row==='APPLY_JOB'||row==='ACCEPT_JOB'||row==='RESIGN_JOB'||row==='REAPPLY_AFTER_RESIGN')return 'employment_ms';
  if(row==='WORK_SHIFT')return 'work_ms';
  if(row==='BUY_SUPPLY')return 'purchase_ms';
  if(isEncounterRow(row)||isHandcartRow(row))return 'encounter_ms';
