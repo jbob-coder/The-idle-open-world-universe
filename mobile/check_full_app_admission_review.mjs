@@ -2046,3 +2046,51 @@ test('RPG-first all-one V9 agility: actual starter play and growth',async t=>{
  platform.close();assert.equal(f.creates(),1);
  console.log('ALL_ONE_V9_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,strengthAfter:final.world.natural_balance.strength_value,agilityAfter:final.world.natural_balance.agility_value,landed:1,hpLost:0,mastery:final.world.awakening.progression.core,credits:0,employmentActions:0,coldReopens:1,rollbackRecovered:true,registryMatched:true,completeGenesis:false}));
 });
+
+
+test('RPG-first all-one V9 optional rehire: file SQLite preserves debt',async t=>{
+ const {startingAttributeReviewFixture}=await import('./background_natural_review_fixture.mjs');
+ const {catalogRows,filterCatalog}=await import('./scoped_action_catalog.mjs');
+ const f=setup(t,false),mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const config=startingAttributeReviewFixture();Object.assign(config.base_policy,{version:9,policy_id:'NATURAL-AGILITY-PRACTICE-REVIEW',agility_sessions_per_point:2});
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping,{backgroundNaturalReview:config}),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'unstable',familyNow:'unsettled',siblings:'none',familyFinance:'tight',personalFinance:'scarce',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'personal',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const step=flow.current(d);if(step.kind==='allocation')for(let i=0;i<step.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[step.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile;
+ assert.equal(finance.amount_minor,0);assert.equal(prepared.readyForWorld,false);assert.equal(prepared.genesisIntent.occupationIntent,'personal');
+ const review=normalizeClockFeatureReview({...prepared.featureReview,openingFinanceReview:finance,employmentExitReview:true,employmentReapplicationReview:true,employmentRehireReview:true});
+ let platform=f.platform(null,false,review),ref={current:null},opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const sheet=()=>projectApprovedStatus(state.view,profile);
+ const act=async(row,fault=false)=>{
+  const rev=state.view.revision,c=state.view.choices.find(c=>c.id===row+'-'+rev);assert.ok(c,row);
+  const before=f.record();assert.equal(game.select(c.id).selected,c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER rehire_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rehire rollback'); END");}finally{db.close();}}
+  state=await game.continue();
+  if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER rehire_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const r=root().receipts.at(-1).receipt;assert.equal(r.source_row_id,row);assert.equal(r.end_ms-r.start_ms,c.expected_duration_ms);return r;
+ };
+ assert.equal(sheet().attributes.length,28);assert.ok(sheet().attributes.every(a=>a.value===1));assert.equal(sheet().occupation,'Not employed');assert.equal(state.view.ownStatus.credits.clean_minor,0);
+ for(let i=0;i<20&&root().world.player.location_id!=='LOC-0003';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');
+ assert.equal(root().world.player.location_id,'LOC-0003');assert.equal(sheet().occupation,'Not employed');
+ assert.ok(available('WAIT'));assert.ok(available('RETURN'));assert.ok(!available('WORK_SHIFT'));
+ await act('APPLY_JOB');await act('ACCEPT_JOB');for(let i=0;i<4;i++)await act('WORK_SHIFT');await act('RESIGN_JOB');
+ const old=root().world.economy.worker.agreement,oldWorker=root().world.economy.worker;
+ assert.deepEqual([old.earned_minor,old.paid_minor,old.payable_minor],[120,100,20]);assert.equal(sheet().occupation,'Not employed');
+ assert.ok(filterCatalog(catalogRows(state.view),{category:'Work and trade'}).some(c=>c.id==='REAPPLY_AFTER_RESIGN-'+state.view.revision));
+ const receipt=await act('REAPPLY_AFTER_RESIGN',true);assert.equal(receipt.own_effects[0].prior_payable_minor,20);
+ assert.equal(sheet().occupation,'Not employed');assert.ok(!available('WORK_SHIFT'));assert.ok(available('ACCEPT_JOB'));assert.match(state.passages.at(-1).text,/0\.20 CR/);
+ const next=root().world.economy;assert.deepEqual(next.ended_employment_history[0].agreement,old);assert.deepEqual(next.worker.accounts,oldWorker.accounts);assert.deepEqual(next.worker.allocations,oldWorker.allocations);
+ await act('ACCEPT_JOB');assert.equal(sheet().occupation,'Maintenance worker');await act('WORK_SHIFT');assert.equal(root().world.economy.worker.agreement.payable_minor,30);
+ const result=root().world.economy;assert.notEqual(result.worker.agreement.id,old.id);assert.deepEqual(result.ended_employment_history[0].agreement,old);
+ assert.equal(state.view.financeHistory.earned_minor,150);assert.equal(state.view.financeHistory.paid_minor,100);assert.equal(state.view.financeHistory.last_reported_payable_minor,50);assert.equal(state.view.ownStatus.credits.clean_minor,100);assert.equal(state.view.dailyActivity.total.employment_ms,25000);
+ const saved=f.record(),passages=state.passages;platform.close();platform=f.platform(null,false,review);ref={current:null};
+ const cold=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(cold.status,'open');assert.deepEqual(f.record(),saved);assert.deepEqual(cold.model.passages,passages);assert.equal(cold.model.view.financeHistory.last_reported_payable_minor,50);
+ const lock=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(lock.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{lock.close();}
+ platform.close();assert.equal(f.creates(),1);
+ console.log('ALL_ONE_REHIRE_RESULT '+JSON.stringify({actions:root().revision,initialAttributes:28,initialValue:1,earnedMinor:150,paidMinor:100,payableMinor:50,credits:100,oldContractPayable:20,newContractPayable:30,rollbackRecovered:true,coldReopens:1,completeGenesis:false}));
+});
