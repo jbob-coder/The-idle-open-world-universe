@@ -84,7 +84,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   }
   if(r.source_row_id===clinicTreatmentRow){if(position!==6||target!==null||!validClinicTreatmentReceipt(r))return null;continue;}
   if(isEconomyRow(r.source_row_id)){
-   const kinds={APPLY_JOB:'job_offer',ACCEPT_JOB:'job_accepted',RESIGN_JOB:'job_resigned',WORK_SHIFT:'work_wage',BUY_SUPPLY:'purchase'};
+   const kinds={APPLY_JOB:'job_offer',ACCEPT_JOB:'job_accepted',RESIGN_JOB:'job_resigned',REAPPLY_AFTER_RESIGN:'job_rehire_offer',WORK_SHIFT:'work_wage',BUY_SUPPLY:'purchase'};
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==economyDuration(r.source_row_id)||r.own_effects.length!==1||r.own_effects[0]?.kind!==kinds[r.source_row_id])return null;
    continue;
   }

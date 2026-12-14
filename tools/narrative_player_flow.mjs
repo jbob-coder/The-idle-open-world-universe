@@ -1,4 +1,4 @@
-import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
+import {REHIRE_JOB_ROW,EMPLOYMENT_REHIRE_VERSION,validEmploymentRehireReceipt,validEmploymentRehireEffect,RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
 import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
@@ -170,6 +170,7 @@ import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
   if(value?.kind==='job_resigned')return validEmploymentExitEffect(value);
   if(value?.kind==='clinic_treatment')return validClinicTreatmentEffect(value);
+  if(value?.kind==='job_rehire_offer')return validEmploymentRehireEffect(value);
   if(value?.kind==='handcart_incident')return validHandcartEffect(value);
   if(value?.kind==='m3_tactical')return validTacticalEffect(value);
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&!isTacticalRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
@@ -284,6 +285,7 @@ function checkReceipt(receipt, pending) {
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
   if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
+  if((receipt.source_row_id===REHIRE_JOB_ROW||receipt.content_version===EMPLOYMENT_REHIRE_VERSION||receipt.own_effects.some(e=>e.kind==='job_rehire_offer'))&&!validEmploymentRehireReceipt(receipt))fail('invalid employment rehire receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');

@@ -1,4 +1,4 @@
-import {RESIGN_JOB_ROW} from './b2_employment_exit.mjs';
+import {RESIGN_JOB_ROW,REHIRE_JOB_ROW} from './b2_employment_exit.mjs';
 // Review-only finite B2 economy. Pure stage, no independent store or clock.
 // All records belong to the existing world transaction, including the single buyer account.
 // Synthetic employer/offer/shop/funding are NOT approved production canon.
@@ -10,13 +10,13 @@ import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(v,m)=>{if(!v)throw Error(m)};
 const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
-export const economyRows=Object.freeze(['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY',RESIGN_JOB_ROW]);
+export const economyRows=Object.freeze(['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY',RESIGN_JOB_ROW,REHIRE_JOB_ROW]);
 export const isEconomyRow=row=>economyRows.includes(row);
 export const economyDuration=row=>row==='WORK_SHIFT'?60000:5000;
 const player={actor_id:'FIX-P',control:'player',life_status:'living',account_id:'ECO-PLAYER',account_owner_id:'FIX-P'};
 const employer={entity_id:'ECO-EMPLOYER',account_id:'ECO-EMPLOYER-ACCOUNT',account_owner_id:'ECO-EMPLOYER',representative_actor_id:'ECO-REP'};
 const worksite='LOC-0003',price=20,rate=1800;
-const labels={APPLY_JOB:'Apply for the maintenance job',ACCEPT_JOB:'Accept the maintenance offer (18 CR/hour)',WORK_SHIFT:'Work for one minute',BUY_SUPPLY:'Buy one supply item (0.20 CR)',[RESIGN_JOB_ROW]:'Resign from the maintenance job'};
+const labels={APPLY_JOB:'Apply for the maintenance job',ACCEPT_JOB:'Accept the maintenance offer (18 CR/hour)',WORK_SHIFT:'Work for one minute',BUY_SUPPLY:'Buy one supply item (0.20 CR)',[RESIGN_JOB_ROW]:'Resign from the maintenance job',[REHIRE_JOB_ROW]:'Ask for another maintenance job'};
 // Optional reviewed opening endowment is a trusted genesis input, not a
 // player-supplied amount or a claim that balance policy is production-approved.
 const openingKeys=['version','world_id','epoch_id','actor_id','policy_id','amount_minor'];
@@ -82,10 +82,22 @@ export function economyBalance(e){
  for(const lot of e.worker.accounts.worker.lots)b[lot.class+'_minor']+=lot.amount_minor;
  return b;
 }
-export function economyChoices(e,p,now,employmentExitReview=false){
+// Retain closed agreements in this same economy, with the original accounts and
+// work/payment history. No new funds or employer simulation.
+function endedHistory(e){
+ const h=e.ended_employment_history??[];
+ ok(Array.isArray(h)&&h.every(x=>x?.agreement?.status==='ended'&&x.agreement.ended_reason==='voluntary_resignation'&&x.agreement.worker_id==='FIX-P'&&x.agreement.worker_account_id===e.worker.accounts.worker.id&&x.agreement.employer_account_id===e.worker.accounts.employer.id&&[x.agreement.earned_minor,x.agreement.paid_minor,x.agreement.payable_minor].every(n=>Number.isSafeInteger(n)&&n>=0)&&x.agreement.earned_minor===x.agreement.paid_minor+x.agreement.payable_minor)&&new Set(h.map(x=>x.agreement.id)).size===h.length,'invalid ended agreement history');
+ return h;
+}
+function canRehire(e,p,now){
+ const a=e.worker?.agreement,v=e.vacancy,o=e.jobOffer;
+ return !!(p?.actor_id==='FIX-P'&&p.transit===null&&p.location_id===worksite&&e.worker.actor_id===p.actor_id&&e.worker.world_id===e.world_id&&e.worker.epoch_id===e.epoch_id&&a?.status==='ended'&&a.ended_reason==='voluntary_resignation'&&a.worker_id===p.actor_id&&a.worker_account_id===e.worker.accounts.worker.id&&a.employer_account_id===e.worker.accounts.employer.id&&v?.status==='closed'&&Number.isSafeInteger(v.version)&&v.version<Number.MAX_SAFE_INTEGER&&o?.status==='accepted'&&e.application?.offer_id===o.id&&e.application?.vacancy_id===v.id&&tick(a.effective_until_ms)&&now>=a.effective_until_ms&&now+10000<v.closes_ms&&Number.isSafeInteger(e.worker.revision)&&e.worker.revision<Number.MAX_SAFE_INTEGER&&[a.earned_minor,a.paid_minor,a.payable_minor].every(n=>Number.isSafeInteger(n)&&n>=0)&&a.earned_minor===a.paid_minor+a.payable_minor&&!endedHistory(e).some(x=>x.agreement.id===a.id));
+}
+export function economyChoices(e,p,now,employmentExitReview=false,employmentRehireReview=false){
  if(!e||p?.actor_id!=='FIX-P'||p.transit!==null||p.location_id!==worksite||!tick(now))return [];
  const rows=[];
  if(!e.application&&now+5000<e.vacancy.closes_ms)rows.push('APPLY_JOB');
+ if(employmentExitReview===true&&employmentRehireReview===true&&canRehire(e,p,now))rows.push(REHIRE_JOB_ROW);
  if(e.jobOffer&&e.jobOffer.status==='offered'&&now+5000===e.jobOffer.terms.effective_from_ms&&now+5000<e.jobOffer.expires_ms)rows.push('ACCEPT_JOB');
  // Offer is fixed-start only for this fixture. Do not silently activate pending work.
  if(e.worker.agreement?.status==='accepted_active'&&now+60000<=MAX_TICK&&now>=e.worker.agreement.effective_from_ms)rows.push('WORK_SHIFT');
@@ -94,12 +106,22 @@ export function economyChoices(e,p,now,employmentExitReview=false){
  if(balance.clean_minor+balance.dirty_minor>=price&&e.shop.offer.stock>0&&now+5000<e.shop.offer.expires_ms)rows.push('BUY_SUPPLY');
  return rows.map(row=>({row,label:labels[row],duration:economyDuration(row)}));
 }
-export function stageB2EconomyReview(source,p,row,start,end,revision,openingReview=null,employmentExitReview=false){
+export function stageB2EconomyReview(source,p,row,start,end,revision,openingReview=null,employmentExitReview=false,employmentRehireReview=false){
  assertB2OpeningFinance(source,openingReview);
- ok(economyChoices(source,p,start,employmentExitReview).some(c=>c.row===row)&&tick(end)&&end-start===economyDuration(row),'economy action unavailable');
+ ok(economyChoices(source,p,start,employmentExitReview,employmentRehireReview).some(c=>c.row===row)&&tick(end)&&end-start===economyDuration(row),'economy action unavailable');
  const e=copy(source),scope={world_id:e.world_id,epoch_id:e.epoch_id,actor_id:player.actor_id},event='ECO-'+revision;
  const ctx={version:'m1a-job-application-review-v1',world_id:e.world_id,epoch_id:e.epoch_id,revision:revision-1,now_ms:end,player,employer,vacancy:e.vacancy,application:e.application};
  let effect;
+ if(row===REHIRE_JOB_ROW){
+  ok(employmentRehireReview===true&&employmentExitReview===true&&canRehire(e,p,start)&&Number.isSafeInteger(revision)&&revision>0,'rehire unavailable');
+  const a=e.worker.agreement,history=endedHistory(e);
+  e.ended_employment_history=[...history,{agreement:copy(a),application:copy(e.application),offer:copy(e.jobOffer),vacancy:copy(e.vacancy),archived_ms:end}];
+  e.worker.agreement=null;e.worker.revision++;e.application=null;e.jobOffer=null;e.vacancy={...e.vacancy,version:e.vacancy.version+1,status:'open'};
+  const next=stageB2EconomyReview(e,p,'APPLY_JOB',start,end,revision,openingReview,employmentExitReview,false);
+  const payable=next.state.ended_employment_history.reduce((n,x)=>n+BigInt(x.agreement.payable_minor),0n);
+  ok(payable<=BigInt(Number.MAX_SAFE_INTEGER),'historical debt overflow');
+  return {state:next.state,effects:[{kind:'job_rehire_offer',rate_minor_per_hour:next.effects[0].rate_minor_per_hour,prior_payable_minor:Number(payable)}]};
+ }
  if(row==='APPLY_JOB'){
   const lead={...scope,vacancy_id:e.vacancy.id,vacancy_version:e.vacancy.version,observation_event_id:event+'-LEAD',observed_ms:start,channel:'record'};
   e.application=stageM1aPlayerJobApplicationCandidate(ctx,lead,{...scope,vacancy_id:e.vacancy.id,vacancy_version:e.vacancy.version,expected_revision:ctx.revision,submitted_ms:end,application_id:event+'-APP',application_event_id:event+'-APPLY',discovery_event_id:lead.observation_event_id}).application;
@@ -108,7 +130,7 @@ export function stageB2EconomyReview(source,p,row,start,end,revision,openingRevi
   const d=stageM1aEmployerJobDecisionCandidate({...ctx,application:e.application},{...scope,application_id:e.application.id,vacancy_id:e.vacancy.id,vacancy_version:e.vacancy.version,expected_revision:ctx.revision,decided_ms:end,representative_actor_id:employer.representative_actor_id,decision_event_id:event+'-DECIDE',outcome:'offered',offer:{id:event+'-OFFER',expires_ms:Math.min(e.vacancy.closes_ms,end+60000),terms,eligibility_evidence_id:event+'-ELIGIBLE'}});
   e.application=d.application;e.jobOffer=d.offer;effect={kind:'job_offer',rate_minor_per_hour:rate};
  }else if(row==='ACCEPT_JOB'){
-  const o=e.jobOffer,admission={version:'m1a-player-agreement-review-v1',world_id:e.world_id,epoch_id:e.epoch_id,revision:revision-1,now_ms:end,player,employer,offer:o,existing_agreement_ids:[]};
+  const o=e.jobOffer,admission={version:'m1a-player-agreement-review-v1',world_id:e.world_id,epoch_id:e.epoch_id,revision:revision-1,now_ms:end,player,employer,offer:o,existing_agreement_ids:endedHistory(e).map(x=>x.agreement.id)};
   const accepted=stageM1aPlayerAgreementAdmissionCandidate(admission,{...scope,offer_id:o.id,offer_version:o.version,expected_revision:admission.revision,accepted_ms:end,agreement_id:event+'-AGREE',accepted_event_id:event+'-ACCEPT',player_consent_event_id:event+'-CONSENT',employer_decision_event_id:o.employer_decision_event_id,terms:o.terms});
   e.worker.agreement=accepted.agreement;e.jobOffer={...o,status:'accepted'};e.vacancy.status='closed';effect={kind:'job_accepted',rate_minor_per_hour:rate};
  }else if(row===RESIGN_JOB_ROW){
@@ -140,7 +162,7 @@ export function stageB2EconomyReview(source,p,row,start,end,revision,openingRevi
 
 // Explicit reviewed job qualification, separate from natural stat generation.
 // No wage multiplier, automatic employment, or changes to other jobs.
-export const isMaintenanceJobRow=row=>['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT'].includes(row);
+export const isMaintenanceJobRow=row=>['APPLY_JOB','ACCEPT_JOB','WORK_SHIFT',REHIRE_JOB_ROW].includes(row);
 export function validMaintenanceQualificationReview(p){
  return p!==null&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===4&&['version','policy_id','minimum_strength','minimum_endurance'].every(k=>Object.hasOwn(p,k))&&p.version===1&&p.policy_id==='MAINTENANCE-QUALIFICATION-REVIEW'&&[p.minimum_strength,p.minimum_endurance].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=20);
 }
