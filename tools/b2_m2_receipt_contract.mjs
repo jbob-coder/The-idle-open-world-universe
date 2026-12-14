@@ -1,3 +1,4 @@
+import {FIELD_DRESSING_ROW,FIELD_DRESSING_VERSION} from './b2_field_dressing_review.mjs';
 import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION} from './b2_employment_exit.mjs';
 // Clinic review uses one distinct, fixed-duration receipt contract.
 export const clinicTreatmentRow='CLINIC_TREAT_HP';
@@ -34,4 +35,4 @@ export const m2Duration=row=>row===drillBlockRow?300000:isDrillRow(row)?60000:fr
 export const workRoleRow='ASK_WORK_ROLE';
 export const workRoleVersion='m1a-work-role-review-v1';
 import {AGILITY_PRACTICE_ROW,AGILITY_PRACTICE_VERSION,STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION} from './b2_training.mjs';
-export const clockContentVersion=row=>row===RESIGN_JOB_ROW?EMPLOYMENT_EXIT_VERSION:row===clinicTreatmentRow?clinicTreatmentVersion:row===handcartRestorationRow?handcartRestorationVersion:isHandcartRow(row)?handcartVersion:row===AGILITY_PRACTICE_ROW?AGILITY_PRACTICE_VERSION:row===STRENGTH_PRACTICE_ROW?STRENGTH_PRACTICE_VERSION:row===workRoleRow?workRoleVersion:row===tacticalGripBraceRow?tacticalGripBraceVersion:row===tacticalCounterRow?tacticalCounterVersion:isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillBlockRow?drillBlockVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
+export const clockContentVersion=row=>row===FIELD_DRESSING_ROW?FIELD_DRESSING_VERSION:row===RESIGN_JOB_ROW?EMPLOYMENT_EXIT_VERSION:row===clinicTreatmentRow?clinicTreatmentVersion:row===handcartRestorationRow?handcartRestorationVersion:isHandcartRow(row)?handcartVersion:row===AGILITY_PRACTICE_ROW?AGILITY_PRACTICE_VERSION:row===STRENGTH_PRACTICE_ROW?STRENGTH_PRACTICE_VERSION:row===workRoleRow?workRoleVersion:row===tacticalGripBraceRow?tacticalGripBraceVersion:row===tacticalCounterRow?tacticalCounterVersion:isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillBlockRow?drillBlockVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
