@@ -51,3 +51,9 @@ The player selects an intended ability before gameplay, locked until the cosmic 
 ## Final acquisition clarification (2026-11-27)
 
 The intended preselected ability is a candidate for natural awakening and is not an acquired power. The owner explicitly permits an unawakened character to acquire a different core ability through a type-specific glowing meteorite. Validate the actual meteorite type, ownership/access and acquisition conditions; possession alone is not guaranteed awakening. The one-core-ability limit prohibits granting a second independent power after acquisition. Automatic replacement of an existing core ability is not approved. Preserve the actual acquired ability ID and progression; no second natural awakening grant after meteorite acquisition. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md). Exact chance and acquisition rules and the 10,000 actual records remain to be implemented.
+
+## Historical scope notice retained from main (2026-12-10)
+
+The notice below is preserved for provenance; the current authority at the top of this file and later owner decisions control implementation and acceptance. Source: [main at 73a5cf49](https://github.com/jbob-coder/The-idle-open-world-universe/blob/73a5cf491447ddfa91eff4c58c4c3af6c3a650bb/docs/ABILITY_CATALOG.md).
+
+> **Current owner scope (2026-12-10 AST): 50 mechanically distinct core abilities, implemented in the delivered APK.** See [latest owner decision](OWNER_DECISIONS.md#owner-decision--initial-50-core-ability-apk-scope-2026-12-10-ast). The historical 10,000-record and proposed 100-pilot counts below are not current delivery gates; do not expand the catalog at the expense of integrating and testing the 50. Historical age/chance/preselection statements are superseded by later owner rules. Preserve stable IDs, one core per actor, executable progression and actual gameplay effects; catalog entries alone are not implementation.
