@@ -8,7 +8,25 @@ const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Obj
 const ok=(v,m)=>{if(!v)throw Error(m);};
 // Equal-budget, small adjustments are a constraint of this *review fixture*,
 // not an approved universal character rule or a claim of lived experience.
+// Current owner rule: all natural attributes start at one, independently of
+// biography. Keep V1 below only for explicitly pinned historical review worlds.
+export function createStartingAttributeReview(basePolicy){
+ ok([8,9].includes(basePolicy?.version)&&validNaturalBalancePolicy(basePolicy),'valid V8/V9 calibration required');
+ const p=copy(basePolicy);
+ p.initial_values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,1]));
+ p.initial_value=1;
+ ok(validNaturalBalancePolicy(p),'invalid starting attribute policy');
+ return freeze(p);
+}
 export function createBackgroundNaturalReview(config){
+ if(config?.version===2){
+  ok(exact(config,['version','policy_id','base_policy'])&&config.policy_id==='A02-ALL-ATTRIBUTES-ONE','explicit all-one starting policy required');
+  const policy=createStartingAttributeReview(config.base_policy);
+  return Object.freeze({resolve(profile){
+   ok(arguments.length===1&&validateAgeFreeProfile(profile)&&backgrounds.includes(profile.background),'validated age-free profile required');
+   return policy;
+  }});
+ }
  ok(exact(config,['version','policy_id','base_policy','adjustments'])&&config.version===1&&config.policy_id==='A02-BACKGROUND-NATURAL-REVIEW','explicit background attribute mapping required');
  ok(config.base_policy?.version===8&&validNaturalBalancePolicy(config.base_policy),'valid V8 baseline required');
  ok(exact(config.adjustments,backgrounds),'complete reviewed background mapping required');

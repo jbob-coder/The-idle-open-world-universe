@@ -1,3 +1,7 @@
+## CURRENT — starting attributes, 2026-12-14 AST
+
+Owner decision [#108 7687340554](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7687340554): all 28 natural player attributes start at exactly 1. Background-dependent initial modifiers and the old 224-point fixture are superseded for new games; retain historical evidence and existing saves. This does not reset health, currency, mastery, progression counters or established NPC values. Recalibrate action gates and progression before production acceptance. See [A02 current review](qa/A02_STARTING_ATTRIBUTES_ONE.md).
+
 # GODSEED — Owner questionnaire decisions, 2026-11-26
 
 Authority: owner answers to questions 1–39 in the project conversation. This record supersedes conflicting earlier proposals in the relevant subject documents. It does not activate systems, select a final platform, change existing save data, or approve unspecified balance values. References to "chapter" below mean novel presentation rather than mandatory story progression. The separate design documents linked below contain engineering proposals, not additional owner approvals.
