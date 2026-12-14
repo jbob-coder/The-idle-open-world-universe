@@ -11,7 +11,7 @@ const actId=x=>typeof x==='string'&&/^A[1-9][0-9]?$/.test(x);
 function hash(text){let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return h>>>0;}
 export function compileAuthoredNpcRoutines(graph,catalog){
  check(graph&&typeof graph.location==='function'&&exact(catalog,['version','status','characters'])&&catalog.version==='npc-authored-routines-v1'&&catalog.status==='review_only'&&Array.isArray(catalog.characters)&&catalog.characters.length>0&&catalog.characters.length<=1000,'invalid routine catalog');
- const chars=new Map();
+ const version=catalog.version,chars=new Map();
  for(const raw of catalog.characters){
   check(exact(raw,['id','name','background','personality','voice','activities','patterns'])&&npcId(raw.id)&&!chars.has(raw.id)&&[raw.name,raw.background,raw.personality,raw.voice].every(label)&&Array.isArray(raw.activities)&&raw.activities.length>=3&&raw.activities.length<=20&&Array.isArray(raw.patterns)&&raw.patterns.length>=2&&raw.patterns.length<=12,'invalid NPC profile');
   const acts=new Map();
@@ -30,7 +30,7 @@ export function compileAuthoredNpcRoutines(graph,catalog){
  function routine(seed,actor,tick){
   check(typeof seed==='string'&&seed.length>0&&seed.length<=128&&npcId(actor)&&chars.has(actor)&&Number.isSafeInteger(tick)&&tick>=0&&tick<=MAX_TICK,'invalid routine scope');
   const c=chars.get(actor),day=Math.floor(tick/DAY),n=c.patterns.length,cycle=Math.floor(day/n),position=day%n;
-  const prefix=JSON.stringify([catalog.version,seed,actor,cycle]);
+  const prefix=JSON.stringify([version,seed,actor,cycle]);
   const order=Array.from({length:n},(_,i)=>i).sort((a,b)=>hash(prefix+':'+a)-hash(prefix+':'+b)||a-b);
   const variant=order[position],hour=fromTick(tick).hour,slot=hour<6||hour>=21?-1:hour<12?0:hour<17?1:2;
   const endHour=hour<6?6:hour<12?12:hour<17?17:hour<21?21:24;
