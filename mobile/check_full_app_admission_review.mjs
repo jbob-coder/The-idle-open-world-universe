@@ -1921,3 +1921,61 @@ test('A07 joint exit clinic file SQLite: preserve debt through care',async t=>{
  platform.close();assert.equal(f.creates(),1);
  console.log('A07_JOINT_FILE_RESULT '+JSON.stringify({actions:root().revision,earnedMinor:120,paidMinor:100,payableMinor:20,creditsAfterCare:55,hpAfterCare:8,medicalMinor:25,employment:'none',rollbackRecovered:true,coldReopens:2,completeGenesis:false,rehire:false}));
 });
+
+
+// A09 independent acceptance: current creation V2 plus released item mechanics.
+// No high-stat fixture or forced employment; disposable physical SQLite only.
+test('A09 all-one field dressing file SQLite: purchase use rollback and reopen',async t=>{
+ const {startingAttributeReviewFixture}=await import('./background_natural_review_fixture.mjs');
+ const {FIELD_DRESSING_ID,FIELD_DRESSING_ROW,validFieldDressingReceipt}=await import('../tools/b2_field_dressing_review.mjs');
+ const {catalogRows,filterCatalog,canSelectCatalogRow}=await import('./scoped_action_catalog.mjs');
+ const f=setup(t,false),mapping={version:1,policy_id:'A02-TEST',personal_minor:{scarce:0,savings:50,stable:90}};
+ const component=createSkeletonNarrativeDiscoveryReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest,mapping,{backgroundNaturalReview:startingAttributeReviewFixture()}),flow=component.setup;
+ const answers={name:'Rowan',upbringing:'unstable',familyNow:'unsettled',siblings:'none',familyFinance:'tight',personalFinance:'stable',obligations:'none',housing:'rent',background:'machinery',mastery:'confirm',occupation:'personal',aliasMode:'none',alignment:'Undefined',abilityIntent:'AB-00001',discovery:'reports',discoveryScenario:definition.sceneId,begin:'begin'};
+ let d=flow.start();while(flow.current(d)){const step=flow.current(d);if(step.kind==='allocation')for(let i=0;i<step.budget;i++)d=flow.adjustMastery(d,'0:0',1);d=flow.choose(d,answers[step.id]);}
+ const prepared=component.prepareDiscovery(d),finance=flow.prepareOpeningFinance(d),profile=prepared.profile,natural=prepared.featureReview.naturalBalanceReview;
+ assert.equal(prepared.readyForWorld,false);assert.equal(finance.amount_minor,90);assert.equal(Object.keys(natural.initial_values).length,28);assert.ok(Object.values(natural.initial_values).every(v=>v===1));
+ // Injured synthetic subject to exercise the item, NOT a new canonical starting HP.
+ const healthReview={...prepared.featureReview.healthReview,policy:{...healthPolicy,hp_period_ms:3600000},subjects:prepared.featureReview.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:5}:s)};
+ const review=normalizeClockFeatureReview({...prepared.featureReview,healthReview,openingFinanceReview:finance,fieldDressingReview:true});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const act=async row=>{const rev=state.view.revision,c=state.view.choices.find(c=>c.id===row+'-'+rev);assert.ok(c,row);
+ const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);return root().receipts.at(-1).receipt;};
+ assert.deepEqual(root().world.natural_balance.policy,natural);
+ assert.equal(state.view.ownStatus.health.current,5);assert.equal(state.view.ownStatus.credits.clean_minor,90);assert.equal(available(FIELD_DRESSING_ROW),false);
+ for(let i=0;i<20&&root().world.player.location_id!=='LOC-0003';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');
+ assert.equal(root().world.player.location_id,'LOC-0003');
+ const purchase=await act('BUY_SUPPLY');assert.equal(purchase.own_effects[0].item_id,FIELD_DRESSING_ID);
+ assert.equal(state.view.ownStatus.credits.clean_minor,70);assert.equal(state.view.ownStatus.health.current,5);
+ assert.deepEqual(state.view.ownStatus.inventory,[{item_id:FIELD_DRESSING_ID,quantity:1}]);
+ const pre=f.record(),beforeRoot=root(),rev=state.view.revision,choice=state.view.choices.find(c=>c.id===FIELD_DRESSING_ROW+'-'+rev);
+ assert.ok(choice);assert.equal(choice.expected_duration_ms,5000);assert.ok(filterCatalog(catalogRows(state.view),{category:'Health'}).some(c=>c.id===choice.id));
+ assert.equal(game.select(choice.id).selected,choice.id);assert.deepEqual(f.record(),pre);
+ const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER dressing_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected item rollback'); END");}finally{db.close();}
+ state=await game.continue();assert.equal(state.pending,true);assert.deepEqual(f.record(),pre);
+ const db2=new DatabaseSync(f.worldPath);try{db2.exec('DROP TRIGGER dressing_fail');}finally{db2.close();}
+ state=await game.refresh();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+ const final=root(),receipt=final.receipts.at(-1).receipt;
+ assert.equal(final.receipts.length,beforeRoot.receipts.length+1);assert.ok(validFieldDressingReceipt(receipt));assert.equal(receipt.epoch_id,epoch);
+ assert.deepEqual(receipt.own_effects,[{kind:'field_dressing_used',item_id:FIELD_DRESSING_ID,quantity:1,hp_restored:1}]);
+ assert.equal(state.view.ownStatus.health.current,6);assert.equal(state.view.ownStatus.credits.clean_minor,70);assert.deepEqual(state.view.ownStatus.inventory,[]);
+ assert.equal(available(FIELD_DRESSING_ROW),false);assert.equal(canSelectCatalogRow(state.view,choice.id),false);
+ assert.deepEqual(final.world.economy.worker,beforeRoot.world.economy.worker);
+ assert.deepEqual(state.view.financeHistory.purchases,[{item_id:FIELD_DRESSING_ID,quantity:1,spent_minor:20}]);
+ assert.equal(state.view.dailyActivity.total.medical_ms,5000);
+ assert.equal(state.passages.at(-1).text,'You use one field dressing and recover 1 HP.');
+ assert.equal(final.world.economy.worker.agreement,null);assert.equal(final.receipts.filter(x=>/^(APPLY_JOB|ACCEPT_JOB|WORK_SHIFT)$/.test(x.receipt.source_row_id)).length,0);
+ const committed=f.record(),passages=state.passages;
+ platform.close();platform=f.platform(null,false,review);ref={current:null};
+ const cold=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(cold.status,'open');assert.deepEqual(f.record(),committed);assert.deepEqual(cold.model.passages,passages);
+ assert.equal(cold.model.view.ownStatus.health.current,6);assert.equal(cold.model.view.ownStatus.credits.clean_minor,70);assert.deepEqual(cold.model.view.ownStatus.inventory,[]);
+ assert.equal(cold.model.view.choices.some(c=>c.id.startsWith(FIELD_DRESSING_ROW+'-')),false);
+ const lock=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(lock.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{lock.close();}
+ platform.close();assert.equal(f.creates(),1);
+ console.log('A09_ALL_ONE_ITEM_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,hpBefore:5,hpAfter:6,purchaseMinor:20,creditsAfter:70,itemsConsumed:1,employmentActions:0,rollbackRecovered:true,coldReopens:1,completeGenesis:false}));
+});
