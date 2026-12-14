@@ -1,3 +1,6 @@
+import {interventionVersion,interventionNarration} from './rpg_intervention_receipt.mjs';
+import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -64,4 +67,15 @@ test('explicit starter review gives all-one player meaningful choices; historica
  const b=run({starter:true,agility:1,strength:2,balance:2,perception:1});b.act('ACCEPT');b.act('SHIELD');assert.equal(b.has('SHIELD'),true);b.act('SHIELD');assert.deepEqual(b.hp(),[6,10]);assert.equal(b.view().status,'completed');
  const c=run({agility:1,strength:1,balance:1,perception:1});c.act('ACCEPT');assert.equal(c.has('WARN'),false);assert.equal(c.has('SHIELD'),false);
  const {w,s}=a.get();assert.throws(()=>R.project(w,s));assert.equal(a.reopen().status,'closed');
+});
+
+test('actual all-one staged outcomes pass the shared receipt and novel readers',()=>{
+ const x=run({starter:true,agility:1,strength:1,balance:1,perception:1});
+ for(const k of ['ACCEPT','SHIELD','WARN']){
+  const {w}=x.get(),z=x.act(k),action=row(k),r={receipt_id:'R-'+w.revision,command_id:'C-'+w.revision,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'FIX-P',source_choice_id:action+'-'+w.revision,source_row_id:action,start_ms:w.now_ms,end_ms:z.end_ms,outcome:'completed',visible_event_ids:['EV-'+w.revision],observed_facts:[],own_effects:[{kind:'protective_intervention',...z.outcome}],visible_counterparty_response:null,activity_view:null,resulting_public_head:{actor_visible_revision:z.revision},content_version:interventionVersion};
+  const binding={command_id:r.command_id,choice_id:r.source_choice_id,row_id:action,world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'FIX-P',actor_visible_revision:w.revision,prepared_ms:w.now_ms};
+  assert.deepEqual(validateM1aScopedReceipt(r,binding),r);const p=resolveNovelPassage({receipt_bytes:JSON.stringify(r),text:'fallback'});assert.equal(p.reason,null);assert.equal(p.text,interventionNarration(r));assert.equal(p.text.includes('protected the worker from both impacts'),false);
+  if(k==='WARN')assert.equal(p.text.includes('could not prevent all harm'),true);
+ }
+ assert.deepEqual(x.hp(),[9,8]);assert.equal(x.view().status,'closed');
 });

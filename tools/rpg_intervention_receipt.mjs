@@ -24,7 +24,7 @@ export function interventionNarration(r){
  let text=lines[e.action];
  if(e.action==='INTERVENE_SHIELD'&&e.windows===2)text+=' The impact leaves you with a leg injury.';
  if(e.own_hp_lost)text+=' You lose '+e.own_hp_lost+' HP.';
- if(e.subject_incapacitated)text+=' You see the worker collapse.';
+ if(e.subject_incapacitated)text+=' The worker can no longer continue.';
  if(e.status==='completed')text+=' You have protected the worker from both impacts.';
  else if(e.status==='closed'&&e.windows===2)text+=' The danger passes, but you could not prevent all harm.';
  return text;
