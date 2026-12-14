@@ -1,3 +1,4 @@
+import {isInterventionRow,interventionVersion,validInterventionEffect,validInterventionReceipt,interventionNarration} from './rpg_intervention_receipt.mjs';
 import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
@@ -167,6 +168,7 @@ const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
 import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
+  if(value?.kind==='protective_intervention')return validInterventionEffect(value);
   if(value?.kind==='clinic_treatment')return validClinicTreatmentEffect(value);
   if(value?.kind==='handcart_incident')return validHandcartEffect(value);
   if(value?.kind==='m3_tactical')return validTacticalEffect(value);
@@ -233,6 +235,7 @@ function elapsed(msValue) {
 }
 
 function renderReceipt(receipt) {
+  if(receipt.content_version===interventionVersion){const text=interventionNarration(receipt);if(!text)fail('invalid intervention narration');return text;}
   if(receipt.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(receipt);if(!text)fail('invalid clinic narration');return text;}
   const duration = receipt.end_ms - receipt.start_ms;
   const effects = receipt.own_effects;
@@ -281,6 +284,7 @@ function checkReceipt(receipt, pending) {
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
+  if((isInterventionRow(receipt.source_row_id)||receipt.content_version===interventionVersion||receipt.own_effects.some(e=>e.kind==='protective_intervention'))&&!validInterventionReceipt(receipt,pending.epoch_id))fail('invalid intervention receipt');
   if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');

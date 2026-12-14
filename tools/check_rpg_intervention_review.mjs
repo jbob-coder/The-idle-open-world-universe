@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createRpgInterventionReview} from './rpg_intervention_review.mjs';
+import {createRpgInterventionReview,starterInterventionReview} from './rpg_intervention_review.mjs';
 import {createH1HealthReview} from './h1_health_review.mjs';
 import {openNaturalBalance,advanceNaturalBalance} from './b2_training.mjs';
 import {backgroundReviewFixture} from '../mobile/background_natural_review_fixture.mjs';
@@ -9,8 +9,9 @@ const H=createH1HealthReview(JSON.parse(readFileSync(new URL('../data/health/h1_
 const epoch='E-0123456789abcdef0123456789abcdef',R=createRpgInterventionReview({review:'RPG-intervention-review-v1',expectedEpoch:epoch,health:H});
 const row=k=>'INTERVENE_'+k;
 const copy=x=>JSON.parse(JSON.stringify(x));
-function run({agility=8,strength=8,balance=8,perception=8,ownHp=10,otherHp=10}={}){
- const p=backgroundReviewFixture().base_policy;Object.assign(p.initial_values,{agility,strength,balance,perception});p.initial_value=balance;
+function run({agility=8,strength=8,balance=8,perception=8,ownHp=10,otherHp=10,starter=false}={}){
+ const R=starter?createRpgInterventionReview({review:starterInterventionReview,expectedEpoch:epoch,health:H}):createRpgInterventionReview({review:'RPG-intervention-review-v1',expectedEpoch:epoch,health:H});
+ const p=backgroundReviewFixture().base_policy;if(starter)for(const key of Object.keys(p.initial_values))p.initial_values[key]=1;Object.assign(p.initial_values,{agility,strength,balance,perception});p.initial_value=balance;
  let w={world_id:'M1A-FIX',epoch_id:epoch,revision:0,now_ms:86400000,player:{actor_id:'FIX-P',location_id:'LOC-0003',transit:null}};
  w.natural_balance=openNaturalBalance(w,p);
  w.health=H.open(w,[{actor_id:'FIX-P',current_hp:ownHp,max_hp:10,initialization_id:'INIT-P'},{actor_id:'FIX-W',current_hp:otherHp,max_hp:10,initialization_id:'INIT-W'}]);
@@ -56,4 +57,11 @@ test('actual zero HP is incapacitation boundary, not invented death or second da
 
 test('unrecognized action fields and invalid recovery permission cannot be normalized into authorization',()=>{
  const x=run();assert.throws(()=>x.act('ACCEPT',{own_hp_lost:0}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P',allowed:'yes'},{actor_id:'FIX-W',allowed:true}]}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P'},{actor_id:'FIX-W',allowed:true}]}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P',allowed:true,extra:true},{actor_id:'FIX-W',allowed:true}]}));assert.deepEqual(x.hp(),[10,10]);assert.equal(x.view().status,'available');x.act('ACCEPT');assert.equal(x.view().status,'accepted');
+});
+
+test('explicit starter review gives all-one player meaningful choices; historical review unchanged',()=>{
+ const a=run({starter:true,agility:1,strength:1,balance:1,perception:1});assert.equal(Object.values(a.get().w.natural_balance.policy.initial_values).reduce((a,b)=>a+b,0),28);a.act('ACCEPT');assert.equal(a.has('WARN'),true);assert.equal(a.has('SHIELD'),true);a.act('SHIELD');assert.equal(a.has('SHIELD'),false);assert.equal(a.has('WARN'),true);const end=a.act('WARN');assert.deepEqual(a.hp(),[9,8]);assert.equal(end.outcome.status,'closed');assert.equal(a.view().subject_harmed,true);
+ const b=run({starter:true,agility:1,strength:2,balance:2,perception:1});b.act('ACCEPT');b.act('SHIELD');assert.equal(b.has('SHIELD'),true);b.act('SHIELD');assert.deepEqual(b.hp(),[6,10]);assert.equal(b.view().status,'completed');
+ const c=run({agility:1,strength:1,balance:1,perception:1});c.act('ACCEPT');assert.equal(c.has('WARN'),false);assert.equal(c.has('SHIELD'),false);
+ const {w,s}=a.get();assert.throws(()=>R.project(w,s));assert.equal(a.reopen().status,'closed');
 });

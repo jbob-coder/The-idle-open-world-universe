@@ -3,7 +3,9 @@
 import {MAX_TICK} from './world_calendar.mjs';
 import {projectQuestLifecycle} from './quest_lifecycle_reference.mjs';
 import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs';
-const version='RPG-intervention-review-v1',loc='LOC-0003',subject='FIX-W',ms=5000;
+const historicalVersion='RPG-intervention-review-v1';
+export const starterInterventionReview='RPG-intervention-starter-review-v2';
+const loc='LOC-0003',subject='FIX-W',ms=5000;
 const exact=(x,k)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Reflect.ownKeys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 const ok=(x,m='invalid intervention review')=>{if(!x)throw Error(m)};
 const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
@@ -13,7 +15,8 @@ const rows=Object.freeze({INTERVENE_ACCEPT:'accept',INTERVENE_DECLINE:'decline',
 const hazards=Object.freeze([{id:'quick',own:1,other:2,injury:null},{id:'heavy',own:3,other:3,injury:'fixture-leg-bruise'}].map(Object.freeze));
 const actionKeys=['row','revision','start_ms','end_ms','own_loss','subject_loss','subject_incapacitated'];
 export function createRpgInterventionReview({review,expectedEpoch,health}){
- ok(review===version&&id(expectedEpoch)&&typeof health?.advance==='function'&&typeof health?.ownHealth==='function','explicit intervention review required');
+ const version=review,starter=review===starterInterventionReview;
+ ok((review===historicalVersion||starter)&&id(expectedEpoch)&&typeof health?.advance==='function'&&typeof health?.ownHealth==='function','explicit intervention review required');
  const scope=w=>{
   ok(w?.world_id==='M1A-FIX'&&w.epoch_id===expectedEpoch&&w.player?.actor_id==='FIX-P'&&Number.isSafeInteger(w.revision)&&w.revision>=0&&w.revision<Number.MAX_SAFE_INTEGER&&tick(w.now_ms),'invalid intervention world');
   return {world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'FIX-P',instance_id:'FIX-INTERVENTION-01'};
@@ -73,8 +76,10 @@ export function createRpgInterventionReview({review,expectedEpoch,health}){
    add('INTERVENE_WITHDRAW','Stop helping and withdraw');
    if(present&&h.own.health.current>0&&h.other.current_hp>0){
     add('INTERVENE_GUARD','Protect yourself from the impact');
-    if(p.warning_reachable&&v.perception>=8)add('INTERVENE_WARN','Warn the worker and take cover');
-    const quick=a.next.id==='quick',fit=quick?v.agility>=8&&!h.own.limits.includes('sprint'):v.strength>=8&&v.balance>=8&&!h.own.limits.includes('grip');
+    if(p.warning_reachable&&(starter||v.perception>=8))add('INTERVENE_WARN','Warn the worker and take cover');
+    // Explicit review fixture only. A visible hazard and reachable warning need no trained perception.
+    // Starter quick intervention is feasible at one; demanding second protection needs growth.
+    const quick=a.next.id==='quick',fit=quick?v.agility>=(starter?1:8)&&!h.own.limits.includes('sprint'):v.strength>=(starter?2:8)&&v.balance>=(starter?2:8)&&!h.own.limits.includes('grip');
     if(p.assistance_allowed&&fit&&h.own.health.current>a.next.own)add('INTERVENE_SHIELD',quick?'Interpose yourself against the first impact':'Brace yourself and shield the worker');
    }
   }

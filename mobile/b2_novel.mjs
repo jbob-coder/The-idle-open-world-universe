@@ -1,3 +1,4 @@
+import {interventionVersion,interventionNarration} from '../tools/rpg_intervention_receipt.mjs';
 import {clinicTreatmentVersion,clinicTreatmentNarration} from '../tools/b2_m2_receipt_contract.mjs';
 import {handcartVersion,handcartRestorationVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
@@ -26,7 +27,7 @@ const waits=Object.freeze([
 // Only validated actor-visible facts are supplied; never consult private state.
 import {drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
 import {tacticalCue} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
+const versions=Object.freeze({[interventionVersion]:'b2-intervention-starter-prose-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -37,6 +38,7 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(r.content_version===interventionVersion){const text=interventionNarration(r);return text?{id:'intervention.'+r.source_row_id+'.'+eco.status,text}:null;}
  if(r.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(r);return text?{id:'clinic.treatment.v1',text}:null;}
  if(r.content_version===handcartRestorationVersion)return validHandcartReceipt(r)?{id:'handcart.restore.v1',text:'You release the wedge. The handcart still narrows the passage, but you can reach the clinic again.'}:null;
  if(r.content_version===handcartVersion){if(!validHandcartReceipt(r))return null;const use=eco.action.includes('_GRIP_');let text=eco.result==='declined'?'You leave the handcart where it stands.':eco.result==='failed_actual'?'You try to shift the handcart, but it stays in place.':eco.passage==='clear'?'You move the handcart aside, leaving the passage clear.':'You wedge the handcart across the passage. The way to the clinic is blocked.';if(use)text+=' You use Grip Bias during the attempt.';if(eco.unlocked.length)text+=' Your practice reveals a new technique.';return {id:'handcart.'+eco.action+'.'+eco.result,text};}
