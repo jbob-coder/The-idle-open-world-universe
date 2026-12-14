@@ -15,7 +15,7 @@ import {openM1aNpc,stageM1aWork,stageM1aRefusal} from './npc_life_m1a.mjs';
 import {canonicalWorldJson} from './world_persistence_reference.mjs';
 import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
 import {decideM1aNpcIntent} from './m1a_npc_intents.mjs';
-import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
+import {openNpcClockWindows,stageNpcClockWindows,hasNpcContactWindow} from './m1a_npc_clock_windows.mjs';
 import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 import {createHistoricalNpcClockReplay} from './historical_npc_clock_replay.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
@@ -162,14 +162,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  }
 
  // Explicit synthetic consent is not production NPC consent. Require a complete
- // free five-second NPC clock window, with no concurrent recorded work.
+ // free five-second contact interval, with no concurrent recorded work.
  function encounterAvailability(w,clockAfter=null){
    const present=w.player.transit===null&&w.player.location_id==='LOC-0003'&&w.npc?.location_id==='LOC-0003'&&w.npc?.condition?.life_status==='living';
-   let free=false;
-   if(present&&w.npc_clock?.closed_ms===w.now_ms&&w.now_ms<=MAX_TICK-5000){
-     const after=clockAfter??stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:w.now_ms+5000});
-     free=after.cursor.observed_ms===w.now_ms+5000&&after.npc.location_id==='LOC-0003'&&after.npc.condition.life_status==='living'&&!after.npc.allocations.some(a=>a.start_ms<w.now_ms+5000&&a.end_ms>w.now_ms);
-   }
+   const free=present&&w.npc_clock?.observed_ms===w.now_ms&&hasNpcContactWindow({npc:w.npc,cursor:w.npc_clock},'LOC-0003',clockAfter);
    return {world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,actor_id:playerId,partner_id:'FIX-W',location_id:'LOC-0003',present,consented:present,contact_available:free};
  }
  function advanceEncounter(world,state,h,row,end,clockAfter,commandId=null){return encounterStage.advance(world,state,h,{row_id:row,command_id:commandId,end_ms:end,availability:encounterAvailability(world,isEncounterRow(row)?clockAfter:null),eligible:healthEligible()});}

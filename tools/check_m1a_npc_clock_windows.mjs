@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {canonicalWorldJson,createAtomicMemoryStore} from './world_persistence_reference.mjs';
 import {toTick} from './world_calendar.mjs';
 import {openM1aNpc} from './npc_life_m1a.mjs';
-import {openNpcClockWindows,stageNpcClockWindows} from './m1a_npc_clock_windows.mjs';
+import {openNpcClockWindows,stageNpcClockWindows,hasNpcContactWindow} from './m1a_npc_clock_windows.mjs';
 const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
 const t=toTick(fixture.opening_civil);
 function fresh(){
@@ -78,4 +78,38 @@ test('failed staging never publishes a cursor or partial wage history',()=>{
  assert.equal(store.compareAndSwap(initial,canonicalWorldJson(committed)),true);
  assert.equal(committed.npc.allocations.length,1);
  assert.equal(committed.npc.agreement.earned_minor,2);
+});
+
+
+test('off-grid contact checks both overlapping windows, not only committed allocations',()=>{
+ const a=step(fresh(),3078),before=JSON.stringify(a);
+ assert.equal(a.cursor.observed_ms-a.cursor.closed_ms,3078);
+ assert.equal(a.npc.allocations.length,0);
+ assert.equal(hasNpcContactWindow(a,'LOC-0003'),false);
+ const actual=step(a,8078);assert.equal(actual.npc.allocations.length,1);
+ assert.equal(hasNpcContactWindow(a,'LOC-0003',actual),false);
+ assert.equal(JSON.stringify(a),before);
+ assert.equal(hasNpcContactWindow(a,'LOC-0004'),false);
+ assert.equal(hasNpcContactWindow(fresh(),'LOC-0003'),false);
+});
+test('off-grid free contact can be admitted without writing the future window',()=>{
+ let state=step(fresh(),1500000),found=null;
+ for(let i=0;i<120;i++){
+  const aligned=state,offset=aligned.cursor.observed_ms-t;
+  const a=step(aligned,offset+3078),actual=step(a,offset+8078);
+  const projected=step(a,offset+10000);
+  const expected=!projected.npc.allocations.some(x=>x.start_ms<a.cursor.observed_ms+5000&&x.end_ms>a.cursor.observed_ms);
+  const before=JSON.stringify(a),after=JSON.stringify(actual);
+  assert.equal(hasNpcContactWindow(a,'LOC-0003'),expected);
+  assert.equal(hasNpcContactWindow(a,'LOC-0003',actual),expected);
+  assert.equal(JSON.stringify(a),before);assert.equal(JSON.stringify(actual),after);
+  assert.equal(actual.cursor.observed_ms,t+offset+8078);
+  assert.equal(projected.cursor.observed_ms,t+offset+10000);
+  if(expected){found=a;break;}
+  state=step(aligned,offset+5000);
+ }
+ assert.ok(found,'actual fixture must contain adjacent free contact windows');
+ const prior=JSON.stringify(found),restored=JSON.parse(prior);
+ assert.equal(hasNpcContactWindow(restored,'LOC-0003'),true);
+ assert.equal(JSON.stringify(restored),prior);
 });
