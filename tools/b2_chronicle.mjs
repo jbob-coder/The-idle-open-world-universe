@@ -3,7 +3,7 @@ import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} 
 import {clockContentVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
-import {STRENGTH_PRACTICE_ROW,validStrengthPracticeReceipt,validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
+import {AGILITY_PRACTICE_ROW,validAgilityPracticeReceipt,STRENGTH_PRACTICE_ROW,validStrengthPracticeReceipt,validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
 import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt,HOME_REST_ROW,isHomeRest,validHomeRestReceipt} from './b2_wait.mjs';
 import {messageRows,isB2Message} from './b2_whisper.mjs';
 import {economyRows,isEconomyRow,economyDuration} from './b2_economy_review.mjs';
@@ -23,7 +23,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
     !Number.isSafeInteger(view.actor_visible_revision)||view.actor_visible_revision!==segments.length||
     !validTick(view.now_ms))return null;
  const entries=[],seen=new Set();
- let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null,lastStrengthEnd=null,handcart=null,handcartRecord=null,restorationRecord=null;
+ let end=null,position=0,target=null,observed=false,remaining=null,legProgress=0,lastControlEnd=null,lastStrengthEnd=null,lastAgilityEnd=null,handcart=null,handcartRecord=null,restorationRecord=null;
  const visited=new Set(), traversed=new Set();
  const activity={actions:0,elapsed_ms:0,movement_ms:0,walked_mm:0,wait_ms:0,other_ms:0,rest_ms:0,work_elapsed_ms:0,arrivals:0,observations:0,accepted_conversations:0,messages_sent:0,balance_practice_ms:0,balance_sessions:0,balance_foundation_sessions:0,balance_control_sessions:0,control_spacing_remaining_ms:0};
  for(let i=0;i<segments.length;i++){
@@ -32,7 +32,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(!scope(r,expectedEpoch)||r.content_version!==clockContentVersion(r.source_row_id)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
@@ -50,6 +50,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(r.source_row_id===STRENGTH_PRACTICE_ROW){
    if(position!==0||target!==null||!validStrengthPracticeReceipt(r)||controlSpacingRemaining(lastStrengthEnd,r.start_ms)!==0)return null;
    lastStrengthEnd=r.end_ms;continue;
+  }
+  if(r.source_row_id===AGILITY_PRACTICE_ROW){
+   if(position!==0||target!==null||!validAgilityPracticeReceipt(r)||controlSpacingRemaining(lastAgilityEnd,r.start_ms)!==0)return null;
+   lastAgilityEnd=r.end_ms;continue;
   }
   if(isTrainingPractice(r.source_row_id)){
    if(position!==0||target!==null||!validTrainingReceipt(r))return null;

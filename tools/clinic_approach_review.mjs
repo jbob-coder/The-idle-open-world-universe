@@ -23,6 +23,6 @@ export function clinicApproachSliceMs(remaining,carry,rate,naturalPolicyVersion=
  if(!Number.isSafeInteger(remaining)||remaining<=0||remaining>1000000000||!Number.isSafeInteger(carry)||carry<0||carry>=1000||!Number.isSafeInteger(rate)||rate<=0||rate>3000)throw RangeError('invalid clinic approach interval');
  // V7's receipt reducer authenticates at most 3s. Preserve that boundary
  // until a separately reviewed route-aware conditioning contract exists.
- if(typeof batched!=='boolean'||!Number.isSafeInteger(naturalPolicyVersion)||naturalPolicyVersion<0||(batched&&![7,8].includes(naturalPolicyVersion)))throw RangeError('invalid natural policy version');
+ if(typeof batched!=='boolean'||!Number.isSafeInteger(naturalPolicyVersion)||naturalPolicyVersion<0||(batched&&![7,8,9].includes(naturalPolicyVersion)))throw RangeError('invalid natural policy version');
  return Math.min(naturalPolicyVersion>=7&&!batched?3000:30000,Math.ceil((remaining*1000-carry)/rate));
 }

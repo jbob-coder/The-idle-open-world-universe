@@ -102,7 +102,7 @@ function checkAbilityPage(p,view){
   seen.add(row.id);return true;
  })&&p.rows.length>0;
 }
-import {validNaturalBalanceStatus,STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION,validStrengthPracticeReceipt} from './b2_training.mjs';
+import {AGILITY_PRACTICE_ROW,AGILITY_PRACTICE_VERSION,validAgilityPracticeReceipt,validNaturalBalanceStatus,STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION,validStrengthPracticeReceipt} from './b2_training.mjs';
 function checkOwnStatus(value,view) {
   if (!record(value, ['display_name','health','credits','alignment','background','ability_page','inventory','own_injuries','natural_balance','employment'])) return false;
   if (value.employment !== undefined && (value.credits === undefined || view.world_id!=='M1A-FIX' || view.actor_id!=='FIX-P' || view.epoch_id==='E1' || !validB2EmploymentStatus(value.employment))) return false;
@@ -283,6 +283,7 @@ function checkReceipt(receipt, pending) {
       receipt.resulting_public_head.actor_visible_revision < pending.actor_visible_revision ||
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
+  if((receipt.source_row_id===AGILITY_PRACTICE_ROW||receipt.content_version===AGILITY_PRACTICE_VERSION)&&!validAgilityPracticeReceipt(receipt))fail('invalid agility practice receipt');
   if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
