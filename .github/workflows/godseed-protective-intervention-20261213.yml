@@ -1,0 +1,22 @@
+name: GODSEED protective intervention review
+on:
+  push:
+    branches: [review/godseed-d02-current-value-20261213]
+    paths: ['.github/workflows/godseed-protective-intervention-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Domain review and prior design comparison
+        run: |
+          git log -1 --format=%H
+          node --test tools/check_rpg_intervention_review.mjs tools/check_ironhide_current_value_review.mjs

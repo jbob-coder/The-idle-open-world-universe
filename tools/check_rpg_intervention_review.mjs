@@ -53,3 +53,7 @@ test('missing evidence, foreign scope and tampered history fail closed',()=>{
 test('actual zero HP is incapacitation boundary, not invented death or second damage',()=>{
  const x=run({otherHp:1});x.act('ACCEPT');const r=x.act('GUARD');assert.equal(r.outcome.subject_incapacitated,true);assert.equal(r.outcome.status,'closed');assert.deepEqual(x.hp(),[10,0]);assert.equal(x.has('GUARD'),false);assert.equal(x.view().windows,1);assert.equal(x.view().subject_harmed,true);
 });
+
+test('unrecognized action fields and invalid recovery permission cannot be normalized into authorization',()=>{
+ const x=run();assert.throws(()=>x.act('ACCEPT',{own_hp_lost:0}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P',allowed:'yes'},{actor_id:'FIX-W',allowed:true}]}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P'},{actor_id:'FIX-W',allowed:true}]}));assert.throws(()=>x.act('ACCEPT',{eligible:[{actor_id:'FIX-P',allowed:true,extra:true},{actor_id:'FIX-W',allowed:true}]}));assert.deepEqual(x.hp(),[10,10]);assert.equal(x.view().status,'available');x.act('ACCEPT');assert.equal(x.view().status,'accepted');
+});

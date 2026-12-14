@@ -80,7 +80,10 @@ export function createRpgInterventionReview({review,expectedEpoch,health}){
   }
   return list;
  }
- function advance(w,s,{row_id,end_ms,evidence,eligible}){
+ function advance(w,s,input){
+  ok(exact(input,['row_id','end_ms','evidence','eligible']),'invalid intervention action envelope');
+  const {row_id,end_ms,evidence,eligible}=input;
+  ok(Array.isArray(eligible)&&eligible.every(x=>exact(x,['actor_id','allowed'])&&typeof x.allowed==='boolean'),'invalid health eligibility evidence');
   ok(choices(w,s,evidence).some(c=>c.row_id===row_id)&&end_ms===w.now_ms+ms&&Array.isArray(eligible),'intervention action unavailable');
   const a=state(w,s),k=rows[row_id],n=copy(s),damage=[];
   const hit=(actor_id,hp_loss,injury_kind=null)=>{if(hp_loss>0)damage.push({event_id:'H1-'+(w.revision+1)+'-'+damage.length,actor_id,at_ms:end_ms,hp_loss,injury_kind});};
