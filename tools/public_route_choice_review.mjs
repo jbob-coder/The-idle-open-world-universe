@@ -6,7 +6,7 @@ const MAX=315537897599999;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const fields=['world_id','epoch_id','actor_id','revision','now_ms','location_id','transit'];
-const tokenFields=['world_id','epoch_id','actor_id','revision','now_ms','from','to','route_id'];
+const tokenFields=['world_id','epoch_id','actor_id','revision','now_ms','from','to','route_id','rate_mm_per_s'];
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const check=(x,m)=>{if(!x)throw Error(m)};
 export function createPublicRouteChoiceReview(graph,authorize){
@@ -19,7 +19,7 @@ export function createPublicRouteChoiceReview(graph,authorize){
    const destination=graph.location(leg.to);
    // Public anchors only; a private dwelling needs a distinct approved contract.
    if(destination?.kind!=='anchor')continue;
-   const token=Object.freeze({world_id:view.world_id,epoch_id:view.epoch_id,actor_id:view.actor_id,revision:view.revision,now_ms:view.now_ms,from:view.location_id,to:leg.to,route_id:leg.route_id});
+   const token=Object.freeze({world_id:view.world_id,epoch_id:view.epoch_id,actor_id:view.actor_id,revision:view.revision,now_ms:view.now_ms,from:view.location_id,to:leg.to,route_id:leg.route_id,rate_mm_per_s:rate});
    // A positive result explicitly means BOTH reveal permission and traversal.
    const allowed=authorize(token);
    check(allowed===true||allowed===false,'invalid route authority result');
