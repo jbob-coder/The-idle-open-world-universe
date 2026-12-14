@@ -23,6 +23,11 @@
           "id": "A3",
           "location_id": "LOC-0003",
           "label": "exchange local rumors"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0004",
+          "label": "listen for reports of unusual incidents"
         }
       ],
       "patterns": [
@@ -33,13 +38,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -64,6 +69,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "listen to rumors"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0008",
+          "label": "discuss unusual items with visitors"
         }
       ],
       "patterns": [
@@ -74,13 +84,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -105,6 +115,11 @@
           "id": "A3",
           "location_id": "LOC-0005",
           "label": "look for opportunities"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0014",
+          "label": "seek a friendly challenge"
         }
       ],
       "patterns": [
@@ -115,13 +130,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -146,6 +161,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "observe training safety"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0009",
+          "label": "discuss recovery limits"
         }
       ],
       "patterns": [
@@ -156,13 +176,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -187,6 +207,11 @@
           "id": "A3",
           "location_id": "LOC-0006",
           "label": "check local reports"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0006",
+          "label": "offer emergency preparedness advice"
         }
       ],
       "patterns": [
@@ -197,13 +222,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -228,6 +253,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "watch demonstrations"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0010",
+          "label": "inspect unusual repair requests"
         }
       ],
       "patterns": [
@@ -238,13 +268,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -269,6 +299,11 @@
           "id": "A3",
           "location_id": "LOC-0006",
           "label": "seek repair leads"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0014",
+          "label": "invite practical skill challenges"
         }
       ],
       "patterns": [
@@ -279,13 +314,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -310,6 +345,11 @@
           "id": "A3",
           "location_id": "LOC-0005",
           "label": "read local notices"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0011",
+          "label": "discuss hero and villain choices"
         }
       ],
       "patterns": [
@@ -320,13 +360,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -351,6 +391,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "observe practice matches"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0014",
+          "label": "explain rules for friendly contests"
         }
       ],
       "patterns": [
@@ -361,13 +406,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -392,6 +437,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "trade adventure stories"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0012",
+          "label": "listen for reports from the coast"
         }
       ],
       "patterns": [
@@ -402,13 +452,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -433,6 +483,11 @@
           "id": "A3",
           "location_id": "LOC-0014",
           "label": "practice coordination"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0013",
+          "label": "exchange stories of dangerous encounters"
         }
       ],
       "patterns": [
@@ -443,13 +498,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     },
@@ -474,6 +529,11 @@
           "id": "A3",
           "location_id": "LOC-0012",
           "label": "explore coastal approach"
+        },
+        {
+          "id": "A4",
+          "location_id": "LOC-0014",
+          "label": "look for rumors of new challenges"
         }
       ],
       "patterns": [
@@ -484,13 +544,13 @@
         ],
         [
           "A2",
-          "A1",
-          "A3"
+          "A4",
+          "A1"
         ],
         [
           "A1",
           "A3",
-          "A2"
+          "A4"
         ]
       ]
     }
