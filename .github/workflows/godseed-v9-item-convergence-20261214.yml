@@ -1,0 +1,20 @@
+name: GODSEED V9 item convergence
+on:
+  push:
+    branches: [review/godseed-v9-item-convergence-20261214]
+    paths: [.github/workflows/godseed-v9-item-convergence-20261214.yml, mobile/check_full_app_admission_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mobile/check_starting_attributes_one_review.mjs tools/check_natural_agility_review.mjs tools/check_natural_agility_gateway.mjs tools/check_field_dressing_review.mjs tools/check_field_dressing_clock_review.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='A09 (all-one field dressing file SQLite|V9 joint item file SQLite)' mobile/check_full_app_admission_review.mjs
