@@ -1,3 +1,6 @@
+import {createRpgInterventionReview,starterInterventionReview} from './rpg_intervention_review.mjs';
+import {interventionRows,isInterventionRow} from './rpg_intervention_receipt.mjs';
+import {compileAuthoredNpcRoutines} from './authored_npc_routines_review.mjs';
 import {openB2ClinicEconomyReview,openB2ClinicStaffReview,previewB2StaffedTreatmentReview,stageB2StaffedTreatmentReview} from './b2_clinic_service_review.mjs';
 import {validB2ClinicConfig} from './b2_economy_review.mjs';
 import {clinicTreatmentRow,clinicTreatmentMs} from './b2_m2_receipt_contract.mjs';
@@ -54,7 +57,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,protectiveInterventionReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -92,6 +95,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(graph.location('LOC-0001')?.name==='Apartment B2'&&graph.route('RTE-0001')?.from==='LOC-0001',
     'unexpected B2 fixture geography');
  if(clinicApproachReview)verifyClinicApproachGraph(graph);
+ const protectiveConfig=protectiveInterventionReview===null?null:copy(protectiveInterventionReview);
+ ok(protectiveConfig===null||(fresh&&npcClock&&healthStage&&naturalBalanceReview?.version===8&&exact(protectiveConfig,['version','roster'])&&protectiveConfig.version===starterInterventionReview),'invalid protective intervention configuration');
+ const routine=protectiveConfig?compileAuthoredNpcRoutines(graph,protectiveConfig.roster):null;
+ const protectiveStage=protectiveConfig?createRpgInterventionReview({review:starterInterventionReview,expectedEpoch,health:healthStage}):null;
+ if(routine)ok(routine.profile('NPC-0001')&&fixture.source?.npc_reference?.startsWith('NPC-0001 '),'intervention roster identity mismatch');
  const admission={world_id:'M1A-FIX',epoch_id:expectedEpoch,region_id:'FIX-REGION',
     reservation_id:'FIX-RESERVATION',generation_version:fresh?'g2-review':'g1',opening_key:fixture.opening_key,
     opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'};
@@ -108,6 +116,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(clinicApproachReview)initial.clinic_approach_review=true;
  if(clinicBatchedWalkingReview)initial.clinic_batched_walking_review=true;
  if(handcartStage){initial.handcart_review=true;initial.handcart=null;}
+ if(protectiveStage){initial.protective_intervention_config=copy(protectiveConfig);initial.protective_intervention=null;}
  if(workRoleReview)initial.work_role_review=true;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -176,7 +185,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // Validate every claimed NPC state against deterministic replay. Reuse only
  // a previously verified, locally derived checkpoint within this gateway instance.
  const auditNpcClock=npcClock?createNpcClockAudit({npc:initial.npc,cursor:initial.npc_clock}):null;
- const replayHistoricalClock=encounterStage?createHistoricalNpcClockReplay():null;
+ const replayHistoricalClock=encounterStage||protectiveStage?createHistoricalNpcClockReplay():null;
  const nextLeg=(location,row)=>(clinicApproachReview?clinicApproachLeg(location,row):null)??(row==='RETURN'?
    (location==='LOC-0004'?['RTE-0003','LOC-0003']:location==='LOC-0003'?['RTE-0002','LOC-0002']:location==='LOC-0002'?['RTE-0001','LOC-0001']:null):
    row==='TRAVEL'?(location==='LOC-0003'?['RTE-0003','LOC-0004']:location==='LOC-0001'?['RTE-0001','LOC-0002']:location==='LOC-0002'?['RTE-0002','LOC-0003']:null):null);
@@ -185,10 +194,37 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // admitted visibility area. Do not infer general perception from co-location.
  const canObserve=(player,npc)=>npcClock&&player.transit===null&&player.location_id==='LOC-0003'&&
    npc?.location_id===player.location_id&&npc.condition?.life_status==='living';
- const observation=(player,npc,end,revision)=>{
+ // This fixture's hazard is authored, not generated from NPC intent. The
+ // calendar routine corroborates the existing admitted worker's local presence.
+ // A detached clock projection checks every touched window without publishing time.
+ function protectiveEvidence(w){
+   const local=canObserve(w.player,w.npc)&&w.encounter?.phase!=='active'&&w.now_ms<=MAX_TICK-10000;
+   const a=local?routine.routine(seed,'NPC-0001',w.now_ms):null;
+   const present=!!a&&a.activity?.id==='A1'&&a.activity.location_id==='LOC-0003'&&a.next_ms>w.now_ms+5000;
+   let free=false;
+   if(present){const end=w.now_ms+5000,through=w.npc_clock.closed_ms+Math.ceil((end-w.npc_clock.closed_ms)/5000)*5000;
+     if(through<=MAX_TICK){const after=stageNpcClockWindows({npc:w.npc,cursor:w.npc_clock},{start_ms:w.now_ms,end_ms:through});
+       free=!after.npc.allocations.some(x=>x.start_ms<end&&x.end_ms>w.now_ms);}}
+   return {world_id:w.world_id,epoch_id:w.epoch_id,revision:w.revision,actor_id:playerId,subject_id:'FIX-W',location_id:'LOC-0003',hazard_observed:present&&free,subject_present:present,assistance_allowed:present&&free,warning_reachable:present&&free};
+ }
+ function protectiveActive(w){return protectiveStage&&w.protective_intervention&&protectiveStage.project(w,w.protective_intervention)?.status==='accepted';}
+ function stageProtective(w,row,end){
+   if(!protectiveStage){ok(!isInterventionRow(row),'protective review not enabled');return null;}
+   if(protectiveActive(w))ok(isInterventionRow(row)||row==='WAIT','active intervention requires local decision');
+   if(isInterventionRow(row)){
+     ok(w.protective_intervention&&w.encounter?.phase!=='active','protective intervention not admitted');
+     const z=protectiveStage.advance(w,w.protective_intervention,{row_id:row,end_ms:end,evidence:protectiveEvidence(w),eligible:healthEligible()});
+     return {...z,effect:{kind:'protective_intervention',...z.outcome}};
+   }
+   if(row!=='LOOK'||w.protective_intervention!==null)return null;
+   const evidence=protectiveEvidence(w),own=healthStage.ownHealth(w,w.health),other=w.health.actors.find(a=>a.actor_id==='FIX-W');
+   if(!evidence.hazard_observed||own.health.current===0||!other?.current_hp||w.now_ms>MAX_TICK-30000)return null;
+   return {state:protectiveStage.open(w,evidence),opened:true};
+ }
+ const observation=(player,npc,end,revision,hazard=false)=>{
    ok(canObserve(player,npc),'fixture observation not authorized');
    return [{fact_id:'FIX-LOOK-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,
-      text:'Someone else is present in the shared lobby.',certainty:'observed'}];
+      text:'Someone else is present in the shared lobby.',certainty:'observed'},...(hazard?[{fact_id:'FIX-HAZARD-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,text:'A loose panel shifts above the worker. You can step in before it falls.',certainty:'observed'}]:[])];
  };
  // V1/V2 fixed fixture speed preserved; V3 uses the explicit admitted rate table.
  const movementDuration=(p,row)=>{
@@ -208,7 +244,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
- function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null){
+ function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null,hazard=false){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
    ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||r.source_row_id===STRENGTH_PRACTICE_ROW)?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome=expectedEconomyEffects.some(e=>e.kind==='handcart_incident'&&e.result==='failed_actual')?'failed_actual':'completed';
@@ -261,7 +297,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(r.source_row_id==='END_CONTACT')ok(knownContact&&player.transit===null,'fixture contact withdrawal not authorized');
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
-      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):expectedAwakeningFacts)&&
+      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision,hazard):expectedAwakeningFacts)&&
       equal(r.visible_counterparty_response,response),'fixture receipt causal mismatch');
    return next;
  }
@@ -289,9 +325,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(handcartStage?root.world.handcart_review===true:!Object.hasOwn(root.world,'handcart_review'),'handcart config mismatch');
    ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
    ok(maintenance===null?!Object.hasOwn(root.world,'maintenance_qualification_review'):equal(root.world.maintenance_qualification_review,maintenance),'maintenance qualification policy mismatch');
+   ok(protectiveStage?equal(root.world.protective_intervention_config,protectiveConfig):!Object.hasOwn(root.world,'protective_intervention_config'),'protective config mismatch');
+   let protective=initial.protective_intervention;
    let naturalBalance=initial.natural_balance;
    let economy=initial.economy,awakening=initial.awakening,health=initial.health,encounter=initial.encounter,handcart=initial.handcart;
-   let historicalClock=encounterStage?{npc:initial.npc,cursor:initial.npc_clock}:null;
+   let historicalClock=encounterStage||protectiveStage?{npc:initial.npc,cursor:initial.npc_clock}:null;
    let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null;
    for (const [i, item] of root.receipts.entries()) {
      const r = item?.receipt;
@@ -300,7 +338,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,...interventionRows,clinicTreatmentRow].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -312,6 +350,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      if(isEconomyRow(r.source_row_id)){ok(economyReview,'economy review not enabled');const staged=stageEconomy(economy,player,r.source_row_id,r.start_ms,r.end_ms,i+1,naturalBalance);economy=staged.state;economyEffects=staged.effects;}
      let awakeningFacts=[];
       const incidentBefore={...initial,player,revision:i,now_ms:r.start_ms,natural_balance:naturalBalance,health,awakening,encounter,handcart};
+      const intervention=stageProtective({...incidentBefore,protective_intervention:protective,...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})},r.source_row_id,r.end_ms);
+      if(intervention){protective=intervention.state;if(intervention.effect)economyEffects.push(intervention.effect);}
       const incident=stageHandcart(incidentBefore,r.source_row_id,r.command_id,r.end_ms);
       if(incident){handcart=incident.state;economyEffects.push(incident.effect);}
       if(moving(r.source_row_id)){const leg=player.transit?[player.transit.route_id,player.transit.to]:nextLeg(player.location_id,r.source_row_id);ok(!obstructed(handcart,leg?.[0],player.transit?.from??player.location_id),'historical blocked passage');}
@@ -321,9 +361,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
       if(r.source_row_id===clinicTreatmentRow)ok(clinicTreatment&&healthStage,'clinic review not enabled');
        if(healthStage){const before={...initial,player,revision:i,now_ms:r.start_ms,economy,health,encounter,...(naturalBalance?{natural_balance:naturalBalance}:{}),...(historicalClock?{npc:historicalClock.npc,npc_clock:historicalClock.cursor}:{})};ok(healthBinding.allows(before,health,r.source_row_id)||(encounterStage&&isEncounterWithdrawal(r.source_row_id)),'health-dependent replay action denied');
          const treatment=clinicAction(before,r.source_row_id,r.end_ms);if(treatment){economy=treatment.state;economyEffects.push(...treatment.effects);}
-         if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=treatment?treatment.health:e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=treatment?treatment.health:advanceHealth(before,health,r.end_ms);}
+         const nextClock=historicalClock?replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms}):null;
+         if(encounterStage){const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=intervention?.health??(treatment?treatment.health:e.health);if(e.outcome)economyEffects.push(e.outcome);}else health=intervention?.health??(treatment?treatment.health:advanceHealth(before,health,r.end_ms));if(nextClock)historicalClock=nextClock;}
       const walkContext=conditioningWalkContext(player,r.source_row_id);
-      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance);
+      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance,intervention?.opened??false);
      if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r,walkContext);
      handcart=discoverHandcart({...initial,player,revision:i+1,now_ms:r.end_ms},handcart);
      foundation=advanceFoundation(foundation,r.source_row_id);
@@ -348,6 +389,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(healthStage?equal(health,root.world.health):!Object.hasOwn(root.world,'health'),'health replay mismatch');
    ok(encounterStage?equal(encounter,root.world.encounter):!Object.hasOwn(root.world,'encounter'),'encounter replay mismatch');
    ok(handcartStage?equal(handcart,root.world.handcart):!Object.hasOwn(root.world,'handcart'),'handcart replay mismatch');
+   ok(protectiveStage?equal(protective,root.world.protective_intervention):!Object.hasOwn(root.world,'protective_intervention'),'protective history replay mismatch');
    if(npcClock)auditNpcClock(root.world);
    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole};
@@ -368,6 +410,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  };
  function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null){
    const p=world.player, choices=[];
+   const interventionChoices=protectiveStage&&world.protective_intervention?protectiveStage.choices(world,world.protective_intervention,protectiveEvidence(world)).map(c=>makeChoice(world,c.row_id,c.label,c.duration_ms)):[];
+   if(protectiveActive(world))return [...interventionChoices,makeChoice(world,'WAIT','Wait here for five seconds',5000)].filter(c=>healthBinding.allows(world,world.health,c.row_id));
    const encounterChoices=encounterStage?encounterStage.choices(world,world.encounter,world.health,encounterAvailability(world)).map(c=>makeChoice(world,c.row_id,c.label,c.duration_ms)):[];
    if(encounterStage&&world.encounter.phase==='active')return encounterChoices;
    if(p.transit){
@@ -405,6 +449,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms))if(!isMaintenanceJobRow(choice.row)||maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
    if(employmentReapplicationReview&&maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms)&&canB2ExpiredJobReapply(world.economy,p,world.now_ms))choices.push(makeChoice(world,'APPLY_JOB','Reapply for the maintenance job',economyDuration('APPLY_JOB')));
    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
+   choices.push(...interventionChoices);
    if(handcartStage&&world.handcart)for(const c of handcartStage.choices(world,world.handcart))choices.push(makeChoice(world,c.row_id,c.label,c.duration_ms));
    const offer=clinicOffer(world);if(offer)choices.push(makeChoice(world,clinicTreatmentRow,'Receive treatment — '+(offer.fee_minor/100).toFixed(2)+' CR',offer.duration_ms));
    return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];
@@ -483,18 +528,19 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      const clock=snapshot;
      const treatment=clinicAction(world,choice.row_id,until);
      const economy=treatment??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
+     const intervention=stageProtective(world,choice.row_id,until);
      const incident=stageHandcart(world,choice.row_id,commandId,until);
      let awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
      const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock,commandId):null;
      if(encounter?.masteryPatch)awakening=mergeHandcartMastery(awakening,encounter);
      // The noncombat encounter reducer advances its cursor; only the paid H1 state is committed for treatment.
-     const health=treatment?treatment.health:encounter?encounter.health:healthStage?advanceHealth(world,world.health,until):null;
+     const health=intervention?.health??(treatment?treatment.health:encounter?encounter.health:healthStage?advanceHealth(world,world.health,until):null);
      const moved=isMove?stageLocalTravelInterval(graph,s.player.transit,travel):null;
      const player=moved?{actor_id:playerId,location_id:moved.location_id,transit:moved.transit}:s.player;
      const after=player.transit,arrived=isMove&&!after;
      const effects=isMove?(arrived?[{kind:'arrival',location_label:graph.location(player.location_id).name}]:
-       [{kind:'travel_progress',traversed_mm:moved.advanced_mm,remaining_mm:route.distance_m*1000-after.progress_mm}]):[...(economy?.effects??[]),...(awakening?.effects??[]),...(encounter?.outcome?[encounter.outcome]:[]),...(incident?[incident.effect]:[])];
-     return {talk,awakeningFacts:awakening?.facts??[],state:{...s,...(economy?{economy:economy.state}:{}),...(awakening?{awakening:awakening.state}:{}),...(healthStage?{health}:{}),...(encounter?{encounter:encounter.encounter}:{}),...(handcartStage?{handcart:discoverHandcart({...world,player,revision:s.revision+1,now_ms:until},incident?.state??world.handcart)}:{}),player,npc:clock.npc,npc_clock:clock.cursor,revision:s.revision+1,now_ms:until},
+       [{kind:'travel_progress',traversed_mm:moved.advanced_mm,remaining_mm:route.distance_m*1000-after.progress_mm}]):[...(economy?.effects??[]),...(awakening?.effects??[]),...(encounter?.outcome?[encounter.outcome]:[]),...(intervention?.effect?[intervention.effect]:[]),...(incident?[incident.effect]:[])];
+     return {talk,interventionOpened:intervention?.opened??false,awakeningFacts:awakening?.facts??[],state:{...s,...(protectiveStage?{protective_intervention:intervention?.state??world.protective_intervention}:{}),...(economy?{economy:economy.state}:{}),...(awakening?{awakening:awakening.state}:{}),...(healthStage?{health}:{}),...(encounter?{encounter:encounter.encounter}:{}),...(handcartStage?{handcart:discoverHandcart({...world,player,revision:s.revision+1,now_ms:until},incident?.state??world.handcart)}:{}),player,npc:clock.npc,npc_clock:clock.cursor,revision:s.revision+1,now_ms:until},
        receipt:{start_ms:start,end_ms:until,outcome:isMove&&!arrived?'interrupted':incident?.effect.result==='failed_actual'?'failed_actual':'completed',own_effects:effects,
        activity_view:after?{remaining_mm:graph.route(after.route_id).distance_m*1000-after.progress_mm}:null}};
    }
@@ -547,7 +593,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
      start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
      outcome:result.talk?.outcome??greeting?.outcome??result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
-     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
+     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision,result.interventionOpened??false):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
      content_version:clockContentVersion(choice.row_id)};
@@ -557,15 +603,17 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    const replayTreatment=clinicAction(root.world,choice.row_id,receipt.end_ms);
    const replayEconomy=replayTreatment??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
+   const replayIntervention=stageProtective(root.world,choice.row_id,receipt.end_ms);
+   if(protectiveStage)ok(equal(replayIntervention?.state??root.world.protective_intervention,result.state.protective_intervention),'protective staged replay mismatch');
    const replayIncident=stageHandcart(root.world,choice.row_id,command.command_id,receipt.end_ms);
    if(handcartStage)ok(equal(discoverHandcart(result.state,replayIncident?.state??root.world.handcart),result.state.handcart),'handcart staged replay mismatch');
    let replayAwakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(root.world,root.world.awakening,choice.row_id,command.command_id,receipt.end_ms),replayIncident):null;
    const replayEncounter=encounterStage?advanceEncounter(root.world,root.world.encounter,root.world.health,choice.row_id,receipt.end_ms,{npc:result.state.npc,cursor:result.state.npc_clock},command.command_id):null;
    if(replayEncounter?.masteryPatch)replayAwakening=mergeHandcartMastery(replayAwakening,replayEncounter);
    if(replayAwakening)ok(equal(replayAwakening.state,result.state.awakening),'awakening staged replay mismatch');
-   if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayTreatment?replayTreatment.health:replayEncounter.health,result.state.health),'encounter staged replay mismatch');
-   else if(healthStage)ok(equal(replayTreatment?replayTreatment.health:advanceHealth(root.world,root.world.health,receipt.end_ms),result.state.health),'health staged replay mismatch');
-   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance),result.state.player),
+   if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayIntervention?.health??(replayTreatment?replayTreatment.health:replayEncounter.health),result.state.health),'encounter staged replay mismatch');
+   else if(healthStage)ok(equal(replayIntervention?.health??(replayTreatment?replayTreatment.health:advanceHealth(root.world,root.world.health,receipt.end_ms)),result.state.health),'health staged replay mismatch');
+   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIntervention?.effect?[replayIntervention.effect]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance,replayIntervention?.opened??false),result.state.player),
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);
    if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
