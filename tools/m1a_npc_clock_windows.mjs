@@ -58,3 +58,25 @@ export function stageNpcClockWindows(snapshot,{start_ms,end_ms}){
   cursor.observed_ms=end_ms;cursor.npc_revision=state.revision;
   return {cursor,npc:state};
 }
+
+// A five-second contact need not begin on the internal five-second clock grid.
+// Inspect all complete windows touched by [start,end), using the existing
+// deterministic reducer. The extra partial-window projection is read-only:
+// the caller still commits only the actual action interval.
+export function hasNpcContactWindow(snapshot,location_id,clockAfter=null){
+ const {cursor,npc}=snapshot,start=cursor?.observed_ms;
+ if(!time(start)||!time(cursor.closed_ms)||cursor.closed_ms>start||
+    start-cursor.closed_ms>=STEP||npc?.location_id!==location_id||
+    npc.condition?.life_status!=='living'||start>MAX-STEP)return false;
+ const end=start+STEP,remainder=start-cursor.closed_ms;
+ const through=end+(remainder===0?0:STEP-remainder);
+ if(through>MAX)return false;
+ // Aligned actions retain the existing staged interval; off-grid actions
+ // inspect the last overlapping window from the pre-action cursor.
+ const projected=remainder===0&&clockAfter!==null?clockAfter:
+   stageNpcClockWindows(snapshot,{start_ms:start,end_ms:through});
+ return projected.cursor.observed_ms===through&&
+   projected.npc.location_id===location_id&&
+   projected.npc.condition.life_status==='living'&&
+   !projected.npc.allocations.some(a=>a.start_ms<end&&a.end_ms>start);
+}
