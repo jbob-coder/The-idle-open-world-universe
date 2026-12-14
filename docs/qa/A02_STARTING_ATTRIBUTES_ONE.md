@@ -33,3 +33,7 @@ Compatibility risk: the old quick/heavy controlled strike gate is 8, handcart re
 Next: current integration editor adopts explicit V2 for fresh creation only, verifies full genesis/host initialization, corrects all relevant starting thresholds and tests one no-job multi-day progression path with actual SQLite, rollback, reopen, and Android. Preserve old saves and test evidence. Final editorial audit after mechanics. Rollback omit review delta before adoption.
 
 Verification: 2/2 adapted V8 test groups, 65 assertion calls, zero failures, actual creation and natural-state code (no gameplay stubs). Native Node/SQLite/Android not run.
+
+## Independent original-log readback — 2026-12-14 AST
+
+Run 49213050104 completed SUCCESS; original job 151397007386 confirms 14/14 native and 1/1 file SQLite, zero fail; 38 actions, 28 ones, Strength2, Agility2, one landed strike, zero HP loss/credits/employment, mastery120000, one cold reopen, rollbackRecovered=true, registryMatched=true, completeGenesis=false. No final Android or full genesis acceptance. See [main convergence review](MAIN_CONVERGENCE_20261214.md).

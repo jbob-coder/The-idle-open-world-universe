@@ -9,6 +9,11 @@
 - The new contextual Grip combat fixture is an additional use of this same core; see docs/ATTRIBUTES.md for exact source, tests and current verification status. It does not increase the number of admitted cores.
 - Keep historical evidence. Do not silently turn old proposals into current requirements. See [owner decisions](OWNER_DECISIONS.md) and [#108 7668070405](https://github.com/jbob-coder/The-idle-open-world-universe/issues/108#issuecomment-7668070405) for mechanics-first and final editorial/UI acceptance.
 
+
+Historical main scope (2026-12-10; superseded where the newer authority above differs):
+
+> **Current owner scope (2026-12-10 AST): 50 mechanically distinct core abilities, implemented in the delivered APK.** See [latest owner decision](OWNER_DECISIONS.md#owner-decision--initial-50-core-ability-apk-scope-2026-12-10-ast). The historical 10,000-record and proposed 100-pilot counts below are not current delivery gates; do not expand the catalog at the expense of integrating and testing the 50. Historical age/chance/preselection statements are superseded by later owner rules. Preserve stable IDs, one core per actor, executable progression and actual gameplay effects; catalog entries alone are not implementation.
+
 ---
 
 # GODSEED — 10,000-ability catalog and skill-tree requirements

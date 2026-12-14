@@ -1,0 +1,17 @@
+# Main convergence — review-only snapshot, 2026-12-14 AST
+
+Owner authorized consolidation in voice. This is a two-parent integration review candidate, not a production merge, new runtime, separate APK lane or approval. Preserve peer branch ownership and the existing #108/#297 process.
+
+- Main parent: 73a5cf491447ddfa91eff4c58c4c3af6c3a650bb
+- Convergence parent: eea8fe0e4c1e245de66e2d56bf7842da814c0cf2
+- Original tested source: 3e8504b737051820ace92a534c12dd8942347de5
+- Prior merge base: b1f3ed11f6a3cd3db9f79b64238c81d9f13e36b0
+- Before reconciliation: candidate 793 commits ahead and 8 behind main. Counts are ancestry, not missing features.
+- Full recursive tree comparison: 658 blobs in each candidate and tested tree; only docs/qa/A02_STARTING_ATTRIBUTES_ONE.md differs. Runtime and workflow source are identical to that tested checkout.
+- Main-only delta: six paths. tools/check_durable_world_text_integrity.mjs and tools/check_segmented_text_integrity.mjs already match exact main blobs. tools/durable_world_store.mjs and tools/world_journal_segments.mjs retain main's invalid-seed checks, lossless Unicode/canonical JSON and revision/identity validation while extending explicit record format versions. Preserve candidate code, not older main replacements. Two documentation paths reconciled: preserve exact December 10 decisions and scope text as historical provenance, with December 12 artwork elimination and December 13 mechanics-first precedence explicit.
+- Original joint run [49213050104](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49213050104), job 151397007386, logs independently fetched: Node 14/14 + file SQLite 1/1, zero failures. 38 actions; 28 natural attributes start at 1; Strength and Agility reach 2; one landed strike; no job, no credits, no HP loss; mastery 120000; rollback recovered; one cold reopen; registry matched; completeGenesis=false. This is scoped evidence, not a new run or release acceptance. No test claim for combined main integrity suite on this candidate; local git network DNS blocked.
+- A07 exit/clinic sibling 54ec246f has only one unique QA note relative to convergence lineage (runtime comparison needs continued exact adoption evidence); D02 current-value intervention f4c5ce1a has 13 unique commits and shared gateway, narrative, catalog and fixture changes. Do not blindly import these or other A09/appointment/NPC routine candidates; existing owners must reconcile their current versions and obtain combined regressions.
+- Known remaining gates: full genesis, complete 28-attribute progression and RPG balance, 50 executable cores, current host/lease and save lifecycle adoption, remaining authored events and NPC routines, actual Android install/play/reopen and final editorial review. No main/peer branch changes or real saves. No production default, CI dispatch or APK.
+- Next: existing designated editor and independent reviewer compare this snapshot with current #291 lineage and newer peer candidates, run combined native integrity, gateway, recovery and gameplay tests, then adopt exact reviewed revision into main only when eligible. Use #297 and #108 rather than a competing tracker. Rollback is simply retaining the unchanged parent branches.
+
+The rationale is to preserve one tested runtime and both histories while making the remaining gaps explicit. Never equate ancestry with verified implementation.
