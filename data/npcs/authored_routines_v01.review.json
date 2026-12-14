@@ -1,0 +1,498 @@
+{
+  "version": "npc-authored-routines-v1",
+  "status": "review_only",
+  "characters": [
+    {
+      "id": "NPC-0001",
+      "name": "Mara Ellison",
+      "background": "Caretaker who collects accounts of strange incidents in the building. She values quiet courage more than public recognition.",
+      "personality": "Practical, guarded, dry humor",
+      "voice": "I remember the ones who helped when nobody was watching.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0003",
+          "label": "inspect building"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0014",
+          "label": "watch local practice"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0003",
+          "label": "exchange local rumors"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0002",
+      "name": "Tessa Marin",
+      "background": "Store manager who trades in useful information as well as supplies. She notices which visitors keep their promises.",
+      "personality": "Sharp, direct, discreet",
+      "voice": "A promise is only worth what you do with it.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0008",
+          "label": "mind the shop"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0006",
+          "label": "meet local traders"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "listen to rumors"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0003",
+      "name": "Eli Mercer",
+      "background": "Store clerk fascinated by unusual abilities and eager to prove himself without becoming somebody else's follower.",
+      "personality": "Curious, impulsive, friendly",
+      "voice": "Show me what you can actually do.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0008",
+          "label": "help at the shop"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0014",
+          "label": "practice footwork"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0005",
+          "label": "look for opportunities"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0004",
+      "name": "Dr. Leena Farrow",
+      "background": "Clinician interested in the limits of human recovery and the consequences of reckless power use.",
+      "personality": "Calm, exacting, compassionate",
+      "voice": "Power does not make an injury imaginary.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0009",
+          "label": "see patients"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0006",
+          "label": "check public notices"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "observe training safety"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0005",
+      "name": "Adrian Bell",
+      "background": "Clinic assistant who wants to be useful during emergencies, but dislikes people who manufacture danger to look heroic.",
+      "personality": "Earnest, cautious, observant",
+      "voice": "Help first. Tell the story afterward.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0009",
+          "label": "assist at clinic"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0014",
+          "label": "practice emergency drills"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0006",
+          "label": "check local reports"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0006",
+      "name": "Jonas Reed",
+      "background": "Workshop lead who respects ingenuity and practical results. He is interested in what unusual abilities can accomplish outside a fight.",
+      "personality": "Blunt, inventive, skeptical",
+      "voice": "If it works, prove it twice.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0010",
+          "label": "repair equipment"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0006",
+          "label": "inspect public fixtures"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "watch demonstrations"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0007",
+      "name": "Nia Solis",
+      "background": "Repair technician who experiments with simple mechanisms and looks for unusual solutions to ordinary obstacles.",
+      "personality": "Playful, analytical, persistent",
+      "voice": "There is usually a second way through.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0010",
+          "label": "test mechanisms"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0014",
+          "label": "practice coordination"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0006",
+          "label": "seek repair leads"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0008",
+      "name": "Sera Hale",
+      "background": "Teacher who encourages independent judgment and refuses to confuse fame with heroism.",
+      "personality": "Patient, incisive, principled",
+      "voice": "Being admired is not the same as being right.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0011",
+          "label": "prepare lessons"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0014",
+          "label": "lead public discussion"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0005",
+          "label": "read local notices"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0009",
+      "name": "Owen Voss",
+      "background": "School administrator who values fair challenges and clear rules, and dislikes showmanship without responsibility.",
+      "personality": "Formal, measured, firm",
+      "voice": "Rules matter most when you could ignore them.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0011",
+          "label": "organize school activities"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0006",
+          "label": "review community notices"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "observe practice matches"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0010",
+      "name": "Cal Rivas",
+      "background": "Fishing crew member who knows the coast and enjoys stories of strange sightings, but distrusts exaggerated claims.",
+      "personality": "Relaxed, adventurous, wary",
+      "voice": "The coast has enough mysteries without making more up.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0013",
+          "label": "check harbor equipment"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0012",
+          "label": "watch coastal road"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "trade adventure stories"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0011",
+      "name": "Iris Dane",
+      "background": "Dock worker who takes pride in reliable teamwork and challenges people who rely on status instead of skill.",
+      "personality": "Confident, competitive, loyal",
+      "voice": "I would rather see a good teammate than a famous hero.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0013",
+          "label": "coordinate dock tasks"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0012",
+          "label": "inspect coastal approach"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0014",
+          "label": "practice coordination"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    },
+    {
+      "id": "NPC-0012",
+      "name": "Noel Vega",
+      "background": "An unattached newcomer looking for a place in a changing world. Drawn to challenges and unusual rumors rather than a fixed profession.",
+      "personality": "Restless, humorous, independent",
+      "voice": "I am not waiting for someone to give me a purpose.",
+      "activities": [
+        {
+          "id": "A1",
+          "location_id": "LOC-0014",
+          "label": "practice and meet challengers"
+        },
+        {
+          "id": "A2",
+          "location_id": "LOC-0006",
+          "label": "look for rumors"
+        },
+        {
+          "id": "A3",
+          "location_id": "LOC-0012",
+          "label": "explore coastal approach"
+        }
+      ],
+      "patterns": [
+        [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        [
+          "A2",
+          "A1",
+          "A3"
+        ],
+        [
+          "A1",
+          "A3",
+          "A2"
+        ]
+      ]
+    }
+  ]
+}
