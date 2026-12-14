@@ -25,7 +25,7 @@ export function createLocalAppointmentReview(graph,definition,resolveNpc){
  }
  function choices(view,facts){
   const q=project(view,facts);
-  if(view.transit!==null||!['available','accepted'].includes(q.status)||view.now_ms>MAX_TICK-d.duration_ms)return Object.freeze([]);
+  if(view.revision===Number.MAX_SAFE_INTEGER||view.transit!==null||!['available','accepted'].includes(q.status)||view.now_ms>MAX_TICK-d.duration_ms)return Object.freeze([]);
   const end=view.now_ms+d.duration_ms,out=[];
   const add=(row_id,deadline)=>{
    // Quest expiry is exclusive; never offer a command that would commit at expiry.
@@ -44,6 +44,7 @@ export function createLocalAppointmentReview(graph,definition,resolveNpc){
   check(exact(token,tokenFields)&&id(commandId),'invalid appointment selection');
   const c=choices(view,facts).find(x=>tokenFields.every(k=>x.token[k]===token[k]));
   check(c,'stale or unavailable appointment selection');
+  check(!facts.some(f=>f.evidence_id==='RCPT-'+commandId),'appointment receipt identity already used');
   const base={...sc,at_ms:c.token.end_ms,evidence_id:'RCPT-'+commandId};
   let added=null,result,npcEvidence=null;
   if(token.row_id==='APPT_ACCEPT'){added={...base,event_id:'APPT-A-'+commandId,kind:'accept',complete_by_ms:d.deadline_ms};result='accepted';}
