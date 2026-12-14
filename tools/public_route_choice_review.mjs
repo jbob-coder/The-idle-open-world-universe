@@ -27,9 +27,9 @@ export function createPublicRouteChoiceReview(graph,authorize){
    const transit=Object.freeze({calendar_version:'gregorian-ms-v1',route_id:leg.route_id,from:leg.from,to:leg.to,mode:'walk',started_ms:view.now_ms,last_ms:view.now_ms,progress_mm:0,carry:0,paused:false});
    // Do not offer a walk which cannot finish within the calendar boundary.
    if(Math.ceil(leg.distance_m*1000000/rate)>MAX-view.now_ms)continue;
-   const arrival_ms=localTravelRemainingMs(graph,transit,rate);
+   const duration_ms=localTravelRemainingMs(graph,transit,rate);
    const first_interval_ms=clockWalkSliceMs(leg.distance_m*1000,0,rate);
-   result.push(Object.freeze({token,label:'Walk toward '+destination.name,distance_m:leg.distance_m,arrival_ms,first_interval_ms,transit}));
+   result.push(Object.freeze({token,label:'Walk toward '+destination.name,distance_m:leg.distance_m,duration_ms,first_interval_ms,transit}));
   }
   return Object.freeze(result);
  }
