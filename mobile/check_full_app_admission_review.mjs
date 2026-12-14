@@ -1782,3 +1782,35 @@ test('RPG-first background combat event clinic: one persistent world',async t=>{
  platform.close();assert.equal(f.creates(),1);
  console.log('BACKGROUND_CLINIC_CONVERGENCE_RESULT '+JSON.stringify({actions:final.revision,background:'moving',agility:9,strength:7,landed:3,hpBeforeCare:7,hpAfterCare:10,feeMinor:25,creditsAfter:65,mastery:40000,employmentActions:0,coldReopens:1,rollbackRecovered:true,completeGenesis:false}));
 });
+
+
+test('RPG-first all-one protective intervention: actual file SQLite and authored routine',async t=>{
+ const {backgroundReviewFixture}=await import('./background_natural_review_fixture.mjs');
+ const {starterInterventionReview}=await import('../tools/rpg_intervention_review.mjs');
+ const f=setup(t,false),naturalBalanceReview=backgroundReviewFixture().base_policy;
+ for(const k of Object.keys(naturalBalanceReview.initial_values))naturalBalanceReview.initial_values[k]=1;naturalBalanceReview.initial_value=1;
+ const base=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const review=normalizeClockFeatureReview({...base,naturalBalanceReview,openingFinanceReview:{version:1,policy_id:'A02-PROTECT-TEST',amount_minor:0},protectiveInterventionReview:{version:starterInterventionReview,roster:load('../data/npcs/authored_routines_v01.review.json')}});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,economy=root().world.economy;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row+' at '+rev);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+ if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER protective_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+ state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER protective_fail');}finally{db.close();}state=await game.refresh();}
+ assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);return root().receipts.at(-1).receipt;};
+ assert.equal(Object.values(root().world.natural_balance.policy.initial_values).reduce((a,b)=>a+b,0),28);assert.equal(state.view.ownStatus.credits.clean_minor,0);assert.equal(available('INTERVENE_ACCEPT'),false);
+ for(let i=0;i<6;i++)await act('REST_HOME');
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ assert.equal(available('INTERVENE_ACCEPT'),false);
+ for(let i=0;i<24&&!available('INTERVENE_ACCEPT');i++)await act('LOOK');
+ assert.ok(available('INTERVENE_ACCEPT'));assert.equal(state.journal.protectiveIntervention.status,'available');await act('INTERVENE_ACCEPT');assert.equal(available('TRAVEL'),false);
+ await act('INTERVENE_SHIELD',true);assert.equal(root().world.health.actors.find(x=>x.actor_id==='FIX-P').current_hp,9);assert.equal(available('INTERVENE_SHIELD'),false);assert.ok(available('INTERVENE_WARN'));
+ const mid=f.record();platform.close();platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),mid);assert.equal(state.journal.protectiveIntervention.status,'accepted');assert.ok(available('INTERVENE_WARN'));
+ await act('INTERVENE_WARN');assert.equal(state.journal.protectiveIntervention.status,'closed');assert.ok(state.passages.at(-1).text.includes('could not prevent all harm'));assert.equal(state.view.dailyActivity.total.encounter_ms,15000);assert.deepEqual(root().world.health.actors.map(x=>x.current_hp),[9,8]);assert.deepEqual(root().world.economy,economy);assert.equal(available('INTERVENE_ACCEPT'),false);
+ const final=f.record(),passages=state.passages,actions=root().revision;assert.equal(root().receipts.filter(x=>/^(APPLY_JOB|ACCEPT_JOB|WORK_SHIFT|BUY_SUPPLY)$/.test(x.receipt.source_row_id)).length,0);assert.equal(root().world.epoch_id,epoch);
+ const db=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{db.close();}
+ platform.close();platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');assert.deepEqual(f.record(),final);assert.deepEqual(opened.model.passages,passages);assert.equal(opened.model.journal.protectiveIntervention.status,'closed');platform.close();assert.equal(f.creates(),1);
+ console.log('PROTECTIVE_SQLITE_RESULT '+JSON.stringify({actions,initialTotal:28,hp:[9,8],employmentActions:0,credits:0,rollbackRecovered:true,coldReopens:2,completeGenesis:false}));
+});
