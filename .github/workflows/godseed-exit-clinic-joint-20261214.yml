@@ -1,0 +1,20 @@
+name: GODSEED joint employment clinic acceptance
+on:
+  push:
+    branches: [review/godseed-exit-clinic-joint-20261214]
+    paths: [.github/workflows/godseed-exit-clinic-joint-20261214.yml, mobile/check_full_app_admission_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_b2_employment_exit.mjs tools/check_employment_clinic_convergence_review.mjs tools/check_clinic_treatment_clock_review.mjs tools/check_clinic_treatment_projection_review.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='A07 (voluntary exit file SQLite|joint exit clinic file SQLite)|RPG-first background combat event clinic' mobile/check_full_app_admission_review.mjs
