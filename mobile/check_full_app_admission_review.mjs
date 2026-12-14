@@ -2125,7 +2125,7 @@ test('A09 V9 joint item file SQLite: strength agility purchase use and reopen',a
  let platform=f.platform(null,false,review),ref={current:null};
  let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
  let state=opened.model,game=ref.current.session;
- const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,opening=root().world.now_ms;
  const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
  const act=async row=>{const rev=state.view.revision,c=state.view.choices.find(c=>c.id===row+'-'+rev);assert.ok(c,row);
  const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);return root().receipts.at(-1).receipt;};
@@ -2137,7 +2137,10 @@ test('A09 V9 joint item file SQLite: strength agility purchase use and reopen',a
  for(let i=0;i<20&&root().world.player.location_id!=='LOC-0003';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');
  assert.equal(root().world.player.location_id,'LOC-0003');
  const purchase=await act('BUY_SUPPLY');assert.equal(purchase.own_effects[0].item_id,FIELD_DRESSING_ID);
- assert.equal(state.view.ownStatus.credits.clean_minor,70);assert.equal(state.view.ownStatus.health.current,5);
+ assert.equal(state.view.ownStatus.credits.clean_minor,70);
+ // V9 Recovery1 overrides the generic H1 period. Six minutes of exercise/wait plus travel and purchase recover three HP.
+ assert.equal(natural.hp_recovery_periods_ms[1],112500);assert.equal(root().world.now_ms-opening,388078);
+ const hpBeforeUse=5+Math.floor((root().world.now_ms-opening)/natural.hp_recovery_periods_ms[1]);assert.equal(hpBeforeUse,8);assert.equal(state.view.ownStatus.health.current,hpBeforeUse);
  assert.deepEqual(state.view.ownStatus.inventory,[{item_id:FIELD_DRESSING_ID,quantity:1}]);
  const pre=f.record(),beforeRoot=root(),rev=state.view.revision,choice=state.view.choices.find(c=>c.id===FIELD_DRESSING_ROW+'-'+rev);
  assert.ok(choice);assert.equal(choice.expected_duration_ms,5000);assert.ok(filterCatalog(catalogRows(state.view),{category:'Health'}).some(c=>c.id===choice.id));
@@ -2149,7 +2152,7 @@ test('A09 V9 joint item file SQLite: strength agility purchase use and reopen',a
  const final=root(),receipt=final.receipts.at(-1).receipt;
  assert.equal(final.receipts.length,beforeRoot.receipts.length+1);assert.ok(validFieldDressingReceipt(receipt));assert.equal(receipt.epoch_id,epoch);
  assert.deepEqual(receipt.own_effects,[{kind:'field_dressing_used',item_id:FIELD_DRESSING_ID,quantity:1,hp_restored:1}]);
- assert.equal(state.view.ownStatus.health.current,6);assert.equal(state.view.ownStatus.credits.clean_minor,70);assert.deepEqual(state.view.ownStatus.inventory,[]);
+ assert.equal(state.view.ownStatus.health.current,hpBeforeUse+1);assert.equal(state.view.ownStatus.credits.clean_minor,70);assert.deepEqual(state.view.ownStatus.inventory,[]);
  assert.equal(available(FIELD_DRESSING_ROW),false);assert.equal(canSelectCatalogRow(state.view,choice.id),false);
  assert.deepEqual(final.world.economy.worker,beforeRoot.world.economy.worker);
  assert.deepEqual(state.view.financeHistory.purchases,[{item_id:FIELD_DRESSING_ID,quantity:1,spent_minor:20}]);
@@ -2160,10 +2163,10 @@ test('A09 V9 joint item file SQLite: strength agility purchase use and reopen',a
  platform.close();platform=f.platform(null,false,review);ref={current:null};
  const cold=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
  assert.equal(cold.status,'open');assert.deepEqual(f.record(),committed);assert.deepEqual(cold.model.passages,passages);
- assert.equal(cold.model.view.ownStatus.health.current,6);assert.equal(cold.model.view.ownStatus.credits.clean_minor,70);assert.deepEqual(cold.model.view.ownStatus.inventory,[]);
+ assert.equal(cold.model.view.ownStatus.health.current,hpBeforeUse+1);assert.equal(cold.model.view.ownStatus.credits.clean_minor,70);assert.deepEqual(cold.model.view.ownStatus.inventory,[]);
  assert.equal(root().world.natural_balance.strength_value,2);assert.equal(root().world.natural_balance.agility_value,2);
  assert.equal(cold.model.view.choices.some(c=>c.id.startsWith(FIELD_DRESSING_ROW+'-')),false);
  const lock=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(lock.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{lock.close();}
  platform.close();assert.equal(f.creates(),1);
- console.log('A09_V9_JOINT_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,strengthAfter:2,agilityAfter:2,hpBefore:5,hpAfter:6,purchaseMinor:20,creditsAfter:70,itemsConsumed:1,employmentActions:0,rollbackRecovered:true,coldReopens:1,completeGenesis:false}));
+ console.log('A09_V9_JOINT_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,strengthAfter:2,agilityAfter:2,hpInitial:5,hpBefore:hpBeforeUse,hpAfter:hpBeforeUse+1,naturalRecovery:hpBeforeUse-5,purchaseMinor:20,creditsAfter:70,itemsConsumed:1,employmentActions:0,rollbackRecovered:true,coldReopens:1,completeGenesis:false}));
 });
