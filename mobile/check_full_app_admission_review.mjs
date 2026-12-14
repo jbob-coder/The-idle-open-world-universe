@@ -1131,3 +1131,58 @@ test('A02 V8 strength and walking unlock employment: one persistent world',async
  platform.close();assert.equal(f.creates(),1);
  console.log('A02_V8_STRENGTH_WALK_RESULT '+JSON.stringify({actions:final.revision,registryMatched:true,coldReopens:2,rollbackRecovered:true,endurance:9,strength:8,strengthQualification:true,walkQualification:true,opening:90,wage:30,purchase:20,credits:100,genesisEnvelopeDenied:true,oneCore:true}));
 });
+
+
+// Independent A07 acceptance: existing voluntary exit, disposable physical SQLite.
+test('A07 voluntary exit file SQLite: wages, rollback and cold reopen',async t=>{
+ const {catalogRows,filterCatalog,canSelectCatalogRow}=await import('./scoped_action_catalog.mjs');
+ const f=setup(t,false),baseReview=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const review=normalizeClockFeatureReview({...baseReview,employmentExitReview:true,employmentReapplicationReview:true});
+ let platform=f.platform(null,false,review),ref={current:null};
+ const opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});
+ assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const status=()=>projectApprovedStatus(state.view,profile);
+ const act=async row=>{
+  const rev=state.view.revision,c=state.view.choices.find(c=>c.id===row+'-'+rev);assert.ok(c,row);
+  const before=f.record();assert.equal(game.select(c.id).selected,c.id);assert.deepEqual(f.record(),before);
+  state=await game.continue();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  return root().receipts.at(-1).receipt;
+ };
+ assert.equal(available('RESIGN_JOB'),false);
+ for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','APPLY_JOB','ACCEPT_JOB'])await act(row);
+ assert.equal(status().occupation,'Maintenance worker');
+ for(let i=0;i<4;i++)await act('WORK_SHIFT');
+ const before=f.record(),prior=root(),agreement=prior.world.economy.worker.agreement,rev=state.view.revision;
+ assert.deepEqual([agreement.earned_minor,agreement.paid_minor,agreement.payable_minor],[120,100,20]);
+ const choice=state.view.choices.find(c=>c.id==='RESIGN_JOB-'+rev);assert.ok(choice);assert.equal(choice.expected_duration_ms,5000);
+ assert.ok(filterCatalog(catalogRows(state.view),{category:'Work and trade'}).some(c=>c.id===choice.id));
+ assert.equal(canSelectCatalogRow(state.view,'RESIGN_JOB-'+(rev-1)),false);
+ assert.equal(game.select(choice.id).selected,choice.id);assert.deepEqual(f.record(),before);
+ const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER exit_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected exit rollback'); END");}finally{db.close();}
+ state=await game.continue();assert.equal(state.pending,true);assert.deepEqual(f.record(),before);
+ const db2=new DatabaseSync(f.worldPath);try{db2.exec('DROP TRIGGER exit_fail');}finally{db2.close();}
+ state=await game.refresh();assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+ const final=root(),r=final.receipts.at(-1).receipt,e=final.world.economy;
+ assert.equal(final.receipts.length,prior.receipts.length+1);assert.equal(r.source_row_id,'RESIGN_JOB');assert.equal(r.epoch_id,epoch);assert.equal(r.end_ms-r.start_ms,5000);
+ assert.deepEqual(r.own_effects,[{kind:'job_resigned',payable_minor:20}]);
+ assert.equal(e.worker.agreement.status,'ended');assert.equal(e.worker.agreement.effective_until_ms,r.end_ms);
+ assert.deepEqual([e.worker.agreement.earned_minor,e.worker.agreement.paid_minor,e.worker.agreement.payable_minor],[120,100,20]);
+ for(const key of ['accounts','allocations','settlements','processed'])assert.deepEqual(e.worker[key],prior.world.economy.worker[key]);
+ assert.equal(status().occupation,'Not employed');assert.equal(state.view.financeHistory.last_job_event,'job_resigned');assert.equal(state.view.financeHistory.last_reported_payable_minor,20);
+ assert.match(state.passages.at(-1).text,/You are still owed 0\.20 CR/);
+ for(const row of ['RESIGN_JOB','WORK_SHIFT','APPLY_JOB','ACCEPT_JOB'])assert.equal(available(row),false,row);
+ assert.equal(canSelectCatalogRow(state.view,choice.id),false);
+ const saved=f.record(),passages=state.passages;
+ platform.close();platform=f.platform(null,false,review);ref={current:null};
+ const cold=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+ assert.equal(cold.status,'open');assert.deepEqual(f.record(),saved);assert.deepEqual(cold.model.passages,passages);
+ state=cold.model;game=ref.current.session;assert.equal(status().occupation,'Not employed');assert.equal(state.view.financeHistory.last_reported_payable_minor,20);
+ for(const row of ['RESIGN_JOB','WORK_SHIFT','APPLY_JOB','ACCEPT_JOB'])assert.equal(available(row),false,row);
+ await act('BUY_SUPPLY');assert.equal(state.view.ownStatus.credits.clean_minor,80);assert.equal(root().world.economy.worker.agreement.payable_minor,20);
+ const lock=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(lock.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{lock.close();}
+ platform.close();assert.equal(f.creates(),1);
+ console.log('A07_EXIT_FILE_RESULT '+JSON.stringify({actions:root().revision,earnedMinor:120,paidMinor:100,payableMinor:20,creditsAfterPurchase:80,employment:'none',rollbackRecovered:true,coldReopens:1,completeGenesis:false,rehire:false}));
+});
