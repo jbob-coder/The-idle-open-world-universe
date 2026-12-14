@@ -1,3 +1,4 @@
+import {isMovementRow} from './recreation_route_review.mjs';
 import {clinicTreatmentRow} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow} from './rpg_handcart_receipt.mjs';
 // Review-only daily accounting for an already validated M1-A controller frame.
@@ -16,7 +17,7 @@ const sum=row=>fields.reduce((n,k)=>n+row[k],0)+(row.medical_ms??0);
 const date=t=>{const d=fromTick(t);return [String(d.year).padStart(4,'0'),String(d.month).padStart(2,'0'),String(d.day).padStart(2,'0')].join('-');};
 function category(row){
  if(row===clinicTreatmentRow)return 'medical_ms';
- if(['TRAVEL','RETURN','RESUME'].includes(row))return 'movement_ms';
+ if(isMovementRow(row))return 'movement_ms';
  if(isHomeRest(row))return 'rest_ms';
  if(row==='WAIT'||isMinuteWait(row))return 'wait_ms';
  if(isTrainingPractice(row)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(row))return 'practice_ms';

@@ -1,3 +1,4 @@
+import {recreationRoute,recreationLocation,isMovementRow} from './recreation_route_review.mjs';
 import {isClinicApproachRoute} from './clinic_approach_review.mjs';
 // Review-only local training action. A completed practice interval is
 // evidence of practice, not proof of improved attributes, earned credits or XP.
@@ -105,10 +106,10 @@ export function canPracticeStrength(player,npcClock,s,now){
  balanceCheck(validNaturalBalanceState(s)&&s.actor_id===player?.actor_id&&s.through_ms===now,'strength practice state scope mismatch');
  return canPracticeBalance(player,npcClock)&&s.strength_value<NATURAL_BALANCE_CAP&&controlSpacingRemaining(s.last_strength_end_ms,now)===0;
 }
-export function canPracticeAgility(player,npcClock,s,now){
+export function canPracticeAgility(player,npcClock,s,now,recreationReview=false){
  if(s?.policy?.version!==9)return false;
  balanceCheck(validNaturalBalanceState(s)&&s.actor_id===player?.actor_id&&s.through_ms===now,'agility practice state scope mismatch');
- return canPracticeBalance(player,npcClock)&&s.agility_value<NATURAL_BALANCE_CAP&&controlSpacingRemaining(s.last_agility_end_ms,now)===0;
+ return (canPracticeBalance(player,npcClock)||(recreationReview===true&&npcClock===true&&player.location_id===recreationLocation&&player.transit===null))&&s.agility_value<NATURAL_BALANCE_CAP&&controlSpacingRemaining(s.last_agility_end_ms,now)===0;
 }
 // Called only after authoritative receipt admission; reconstruct from genesis
 // in the same causal replay as economy/health. No new receipt version.
@@ -123,7 +124,7 @@ export function advanceNaturalBalance(s,r,walkContext=null){
  // This optional context is supplied only by the trusted Clock, from its
  // pre-action route and exact duration after causal admission/replay. It is
  // not a receipt field or a player-supplied authorization.
- if(walkContext!==null)balanceCheck([7,8,9].includes(s.policy.version)&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)&&balanceExact(walkContext,['route_id','duration_ms'])&&isClinicApproachRoute(walkContext.route_id)&&balanceInt(walkContext.duration_ms)&&walkContext.duration_ms>0&&walkContext.duration_ms<=30000&&walkContext.duration_ms===r.end_ms-r.start_ms,'invalid batched conditioning context');
+ if(walkContext!==null)balanceCheck([7,8,9].includes(s.policy.version)&&isMovementRow(r.source_row_id)&&balanceExact(walkContext,['route_id','duration_ms'])&&(isClinicApproachRoute(walkContext.route_id)||(s.policy.version===9&&walkContext.route_id===recreationRoute))&&balanceInt(walkContext.duration_ms)&&walkContext.duration_ms>0&&walkContext.duration_ms<=30000&&walkContext.duration_ms===r.end_ms-r.start_ms,'invalid batched conditioning context');
  const next={...s,policy:copyNaturalPolicy(s.policy),revision:s.revision+1,through_ms:r.end_ms};
  if(r.source_row_id===STRENGTH_PRACTICE_ROW){
   balanceCheck([8,9].includes(s.policy.version)&&validStrengthPracticeReceipt(r)&&s.strength_value<NATURAL_BALANCE_CAP&&controlSpacingRemaining(s.last_strength_end_ms,r.start_ms)===0,'strength practice not qualified');
@@ -149,7 +150,7 @@ export function advanceNaturalBalance(s,r,walkContext=null){
  }
  // Clock authenticates the actual walking route, interval and outcome first.
  // Arrival has no distance field; never invent a distance here.
- if(s.policy.version>=7&&['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)){
+ if(s.policy.version>=7&&isMovementRow(r.source_row_id)){
   const e=r.own_effects?.[0],duration=r.end_ms-r.start_ms;
   balanceCheck(Array.isArray(r.own_effects)&&r.own_effects.length===1&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0&&duration<=(walkContext===null?3000:walkContext.duration_ms)&&naturalWalkingRate(s)>0,'invalid conditioning walk receipt');
   if(r.outcome==='completed')balanceCheck(balanceExact(e,['kind','location_label'])&&e.kind==='arrival'&&typeof e.location_label==='string'&&e.location_label.trim().length>0&&r.activity_view===null,'invalid conditioning arrival');

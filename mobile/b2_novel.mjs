@@ -1,3 +1,4 @@
+import {isMovementRow,isRecreationRow,recreationVersion,validRecreationReceipt,recreationOut} from '../tools/recreation_route_review.mjs';
 import {EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt} from '../tools/b2_employment_exit.mjs';
 import {clinicTreatmentVersion,clinicTreatmentNarration} from '../tools/b2_m2_receipt_contract.mjs';
 import {handcartVersion,handcartRestorationVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
@@ -27,7 +28,7 @@ const waits=Object.freeze([
 // Only validated actor-visible facts are supplied; never consult private state.
 import {drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
 import {tacticalCue} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
+const versions=Object.freeze({[recreationVersion]:'b2-recreation-route-prose-v1',[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -104,7 +105,8 @@ function baseVariant(r){
  if(validHomeRestReceipt(r))return {id:'rest.home.five.v1',text:'You spend five minutes resting in your apartment. You stay where you are as the time passes.'};
  if(validMinuteWaitReceipt(r))return {id:'wait.minute.v1',text:'You remain in the apartment for a full minute. The time passes while you stay where you are.'};
  if(r.source_row_id==='WAIT'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'wait.'+slot,text:waits[slot]};
- if(!['TRAVEL','RETURN','RESUME'].includes(r.source_row_id)||r.own_effects.length!==1)return null;
+ if(isRecreationRow(r.source_row_id)||r.content_version===recreationVersion)return validRecreationReceipt(r)?{id:'recreation.depart.'+(r.source_row_id===recreationOut?'out':'back'),text:r.source_row_id===recreationOut?'You set off toward the community recreation area.':'You head back toward the residential street junction.'}:null;
+ if(!isMovementRow(r.source_row_id)||r.own_effects.length!==1)return null;
  const e=r.own_effects[0];
  if(exact(e,['kind','location_label'])&&e.kind==='arrival'&&r.outcome==='completed'&&safeText(e.location_label,128)){
   const labels={'Apartment B2':'b2','Upper-floor landing':'landing','Building lobby':'lobby'};

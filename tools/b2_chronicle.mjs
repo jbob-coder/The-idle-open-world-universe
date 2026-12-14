@@ -1,3 +1,4 @@
+import {recreationRows,recreationOut,recreationBack,recreationRoute,recreationDistance,isMovementRow,isRecreationRow,validRecreationReceipt} from './recreation_route_review.mjs';
 import {clinicTreatmentRow,validClinicTreatmentReceipt} from './b2_m2_receipt_contract.mjs';
 import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 import {clockContentVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
@@ -11,9 +12,9 @@ import {fromTick,MAX_TICK} from './world_calendar.mjs';
 import {clinicApproachProjectionPath} from './clinic_approach_review.mjs';
 const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
 const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
-const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby','Building entrance',...clinicApproachProjectionPath.map(x=>x.label)]);
-const ids=Object.freeze(['LOC-0001','LOC-0002','LOC-0003','LOC-0004',...clinicApproachProjectionPath.map(x=>x.location_id)]);
-const routes=Object.freeze(['RTE-0001','RTE-0002','RTE-0003',...clinicApproachProjectionPath.map(x=>x.route_id)]);
+const locations=Object.freeze(['Apartment B2','Upper-floor landing','Building lobby','Building entrance',...clinicApproachProjectionPath.map(x=>x.label),'Community recreation area']);
+const ids=Object.freeze(['LOC-0001','LOC-0002','LOC-0003','LOC-0004',...clinicApproachProjectionPath.map(x=>x.location_id),'LOC-0014']);
+const routes=Object.freeze(['RTE-0001','RTE-0002','RTE-0003',...clinicApproachProjectionPath.map(x=>x.route_id),recreationRoute]);
 const date=t=>{
  const d=fromTick(t),pad=n=>String(n).padStart(2,'0');
  return String(d.year).padStart(4,'0')+'-'+pad(d.month)+'-'+pad(d.day)+' '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);
@@ -32,11 +33,11 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(!scope(r,expectedEpoch)||r.content_version!==clockContentVersion(r.source_row_id)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...recreationRows,...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
-  if(['TRAVEL','RETURN','RESUME'].includes(r.source_row_id))activity.movement_ms+=duration;
+  if(isMovementRow(r.source_row_id))activity.movement_ms+=duration;
   else if(r.source_row_id==='WAIT'||isMinuteWait(r.source_row_id)||isHomeRest(r.source_row_id))activity.wait_ms+=duration;
   else activity.other_ms+=duration;
   // Subcategories of existing elapsed-time totals, not new simulated effects.
@@ -52,7 +53,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    lastStrengthEnd=r.end_ms;continue;
   }
   if(r.source_row_id===AGILITY_PRACTICE_ROW){
-   if(position!==0||target!==null||!validAgilityPracticeReceipt(r)||controlSpacingRemaining(lastAgilityEnd,r.start_ms)!==0)return null;
+   if(![0,7].includes(position)||target!==null||!validAgilityPracticeReceipt(r)||controlSpacingRemaining(lastAgilityEnd,r.start_ms)!==0)return null;
    lastAgilityEnd=r.end_ms;continue;
   }
   if(isTrainingPractice(r.source_row_id)){
@@ -109,7 +110,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   observed=false;
   if(target===null){
    if(r.source_row_id==='RESUME')return null;
-   target=position+(r.source_row_id==='RETURN'?-1:1);
+   if(isRecreationRow(r.source_row_id)){
+    if(!validRecreationReceipt(r)||!(r.source_row_id===recreationOut&&position===4||r.source_row_id===recreationBack&&position===7))return null;
+    target=r.source_row_id===recreationOut?7:4;
+   }else {if(position===7)return null;target=position+(r.source_row_id==='RETURN'?-1:1);if(target===7)return null;}
     if(position===5&&target===6&&handcart==='fully_obstructed')return null;
    if(target<0||target>=locations.length)return null;
   }else if(r.source_row_id!=='RESUME')return null;
@@ -117,7 +121,8 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   const effect=r.own_effects[0];
   // Legacy distance semantics stay unchanged. The added approach is pinned.
   // This validates projected evidence, not route access or action admission.
-  const approach=clinicApproachProjectionPath[Math.min(position,target)-3];
+  const branch=position===7||target===7;
+  const approach=branch?{distance_m:recreationDistance/1000}:clinicApproachProjectionPath[Math.min(position,target)-3];
   if(r.outcome==='interrupted'&&effect?.kind==='travel_progress'){
    const {traversed_mm:delta,remaining_mm:rest}=effect;
    if(!Number.isSafeInteger(delta)||delta<0||!Number.isSafeInteger(rest)||rest<=0||
@@ -140,7 +145,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    activity.walked_mm+=remaining;
   }
   remaining=null;legProgress=0;
-  traversed.add(Math.min(position,target));position=target;target=null;activity.arrivals++;
+  traversed.add(branch?6:Math.min(position,target));position=target;target=null;activity.arrivals++;
   if(position!==0&&!visited.has(position)){
    visited.add(position);const expected=locations[position];
    entries.push({id:'b2-exploration-'+entries.length,at:date(r.end_ms),
@@ -154,7 +159,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  const anchor=view.location?.anchor_id;
  if(anchor!==undefined){
   if(anchor!==ids[position]||target!==null||view.location.label!==locations[position])return null;
- }else if(target===null||view.location?.route_id!==routes[Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0||view.location.remaining_mm!==remaining||view.location.traversed_mm!==legProgress)return null;
+ }else if(target===null||view.location?.route_id!==routes[position===7||target===7?6:Math.min(position,target)]||!Number.isSafeInteger(view.location.remaining_mm)||view.location.remaining_mm<=0||view.location.remaining_mm!==remaining||view.location.traversed_mm!==legProgress)return null;
  const completed=visited.has(2);
  // The optional lobby objective can only recommend a forward leg.
  // A return in progress remains available on the map, but does not advance this objective.
@@ -173,8 +178,8 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  if(restorationRecord)journal.handcartRestoration=restorationRecord;
  const map={current:target===null?locations[position]:'In transit',remaining_mm:target===null?null:view.location.remaining_mm,
    locations:[0,...Array.from(visited).sort((a,b)=>a-b)].map(i=>({id:ids[i],label:locations[i],current:target===null&&position===i})),
-   routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i],to:ids[i+1]})),
-   movement:view.choices.filter(c=>['TRAVEL','RETURN','RESUME'].includes(c?.row_id)&&c.actor_visible_revision===view.actor_visible_revision&&typeof c.label==='string').map(c=>c.label)};
+   routes:Array.from(traversed).sort((a,b)=>a-b).map(i=>({id:routes[i],from:ids[i===6?4:i],to:ids[i+1]})),
+   movement:view.choices.filter(c=>isMovementRow(c?.row_id)&&c.actor_visible_revision===view.actor_visible_revision&&typeof c.label==='string').map(c=>c.label)};
  activity.control_spacing_remaining_ms=controlSpacingRemaining(lastControlEnd,view.now_ms);
  return {journal,map,activity:Object.freeze(activity)};
 }
