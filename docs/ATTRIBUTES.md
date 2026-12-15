@@ -1,3 +1,24 @@
+## PROPOSED — Durability functional scope and balance review (2026-12-14 AST)
+
+Status: design analysis requested by owner; not a final numerical policy, not runtime implementation. Retain Durability (durability) as a candidate natural attribute, 1–20, player starts at 1, distinct from Endurance (max HP 24–100), Agility (avoidance), equipment/protection (external) and Recovery (healing).
+
+Primary proposed role: resistance to applicable physical impact after contact/protection is resolved. Secondary expression of the same resistance: an authored impact outcome can preserve function, reduce the severity of a local injury, or admit an option that requires enduring a specific physical hazard. Use the shared authored evaluator; apply one coherent causal outcome, not independent stacked reductions for the same protection. Durability does not guarantee immunity, heal, increase max HP, alter travel speed, protect automatically from poison/disease/mental effects, or prevent biologically fatal effects merely because HP remains. Nonphysical and superhuman effects require their own explicitly authored eligibility. No automatic growth through use or separate damage meter. Equivalent human player/NPC rules and no player-level scaling.
+
+### Executed synthetic numerical comparison (JavaScript)
+
+Compared four candidate mitigation functions, raw integer damage B=1..100 and natural durability D=1..20; each passed 2,000 range/monotonic/baseline cases (8,000 total). Positive damage never became zero in these candidates. Models: flat max(1,B-floor((D-1)/4)); ceil(B*(100-2*(D-1))/100); ceil(B*(200-5*(D-1))/200); reciprocal ceil(100*B/(100+5*(D-1))). All were checked with equal 19 additional point budgets split between Endurance and Durability at constant incoming damage 2,5,10,20,40,80; no armor, avoidance, healing or injuries in the model. The reciprocal candidate additionally passed 40,000 integer range checks across all 20 Endurance x 20 Durability x 100 raw damage values.
+
+Representative reciprocal results, impacts to reach zero HP (not death):
+| Endurance / Durability | HP | Raw 5 | Raw 10 | Raw 20 | Raw 40 |
+|---|---:|---:|---:|---:|---:|
+| 20 / 1 | 100 | 20 | 10 | 5 | 3 |
+| 10 / 11 | 60 | 15 | 9 | 5 | 3 |
+| 1 / 20 | 24 | 8 | 4 | 3 | 2 |
+
+Flat reduction disproportionately favors small repeated impacts (e.g. raw 5 becomes 1 at D20; best split E4/D17 reaches zero in 36 hits vs E20/D1 in 20). Both percentage models and reciprocal leave all-Endurance equal or superior to all other splits in the six fixed-damage cases. Reciprocal and percent rounding can make adjacent points produce no visible effect for some attacks. A math check is not evidence of equal gameplay value. Do not lock any of these formulas, increase reduction merely to force parity, or promise injury prevention from this experiment.
+
+Recommendation: retain a distinct physical-impact resistance role provisionally, favor authored damage/condition variants under the common evaluator rather than locking a global percent today. Example only: at an applicable impact, low D may lose HP and suffer functional impairment; higher D can reduce HP loss or preserve function if the authored event defines that distinction. Injury and health must originate from one resolved event; do not guarantee absence of injury or double-charge HP. Each point should offer meaningful marginal opportunity across content; not every scenario needs twenty variants. At the final mandatory A03/A08 closure gate, compare actual equal-budget builds across authored combat, hazards, rescues, healing/attrition, armor, weak/strong hits, injuries and nonphysical effects. If Durability lacks independent useful choices, merge or remove it instead of inventing extra functions. Preserve previously approved Endurance and no stamina. No new numerical constants approved, no motor/SQLite/Android tests performed here. Next: owner scope review or continue remaining attribute analysis as directed; final balance gate remains open.
+
 ## CURRENT — Removal of natural Movement speed (2026-12-14 AST)
 
 Owner explicitly approved removing Movement speed (stable legacy ID `movement_speed`) as an independent natural attribute. Target natural roster is now 27, not 28; the remaining player attributes start at 1 and retain the natural human cap of 20. Do not offer or award new attribute points in movement_speed, generate it as a new natural stat, or use it as an active authored natural requirement in the new policy. This supersedes earlier roster counts, travel-speed stat proposals and references to Movement speed as the next attribute. Next attribute in the existing order: Durability.
