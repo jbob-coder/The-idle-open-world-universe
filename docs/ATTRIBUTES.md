@@ -1,3 +1,13 @@
+# CURRENT DESIGN AUTHORITY — Universal attribute checks (2026-12-14 AST)
+
+Read the [owner-approved universal attribute decision](OWNER_DECISIONS.md#current--universal-attribute-checks-and-authored-outcomes-2026-12-14-ast) before authoring or changing attributes. All 28 natural player attributes start at 1 and have a natural human cap of 20. Common authored difficulty bands: 1–4 basic, 5–8 demanding, 9–12 difficult, 13–16 exceptional, 17–20 near the human limit. These are content calibration bands, not physics formulas or automatic enemy scaling.
+
+Use a shared evaluator for minimum natural attribute requirements, explicit ALL/ANY groups, authored alternatives and predetermined scenario outcomes. Preserve contextual requirements and existing admission, clock, receipt, save and replay authority. An action's eligibility is not a guarantee of the entire encounter's success. Do not build a separate physics or progression engine per stat. Natural attribute use, exercise and exertion/adaptation must not automatically award natural stat increases under the approved target. Acquisition and assignment of points remain undecided; no new reward mechanism authorized. Ability mastery, health/recovery, travel time and legitimate historical effects are separate; do not remove them.
+
+All subsequent training, conditioning, growth and legacy age sections are historical implementation/design records where they conflict with this decision, not active instructions to extend those mechanics. Existing tests and save readers remain intact; retire obsolete active references and version any eventual runtime policy through reviewed integration. Current status: design approved, production integration pending. The prior conversational 15/15 isolated result is reported, not independently reproducible from a linked artifact. No new runtime tests or Android acceptance are claimed here.
+
+---
+
 # CURRENT — contextual Grip Bias combat and shared mastery, 2026-12-13 AST
 
 Owner RPG-first directive e73ba806e / #108 7675233306, mechanics-first editorial gate #108 7668070405; newer coordinator note #328 a3e21f21 reiterates. Reservation 7677912018 / CI 7677953247. Parent 5c09670281d0a4a3720da75efea8b1a8063968c4; original combined run49138017094/job151156182207 independently read SUCCESS 10/10 gateway and 5/5 actual SQLite, 44 actions, mastery2420000, zero jobs, two cold reopens, rollback. Prior pending pointer in docs/qa/RPG_HANDCART_INCIDENT.md is historical, not current. Exact contextual combat runtime 27832221c5c6ee8719a1df65b8b8161703f2056f, tests 6ec1c9313e0983273909c0381a9c9cce41468241, native checkout 19e12cb807be4718ca7a626e90e0f8f7394c589f. Twelve changed paths including new fixture, shared contact adapter, historical M3/Clock/awakening/receipt/prose/combat context, app option, two tests, and workflow. No old fixture or historical receipt rewritten.
@@ -48,7 +58,7 @@ Next: coordinate already-reserved clinic adoption #108 7674874632 (b09c6b2d sibl
 
 Self-prompt: first inspect current #108 reservations, #297 scope, #316 state index, #327 and exact source/CI. Choose the next missing connected playable mechanic; preserve existing authority and evidence. Only after all mechanics are connected and functionally accepted, inventory every reachable screen, label, dialogue, narration line, paragraph, conditional choice, error and recovery state. Review text in second-person narrator, natural speaker-specific dialogue, actual observed knowledge, distinctive scene purpose; remove unnecessary words, repetitive labels, clichés, misleading extra explanations and confusing hierarchy. Check actual Android layout, font scaling, touch/scroll/back/navigation and reading position; compare alternatives and preserve warnings, consequences, accessibility and receipt history. Record path/stable ID, source SHA, conditions, before/after, why, alternatives, evidence, rollback, and status in existing domain/continuity folders. Do not revive old age, artwork, runtime AI, obsolete phone designs, or unapproved mechanics. Distinguish coded, tested, integrated and shipped; do not claim full game or prose acceptance from these tests.
 
-## CURRENT — V8 independent Strength practice and employment qualification (2026-12-13 AST)
+## HISTORICAL — V8 independent Strength practice and employment qualification (2026-12-13 AST)
 
 Reservation #108 7674762448; isolated base released V7 e14fd0b32db63aaef4fc4d5e99a23379b81b426c, code/test commit 27b9d9fdcd213a51088eeef52ffab3c3cb6364cc, exact native source c1b12e16d2c2c00480515cdd0a5a52fc5a801546. Current separate V7 integration ac06339c7677e8c834e8e7af1021aca9d32486e3 includes V6, fresh-entry guard and native file-SQLite evidence; this V8 sibling does NOT replace that complete lineage. Adopt narrow verified hunks onto it and reconcile clinic-route sibling b09c6b2dce1176977138566605099ee94942d5fc before next combined acceptance.
 
@@ -104,7 +114,7 @@ Actual changed pure modules and H1 tests ran twice in adapted V8, including comm
 
 
 
-## CURRENT — Strength and Endurance maintenance qualification (2026-12-13 AST)
+## HISTORICAL — Strength and Endurance maintenance qualification (2026-12-13 AST)
 Reservation #108 7674503105; base 3f1bddc62b45b90dd4b13934b516fe29ba6a86c5. Prior tactical native run49119789699/job151098225934 original logs verified 12/12 no fail/skip, including actual memory CAS gateway. Recovery V5 and A02 discovery owned separately; avoid competing natural version. Explicit optional maintenanceQualificationReview v1, immutable trusted thresholds 0–20, separate from natural initialization and wages. Pin config inside existing world genesis, require full natural sheet and current actor/world/epoch/revision/time; existing gateway offers APPLY_JOB/ACCEPT_JOB/WORK_SHIFT only if Strength AND Endurance qualify, including expired reapplication, staging and historical replay. BUY_SUPPLY unaffected. No new writer, receipt, pay rate, stat growth, or job creation; all old config shapes preserved. Synthetic limits only, not production employment criteria. 25/25 direct policy and option assertions adapted V8, gateway and actual gateway runner syntax checked; native gateway not yet executed. Reproduce node --test tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs. Affected A06/economy/V4 review and full native/Android admission pending. UI intentionally not extended pending final mechanic approval; future job lead should explain applicable requirements without offering an impossible action or leaking hidden policy. Self-prompt: before advancing read #108 latest reservations and #327, then source and evidence. Distinguish canonical design, provisional calibration and obsolete references. Advance existing authoritative mechanics, not detached display. When complete, audit all reachable actual rendered screens and authored outcomes line by line, second-person narrator and natural NPC dialogue, remove redundancy/cliches with rationale, preserve reading position, save/rollback and regression proof. No main/peer/real-save/default APK changes.
 
 
@@ -164,7 +174,7 @@ Owner accepted the reduced natural human ceiling and confirmed that individual s
 Documentation only. No game code, save data or assets modified; no runtime tests performed.
 
 
-## Age-based attribute development — approved (2026-11-26)
+## HISTORICAL — Age-based attribute development (superseded) (2026-11-26)
 
 Owner approved the detailed age-development proposal and requested saving. This supplements the approved 0–20 natural human scale; eight is a reference, not a uniform starting value.
 
@@ -241,7 +251,7 @@ Documentation only; no game code, assets or saves modified; no engine tests perf
 Owner selected playable starting ages 5–18 inclusive. This supersedes the earlier unresolved starting-age bounds. Characters continue to age beyond 18 normally. Age-five generation needs an age-appropriate attribute baseline before activation; do not use the older child reference range without validation. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md). No new numeric attribute constants or runtime tests.
 
 
-## CURRENT — Balance course and age-free progression checkpoint (2026-12-12 AST)
+## HISTORICAL — Balance course and age-free progression checkpoint (2026-12-12 AST)
 
 Reservation #108 7660002000. Exact base 876c918201fc9c79f4ac61465adc2715deb01165 (released review lineage, not selected APK). Reviewed main owner record ff81735a, #249 age-free decision review e931dc04, current text-only owner override on combined source b7347b1d. Prior age-dependent ranges and plateau must not govern current gameplay. The approved natural scale is not a probability formula, and practice totals do not establish growth.
 
@@ -294,5 +304,5 @@ Reservation #108 7674622999, base 734fd54b915b1ece0f48d5847260383397d16082. Orig
 Follow-up correction: discovered the post-bout recovery test attempted WAIT_MINUTE in LOC-0003, but actual canWaitMinute only admits LOC-0001. Use 12 committed WAIT actions, assert exact 60000 ms elapsed and unchanged expected HP restoration. Also test valid omission of maintenance alone on V5 save. Verified actual wait predicate and adapted syntax; no runtime change. Resolve overlapping agent reservation 7674620296 via 7674647364, one designated rerun only. Original failing run remains preserved.
 
 
-## CURRENT — V6 conditioning and guarded genesis convergence (2026-12-13 AST)
+## HISTORICAL — V6 conditioning and guarded genesis convergence (2026-12-13 AST)
 Reservation #108 7674718278. Accepted V5 exact source 3c0c304f12f33495e28eab9e654eaec7ec0451bb, run49125439783/job151116013593 original logs independently read: Node22.23.5, 1/1 native registry/file SQLite, 51 actions, 28 stats, Balance8, HP8, two cold reopens, rollback and wrong policy denied; opening90/wage30/purchase20/balance100, selected one core/inert fragment and maintenance qualification. Earlier run49124838601 18/18 scoped pass remains separate. Adopt seven exact nonoverlapping sibling blobs from Endurance eab3b30681456da0390e408ec4c44a044ca3c86f and fresh-entry 53b676d079253a4d1902a78cc07cefe5f0cbbca4; no new runtime logic beyond those released changes, preserve old V5 test verbatim. New appended V6 test uses actual existing A02 authored finance/discovery with guarded fresh envelope denial, real registry, two completed work shifts, wait cannot credit, rollback on second shift, live Endurance8→9, 28-value preservation, original wages, two cold reopens and V5/changed V6 denial. Adapted syntax only at creation; native execution pending. V7 walking and clinic approach reservations untouched. No numerical canon, no full genesis or production admission. Self-prompt: use the newest exact review parent with evidence; merge released nonoverlap before adding consumers; verify actual V6/V7 source, no obsolete age/mastery rules, complete mechanics before detailed second-person narration/actual rendered UI audit. Record each text change, reason, alternatives, test and rollback; preserve NPC natural speech and required facts. No main/peer/real saves/APK or new writer.
