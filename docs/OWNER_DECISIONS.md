@@ -6,6 +6,17 @@ Use stable attribute ID `agility`, shared minimum thresholds and explicit ALL/AN
 
 Acceptance: boundary below/equal/above, 1 and 20, invalid thresholds/IDs, combined requirements, independent alternative, contextual injury/location/time restrictions, stale selection, no growth from use, one atomic receipt, failed-write rollback/retry and exact reopen; use existing Clock/CAS/SQLite and independent review. No implementation or new runtime test is claimed.
 
+### Approved functional scope — Agility (follow-up review, 2026-12-14 AST)
+
+The owner accepted the expanded definition after reviewing coverage and overlap. This completes the functional design review, not implementation or numerical tuning.
+
+- Definition: rapid, controlled changes in body position, direction or posture. Combat: dodging, repositioning, avoiding encirclement, counter-maneuvers and withdrawal. Exploration: moving past obstacles, jumping where appropriate and avoiding moving hazards. Hero/villain events: rapid physical intervention, escape, infiltration or pursuit maneuvers when the situation calls for agility; not a blanket rescue, theft or chase success check.
+- Calibration for authors: 1–4 ordinary/simple maneuvers; 5–8 rapid movements under pressure; 9–12 complex maneuvers in substantial danger; 13–16 exceptional maneuvers; 17–20 near natural human limit. Exact thresholds are provisional per scenario; a starting value of 1 must permit normal daily movement. Do not make twenty outcomes per action.
+- Three allowed authored uses: unlock an action, improve its predetermined consequence, or avoid a specified negative consequence. Use only meaningful variants and one primary attribute per action where practicable; require another attribute only when its distinct contribution matters. Example: perception detects a collapse, agility enables moving aside, strength moves debris. Do not impose a redundant check on every action or invent a fallback outcome.
+- Boundaries: movement_speed covers distance, balance maintains stability, dexterity concerns precise manipulation, coordination synchronizes movement, perception detects threats, strength supplies force. These distinctions guide Agility content and do not approve the full designs of those other attributes. Agility never sets global action duration, travel rate, direct damage or a universal evasion probability. Scenario duration remains authored within existing Clock rules. No automatic natural stat growth. Point acquisition/assignment and general clock simplification remain undecided.
+- Acceptance additions: representative combat, exploration and event scenarios; distinct outcomes and alternatives; no overlap-driven redundant gates; no automatic global time/damage effects; no artificial stat growth. Combine with the existing boundary, stale action, rollback, replay and SQLite acceptance above. No new runtime test or implementation claimed.
+
+
 ## PROPOSAL — Simplified player-facing time (2026-12-14 AST; NOT YET APPROVED)
 
 Owner questioned whether time/minute mechanics are necessary; this is a review proposal, not an instruction to remove the clock or change the engine. Keep one authoritative internal Clock and its existing precision, NPC schedule windows, travel arrival, event deadlines and time-dependent health/ability effects. Do not modify persisted timestamps, clock units, historical receipts or existing rate formulas on this proposal. Preserve causal order and world difficulty independent of player stats.
