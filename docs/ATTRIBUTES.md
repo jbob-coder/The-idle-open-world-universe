@@ -6,6 +6,14 @@ Use a shared evaluator for minimum natural attribute requirements, explicit ALL/
 
 All subsequent training, conditioning, growth and legacy age sections are historical implementation/design records where they conflict with this decision, not active instructions to extend those mechanics. Existing tests and save readers remain intact; retire obsolete active references and version any eventual runtime policy through reviewed integration. Current status: design approved, production integration pending. The prior conversational 15/15 isolated result is reported, not independently reproducible from a linked artifact. No new runtime tests or Android acceptance are claimed here.
 
+
+## Approved A03 definition — Agility (2026-12-14 AST)
+
+Agility: rapid, controlled changes of body position. Use the universal scenario threshold evaluator for dodging, repositioning, immediate physical avoidance and authored rapid maneuvers. Not travel speed, perception, automatic evasion probability, damage or guaranteed victory. Start 1, natural cap 20, standard difficulty bands; example Agility 6 + Perception 5 for an authored escape, not final tuning. No timed exercises, automatic stat growth or repetition awards. V9 TRAIN_AGILITY and old 8/12 combat thresholds are historical implementation/test evidence, not new policy. Preserve old receipts and saves; do not remove code until reviewed versioned replacement. Point acquisition remains undecided.
+
+See [owner decision and separate time proposal](OWNER_DECISIONS.md#current--agility-within-universal-attribute-checks-2026-12-14-ast). Simplified player-facing time remains PROPOSED, not approved: retain the internal authoritative clock, travel/availability/deadlines and legitimate time effects; avoid minute-by-minute chores and artificial progression waits. Do not alter clock units or rates. Acceptance requires threshold/combined alternatives, no auto-growth, stale selection, atomic rollback/retry/reopen and SQLite; time proposal has separate boundary and grouping tests. No implementation claimed.
+
+
 ---
 
 # CURRENT — contextual Grip Bias combat and shared mastery, 2026-12-13 AST
