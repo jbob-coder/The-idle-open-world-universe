@@ -1,3 +1,32 @@
+## CURRENT — Endurance / Resistencia (2026-12-14 AST)
+
+See [owner-approved Endurance and mandatory health closure gate](OWNER_DECISIONS.md#current--endurance-and-natural-human-health-2026-12-14-ast). Endurance (ID `endurance`) is the natural human health-capacity attribute. Integer domain 1–20; `naturalMaxHp = 24 + 4 * (endurance - 1)`; player starts at 24 HP capacity; human natural cap 100 HP. Same rule for every natural human NPC, using individual Endurance. No stamina resource or separate numerical fatigue meter; contextual fatigue may be authored. Do not derive damage resistance, healing, travel speed or automatic stat growth from Endurance. Natural vs enhanced/nonhuman rules remain separate. Recommended current-HP preservation on stat increases is pending the final health review; do not infer healing or migration policy.
+
+| Endurance | Natural max HP |
+|---:|---:|
+| 1 | 24 |
+| 2 | 28 |
+| 3 | 32 |
+| 4 | 36 |
+| 5 | 40 |
+| 6 | 44 |
+| 7 | 48 |
+| 8 | 52 |
+| 9 | 56 |
+| 10 | 60 |
+| 11 | 64 |
+| 12 | 68 |
+| 13 | 72 |
+| 14 | 76 |
+| 15 | 80 |
+| 16 | 84 |
+| 17 | 88 |
+| 18 | 92 |
+| 19 | 96 |
+| 20 | 100 |
+
+Older conditioning, endurance-based automatic progression and conflicting HP fixtures below are historical, not authority for new design. Preserve their evidence and compatible readers. The attribute is approved at the design level; implementation and integrated balance remain pending. Finish all 28 attribute definitions, then close the mandatory health/damage/injury/combat balance gate (A03/A08) before another project area. Do not implement arbitrary damage values before the relevant attributes are defined.
+
 # CURRENT DESIGN AUTHORITY — Universal attribute checks (2026-12-14 AST)
 
 Read the [owner-approved universal attribute decision](OWNER_DECISIONS.md#current--universal-attribute-checks-and-authored-outcomes-2026-12-14-ast) before authoring or changing attributes. All 28 natural player attributes start at 1 and have a natural human cap of 20. Common authored difficulty bands: 1–4 basic, 5–8 demanding, 9–12 difficult, 13–16 exceptional, 17–20 near the human limit. These are content calibration bands, not physics formulas or automatic enemy scaling.
