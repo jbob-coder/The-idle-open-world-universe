@@ -1,3 +1,23 @@
+## CURRENT — Endurance and natural human health (2026-12-14 AST)
+
+Owner-approved design: Endurance (Resistencia, stable ID `endurance`) determines natural human maximum HP, not a stamina reserve. Natural Endurance is an integer from 1 through 20; the player's starting value is 1. Every natural human, player or NPC, uses the same formula: `naturalMaxHp = 24 + 4 * (endurance - 1)`. Thus Endurance 1 = 24 HP, 5 = 40, 10 = 60, 15 = 80, 20 = 100. The natural human maximum is exactly 100 HP. NPC Endurance remains individual; do not assign HP independently by occupation, narrative importance or player level. Do not extrapolate this rule to nonhumans or enhanced/superhuman capacity until those rules are defined. Never scale the world's health or damage secretly to the player.
+
+No stamina bar, stamina pool, stamina expenditure or separate fatigue meter. Fatigue may remain an authored contextual consequence, not a new numerical resource. Endurance does not itself reduce incoming damage, heal wounds or automatically grow through use, exercise, work, waiting or repetition. Preserve the universal authored requirement evaluator; avoid redundant Endurance gates for the same HP effect. Existing conditioning/growth and older HP constants are historical evidence where inconsistent with this decision; preserve tests, receipts and save compatibility, do not activate old rules as new design. The earlier no-stamina policy remains consistent.
+
+Recommendation pending the health review: increasing Endurance changes maximum HP, not current HP or injuries (e.g. 10/24 becomes 10/28); new healthy character initialization, existing-save migration, temporary maximum changes and zero-HP reconciliation need explicit acceptance before implementation. Do not treat the recommendation as separately approved numerical recovery policy.
+
+### Mandatory closure gate — after all 28 attributes, before the next project area
+
+Owner explicitly directs the following sequence: finish defining the 28 attributes and their distinct roles first; then, before opening another project area in this design sequence, complete and review the integrated health, damage, wounds and combat balance design. This is required work, not an optional future enhancement. Keep the gate OPEN until evidence supports closure.
+
+- Define how damage, Strength, Durability, protection, weapons, abilities, injury and Recovery relate without double counting. Retain existing localized injury and zero-HP-not-automatic-death policy until specifically revised.
+- Calibrate starting 24 HP, natural cap 100 HP and fixed +4 HP per Endurance point against representative combat, hazards, hero/villain opportunities, NPCs and alternate builds; do not silently change approved constants if imbalance is found.
+- Define recovery, incapacitation, death, nonhuman/enhanced health boundaries, and state changes on progression or migration; preserve current/max HP, injuries, causal receipts and save compatibility.
+- Require equivalent player/NPC resolution, no automatic healing on progression unless explicitly approved, no level scaling or stamina resource; verify boundary values, rollback, retry/reopen and actual integrated behavior. Distinguish design approval, prototype evidence, integration and device testing.
+- Record independent review, remaining limitations and evidence in A03/A08 and the dashboard before moving the design sequence to another area. This does not authorize changes to other agents' branches, cancellation of unrelated existing work, or implementation of unreviewed damage values.
+
+Verification in conversation: arithmetic enumerated all 20 levels (24 through 100 in steps of 4); no runtime/SQLite/Android validation of the new policy. Status: Endurance formula approved; health/damage closure gate OPEN; runtime integration pending. Next attribute: Movement speed.
+
 ## CURRENT — Agility within universal attribute checks (2026-12-14 AST)
 
 Owner explicitly approved Agility design in the voice review. This applies the already-approved universal attribute evaluator, not a new subsystem. Natural agility starts at 1 and caps at 20. Agility means rapid controlled changes of body position: dodging, repositioning, avoiding immediate physical danger and executing authored quick maneuvers. It does not by itself set travel speed, strength, perception, damage, automatic hit/evasion probability or guaranteed combat success. Distinguish movement_speed (travel), perception (detection) and other natural attributes; cross-attribute requirements are permitted only when authored. No new global reaction-time formula.
