@@ -1,3 +1,4 @@
+import {craftRows,isCraftRow,validCraftReceipt} from './natural15_craft_fixture.mjs';
 import {clinicTreatmentRow,validClinicTreatmentReceipt} from './b2_m2_receipt_contract.mjs';
 import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 import {validClockReceiptVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
@@ -32,7 +33,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(!scope(r,expectedEpoch)||!validClockReceiptVersion(r,expectedEpoch)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,...craftRows,clinicTreatmentRow].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
@@ -87,7 +88,8 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
    continue;
   }
   if(r.source_row_id===clinicTreatmentRow){if(position!==6||target!==null||!validClinicTreatmentReceipt(r))return null;continue;}
-  if(isEconomyRow(r.source_row_id)){
+  if(isCraftRow(r.source_row_id)){if(position!==2||target!==null||!validCraftReceipt(r,expectedEpoch))return null;continue;}
+   if(isEconomyRow(r.source_row_id)){
    const kinds={APPLY_JOB:'job_offer',ACCEPT_JOB:'job_accepted',RESIGN_JOB:'job_resigned',WORK_SHIFT:'work_wage',BUY_SUPPLY:'purchase'};
    if(position!==2||target!==null||r.outcome!=='completed'||duration!==economyDuration(r.source_row_id)||r.own_effects.length!==1||r.own_effects[0]?.kind!==kinds[r.source_row_id])return null;
    continue;
