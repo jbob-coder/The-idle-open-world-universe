@@ -1,4 +1,4 @@
-import {technicalCraftMode,perceptiveCraftMode} from '../tools/natural15_craft_fixture.mjs';
+import {technicalCraftMode,perceptiveCraftMode,accessibleCraftMode} from '../tools/natural15_craft_fixture.mjs';
 import {validB2ClinicConfig} from '../tools/b2_economy_review.mjs';
 import {clinicTreatmentMs} from '../tools/b2_m2_receipt_contract.mjs';
 import {gripBraceDefinitionVersion,durabilityNativeDefinitionVersion,isDurabilityTacticalDefinition} from '../tools/m3_encounter_review.mjs';
@@ -27,7 +27,7 @@ export function normalizeClockFeatureReview(config=null){
  const craft=Object.hasOwn(config,'craftReview');
  check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(exit?['employmentExitReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[]),...(batching?['clinicBatchedWalkingReview']:[]),...(handcart?['handcartReview']:[]),...(treatment?['clinicTreatmentReview']:[]),...(craft?['craftReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true)&&(!exit||config.employmentExitReview===true),'invalid explicit feature review');
  if(balance)check(validNaturalBalancePolicy(config.naturalBalanceReview),'invalid natural Balance policy');
- if(craft)check(balance&&config.naturalBalanceReview.version===10&&[true,technicalCraftMode,perceptiveCraftMode].includes(config.craftReview),'invalid explicit crafting review');
+ if(craft)check(balance&&config.naturalBalanceReview.version===10&&[true,technicalCraftMode,perceptiveCraftMode,accessibleCraftMode].includes(config.craftReview),'invalid explicit crafting review');
  if(batching)check(clinic&&config.clinicBatchedWalkingReview===true&&balance&&[7,8,9,10].includes(config.naturalBalanceReview.version),'invalid batched clinic walking review');
  if(maintenance)check(balance&&config.naturalBalanceReview.version>=2&&validMaintenanceQualificationReview(config.maintenanceQualificationReview),'invalid maintenance qualification review');
  if(treatment)check(clinic&&exact(config.clinicTreatmentReview,['config','roster'])&&validB2ClinicConfig(config.clinicTreatmentReview.config)&&config.clinicTreatmentReview.config.rule.duration_ms===clinicTreatmentMs&&config.healthReview?.policy?.version==='H1-synthetic-treatment-policy-v1','invalid explicit clinic treatment review');
