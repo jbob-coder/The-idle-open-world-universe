@@ -2046,3 +2046,33 @@ test('RPG-first all-one V9 agility: actual starter play and growth',async t=>{
  platform.close();assert.equal(f.creates(),1);
  console.log('ALL_ONE_V9_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,strengthAfter:final.world.natural_balance.strength_value,agilityAfter:final.world.natural_balance.agility_value,landed:1,hpLost:0,mastery:final.world.awakening.progression.core,credits:0,employmentActions:0,coldReopens:1,rollbackRecovered:true,registryMatched:true,completeGenesis:false}));
 });
+
+test('natural 15 V10 registry-backed Clock, Character and exact file SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values=freshNaturalValues(),npc={...values,endurance:5,recovery:5};
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array.from({length:20},(_,i)=>20000-i*900)]};
+ const healthReview={...features.healthReview,subjects:features.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:20,max_hp:24}:{...s,current_hp:30,max_hp:40})};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ const check=()=>{assert.equal(registry(),epoch);assert.equal(sheet().attributes.length,15);assert.deepEqual(Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value])),values);assert.ok(sheet().attributes.every(a=>a.training===null));assert.equal(sheet().availablePoints,null);assert.equal(root().world.natural_balance.policy.version,10);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.natural_balance.policy.npc_values,npc);assert.equal(root().world.natural_balance.revision,root().revision);assert.ok(!state.view.choices.some(c=>/^(TRAIN_STRENGTH|TRAIN_AGILITY)-/.test(c.id)));};
+ check();assert.deepEqual(state.view.ownStatus.health,{current:20,max:24});assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-W').max_hp,40);
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER natural15_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER natural15_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ await act('WAIT_MINUTE',true);assert.deepEqual(state.view.ownStatus.health,{current:23,max:24});assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-W').current_hp,33);
+ for(let i=0;i<3;i++)await act('TRAIN_BALANCE');
+ await act('TRAIN_CONTROL');await act('WAIT_MINUTE');await act('TRAIN_CONTROL');
+ assert.equal(sheet().attributes.find(a=>a.id==='balance').value,1);assert.equal(state.view.ownStatus.health.current,24);
+ const travelStart=root().world.now_ms;for(let i=0;i<20&&root().world.player.location_id!=='LOC-0002';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,'LOC-0002');const elapsed=root().world.now_ms-travelStart;assert.ok(elapsed>0);
+ const committed=f.record(),passages=state.passages;platform.close();const bytes=readFileSync(f.worldPath);
+ const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:{...naturalBalanceReview,controlled_strike_min:{quick_agility:5,heavy_balance:4}}}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),committed);check();
+ platform.close();assert.equal(f.creates(),1);console.log('NATURAL15_V10_SQLITE '+JSON.stringify({attributes:15,initial:1,playerMaxHp:24,npcMaxHp:40,travelMs:elapsed,actions:JSON.parse(committed.bytes).revision,rollback:true,coldReopen:true,registryMatched:true,completeGenesis:false}));
+});
