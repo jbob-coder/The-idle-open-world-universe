@@ -29,6 +29,7 @@ import {AGILITY_PRACTICE_ROW,canPracticeAgility,STRENGTH_PRACTICE_ROW,canPractic
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {assertB2OpeningFinance,openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows,isMaintenanceJobRow,validMaintenanceQualificationReview,qualifiesB2Maintenance} from './b2_economy_review.mjs';
 import {canB2ExpiredJobReapply,stageB2FixtureJobReapply} from './b2_employment_reapplication_review.mjs';
+import {craftRows,isCraftRow,craftDuration,openCraftFixture,craftChoices,stageCraftFixture} from './natural15_craft_fixture.mjs';
 import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
@@ -54,7 +55,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,employmentExitReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,employmentExitReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,craftReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -79,6 +80,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthBinding=healthConfig===null?null:validateH1ClockReview(healthConfig);
  ok(healthBinding===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
  const healthStage=healthBinding?.domainStage??null;
+ ok(craftReview===false||(craftReview===true&&fresh&&npcClock&&economyReview&&healthStage&&naturalBalanceReview?.version===10),'craft requires explicit Natural15, health and economy review');
  const clinicTreatment=clinicTreatmentReview===null?null:copy(clinicTreatmentReview);
  ok(clinicTreatment===null||(fresh&&npcClock&&economyReview&&clinicApproachReview&&healthStage&&exact(clinicTreatment,['config','roster'])&&validB2ClinicConfig(clinicTreatment.config)&&clinicTreatment.config.rule.duration_ms===clinicTreatmentMs&&typeof healthStage.advanceTreatment==='function'),'invalid explicit clinic treatment review');
  ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9,10].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires compatible clinic/health/mastery review');
@@ -133,7 +135,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(encounterStage){initial.encounter_review_config=copy(encounterConfig);initial.encounter=encounterStage.open(initial);}
  }
  if(clinicTreatment){initial.economy=openB2ClinicEconomyReview(initial,clinicTreatment.config,healthConfig.policy,openingFinance);initial.clinic_staff_review=openB2ClinicStaffReview(initial,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,openingFinance);}
- // This initial review lane admits only positive-HP, damage-free recovery.
+ if(craftReview)initial.economy.craft_review=openCraftFixture();
+  const craftContext=w=>[projectNaturalBalance(w.natural_balance).values,healthStage.ownHealth(w,w.health)];
+  const stageCraftAction=(w,row,end)=>{if(!isCraftRow(row))return null;ok(craftReview&&w.encounter?.phase!=='active','craft review not admitted');return stageCraftFixture(w,...craftContext(w),row,end);};
+  // This initial review lane admits only positive-HP, damage-free recovery.
  // Each committed interval is evaluated once for both explicit subjects.
  const healthEligible=()=>copy(healthConfig.eligible);
  // The fixture owns this single object. Player commands contain no contact data.
@@ -209,7 +214,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // historical access policy. A shaped receipt is not proof of an actual arrival.
  function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(r.source_row_id))?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(r.source_row_id))?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isCraftRow(r.source_row_id)?craftDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome=expectedEconomyEffects.some(e=>e.kind==='handcart_incident'&&e.result==='failed_actual')?'failed_actual':'completed';
    if(move){
      let transit=player.transit;
@@ -301,7 +306,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,...craftRows,clinicTreatmentRow].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
@@ -311,7 +316,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
      let economyEffects=[];
      if(isEconomyRow(r.source_row_id)){ok(economyReview,'economy review not enabled');const staged=stageEconomy(economy,player,r.source_row_id,r.start_ms,r.end_ms,i+1,naturalBalance);economy=staged.state;economyEffects=staged.effects;}
-     let awakeningFacts=[];
+     const crafted=stageCraftAction({...initial,player,revision:i,now_ms:r.start_ms,economy,natural_balance:naturalBalance,health,encounter},r.source_row_id,r.end_ms);if(crafted){economy=crafted.state;economyEffects.push(...crafted.effects);}
+      let awakeningFacts=[];
       const incidentBefore={...initial,player,revision:i,now_ms:r.start_ms,natural_balance:naturalBalance,health,awakening,encounter,handcart};
       const incident=stageHandcart(incidentBefore,r.source_row_id,r.command_id,r.end_ms);
       if(incident){handcart=incident.state;economyEffects.push(incident.effect);}
@@ -406,7 +412,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
    if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms,employmentExitReview))if(!isMaintenanceJobRow(choice.row)||maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
    if(employmentReapplicationReview&&maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms)&&canB2ExpiredJobReapply(world.economy,p,world.now_ms))choices.push(makeChoice(world,'APPLY_JOB','Reapply for the maintenance job',economyDuration('APPLY_JOB')));
-   if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
+   if(craftReview)for(const c of craftChoices(world,...craftContext(world)))choices.push(makeChoice(world,c.row,c.label,c.duration));
+    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
    if(handcartStage&&world.handcart)for(const c of handcartStage.choices(world,world.handcart))choices.push(makeChoice(world,c.row_id,c.label,c.duration_ms));
    const offer=clinicOffer(world);if(offer)choices.push(makeChoice(world,clinicTreatmentRow,'Receive treatment — '+(offer.fee_minor/100).toFixed(2)+' CR',offer.duration_ms));
    return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];
@@ -440,7 +447,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(choice.row_id))?BALANCE_PRACTICE_MS:choice.row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(choice.row_id))?BALANCE_PRACTICE_MS:choice.row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isCraftRow(choice.row_id)?craftDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
    if(isHomeRest(choice.row_id))ok(canHomeRest(world.player,npcClock),'fixture home rest not authorized');
    if(isMinuteWait(choice.row_id))ok(canWaitMinute(world.player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
@@ -485,7 +492,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
      const treatment=clinicAction(world,choice.row_id,until);
-     const economy=treatment??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
+     const economy=treatment??stageCraftAction(world,choice.row_id,until)??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
      const incident=stageHandcart(world,choice.row_id,commandId,until);
      let awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
      const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock,commandId):null;
@@ -558,7 +565,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
    const replayTreatment=clinicAction(root.world,choice.row_id,receipt.end_ms);
-   const replayEconomy=replayTreatment??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
+   const replayEconomy=replayTreatment??stageCraftAction(root.world,choice.row_id,receipt.end_ms)??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
    const replayIncident=stageHandcart(root.world,choice.row_id,command.command_id,receipt.end_ms);
    if(handcartStage)ok(equal(discoverHandcart(result.state,replayIncident?.state??root.world.handcart),result.state.handcart),'handcart staged replay mismatch');
