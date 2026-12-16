@@ -41,27 +41,27 @@ export function createNarrativeSetup(catalog,discoveryReview=null,financeMapping
  const family=['parents','caregiver','relatives','chosen'];
  const together={familyNow:['together']};
  const scenes=[
- input('name','Every story begins with someone. Yours is still unwritten. Your name is…'),
- choice('upbringing','When you think of the place you once called home, what memories come back first?',[
+ input('name','Before we begin, what name do you go by?'),
+ choice('upbringing','Think of where you grew up. Who was there to look after you?',[
  opt('parents','My parents coming home at the end of the day.'),opt('caregiver','The person who did everything they could to raise me.'),opt('relatives','Relatives who took me in.'),opt('chosen','People who became my family without sharing my blood.'),opt('unstable','Changing places and faces, never staying anywhere for long.')]),
- choice('familyNow','Things have changed since those days. Some connections lasted; others did not.',[
+ choice('familyNow','Who from that household is still part of your life?',[
  opt('together','We still share a home.',{upbringing:family}),opt('apart','We live apart, but keep in touch.',{upbringing:family}),opt('estranged','We went our separate ways.',{upbringing:family}),opt('one','Only one of my parents remains in my life.',{upbringing:['parents']}),opt('deceased','The people who raised me are gone.',{upbringing:family}),opt('unsettled','I never found a lasting home with them.',{upbringing:['unstable']})]),
- choice('siblings','Some memories carry the voice of someone who grew up beside you.',[opt('siblings','My siblings were part of those days.'),opt('close','Others felt like siblings to me.'),opt('none','I grew up without siblings.')]),
- choice('familyFinance','Money had its own place in the rhythm of those days.',[opt('scarce','Even essentials could be difficult to afford.'),opt('tight','We made ends meet with effort.'),opt('stable','There was enough to live comfortably.'),opt('wealthy','Money was rarely a concern.')]),
- choice('personalFinance','What belongs to you now tells a different story.',[opt('scarce','I have barely enough to get by.'),opt('savings','I managed to put a little aside.'),opt('stable','I have a stable financial footing.')]),
- choice('obligations','Some commitments follow you even after leaving the past behind.',[opt('none','I have no outstanding financial obligations.'),opt('pending','There are payments I still need to make.')]),
- choice('housing','At the end of the day, there is somewhere to return to.',[opt('family','The home I share with my family.',together),opt('rent','A place I rent.'),opt('shared','A shared place.'),opt('temporary','A temporary place to stay.')]),
- choice('background','Certain experiences stayed with you, long after the ordinary days in which they began.',[opt('machinery','Tools and machines were always around me.'),opt('hardship','I learned to adapt when resources were scarce.'),opt('family','Familiar faces and everyday responsibilities shaped me.'),opt('healthcare','I grew familiar with healthcare settings.'),opt('moving','I became used to unfamiliar places.'),opt('custom','My story took another path.')]),
- input('custom','There is more to that part of your story. In your own words…',{background:['custom']}),
- choice('mastery','Some of what you learned stayed with you.',[opt('confirm','Continue')]),
- choice('occupation','The days ahead have their own demands.',[opt('study','I want to pursue my studies.'),opt('work','I want to work.'),opt('seek','I am looking for an opportunity.'),opt('personal','I am attending to my own affairs.')]),
- choice('aliasMode','Not everyone has to know you by the same name.',[opt('none','My name is enough.'),opt('custom','There is another name I use.')]),
- input('alias','The other name people may know you by is…',{aliasMode:['custom']}),
- choice('alignment','When no one else can decide for you, what matters is what you choose to do.',[opt('Hero','Help when I can.'),opt('Villain','Put my own interests first.'),opt('Undefined','Decide according to the circumstances.')]),
- {id:'abilityIntent',kind:'ability',passage:'Among the extraordinary possibilities, one draws your attention.',choices:reviewedCatalog.map(c=>opt(c.id,c.name+' — '+c.description))},
- choice('discovery','Something made the extraordinary seem possible. The memory has stayed with you.',[opt('phenomenon','I remember an unusual phenomenon.'),opt('object','I remember encountering something I could not explain.'),opt('reports','I heard accounts that made me want to investigate.')]),
- ...(discovery?[choice('discoveryScenario','You may come across an unusual fragment during ordinary life. You will need to discover it through your own actions. Choosing these circumstances does not give you the fragment or awaken a power.',[opt(discovery.sceneId,'An unexpected discovery during everyday life')])]:[]),
- choice('begin','Everything until now belongs to your story. What happens next is yours to decide.',[opt('begin','Begin my story.')])
+ choice('siblings','Did anyone grow up alongside you?',[opt('siblings','My siblings were part of those days.'),opt('close','Others felt like siblings to me.'),opt('none','I grew up without siblings.')]),
+ choice('familyFinance','When something at home needed replacing, could your household usually afford it?',[opt('scarce','Even essentials could be difficult to afford.'),opt('tight','We made ends meet with effort.'),opt('stable','There was enough to live comfortably.'),opt('wealthy','Money was rarely a concern.')]),
+ choice('personalFinance','Your household’s finances and your own are not necessarily the same. What can you live on now?',[opt('scarce','I have barely enough to get by.'),opt('savings','I managed to put a little aside.'),opt('stable','I have a stable financial footing.')]),
+ choice('obligations','Are there any payments you still owe?',[opt('none','I have no outstanding financial obligations.'),opt('pending','There are payments I still need to make.')]),
+ choice('housing','What are your living arrangements now?',[opt('family','The home I share with my family.',together),opt('rent','A place I rent.'),opt('shared','A shared place.'),opt('temporary','A temporary place to stay.')]),
+ choice('background','What kind of surroundings or responsibilities were familiar to you growing up?',[opt('machinery','Tools and machines were always around me.'),opt('hardship','I learned to adapt when resources were scarce.'),opt('family','Familiar faces and everyday responsibilities shaped me.'),opt('healthcare','I grew familiar with healthcare settings.'),opt('moving','I became used to unfamiliar places.'),opt('custom','My story took another path.')]),
+ input('custom','Describe the background you want your character to have.',{background:['custom']}),
+ choice('mastery','What have you spent time learning? Choose the disciplines that fit your background.',[opt('confirm','Continue')]),
+ choice('occupation','What do you intend to spend your time on, at least for now?',[opt('study','I want to pursue my studies.'),opt('work','I want to work.'),opt('seek','I am looking for an opportunity.'),opt('personal','I am attending to my own affairs.')]),
+ choice('aliasMode','Do you use another name in public or in particular company?',[opt('none','My name is enough.'),opt('custom','There is another name I use.')]),
+ input('alias','What other name do you use?',{aliasMode:['custom']}),
+ choice('alignment','If you had the chance to intervene in someone else’s trouble, what would usually guide your decision?',[opt('Hero','Help when I can.'),opt('Villain','Put my own interests first.'),opt('Undefined','Decide according to the circumstances.')]),
+ {id:'abilityIntent',kind:'ability',passage:'Some extraordinary abilities have different uses and limits. Which one interests you most?',choices:reviewedCatalog.map(c=>opt(c.id,c.name+' — '+c.description))},
+ choice('discovery','What first gave you a reason to believe that unusual abilities might exist?',[opt('phenomenon','I remember an unusual phenomenon.'),opt('object','I remember encountering something I could not explain.'),opt('reports','I heard accounts that made me want to investigate.')]),
+ ...(discovery?[choice('discoveryScenario','A fragment may be found during ordinary exploration. You do not have it yet, and choosing this circumstance does not awaken an ability.',[opt(discovery.sceneId,'An unexpected discovery during everyday life')])]:[]),
+ choice('begin','Your background is set. When you are ready, continue to the opening scene.',[opt('begin','Begin my story.')])
  ];
  const flow=createNarrativeIntro(scenes,reviewedCatalog.map(c=>c.id));
  // One grouped interaction, using the existing review budget and skill keys.
