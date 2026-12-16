@@ -2173,3 +2173,36 @@ test('natural 15 V10 native perception search, narrative and exact SQLite recove
  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
  console.log('NATURAL15_PERCEPTION_SQLITE '+JSON.stringify({perception:5,intelligence:5,dexterity:5,noticed:true,analysis:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
 });
+
+
+test('natural 15 V10 native accessible starter craft, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),perception:1,intelligence:1,dexterity:1},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,craftReview:'accessible-v1'});
+ assert.equal(normalizeClockFeatureReview(review).craftReview,'accessible-v1');assert.throws(()=>normalizeClockFeatureReview({...review,craftReview:false}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.equal(root().world.economy.craft_review.version,'natural15-craft-accessible-v1');assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER craft_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER craft_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ assert.ok(available('CRAFT_SURVEY'));assert.ok(!available('CRAFT_ANALYZE'));assert.ok(!available('CRAFT_DISCOVER'));assert.ok(!available('CRAFT_ASSEMBLE'));
+ const {catalogRows,shortcutRows}=await import('./scoped_action_catalog.mjs');assert.ok(shortcutRows(catalogRows(state.view)).some(c=>c.id.startsWith('CRAFT_SURVEY-')));
+ const search=await act('CRAFT_SURVEY',true);assert.equal(search.content_version,'natural15-craft-accessible-receipt-v1');assert.deepEqual(search.own_effects,[{kind:'craft_survey',extra_detail:false}]);assert.match(state.passages.at(-1).text,/simple assembly card/);assert.ok(!available('CRAFT_SURVEY'));assert.ok(!available('CRAFT_ANALYZE'));assert.ok(available('CRAFT_READ_BASIC'));assert.equal(root().world.economy.craft_review.noticed,false);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ const analysis=await act('CRAFT_READ_BASIC');assert.equal(analysis.content_version,'natural15-craft-accessible-receipt-v1');assert.match(state.passages.at(-1).text,/basic design/);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ await act('CRAFT_GATHER');assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-METAL').quantity,2);assert.ok(!available('CRAFT_GATHER'));
+ const assembled=await act('CRAFT_ASSEMBLE_BASIC');assert.equal(assembled.end_ms-assembled.start_ms,30000);assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-BASIC-MARKER').quantity,1);assert.ok(root().world.economy.shop.inventory.filter(i=>i.item_id!=='REVIEW-BASIC-MARKER').every(i=>i.quantity===0));assert.match(state.passages.at(-1).text,/basic marker is ready/);assert.ok(!available('CRAFT_ASSEMBLE'));assert.ok(!available('CRAFT_ASSEMBLE_BASIC'));
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,craftReview:'technical-v1'}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_ACCESSIBLE_SQLITE '+JSON.stringify({perception:1,intelligence:1,dexterity:1,noticed:false,basicCraft:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
+});
