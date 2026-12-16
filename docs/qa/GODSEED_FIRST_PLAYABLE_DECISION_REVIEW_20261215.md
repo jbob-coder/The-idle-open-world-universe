@@ -1,0 +1,54 @@
+# GODSEED — First playable: unresolved decisions and acceptance scenario
+
+2026-12-15 AST. Independent planning lane requested by owner in voice while Natural-15 approaches completion. This is a scoped design/acceptance proposal, not new canon or production activation. No changes to progression rules, peer-owned runtime, main, APK or player saves.
+
+## Verified starting point
+
+PR #330 head a61055afbc199834c2f0c36533ad7da841585625, base integration/godseed-main-consolidation-20261214, draft and unmerged. Original job 153129197167, run [49710370912](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49710370912), exact executable 89dd70217d97261c26d9c90e00682b6ee1857236: 59/59 domain/gateway and 7/7 actual file-SQLite tests, no failures/skips. NATURAL15_CREATIVITY_SQLITE confirms Creativity5 / Strength1 / Balance1, clear passage, rollback and cold reopen. **10/15 scoped gameplay effects**, five social attributes remain. Not a full-game percentage. Prior all-one craft scenario passed 64 tests. Final tuning and installed Android acceptance remain open.
+
+Authority: docs/OWNER_DECISIONS.md and docs/WORLD.md at the pinned head; master ledger [#297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297) with Dec 13 NPC calendar-loop correction; [#330](https://github.com/jbob-coder/The-idle-open-world-universe/pull/330) current review. Older references to 28 natural stats, training repetition, full life simulation, or earlier candidate mechanics are historical where contradicted by the latest owner direction. No change to the master ledger's ownership.
+
+## Unresolved decisions, ordered by delivery impact
+
+| Area | Known direction | Unresolved / proposed acceptance |
+|---|---|---|
+| First playable loop | Text RPG, optional work, hero/villain opportunities; no runtime AI | A new all-one character needs meaningful choices before awakening and after it, without a job or mandatory grinding. Define two contrasting multi-day paths and compare actual state/receipts. P0. |
+| Event architecture and pacing | Authored opportunities with deterministic consequences | Specify availability, choice, resolution, lasting consequences, closure, alternative opportunity and return to free exploration. No automatic identical event each day or mandatory forced alignment. P0. |
+| NPCs | Character-specific authored calendar loops and deterministic variants, not full real-life simulation | Distinct schedules, reactions, knowledge boundaries and consent; leadership needs genuine multiple participants, not one NPC renamed a group. Coordinate existing social implementation lane. P0. |
+| Character progression | 15 natural stats start at 1, natural cap 20, shared contextual requirement/outcome checks | Point source, frequency, allocation, costs, scaling and relation to combat, exploration, hero/villain play not approved. No implementation before all 15 and owner design review. P0 decision gate. |
+| Abilities | One fixed core, no runtime AI; locked authored techniques/mastery; 50 eligible cores is owner-recorded delivery scope | Reconcile intended core selection with eligible awakening, acquisition, effects, resource costs, counters, mastery and distinct reachable content. Do not infer a current catalog completion count from this audit. P1. |
+| World time and economy | Explicit travel links, one clock, work optional money source | Player-facing time simplification is still a proposal in OWNER_DECISIONS.md. Favor meaningful action durations and limited routine administration; don't remove real timing/schedules or alter clock history. P1. |
+| Combat and consequences | Text-only; contextual attributes, real HP/injury, ability effects | Calibrate HP/damage/recovery, meaningful defeat and withdrawal, long-term consequences; investigate separately reported wound-capacity concern, no confirmed production reproduction. P0 safety/quality. |
+| Delivery | One authoritative save/Clock; offline Android Galaxy A54 | Integrated genesis, exact-version migration, cross-domain regression, device install/play/reopen, editorial/UI audit, no hidden placeholders. Current isolated native tests are insufficient. P0 release gate. |
+
+## Proposed first-playable acceptance scenario (not authored canon)
+
+```mermaid
+flowchart TD
+ A[New all-one character] --> B[Choose local exploration or optional work]
+ B --> C[Encounter an available authored opportunity]
+ C --> D[Help]
+ C --> E[Exploit or refuse]
+ D --> F[Resolve and commit outcome]
+ E --> F
+ F --> G[World state and NPC knowledge change]
+ G --> H[Explore or pursue eligible awakening]
+ H --> I[New day and independent opportunity]
+ I --> J[Save, close, reopen, verify continuation]
+ J --> C
+```
+
+Two disposable paths from the same reviewed opening profile, same initial world/time and fixed admitted content version. These are acceptance requirements for future integrated content, not assertions of presently playable paths.
+
+- A: no employment; explore, take a feasible ordinary protective action, reach an eligible awakening if available, use an acquired technique in a meaningful encounter, return/rest, continue on a second authored day.
+- B: no employment requirement; exploit or refuse a different available opportunity, pursue an alternative route/resource/interaction, choose whether to awaken, face a credible consequence or withdrawal, continue on a second authored day.
+- Both paths: all 15 natural starting values equal one; no artificial growth or progression until approved; no forced story chapter or routine grind; choices must be meaningful at starting capability. Ordinary actions remain available. At least one opportunity is genuinely different between paths and at least one consequence persists into a later interaction. Do not use hidden knowledge in player text; NPC consent and reactions are independent. Travel and event windows reconcile. No automatic success from a stat alone.
+- Compare exact source, initial/save identity, receipt order, time, location, finance, inventory, health, acquired ability, NPC knowledge/relationship, event lifecycle and displayed prose. Inject a failed save and duplicate command, verify exactly one commit after retry and exact cold reopen. Reject unavailable/stale choices. Run on one integrated Clock host and later on the actual target device; do not claim a full release after one test.
+
+## Priority recommendation
+
+Finish the social five without starting progression. In parallel, scope the first playable two-path scenario using existing event and calendar infrastructure rather than new subsystems. Require a genuinely multi-participant Leadership scenario; the existing FIX-P/FIX-W fixture alone is not sufficient. After integration, perform the owner-required progression design review and then expand content and calibrate. No additional crafting expansion in this lane; basic marker world utility and general content breadth are deferred. Avoid duplicate CI or taking ownership of another agent's files without coordination.
+
+## Limitations
+
+Read-only inspection of current owner/world docs, issue #297, PR #330 and its independent QA comments; no new runtime test was executed for this planning document. Existing source-specific test logs above were actually retrieved and inspected. Does not independently establish current status of every other PR, production migrations, 50-ability inventory, full release or APK. All example scenarios and thresholds are provisional except recorded owner decisions.
