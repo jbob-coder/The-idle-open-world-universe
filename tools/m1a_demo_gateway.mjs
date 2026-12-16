@@ -65,7 +65,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
  ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
- ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8,9].includes(naturalBalanceReview?.version)),'batched clinic walking requires explicit conditioning review');
+ ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8,9,10].includes(naturalBalanceReview?.version)),'batched clinic walking requires an explicit compatible natural review');
  ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
  ok(employmentExitReview===false||(employmentExitReview===true&&economyReview===true&&fresh&&npcClock),'employment exit requires explicit economy review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
@@ -81,7 +81,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthStage=healthBinding?.domainStage??null;
  const clinicTreatment=clinicTreatmentReview===null?null:copy(clinicTreatmentReview);
  ok(clinicTreatment===null||(fresh&&npcClock&&economyReview&&clinicApproachReview&&healthStage&&exact(clinicTreatment,['config','roster'])&&validB2ClinicConfig(clinicTreatment.config)&&clinicTreatment.config.rule.duration_ms===clinicTreatmentMs&&typeof healthStage.advanceTreatment==='function'),'invalid explicit clinic treatment review');
- ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires explicit V8 clinic/health/mastery review');
+ ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9,10].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires compatible clinic/health/mastery review');
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
@@ -199,7 +199,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conditioningWalkContext=(p,row)=>{
-   if(!clinicBatchedWalkingReview||!moving(row))return null;
+   if(!clinicBatchedWalkingReview||!moving(row)||initial.natural_balance?.policy.version===10)return null;
    const route=p.transit?.route_id??nextLeg(p.location_id,row)?.[0];
    return isClinicApproachRoute(route)?{route_id:route,duration_ms:movementDuration(p,row)}:null;
  };

@@ -25,7 +25,7 @@ export function normalizeClockFeatureReview(config=null){
  const treatment=Object.hasOwn(config,'clinicTreatmentReview');
  check(exact(config,[...keys,...(reapply?['employmentReapplicationReview']:[]),...(exit?['employmentExitReview']:[]),...(funded?['openingFinanceReview']:[]),...(balance?['naturalBalanceReview']:[]),...(maintenance?['maintenanceQualificationReview']:[]),...(clinic?['clinicApproachReview']:[]),...(batching?['clinicBatchedWalkingReview']:[]),...(handcart?['handcartReview']:[]),...(treatment?['clinicTreatmentReview']:[])])&&(!clinic||config.clinicApproachReview===true)&&config.economyReview===true&&(!reapply||config.employmentReapplicationReview===true)&&(!exit||config.employmentExitReview===true),'invalid explicit feature review');
  if(balance)check(validNaturalBalancePolicy(config.naturalBalanceReview),'invalid natural Balance policy');
- if(batching)check(clinic&&config.clinicBatchedWalkingReview===true&&balance&&[7,8,9].includes(config.naturalBalanceReview.version),'invalid batched clinic walking review');
+ if(batching)check(clinic&&config.clinicBatchedWalkingReview===true&&balance&&[7,8,9,10].includes(config.naturalBalanceReview.version),'invalid batched clinic walking review');
  if(maintenance)check(balance&&config.naturalBalanceReview.version>=2&&validMaintenanceQualificationReview(config.maintenanceQualificationReview),'invalid maintenance qualification review');
  if(treatment)check(clinic&&exact(config.clinicTreatmentReview,['config','roster'])&&validB2ClinicConfig(config.clinicTreatmentReview.config)&&config.clinicTreatmentReview.config.rule.duration_ms===clinicTreatmentMs&&config.healthReview?.policy?.version==='H1-synthetic-treatment-policy-v1','invalid explicit clinic treatment review');
  const opening=funded?config.openingFinanceReview:null;
@@ -33,7 +33,7 @@ export function normalizeClockFeatureReview(config=null){
  const a=config.awakeningReview;
  check(a&&['open','choices','advance','capabilities','status'].every(k=>typeof a[k]==='function'),'missing reviewed awakening/status adapter');
  check(exact(config.healthReview,['policy','subjects','eligible'])&&config.encounterReview?.status==='review_only','missing reviewed health/encounter policy');
- if(handcart)check(config.handcartReview===true&&clinic&&balance&&[8,9].includes(config.naturalBalanceReview.version)&&typeof a.createHandcart==='function','invalid explicit handcart review');
+ if(handcart)check(config.handcartReview===true&&clinic&&balance&&[8,9,10].includes(config.naturalBalanceReview.version)&&typeof a.createHandcart==='function','invalid explicit handcart review');
  const brace=config.encounterReview.version===gripBraceDefinitionVersion;
  if(brace)check(balance&&config.naturalBalanceReview.version>=4&&typeof a.createGripBrace==='function','invalid explicit combat ability review');
  const awakeningReview=Object.freeze(Object.fromEntries(['open','choices','advance','capabilities','status',...(handcart?['createHandcart']:[]),...(brace?['createGripBrace']:[])].map(k=>[k,a[k]])));

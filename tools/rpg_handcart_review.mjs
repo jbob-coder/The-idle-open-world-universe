@@ -27,7 +27,7 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
  }
  const local=w=>w.player.location_id===location&&w.player.transit===null;
  function stats(w){
-  const n=w.natural_balance;ok([8,9].includes(n?.policy?.version)&&n.through_ms===w.now_ms,'current strength-capable stats required');
+  const n=w.natural_balance;ok([8,9,10].includes(n?.policy?.version)&&n.through_ms===w.now_ms,'current strength-capable stats required');
   const p=projectNaturalBalance(n);ok(validNaturalBalanceStatus(p,{...scope(w),actor_visible_revision:w.revision}),'foreign or stale attributes');return p.values;
  }
  function ability(w){
