@@ -15,17 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: fe012a2c1d2efe9451f3bb297d081ea6d0ca0f03
+          ref: 70202a790e86d1d74a30db5f885de8e09ed4f0c5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Exact source and domain/regression tests
         run: |
-          test "$(git rev-parse HEAD)" = "fe012a2c1d2efe9451f3bb297d081ea6d0ca0f03"
+          test "$(git rev-parse HEAD)" = "70202a790e86d1d74a30db5f885de8e09ed4f0c5"
           test -z "$(git status --porcelain)"
           node --version
-          node --test tools/check_natural_attributes_v10.mjs tools/check_natural15_requirements.mjs tools/check_natural15_clock_domain.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural15_gateway.mjs tools/check_natural15_handcart_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
+          node --test tools/check_natural_durability_review.mjs tools/check_natural_attributes_v10.mjs tools/check_natural15_requirements.mjs tools/check_natural15_clock_domain.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural15_gateway.mjs tools/check_natural15_handcart_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
       - name: Existing native host with disposable SQLite
         if: ${{ !cancelled() }}
         run: node --experimental-sqlite --test --test-name-pattern='natural 15 V10 registry-backed|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs
