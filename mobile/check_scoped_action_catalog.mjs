@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {catalogRows,filterCatalog,shortcutRows,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
+import {catalogRows,filterCatalog,shortcutRows,hasAdditionalActions,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
 const app=readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const view={revision:7,location:'Apartment B2',choices:[{id:'TRAVEL-7',label:'Walk toward landing'},{id:'WAIT-7',label:'Wait here'},{id:'TRAIN_CONTACT_BIAS-7',label:'Practise Contact Bias'},{id:'GREET-7',label:'Greet person'},{id:'END_CONTACT-7',label:'Withdraw contact permission'},{id:'M3_ENTER-7',label:'Enter sparring'},{id:'BUY_SUPPLY-7',label:'Buy supplies'},{id:'NEW_ROW-7',label:'New authorized action'}]};
 const initial=JSON.stringify(view),rows=catalogRows(view);
 assert.equal(rows.length,8);
 assert.deepEqual(shortcutRows(rows).map(c=>c.id),['TRAVEL-7','WAIT-7']);
+assert.equal(hasAdditionalActions(rows,shortcutRows(rows)),true);
+for(const choices of [[],view.choices.slice(0,1),view.choices.slice(0,2),[{id:'INCIDENT_CLEAR-7',label:'Move cart'},{id:'INCIDENT_DECLINE-7',label:'Leave cart'},{id:'RETURN-7',label:'Return'}]]){
+ const local=catalogRows({...view,choices});assert.equal(hasAdditionalActions(local,shortcutRows(local)),false);
+ assert.ok(local.every(c=>shortcutRows(local).some(s=>s.id===c.id)));
+}
+assert.ok(app.includes('hasAdditionalActions(availableActions,shortcuts)&&<Control label="Other actions"'));
+assert.ok(!app.includes('!!availableActions.length&&<Control label="Other actions"'));
 assert.deepEqual(filterCatalog(rows,{scope:'other'}).map(c=>c.id),['TRAVEL-7','END_CONTACT-7']);
 assert.equal(filterCatalog(rows).length,6);
 assert.equal(filterCatalog(rows,{category:'Combat'})[0].id,'M3_ENTER-7');
