@@ -37,3 +37,20 @@ reject(()=>n({...roleConfig,naturalBalanceReview:{...rolePolicy,version:9}}));
 reject(()=>o({...opt,expectedEpoch:'E1',featureReview:roleConfig}));
 rolePolicy.initial_values.charisma=1;assert.equal(roleConfig.naturalBalanceReview.initial_values.charisma,5);
 console.log('17 additional Charisma feature option assertions passed');
+
+ // Explicit Empathy opt-in; compatible with independently selected Charisma.
+ const empathyPolicy={...rolePolicy,initial_values:{...freshNaturalValues(),empathy:5}};
+ const empathyConfig=n({...roleConfig,naturalBalanceReview:empathyPolicy,empathyReview:'cue-v1'});
+ assert.equal(empathyConfig.empathyReview,'cue-v1');
+ assert.equal(empathyConfig.workRoleReview,'charisma-v1');
+ assert.deepEqual(n(empathyConfig),empathyConfig);
+ assert.equal(o({...opt,featureReview:empathyConfig}).empathyReview,'cue-v1');
+ assert.equal(s(empathyConfig,'clock','E1'),null);
+ assert.equal(s(empathyConfig,'legacy',opt.expectedEpoch),null);
+ assert.equal(Object.hasOwn(roleConfig,'empathyReview'),false);
+ for(const value of [true,false,0,1,null,undefined,'other'])reject(()=>n({...empathyConfig,empathyReview:value}));
+ reject(()=>n({...f,empathyReview:'cue-v1'}));
+ reject(()=>n({...empathyConfig,naturalBalanceReview:{...empathyPolicy,version:9}}));
+ reject(()=>o({...opt,expectedEpoch:'E1',featureReview:empathyConfig}));
+ empathyPolicy.initial_values.empathy=1;assert.equal(empathyConfig.naturalBalanceReview.initial_values.empathy,5);
+ console.log('18 additional Empathy feature option assertions passed');

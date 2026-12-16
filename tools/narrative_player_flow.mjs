@@ -1,3 +1,5 @@
+import {empathyResponseRow,empathyResponseVersion,validEmpathyResponseReceipt} from './natural15_empathy_response_receipt.mjs';
+import {empathyObservationVersion,validEmpathyObservationReceipt} from './natural15_empathy_observation.mjs';
 import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
 import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow,handcartVersion,handcartRestorationVersion,handcartCreativityVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
@@ -305,6 +307,8 @@ function checkReceipt(receipt, pending) {
     const kinds={M2_INSPECT:'inspected',M2_CLAIM:'claim',M2_ACTIVATE:'awakened'};
     if(!m2||receipt.content_version!==m2Version||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!==kinds[receipt.source_row_id]||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==(receipt.source_row_id==='M2_INSPECT'?1:0))fail('invalid awakening scoped receipt');
   }
+  if((receipt.source_row_id===empathyResponseRow||receipt.content_version===empathyResponseVersion)&&!validEmpathyResponseReceipt(receipt,pending.epoch_id))fail('invalid empathy response receipt');
+  if(receipt.content_version===empathyObservationVersion&&!validEmpathyObservationReceipt(receipt,pending.epoch_id))fail('invalid empathy observation receipt');
   if(receipt.content_version===charismaRoleVersion){if(!validCharismaRoleReceipt(receipt,pending.epoch_id))fail('invalid charisma role receipt');}
    else if(receipt.source_row_id===workRoleRow||receipt.content_version===workRoleVersion){
     const reply=receipt.visible_counterparty_response;

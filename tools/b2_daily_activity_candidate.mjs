@@ -1,3 +1,4 @@
+import {empathyResponseRow} from './natural15_empathy_response_receipt.mjs';
 import {clinicTreatmentRow} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow} from './rpg_handcart_receipt.mjs';
 import {isCraftRow} from './natural15_craft_fixture.mjs';
@@ -29,7 +30,7 @@ function category(row){
  if(isEncounterRow(row)||isHandcartRow(row))return 'encounter_ms';
  if(isDrillRow(row))return 'ability_practice_ms';
  if(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE'].includes(row))return 'awakening_ms';
- if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
+ if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE',empathyResponseRow,'END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
  return null;
 }
 // Called only with the controller's validated scoped receipt history. The

@@ -2274,3 +2274,62 @@ test('natural 15 V10 native Charisma role, narrative and exact SQLite recovery',
   console.log('NATURAL15_CHARISMA_SQLITE '+JSON.stringify({charisma,outcome:receipt.outcome,rollback:true,coldReopen:true,completeGenesis:false}));
  }
 });
+
+ // Pending integration of the contextual response in the existing Clock.
+ test('natural 15 V10 native Empathy cue, scoped response and exact SQLite recovery',async t=>{
+  const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+  const {validEmpathyObservationReceipt}=await import('../tools/natural15_empathy_observation.mjs');
+  const {validEmpathyResponseReceipt,followsEmpathyCue}=await import('../tools/natural15_empathy_response_receipt.mjs');
+  for(const empathy of [1,5]){
+   const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+   const values={...freshNaturalValues(),empathy};
+   const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+   const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+   const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+   const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,empathyReview:'cue-v1'});
+   let platform=f.platform(null,false,review),ref={current:null};
+   let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+   let state=opened.model,game=ref.current.session;
+   const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+   const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+   const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.equal(root().world.empathy_review,'cue-v1');assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.ok(state.journal&&state.view.dailyActivity&&state.view.financeHistory&&state.view.practice);assert.equal(state.view.dailyActivity.total.recorded_ms,root().receipts.reduce((n,x)=>n+x.receipt.end_ms-x.receipt.start_ms,0));};
+   const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+    if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER empathy_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+    state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER empathy_fail');}finally{db.close();}state=await game.refresh();}
+    assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+   assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   for(let i=0;i<6;i++)await act('REST_HOME');
+   for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+   assert.equal((await act('LOOK')).observed_facts.length,1);assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   assert.equal((await act('GREET')).outcome,'completed');
+   const cue=await act('LOOK',true);
+   assert.ok(validEmpathyObservationReceipt(cue,epoch));assert.equal(cue.observed_facts.length,2);assert.equal(cue.observed_facts[1].text,'They step back and pause.');
+   assert.ok(state.passages.at(-1).text.includes('They step back and pause.'));
+   assert.equal(available('ASK_IF_NEEDS_SPACE'),empathy===5);assert.ok(available('TALK'));
+   // Persist the cue before its optional response: opening cannot consume it.
+   const cueRecord=f.record(),cuePassages=state.passages,cueChoices=state.view.choices;
+   platform.close();platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+   assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;
+   assert.deepEqual(f.record(),cueRecord);assert.deepEqual(state.passages,cuePassages);assert.deepEqual(state.view.choices,cueChoices);check();
+   const social=state.view.dailyActivity.total.social_ms,accepted=state.view.activity.accepted_conversations;
+   let outcome='not-offered';
+   if(empathy===5){
+    const receipt=await act('ASK_IF_NEEDS_SPACE',true);
+    assert.ok(validEmpathyResponseReceipt(receipt,epoch));assert.ok(followsEmpathyCue(receipt,cue,epoch));assert.equal(receipt.outcome,'completed');
+    assert.equal(receipt.visible_counterparty_response.text,'A moment, please.');
+    assert.ok(state.passages.at(-1).text.includes(receipt.visible_counterparty_response.text));
+    assert.equal(state.view.dailyActivity.total.social_ms-social,receipt.end_ms-receipt.start_ms);outcome=receipt.outcome;
+   }else{
+    assert.equal((await act('LOOK')).observed_facts.length,1);
+    assert.equal(state.view.dailyActivity.total.social_ms,social);
+   }
+   assert.equal(state.view.activity.accepted_conversations,accepted);assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   assert.equal(root().receipts.filter(x=>x.receipt.source_row_id==='ASK_IF_NEEDS_SPACE').length,empathy===5?1:0);
+   const saved=f.record(),passages=state.passages,journal=state.journal,daily=state.view.dailyActivity;platform.close();
+   const bytes=readFileSync(f.worldPath),{empathyReview:removed,...without}=review;
+   const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+   platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+   state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);assert.deepEqual(state.view.dailyActivity,daily);check();platform.close();assert.equal(f.creates(),1);
+   console.log('NATURAL15_EMPATHY_SQLITE '+JSON.stringify({empathy,cueObserved:true,optionalResponse:empathy===5,outcome,rollback:true,cueColdReopen:true,coldReopen:true,completeGenesis:false}));
+  }
+ });

@@ -1,3 +1,4 @@
+import {empathyResponseRow,followsEmpathyCue} from './natural15_empathy_response_receipt.mjs';
 import {craftRows,isCraftRow,validCraftReceipt} from './natural15_craft_fixture.mjs';
 import {clinicTreatmentRow,validClinicTreatmentReceipt} from './b2_m2_receipt_contract.mjs';
 import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
@@ -33,7 +34,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   if(!scope(r,expectedEpoch)||!validClockReceiptVersion(r,expectedEpoch)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,...craftRows,clinicTreatmentRow].includes(r.source_row_id)||
+     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE',empathyResponseRow,'END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,...craftRows,clinicTreatmentRow].includes(r.source_row_id)||
      r.source_choice_id!==r.source_row_id+'-'+i)return null;
   seen.add(r.receipt_id);end=r.end_ms;
   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
@@ -43,6 +44,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
   // Subcategories of existing elapsed-time totals, not new simulated effects.
   if(isHomeRest(r.source_row_id))activity.rest_ms+=duration;
   if(r.source_row_id==='WORK_SHIFT')activity.work_elapsed_ms+=duration;
+  if(r.source_row_id===empathyResponseRow){
+   if(position!==2||target!==null||!observed||i===0||!followsEmpathyCue(r,JSON.parse(segments[i-1].receipt_bytes),expectedEpoch))return null;
+   continue;
+  }
   if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(r.source_row_id)){
    if(position!==2||target!==null||!observed||!['completed','refused','failed_actual'].includes(r.outcome)||r.own_effects.length!==0)return null;
    if(r.source_row_id==='TALK'&&r.outcome==='completed')activity.accepted_conversations++;
