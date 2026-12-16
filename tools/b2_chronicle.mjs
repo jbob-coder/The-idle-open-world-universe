@@ -1,6 +1,6 @@
 import {clinicTreatmentRow,validClinicTreatmentReceipt} from './b2_m2_receipt_contract.mjs';
 import {handcartRows,isHandcartRow,handcartRestorationRow,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
-import {clockContentVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
+import {validClockReceiptVersion,drillRows,isDrillRow,m2Duration,drillBlockRow,allEncounterRows,isEncounterRow,isTacticalRow,validTacticalReceipt} from './b2_m2_receipt_contract.mjs';
 // Read-only B2 Chronicle projection from the existing validated controller frame.
 // No authored quest instance, reward, deadline, mutation or private state.
 import {AGILITY_PRACTICE_ROW,validAgilityPracticeReceipt,STRENGTH_PRACTICE_ROW,validStrengthPracticeReceipt,validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
@@ -29,7 +29,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
  for(let i=0;i<segments.length;i++){
   const segment=segments[i];
   let r;try{r=JSON.parse(segment.receipt_bytes);}catch{return null;}
-  if(!scope(r,expectedEpoch)||r.content_version!==clockContentVersion(r.source_row_id)||r.resulting_public_head?.actor_visible_revision!==i+1||
+  if(!scope(r,expectedEpoch)||!validClockReceiptVersion(r,expectedEpoch)||r.resulting_public_head?.actor_visible_revision!==i+1||
      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
      !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,'M2_INSPECT','M2_CLAIM','M2_ACTIVATE',...drillRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id)||
