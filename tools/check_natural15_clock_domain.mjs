@@ -8,3 +8,26 @@ test('V10 strict schema and scoped 15-value projection',()=>{const {w,p,values,n
 test('V10 receipt advancement preserves values, no use-driven growth',()=>{const {w,values}=fresh(),s=w.natural_balance;const r={world_id:w.world_id,epoch_id:w.epoch_id,actor_id:'FIX-P',resulting_public_head:{actor_visible_revision:1},source_choice_id:'WORK_SHIFT-0',source_row_id:'WORK_SHIFT',start_ms:1000,end_ms:61000};const next=t.advanceNaturalBalance(s,r);assert.deepEqual(t.projectNaturalBalance(next).values,values);assert.deepEqual(t.projectNaturalBalance(s).values,values);assert.throws(()=>t.advanceNaturalBalance(next,r));assert.throws(()=>t.advanceNaturalBalance(s,{...r,epoch_id:'OTHER'}));assert.equal(t.canPracticeStrength(w.player,true,s,1000),false);assert.equal(t.canPracticeAgility(w.player,true,s,1000),false);assert.equal(t.naturalWalkingRate(s),1000);assert.equal(t.controlledStrikeRequirement(w,'heavy').attribute,'Balance');assert.equal(t.controlledStrikeRequirement(w,'light').attribute,'Agility');});
 test('V10 health maximum and eligible recovery use equivalent player/NPC rules',()=>{const {w}=fresh();const h=createH1HealthReview({version:'H1-natural15-test',hp_period_ms:99999,injury_rules:[]});const subjects=[{actor_id:'FIX-P',current_hp:20,max_hp:24,initialization_id:'P'},{actor_id:'FIX-W',current_hp:30,max_hp:40,initialization_id:'N'}];const health=h.open(w,subjects);assert.throws(()=>h.open(w,[{...subjects[0],max_hp:25},subjects[1]]));assert.throws(()=>h.open(w,[subjects[0],{...subjects[1],max_hp:41}]));const result=h.advance(w,health,{end_ms:81000,eligible:[{actor_id:'FIX-P',allowed:true},{actor_id:'FIX-W',allowed:true}],damage:[]});assert.equal(result.state.actors[0].current_hp,24);assert.equal(result.state.actors[1].current_hp,34);});
 test('historical V1 remains valid',()=>{const {w}=fresh();const p={version:1,policy_id:'BALANCE-VERTICAL-REVIEW',initial_value:7,sessions_per_point:2};assert.equal(t.validNaturalBalancePolicy(p),true);const s=t.openNaturalBalance(w,p);assert.equal(t.projectNaturalBalance(s).version,1);assert.equal(t.naturalWalkingRate(s),1000);});
+
+test('explicit H1 raw physical review applies per-impact Durability to player and NPC without changing historical API',()=>{
+ const {w,p}=fresh();
+ w.natural_balance=t.openNaturalBalance(w,{...p,npc_values:{...p.npc_values,durability:9}});
+ const policy={version:'H1-natural15-physical-review-v1',hp_period_ms:99999,injury_rules:[]};
+ const h=createH1HealthReview(policy),old=createH1HealthReview({...policy,version:'H1-natural15-test'});
+ assert.equal(old.advancePhysical,undefined);
+ const s=h.open(w,[{actor_id:'FIX-P',current_hp:24,max_hp:24,initialization_id:'P'},{actor_id:'FIX-W',current_hp:40,max_hp:40,initialization_id:'N'}]);
+ const eligible=s.actors.map(a=>({actor_id:a.actor_id,allowed:false}));
+ const damage=['FIX-P','FIX-W','FIX-W'].map((actor_id,i)=>({event_id:'H1-1-'+i,actor_id,at_ms:2000,raw_hp_loss:5,injury_kind:null}));
+ const input={end_ms:2000,eligible,damage};
+ const before=JSON.stringify(s),result=h.advancePhysical(w,s,input);
+ assert.equal(JSON.stringify(s),before);
+ assert.deepEqual(result.state.actors.map(a=>a.current_hp),[19,34]);
+ assert.deepEqual(result.impacts.map(x=>[x.raw_hp_loss,x.mitigation,x.hp_loss]),[[5,0,5],[5,2,3],[5,2,3]]);
+ assert.deepEqual(result.effects.map(x=>x.amount),[5,3,3]);
+ assert.throws(()=>h.advancePhysical(w,s,{...input,damage:[{...damage[0],hp_loss:5}]}));
+ assert.throws(()=>h.advancePhysical(w,s,{...input,damage:[{...damage[0],actor_id:'OTHER'}]}));
+ assert.throws(()=>h.advancePhysical(w,s,{...input,damage:[{...damage[0],raw_hp_loss:0}]}));
+ assert.throws(()=>h.advancePhysical(w,s,{...input,damage:[{...damage[0],event_id:'H1-0-0'}]}));
+ assert.throws(()=>h.advancePhysical({...w,natural_balance:null},s,input));
+ assert.deepEqual(h.advancePhysical(w,s,input),result);
+});
