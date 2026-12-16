@@ -1,5 +1,6 @@
 import {EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt} from '../tools/b2_employment_exit.mjs';
 import {clinicTreatmentVersion,clinicTreatmentNarration} from '../tools/b2_m2_receipt_contract.mjs';
+import {craftVersion,craftAnalysisVersion,isCraftVersion,validCraftReceipt,craftNarration} from '../tools/natural15_craft_fixture.mjs';
 import {handcartVersion,handcartRestorationVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
@@ -27,7 +28,7 @@ const waits=Object.freeze([
 // Only validated actor-visible facts are supplied; never consult private state.
 import {drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
 import {tacticalCue,durabilityTacticalVersion} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[durabilityTacticalVersion]:'b2-m3-tactical-durability-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
+const versions=Object.freeze({[craftVersion]:'b2-natural15-craft-prose-v1',[craftAnalysisVersion]:'b2-natural15-analysis-prose-v1',[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[durabilityTacticalVersion]:'b2-m3-tactical-durability-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -38,6 +39,7 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(isCraftVersion(r.content_version))return validCraftReceipt(r)?{id:'craft.'+r.source_row_id,text:craftNarration(r)}:null;
  if(r.content_version===EMPLOYMENT_EXIT_VERSION)return validEmploymentExitReceipt(r)?{id:'employment.resign.v1',text:'You resign from the maintenance job.'+(eco.payable_minor>0?' You are still owed '+(eco.payable_minor/100).toFixed(2)+' CR.':'')}:null;
  if(r.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(r);return text?{id:'clinic.treatment.v1',text}:null;}
  if(r.content_version===handcartRestorationVersion)return validHandcartReceipt(r)?{id:'handcart.restore.v1',text:'You release the wedge. The handcart still narrows the passage, but you can reach the clinic again.'}:null;
