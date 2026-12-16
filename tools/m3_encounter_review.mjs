@@ -20,6 +20,8 @@ export const tacticalRows=Object.freeze(['M3_TACTICAL_ENTER','M3_TACTICAL_STRIKE
 export const tacticalVersion='m3-tactical-review-v1';
 export const durabilityTacticalVersion='m3-tactical-durability-review-v1';
 export const durabilityTacticalDefinitionVersion='m3-tactical-durability-fixture-v1';
+export const durabilityNativeDefinitionVersion='m3-tactical-durability-native-fixture-v1';
+export const isDurabilityTacticalDefinition=v=>[durabilityTacticalDefinitionVersion,durabilityNativeDefinitionVersion].includes(v);
 export const isTacticalRow=row=>tacticalRows.includes(row);
 export const allEncounterRows=Object.freeze([...encounterRows,...tacticalRows]);
 export const isEncounterRow=row=>allEncounterRows.includes(row);
@@ -63,7 +65,7 @@ export function validTacticalReceipt(r,expectedEpoch){
  return !!r&&tacticalScope(r,expectedEpoch)&&isTacticalRow(r.source_row_id)&&r.content_version===(r.source_row_id===tacticalGripBraceRow?tacticalGripBraceVersion:r.source_row_id===tacticalCounterRow?tacticalCounterVersion:tacticalVersion)&&(![tacticalCounterRow,tacticalGripBraceRow].includes(r.source_row_id)||reservedTacticalEpoch(r.epoch_id))&&r.outcome==='completed'&&nat(r.start_ms)&&nat(r.end_ms)&&r.end_ms-r.start_ms===5000&&Array.isArray(r.own_effects)&&r.own_effects.length===1&&validTacticalEffect(r.own_effects[0])&&r.own_effects[0].action===r.source_row_id&&r.activity_view===null&&r.visible_counterparty_response===null&&Array.isArray(r.observed_facts)&&r.observed_facts.length===0;
 }
 export function createM3EncounterReview(definition,health,{expectedEpoch,gripBraceReview=null}={}){
- if(definition?.version==='m3-tactical-fixture-v1'||definition?.version===nativeTacticalDefinitionVersion||definition?.version===counterDefinitionVersion||definition?.version===gripBraceDefinitionVersion||definition?.version===durabilityTacticalDefinitionVersion)return createTacticalEncounterReview(definition,health,expectedEpoch,gripBraceReview);
+ if(definition?.version==='m3-tactical-fixture-v1'||definition?.version===nativeTacticalDefinitionVersion||definition?.version===counterDefinitionVersion||definition?.version===gripBraceDefinitionVersion||isDurabilityTacticalDefinition(definition?.version))return createTacticalEncounterReview(definition,health,expectedEpoch,gripBraceReview);
  ok(exact(definition,['version','status','location_id','partner_id','duration_ms','max_exchanges','player_exchange_loss','partner_exchange_loss','player_injury_kind','authority'])&&definition.version==='m3-sparring-fixture-v1'&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&definition.max_exchanges===2&&definition.player_exchange_loss===2&&definition.partner_exchange_loss===1&&definition.player_injury_kind==='fixture-leg-bruise'&&typeof definition.authority==='string');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
  const d=copy(definition);
@@ -126,13 +128,13 @@ export function createM3EncounterReview(definition,health,{expectedEpoch,gripBra
 // Explicit alternate ordinary practice fixture. Not native feature admission or general hostile AI.
 // No second writer. Every interval uses the same existing H1 advance.
 function createTacticalEncounterReview(definition,health,expectedEpoch,gripBraceReview){
- const durability=definition.version===durabilityTacticalDefinitionVersion;
+ const durability=isDurabilityTacticalDefinition(definition.version);
  const stateVersion=durability?durabilityTacticalVersion:tacticalVersion;
  ok(!durability||typeof health?.advancePhysical==='function','Durability requires explicit H1 physical review');
  const brace=definition.version===gripBraceDefinitionVersion;
  const counter=brace||definition.version===counterDefinitionVersion;
  ok(!brace||(typeof gripBraceReview?.available==='function'&&typeof gripBraceReview?.stage==='function'),'brace requires actual mastery adapter');
- const native=counter||definition.version===nativeTacticalDefinitionVersion;
+ const native=counter||definition.version===nativeTacticalDefinitionVersion||definition.version===durabilityNativeDefinitionVersion;
  ok(native?reservedTacticalEpoch(expectedEpoch):expectedEpoch===undefined||historicalTacticalEpoch(expectedEpoch),'invalid tactical epoch admission');
  ok(exact(definition,['version','status','location_id','partner_id','duration_ms','threats','authority',...(counter?['counter_min_agility']:[]),...(brace?['brace_contact']:[])])&&definition.status==='review_only'&&definition.location_id==='LOC-0003'&&definition.partner_id==='FIX-W'&&definition.duration_ms===5000&&typeof definition.authority==='string'&&Array.isArray(definition.threats)&&definition.threats.length===3&&physical(definition.threats[0])&&definition.threats[1]===(definition.threats[0]==='light'?'heavy':'light')&&definition.threats[2]==='opening','invalid tactical review definition');
  ok(health&&typeof health.advance==='function'&&typeof health.ownHealth==='function');
