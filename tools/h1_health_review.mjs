@@ -4,6 +4,7 @@
 import {MAX_TICK} from './world_calendar.mjs';
 import {naturalRecoveryPeriod,natural15ActorValues} from './b2_training.mjs';
 import {naturalMaxHp} from './natural_attributes_v10.mjs';
+import {NATURAL_DURABILITY_REVIEW,resolveNaturalPhysicalImpact} from './natural_durability_review.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const tick=x=>nat(x)&&x<=MAX_TICK;
@@ -26,6 +27,7 @@ export function validOwnInjuryList(rows){
 // Explicit reviewed test policy only: all numeric parameters are passed by the caller.
 export function createH1HealthReview(policy){
  const treatment=policy?.version==='H1-synthetic-treatment-policy-v1';
+ const physicalReview=policy?.version===NATURAL_DURABILITY_REVIEW;
  ok(exact(policy,['version','hp_period_ms','injury_rules',...(treatment?['hp_treatment_rule']:[])])&&id(policy.version)&&pos(policy.hp_period_ms)&&policy.hp_period_ms<=MAX_TICK&&Array.isArray(policy.injury_rules)&&policy.injury_rules.length<=64);
  if(treatment){
   const rule=policy.hp_treatment_rule;
@@ -174,5 +176,23 @@ export function createH1HealthReview(policy){
   validate({...w,revision:w.revision+1,now_ms:input.end_ms},result.state);
   return result;
  }
- return Object.freeze({open,advance,ownHealth,ownInjuries,...(treatment?{treatmentEligible,advanceTreatment}:{})});
+ // Explicit new review entry point. Input is trusted, resolved physical contact,
+ // before natural mitigation; historical advance() continues to consume final HP loss.
+ // Do not route existing tactical receipts through this until their new version is admitted.
+ function advancePhysical(w,s,input){
+  const ids=validate(w,s);
+  ok(physicalReview&&exact(input,['end_ms','eligible','damage'])&&Array.isArray(input.damage)&&input.damage.length<=64,'invalid raw physical damage review');
+  const impacts=[];
+  const damage=input.damage.map(e=>{
+   ok(exact(e,['event_id','actor_id','at_ms','raw_hp_loss','injury_kind'])&&ids.has(e.actor_id),'invalid raw physical impact event');
+   const values=natural15ActorValues(w,e.actor_id,true);
+   ok(values,'physical damage review requires scoped natural 15 actor');
+   const impact=resolveNaturalPhysicalImpact(e.raw_hp_loss,values.durability);
+   impacts.push({event_id:e.event_id,actor_id:e.actor_id,...impact});
+   return {event_id:e.event_id,actor_id:e.actor_id,at_ms:e.at_ms,hp_loss:impact.hp_loss,injury_kind:e.injury_kind};
+  });
+  const result=advance(w,s,{end_ms:input.end_ms,eligible:input.eligible,damage});
+  return {...result,impacts};
+ }
+ return Object.freeze({open,advance,ownHealth,ownInjuries,...(physicalReview?{advancePhysical}:{}),...(treatment?{treatmentEligible,advanceTreatment}:{})});
 }
