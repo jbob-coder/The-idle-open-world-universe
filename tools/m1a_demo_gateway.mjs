@@ -34,7 +34,7 @@ import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
-import {gripBraceDefinitionVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
+import {gripBraceDefinitionVersion,durabilityTacticalDefinitionVersion,durabilityTacticalVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -85,6 +85,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
+ const receiptVersion=row=>row==='M3_TACTICAL_STRIKE'&&encounterConfig?.version===durabilityTacticalDefinitionVersion?durabilityTacticalVersion:clockContentVersion(row);
  const brace=encounterConfig?.version===gripBraceDefinitionVersion;
  ok(!brace||(naturalBalanceReview?.version>=4&&typeof awakeningReview?.createGripBrace==='function'),'combat ability requires scoped natural and mastery review');
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch,gripBraceReview:brace?awakeningReview.createGripBrace():null});
@@ -304,7 +305,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
-       r.content_version===(clockContentVersion(r.source_row_id)),'invalid fixture receipt chain');
+       r.content_version===(receiptVersion(r.source_row_id)),'invalid fixture receipt chain');
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
@@ -353,7 +354,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
-   choice_id:`${row}-${world.revision}`,row_id:row,row_version:clockContentVersion(row),
+   choice_id:`${row}-${world.revision}`,row_id:row,row_version:receiptVersion(row),
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
@@ -552,7 +553,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
-     content_version:clockContentVersion(choice.row_id)};
+     content_version:receiptVersion(choice.row_id)};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
