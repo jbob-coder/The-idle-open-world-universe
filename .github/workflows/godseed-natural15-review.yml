@@ -15,17 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 2f72deb73a97641916985dc0f77f749d870150a6
+          ref: f0000d414c7b846488b88d13ab001aedbb8b43a8
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Exact source and domain/regression tests
         run: |
-          test "$(git rev-parse HEAD)" = "2f72deb73a97641916985dc0f77f749d870150a6"
+          test "$(git rev-parse HEAD)" = "f0000d414c7b846488b88d13ab001aedbb8b43a8"
           test -z "$(git status --porcelain)"
           node --version
           node --test tools/check_natural15_craft_gateway.mjs tools/check_natural_dexterity_craft_review.mjs tools/check_natural_durability_review.mjs tools/check_natural_attributes_v10.mjs tools/check_natural15_requirements.mjs tools/check_natural15_clock_domain.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural15_gateway.mjs tools/check_natural15_handcart_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
       - name: Existing native host with disposable SQLite
         if: ${{ !cancelled() }}
-        run: node --experimental-sqlite --test --test-name-pattern='natural 15 V10 registry-backed|natural 15 V10 native Durability|natural 15 V10 native technical craft|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs
+        run: node --experimental-sqlite --test --test-name-pattern='natural 15 V10 registry-backed|natural 15 V10 native Durability|natural 15 V10 native technical craft|natural 15 V10 native perception search|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs
