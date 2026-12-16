@@ -1,0 +1,31 @@
+name: GODSEED natural 15 scoped native review
+on:
+  push:
+    branches: [work/godseed-natural15-schema-20261215]
+    paths: [.github/workflows/godseed-natural15-review.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-natural15-review
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b89b1d8099919aac6f429e1b502dd9070c355c9c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and domain/regression tests
+        run: |
+          test "$(git rev-parse HEAD)" = "b89b1d8099919aac6f429e1b502dd9070c355c9c"
+          test -z "$(git status --porcelain)"
+          node --version
+          node --test tools/check_natural15_empathy_observation.mjs tools/check_natural15_empathy_review_candidate.mjs tools/check_m1a_work_role_review.mjs tools/check_clock_feature_review_options.mjs tools/check_natural15_craft_gateway.mjs tools/check_natural_dexterity_craft_review.mjs tools/check_natural_durability_review.mjs tools/check_natural_attributes_v10.mjs tools/check_natural15_requirements.mjs tools/check_natural15_clock_domain.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural15_gateway.mjs tools/check_natural15_handcart_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
+      - name: Existing native host with disposable SQLite
+        if: ${{ !cancelled() }}
+        run: node --experimental-sqlite --test --test-name-pattern='natural 15 V10 registry-backed|natural 15 V10 native Durability|natural 15 V10 native technical craft|natural 15 V10 native perception search|natural 15 V10 native accessible starter craft|natural 15 V10 native Creativity obstacle|natural 15 V10 native Charisma role|natural 15 V10 native Empathy cue|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs

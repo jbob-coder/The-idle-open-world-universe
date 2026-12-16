@@ -1,6 +1,34 @@
+## CURRENT — Natural-15 roster and design precedence (2026-12-15 AST)
+
+The owner's correction of the interim 14-stat decision retains **15 natural attributes**, including independent Balance. Every natural player attribute starts at 1 and has a natural human cap of 20. The V10 review registry currently implements exactly these IDs. This is the current roster; older counts, retired-ID examples, training-growth designs and legacy policy descriptions below are historical where they conflict. Preserve historical readers, receipts and save evidence. Do not reset or silently redistribute prior investments.
+
+| Group | Active stable IDs |
+|---|---|
+| Physical (7) | strength, agility, endurance, durability, dexterity, balance, recovery |
+| Mental (3) | intelligence, perception, creativity |
+| Social (5) | charisma, empathy, leadership, deception, intimidation |
+
+Retired (13): movement_speed, coordination, flexibility, reasoning, awareness, composure, willpower, memory, concentration, adaptability, persuasion, negotiation, social_awareness. Retired IDs are not new-policy requirements. Agility covers controlled position/direction changes; Balance independently covers stability. Travel uses admitted route/time rules rather than a retired movement-speed stat. Endurance defines max HP as 24 + 4 × (endurance − 1); Recovery concerns natural eligible HP restoration. Durability uses the owner-accepted per-impact review scale: 1–4 = 0, 5–8 = 1, 9–12 = 2, 13–16 = 3, 17–20 = 4 HP reduction, retaining at least 1 HP loss for a positive resolved physical impact. Final integrated health, wounds and combat calibration remains open. Natural stats do not grow automatically through use or repetition.
+
+| Social attribute | Distinct role |
+|---|---|
+| Charisma | Voluntary interpersonal influence and reception of a request. |
+| Empathy | Interpret accessible emotional/interpersonal cues, never private thoughts. |
+| Leadership | Coordinate actual willing participants toward a shared objective. |
+| Deception | Present a plausible misleading account, without altering world facts or authority. |
+| Intimidation | Communicate credible pressure; the other actor may refuse, withdraw, seek help or resist. |
+
+Ordinary feasible actions remain available at 1. No guaranteed social success at 20, compulsory stacked social gates, automatic rapport, free followers or override of NPC autonomy. Natural effects and supernatural abilities stay separate. Reuse shared authored requirements, one Clock/CAS, versioned receipts and historical replay. Numerical tuning remains contextual unless explicitly approved.
+
+Authority: [owner's 15-stat correction (pinned source)](https://github.com/jbob-coder/The-idle-open-world-universe/blob/78a87ef7d62e2169c49972ae69add1bb0394f0e5/docs/OWNER_DECISIONS.md#current--owner-correction-retain-fifteen-natural-attributes-2026-12-15-ast), [delegated functional roles (pinned source)](https://github.com/jbob-coder/The-idle-open-world-universe/blob/69f4093bc9ff503e89b55618a397b47a66e64646/docs/ATTRIBUTES.md#current--delegated-final-natural-attribute-roster-review-2026-12-15-ast), [current review checkpoint](qa/NATURAL15_CLOCK_DOMAIN_CHECKPOINT.md). See the later owner-approved Durability scale in that checkpoint, not the earlier unresolved numerical note in the pinned roster decision. Delegated roles are not separate explicit owner approval of each numerical rule.
+
+At this reconciliation the last verified scoped gameplay evidence is 10/15 (Creativity accepted, social five pending), not a production roster migration or full-game completion. No progression awards until all 15 have functional acceptance and the full progression proposal has been presented for owner review. No default activation, complete genesis, final balance, Android or migration acceptance is claimed here.
+
+---
+
 # CURRENT DESIGN AUTHORITY — Universal attribute checks (2026-12-14 AST)
 
-Read the [owner-approved universal attribute decision](OWNER_DECISIONS.md#current--universal-attribute-checks-and-authored-outcomes-2026-12-14-ast) before authoring or changing attributes. All 28 natural player attributes start at 1 and have a natural human cap of 20. Common authored difficulty bands: 1–4 basic, 5–8 demanding, 9–12 difficult, 13–16 exceptional, 17–20 near the human limit. These are content calibration bands, not physics formulas or automatic enemy scaling.
+Read the [owner-approved universal attribute decision](OWNER_DECISIONS.md#current--universal-attribute-checks-and-authored-outcomes-2026-12-14-ast) before authoring or changing attributes. The original 28-ID roster described by this historical review is superseded by the Natural-15 registry above. All 15 retained natural player attributes start at 1 and have a natural human cap of 20. Common authored difficulty bands: 1–4 basic, 5–8 demanding, 9–12 difficult, 13–16 exceptional, 17–20 near the human limit. These are content calibration bands, not physics formulas or automatic enemy scaling.
 
 Use a shared evaluator for minimum natural attribute requirements, explicit ALL/ANY groups, authored alternatives and predetermined scenario outcomes. Preserve contextual requirements and existing admission, clock, receipt, save and replay authority. An action's eligibility is not a guarantee of the entire encounter's success. Do not build a separate physics or progression engine per stat. Natural attribute use, exercise and exertion/adaptation must not automatically award natural stat increases under the approved target. Acquisition and assignment of points remain undecided; no new reward mechanism authorized. Ability mastery, health/recovery, travel time and legitimate historical effects are separate; do not remove them.
 

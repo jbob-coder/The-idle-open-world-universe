@@ -1,3 +1,4 @@
+import {evaluateNaturalRequirement} from './natural_attributes_v10.mjs';
 // Fixture-only consent and one short mutually occupied conversation window.
 // The coordinator must validate the actual clock and co-location, and commit
 // the player receipt and NPC clock together. No ongoing conversation session.
@@ -63,3 +64,21 @@ export function replayM1aWorkRole(npc,start,end,prior){
  const {begin}=conversationWindow(npc.opening_ms,start);
  return resolveM1aWorkRole(npc,start,end,prior,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms));
 }
+
+ // Explicit new opt-in topic mode. Never reinterpret historic role receipts.
+ export function resolveNatural15CharismaRole(npc,start,end,prior,workReserved,values){
+  const improved=evaluateNaturalRequirement(values,{kind:'minimum',attribute_id:'charisma',minimum:5});
+  const base=resolveM1aWorkRole(npc,start,end,prior,workReserved);
+  if(base.outcome!=='completed')return base;
+  const {begin}=conversationWindow(npc.opening_ms,start);
+  const profile={world_id:npc.world_id,actor_id:npc.actor_id,actor_revision:0,now:begin,life_status:'active',risk_aversion:0,stress:0,needs:dims(),values:{...dims(),connection:4,rest:npc.goals.includes('preserve_privacy')?5:0},goals:[]};
+  const claim={key:'current-role-request',value:'LOBBY-VISITOR',channels:['direct']};
+  const knowledge={schema_version:'0.1-proposal',world_id:npc.world_id,actor_id:npc.actor_id,as_of_tick:begin,revision:1,observations:[{id:'role-request',acquired_tick:begin,channel:'direct',claims:[{key:claim.key,value:claim.value}]}]};
+  const common={world_id:npc.world_id,actor_id:npc.actor_id,goal_ids:[],risk:0,effort:0,requirements:[claim],valid_until:begin,perceived_feasible:true};
+  const choice=decideNpcReference(profile,knowledge,[{...common,id:'explain-role',kind:'action',action_id:'explain-role',effects:{...dims(),connection:improved?3:2,rest:-1}},{...common,id:'decline',kind:'refusal',action_id:'decline',effects:{...dims(),rest:1}}]);
+  return choice.kind==='intent'&&choice.action_id==='explain-role'?base:{outcome:'refused',response:{source_id:'LOBBY-PERSON',text:WORK_ROLE_REFUSAL},occupied:null};
+ }
+ export function replayNatural15CharismaRole(npc,start,end,prior,values){
+  const {begin}=conversationWindow(npc.opening_ms,start);
+  return resolveNatural15CharismaRole(npc,start,end,prior,npc.allocations.some(a=>a.start_ms<end&&begin<a.end_ms),values);
+ }

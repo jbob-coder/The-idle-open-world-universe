@@ -1,6 +1,7 @@
 // Detached authored incident: existing Clock must authenticate and commit all effects.
 import {projectQuestLifecycle} from './quest_lifecycle_reference.mjs';
 import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs';
+import {evaluateNaturalRequirement} from './natural_attributes_v10.mjs';
 import {createContactBiasReview} from './contact_bias_review.mjs';
 import {createPilotMasteryReview} from './pilot_mastery_review.mjs';
 import {nextMasteryDaySlice} from '../docs/qa/m2_mastery_day_slice_review.mjs';
@@ -11,6 +12,7 @@ const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x),tick=x=>Number.
 const version='RPG-handcart-review-v1',location='LOC-0006',technique='AB-00001-N01';
 const rows=Object.freeze({
  INCIDENT_CLEAR:['Move the handcart out of the passage','help',false],
+ INCIDENT_PIVOT_CLEAR:['Turn the handcart on its wheels instead of lifting it','help',false],
  INCIDENT_GRIP_CLEAR:['Use Grip Bias to move the handcart clear','help',true],
  INCIDENT_WEDGE:['Deliberately wedge the handcart across the passage','obstruct',false],
  INCIDENT_GRIP_WEDGE:['Use Grip Bias to wedge the handcart across the passage','obstruct',true],
@@ -27,7 +29,7 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
  }
  const local=w=>w.player.location_id===location&&w.player.transit===null;
  function stats(w){
-  const n=w.natural_balance;ok([8,9].includes(n?.policy?.version)&&n.through_ms===w.now_ms,'current strength-capable stats required');
+  const n=w.natural_balance;ok([8,9,10].includes(n?.policy?.version)&&n.through_ms===w.now_ms,'current strength-capable stats required');
   const p=projectNaturalBalance(n);ok(validNaturalBalanceStatus(p,{...scope(w),actor_visible_revision:w.revision}),'foreign or stale attributes');return p.values;
  }
  function ability(w){
@@ -69,8 +71,8 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
   // No physical mastery, new success award or second incident is created.
   if(s.passage==='fully_obstructed'&&!Object.hasOwn(s,'restoration'))return h.health.current>0?[{row_id:restorationRow,choice_id:restorationRow+'-'+w.revision,label:'Release the wedge to reopen the passage',duration_ms:5000}]:[];
   if(q.status!=='available')return [];
-  if(usable)stats(w);const a=usable?ability(w):null;
-  return handcartIncidentRows.filter(row=>row==='INCIDENT_DECLINE'||(usable&&(!rows[row][2]||a!==null))).map(row=>({row_id:row,choice_id:row+'-'+w.revision,label:rows[row][0],duration_ms:5000}));
+  const v=usable?stats(w):null;const a=usable?ability(w):null;
+  return handcartIncidentRows.filter(row=>row==='INCIDENT_DECLINE'||(usable&&(!rows[row][2]||a!==null)&&(row!=='INCIDENT_PIVOT_CLEAR'||(w.natural_balance.policy.version===10&&evaluateNaturalRequirement(v,{kind:'minimum',attribute_id:'creativity',minimum:5}))))).map(row=>({row_id:row,choice_id:row+'-'+w.revision,label:rows[row][0],duration_ms:5000}));
  }
  function advance(w,s,input){
   const sc=scope(w);ok(exact(input,['row_id','command_id','end_ms','contact'])&&id(input.command_id)&&input.end_ms===w.now_ms+5000&&choices(w,s).some(c=>c.row_id===input.row_id),'unavailable incident action');
@@ -95,7 +97,10 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
     masteryPatch={masteryHistory:history,progression,mastery_delta:progression.core-a.progress.core,unlocked:progression.available.filter(x=>!a.progress.available.includes(x))};
    }else ok(input.contact===null,'unrequested contact');
    // Provisional abstract traction index, not physics or production balance.
-   traction=v.strength*coefficient;const passed=v.balance>=7&&traction>=(intent==='help'?5000:4000);
+   traction=v.strength*coefficient;const requiredTraction=intent==='help'?5000:4000;
+   const minimumStrength=Math.ceil(requiredTraction/coefficient);
+   const passed=input.row_id==='INCIDENT_PIVOT_CLEAR'?w.natural_balance.policy.version===10&&evaluateNaturalRequirement(v,{kind:'minimum',attribute_id:'creativity',minimum:5}):w.natural_balance.policy.version===10?(minimumStrength<=20&&evaluateNaturalRequirement(v,{kind:'all',conditions:[{kind:'minimum',attribute_id:'balance',minimum:7},{kind:'minimum',attribute_id:'strength',minimum:minimumStrength}]})):v.balance>=7&&traction>=requiredTraction;
+   if(input.row_id==='INCIDENT_PIVOT_CLEAR')traction=null; // Authored rolling alternative, not a physical strength or balance bonus.
    outcome=passed?'completed':'failed_actual';if(passed)n.passage=intent==='help'?'clear':'fully_obstructed';
   }else ok(input.contact===null);
   const fact={...sc,at_ms:end,evidence_id:'HANDCART-'+revision};

@@ -1,6 +1,7 @@
 // Explicit, trusted review composition; never infer stats from biography or UI.
 import {validateAgeFreeProfile} from './age_free_profile_candidate.mjs';
 import {NATURAL_ATTRIBUTE_IDS,validNaturalBalancePolicy} from '../tools/b2_training.mjs';
+import {freshNaturalValues} from '../tools/natural_attributes_v10.mjs';
 const backgrounds=Object.freeze(['machinery','hardship','family','healthcare','moving','custom']);
 const exact=(x,k)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Reflect.ownKeys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -11,10 +12,10 @@ const ok=(v,m)=>{if(!v)throw Error(m);};
 // Current owner rule: all natural attributes start at one, independently of
 // biography. Keep V1 below only for explicitly pinned historical review worlds.
 export function createStartingAttributeReview(basePolicy){
- ok([8,9].includes(basePolicy?.version)&&validNaturalBalancePolicy(basePolicy),'valid V8/V9 calibration required');
+ ok([8,9,10].includes(basePolicy?.version)&&validNaturalBalancePolicy(basePolicy),'valid explicit natural calibration required');
  const p=copy(basePolicy);
- p.initial_values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,1]));
- p.initial_value=1;
+ p.initial_values=p.version===10?freshNaturalValues():Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,1]));
+ if(p.version!==10)p.initial_value=1;
  ok(validNaturalBalancePolicy(p),'invalid starting attribute policy');
  return freeze(p);
 }

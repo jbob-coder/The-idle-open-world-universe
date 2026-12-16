@@ -1,3 +1,31 @@
+## CURRENT — Natural-15 roster and design precedence (2026-12-15 AST)
+
+The owner's correction of the interim 14-stat decision retains **15 natural attributes**, including independent Balance. Every natural player attribute starts at 1 and has a natural human cap of 20. The V10 review registry currently implements exactly these IDs. This is the current roster; older counts, retired-ID examples, training-growth designs and legacy policy descriptions below are historical where they conflict. Preserve historical readers, receipts and save evidence. Do not reset or silently redistribute prior investments.
+
+| Group | Active stable IDs |
+|---|---|
+| Physical (7) | strength, agility, endurance, durability, dexterity, balance, recovery |
+| Mental (3) | intelligence, perception, creativity |
+| Social (5) | charisma, empathy, leadership, deception, intimidation |
+
+Retired (13): movement_speed, coordination, flexibility, reasoning, awareness, composure, willpower, memory, concentration, adaptability, persuasion, negotiation, social_awareness. Retired IDs are not new-policy requirements. Agility covers controlled position/direction changes; Balance independently covers stability. Travel uses admitted route/time rules rather than a retired movement-speed stat. Endurance defines max HP as 24 + 4 × (endurance − 1); Recovery concerns natural eligible HP restoration. Durability uses the owner-accepted per-impact review scale: 1–4 = 0, 5–8 = 1, 9–12 = 2, 13–16 = 3, 17–20 = 4 HP reduction, retaining at least 1 HP loss for a positive resolved physical impact. Final integrated health, wounds and combat calibration remains open. Natural stats do not grow automatically through use or repetition.
+
+| Social attribute | Distinct role |
+|---|---|
+| Charisma | Voluntary interpersonal influence and reception of a request. |
+| Empathy | Interpret accessible emotional/interpersonal cues, never private thoughts. |
+| Leadership | Coordinate actual willing participants toward a shared objective. |
+| Deception | Present a plausible misleading account, without altering world facts or authority. |
+| Intimidation | Communicate credible pressure; the other actor may refuse, withdraw, seek help or resist. |
+
+Ordinary feasible actions remain available at 1. No guaranteed social success at 20, compulsory stacked social gates, automatic rapport, free followers or override of NPC autonomy. Natural effects and supernatural abilities stay separate. Reuse shared authored requirements, one Clock/CAS, versioned receipts and historical replay. Numerical tuning remains contextual unless explicitly approved.
+
+Authority: [owner's 15-stat correction (pinned source)](https://github.com/jbob-coder/The-idle-open-world-universe/blob/78a87ef7d62e2169c49972ae69add1bb0394f0e5/docs/OWNER_DECISIONS.md#current--owner-correction-retain-fifteen-natural-attributes-2026-12-15-ast), [delegated functional roles (pinned source)](https://github.com/jbob-coder/The-idle-open-world-universe/blob/69f4093bc9ff503e89b55618a397b47a66e64646/docs/ATTRIBUTES.md#current--delegated-final-natural-attribute-roster-review-2026-12-15-ast), [current review checkpoint](qa/NATURAL15_CLOCK_DOMAIN_CHECKPOINT.md). See the later owner-approved Durability scale in that checkpoint, not the earlier unresolved numerical note in the pinned roster decision. Delegated roles are not separate explicit owner approval of each numerical rule.
+
+At this reconciliation the last verified scoped gameplay evidence is 10/15 (Creativity accepted, social five pending), not a production roster migration or full-game completion. No progression awards until all 15 have functional acceptance and the full progression proposal has been presented for owner review. No default activation, complete genesis, final balance, Android or migration acceptance is claimed here.
+
+---
+
 ## CURRENT — Agility within universal attribute checks (2026-12-14 AST)
 
 Owner explicitly approved Agility design in the voice review. This applies the already-approved universal attribute evaluator, not a new subsystem. Natural agility starts at 1 and caps at 20. Agility means rapid controlled changes of body position: dodging, repositioning, avoiding immediate physical danger and executing authored quick maneuvers. It does not by itself set travel speed, strength, perception, damage, automatic hit/evasion probability or guaranteed combat success. Distinguish movement_speed (travel), perception (detection) and other natural attributes; cross-attribute requirements are permitted only when authored. No new global reaction-time formula.
@@ -32,7 +60,7 @@ Scope: Agility design approved; time simplification awaiting explicit decision. 
 
 Owner approved the universal requirement-and-outcome design after the voice review, and requested dashboard/documentation concordance. This is the current design authority for natural attribute use; it supersedes the historical Strength exercise/adaptation growth proposal below. Implementation is pending.
 
-- All 28 natural player attributes start at 1; human natural cap 20. Use integer minimum thresholds, not percentages of muscle capacity or physics multipliers. Scale: 1–4 basic; 5–8 demanding; 9–12 difficult; 13–16 exceptional; 17–20 near the natural human limit. These bands guide content authors, not automatic difficulty scaling.
+- The original 28-ID roster is superseded by the Natural-15 roster above. All 15 retained natural player attributes start at 1; human natural cap 20. Use integer minimum thresholds, not percentages of muscle capacity or physics multipliers. Scale: 1–4 basic; 5–8 demanding; 9–12 difficult; 13–16 exceptional; 17–20 near the natural human limit. These bands guide content authors, not automatic difficulty scaling.
 - Each authored scenario declares stable action IDs, required attribute IDs and minimum values, explicitly grouped ALL/ANY conditions or separate alternate actions, other contextual requirements, time and predetermined consequences. Reuse one evaluator for all natural attributes. Evaluate against authoritative current state when presenting and again when committing. Unmet requirements block that action; alternatives must be authored, not invented by the evaluator. Meeting a threshold permits the action; it does not promise victory in the entire event. The world retains its own difficulty.
 - Reuse existing admission, Clock, CAS/receipt, narrative and persistence contracts; no second writer, no runtime AI, no separate physical simulation per attribute. Unknown attribute IDs, malformed or empty requirement groups and invalid threshold values must fail closed; unconditional actions must be explicitly represented. Preserve prior committed receipts and legitimate saves. Distinguish specialized knowledge from the 28 natural attributes.
 - Attribute use and attribute acquisition are separate. Neither exercise repetition, employment, exertion/adaptation nor ordinary use automatically grants natural attribute increases under the new target design. Do not introduce a new award mechanism yet: how points are earned, assigned and paced remains undecided. Existing test-era growth is historical implementation evidence, not final policy. Existing ability mastery is a separate system and is not changed by this decision.

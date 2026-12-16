@@ -9,7 +9,7 @@ import {SettingsPanel} from './SettingsPanel';
 import {ActionCatalogPanel} from './ActionCatalogPanel';
 import {CombatContext} from './CombatContext';
 import {combatContext} from './combat_context.mjs';
-import {catalogRows,shortcutRows,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
+import {catalogRows,shortcutRows,hasAdditionalActions,canSelectCatalogRow,actionTimeLabel} from './scoped_action_catalog.mjs';
 import {AgeFreeCharacterCreation} from './CharacterPanels';
 import {PhonePanel} from './PhonePanel';
 import {stageChronicleAction} from './chronicle_actions.mjs';
@@ -234,7 +234,7 @@ function App(){
         {!locked&&model?.journal?.handcartOpportunity?.status==='available'&&<Text style={[styles.paragraph,storyStyle]}>{model.journal.handcartOpportunity.description}</Text>}
         <Text accessibilityRole="header" style={styles.storySectionTitle}>Available actions</Text>
         {shortcuts.map(c=><View key={c.id}><Control label={(model?.selected===c.id?'Selected: ':'')+c.label} story selected={model?.selected===c.id} disabled={storyOverlay||!!locked} onPress={()=>select(c.id)}/><Text style={styles.note}>{actionTimeLabel(c)}</Text></View>)}
-        {!!availableActions.length&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('catalog')}/>}
+        {hasAdditionalActions(availableActions,shortcuts)&&<Control label="Other actions" story disabled={storyOverlay||!!locked} onPress={()=>setShellOverlay('catalog')}/>}
         {!model?.pending&&selectedAction&&<Text style={styles.note}>Selected action: {selectedAction.label} · {actionTimeLabel(selectedAction)}{selectedAction.consequence?' — '+selectedAction.consequence:''}</Text>}
         {!model?.pending&&!availableActions.length&&<Text style={styles.note}>No available actions.</Text>}
         {model?.pending||model?.recoveryRequired||actionRecoveryRequired||!model?.view?<Control label={model?.pending||model?.recoveryRequired||actionRecoveryRequired?'Recover session':'Refresh'} story primary disabled={storyOverlay||busy} onPress={()=>act('refresh')}/>:<Control label="Continue" story primary disabled={storyOverlay||!!locked||!selectedAction} onPress={()=>act('continue')}/>}

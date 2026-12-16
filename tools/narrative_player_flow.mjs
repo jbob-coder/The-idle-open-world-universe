@@ -1,6 +1,8 @@
+import {empathyResponseRow,empathyResponseVersion,validEmpathyResponseReceipt} from './natural15_empathy_response_receipt.mjs';
+import {empathyObservationVersion,validEmpathyObservationReceipt} from './natural15_empathy_observation.mjs';
 import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
 import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
-import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
+import {isHandcartRow,handcartVersion,handcartRestorationVersion,handcartCreativityVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
 // It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
 import {validB2EmploymentStatus} from './b2_employment_status.mjs';
@@ -161,17 +163,19 @@ function checkPreview(value,preparedMs) {
     (value.warning_text === undefined || safeText(value.warning_text, 256)) &&
     (value.expected_duration_ms === undefined || (ms(value.expected_duration_ms) && value.expected_duration_ms>0 && value.expected_duration_ms<=MAX_TICK-preparedMs));
 }
-import {fragmentRows as m2Rows,drillRow,drillBlockRow,drillBlockVersion,m2Duration,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,drillBlockRow,drillBlockVersion,m2Duration,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,validClockReceiptVersion,workRoleRow,workRoleVersion,charismaRoleVersion,validCharismaRoleReceipt} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
-const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
-import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
+const clockReceipt=validClockReceiptVersion;
+import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,durabilityTacticalVersion,validDurabilityTacticalEffect,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
+import {isCraftRow,isCraftVersion,validCraftEffect,validCraftReceipt,craftNarration} from './natural15_craft_fixture.mjs';
 function checkEffect(value) {
+   if(validCraftEffect(value))return true;
   if(value?.kind==='job_resigned')return validEmploymentExitEffect(value);
   if(value?.kind==='clinic_treatment')return validClinicTreatmentEffect(value);
   if(value?.kind==='handcart_incident')return validHandcartEffect(value);
-  if(value?.kind==='m3_tactical')return validTacticalEffect(value);
+  if(value?.kind==='m3_tactical')return validTacticalEffect(value)||validDurabilityTacticalEffect(value);
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&!isTacticalRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
     if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
     if(value.action==='M3_WITHDRAW')return value.result==='withdrawn'&&value.exchange_count<2&&value.ending==='withdrawn'&&value.own_hp_lost===0&&!value.own_injury_added;
@@ -235,6 +239,8 @@ function elapsed(msValue) {
 }
 
 function renderReceipt(receipt) {
+   if(receipt.content_version===handcartCreativityVersion){if(!validHandcartReceipt(receipt))fail('invalid creative handcart receipt');return 'Instead of lifting the handcart, you turn it on its wheels and guide it alongside the wall. The passage is clear.';}
+   if(isCraftVersion(receipt.content_version))return craftNarration(receipt);
   if(receipt.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(receipt);if(!text)fail('invalid clinic narration');return text;}
   const duration = receipt.end_ms - receipt.start_ms;
   const effects = receipt.own_effects;
@@ -284,10 +290,11 @@ function checkReceipt(receipt, pending) {
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
   if((receipt.source_row_id===AGILITY_PRACTICE_ROW||receipt.content_version===AGILITY_PRACTICE_VERSION)&&!validAgilityPracticeReceipt(receipt))fail('invalid agility practice receipt');
-  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
+  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.content_version===handcartCreativityVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
-  const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
+  if((isCraftRow(receipt.source_row_id)||isCraftVersion(receipt.content_version)||receipt.own_effects.some(e=>['craft','craft_discovery','craft_gather','craft_analysis','craft_search','craft_survey','craft_basic_known'].includes(e.kind)))&&!validCraftReceipt(receipt,pending.epoch_id))fail('invalid craft receipt');
+  const tactical=isTacticalRow(receipt.source_row_id)||(receipt.content_version===tacticalVersion||receipt.content_version===durabilityTacticalVersion)||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
     if(!isEncounterRow(receipt.source_row_id)||receipt.content_version!==encounterVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='m3_encounter'||receipt.own_effects[0].action!==receipt.source_row_id||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid encounter scoped receipt');
@@ -300,7 +307,10 @@ function checkReceipt(receipt, pending) {
     const kinds={M2_INSPECT:'inspected',M2_CLAIM:'claim',M2_ACTIVATE:'awakened'};
     if(!m2||receipt.content_version!==m2Version||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!==kinds[receipt.source_row_id]||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==(receipt.source_row_id==='M2_INSPECT'?1:0))fail('invalid awakening scoped receipt');
   }
-  if(receipt.source_row_id===workRoleRow||receipt.content_version===workRoleVersion){
+  if((receipt.source_row_id===empathyResponseRow||receipt.content_version===empathyResponseVersion)&&!validEmpathyResponseReceipt(receipt,pending.epoch_id))fail('invalid empathy response receipt');
+  if(receipt.content_version===empathyObservationVersion&&!validEmpathyObservationReceipt(receipt,pending.epoch_id))fail('invalid empathy observation receipt');
+  if(receipt.content_version===charismaRoleVersion){if(!validCharismaRoleReceipt(receipt,pending.epoch_id))fail('invalid charisma role receipt');}
+   else if(receipt.source_row_id===workRoleRow||receipt.content_version===workRoleVersion){
     const reply=receipt.visible_counterparty_response;
     if(receipt.source_row_id!==workRoleRow||receipt.content_version!==workRoleVersion||receipt.end_ms-receipt.start_ms<5000||receipt.end_ms-receipt.start_ms>9999||receipt.own_effects.length||receipt.observed_facts.length||receipt.activity_view!==null||!(receipt.outcome==='completed'&&reply?.source_id==='LOBBY-PERSON'&&reply.text==='I do maintenance work in this building.'||receipt.outcome==='refused'&&reply?.source_id==='LOBBY-PERSON'&&reply.text==='I would rather not discuss my work right now.'||receipt.outcome==='failed_actual'&&reply===null))fail('invalid work role scoped receipt');
   }

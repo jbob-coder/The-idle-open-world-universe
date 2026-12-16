@@ -2046,3 +2046,290 @@ test('RPG-first all-one V9 agility: actual starter play and growth',async t=>{
  platform.close();assert.equal(f.creates(),1);
  console.log('ALL_ONE_V9_RESULT '+JSON.stringify({actions:final.revision,initialAttributes:28,initialValue:1,initialTotal:28,strengthAfter:final.world.natural_balance.strength_value,agilityAfter:final.world.natural_balance.agility_value,landed:1,hpLost:0,mastery:final.world.awakening.progression.core,credits:0,employmentActions:0,coldReopens:1,rollbackRecovered:true,registryMatched:true,completeGenesis:false}));
 });
+
+test('natural 15 V10 registry-backed Clock, Character and exact file SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values=freshNaturalValues(),npc={...values,endurance:5,recovery:5};
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array.from({length:20},(_,i)=>20000-i*900)]};
+ const healthReview={...features.healthReview,subjects:features.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:20,max_hp:24}:{...s,current_hp:30,max_hp:40})};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const sheet=()=>projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});
+ const registry=()=>{const db=new DatabaseSync(f.lockPath,{readOnly:true});try{return db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch;}finally{db.close();}};
+ const check=()=>{assert.equal(registry(),epoch);assert.equal(sheet().attributes.length,15);assert.deepEqual(Object.fromEntries(sheet().attributes.map(a=>[a.id,a.value])),values);assert.ok(sheet().attributes.every(a=>a.training===null));assert.equal(sheet().availablePoints,null);assert.equal(root().world.natural_balance.policy.version,10);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.natural_balance.policy.npc_values,npc);assert.equal(root().world.natural_balance.revision,root().revision);assert.ok(!state.view.choices.some(c=>/^(TRAIN_STRENGTH|TRAIN_AGILITY)-/.test(c.id)));};
+ check();assert.deepEqual(state.view.ownStatus.health,{current:20,max:24});assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-W').max_hp,40);
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row+' at '+rev);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER natural15_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER natural15_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ await act('WAIT_MINUTE',true);assert.deepEqual(state.view.ownStatus.health,{current:23,max:24});assert.equal(root().world.health.actors.find(a=>a.actor_id==='FIX-W').current_hp,33);
+ for(let i=0;i<3;i++)await act('TRAIN_BALANCE');
+ await act('TRAIN_CONTROL');await act('WAIT_MINUTE');await act('TRAIN_CONTROL');
+ assert.equal(sheet().attributes.find(a=>a.id==='balance').value,1);assert.equal(state.view.ownStatus.health.current,24);
+ const travelStart=root().world.now_ms;for(let i=0;i<20&&root().world.player.location_id!=='LOC-0002';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,'LOC-0002');const elapsed=root().world.now_ms-travelStart;assert.ok(elapsed>0);
+ const committed=f.record(),passages=state.passages;platform.close();const bytes=readFileSync(f.worldPath);
+ const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,naturalBalanceReview:{...naturalBalanceReview,controlled_strike_min:{quick_agility:5,heavy_balance:4}}}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),committed);check();
+ platform.close();assert.equal(f.creates(),1);console.log('NATURAL15_V10_SQLITE '+JSON.stringify({attributes:15,initial:1,playerMaxHp:24,npcMaxHp:40,travelMs:elapsed,actions:JSON.parse(committed.bytes).revision,rollback:true,coldReopen:true,registryMatched:true,completeGenesis:false}));
+});
+
+test('natural 15 V10 native Durability strike, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),agility:4,balance:4,durability:9},npc={...freshNaturalValues(),endurance:5,recovery:5,durability:20};
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array.from({length:20},(_,i)=>20000-i*900)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:24,max_hp:24}:{...s,current_hp:40,max_hp:40})};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview});
+ assert.throws(()=>normalizeClockFeatureReview({...review,healthReview:features.healthReview}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.natural_balance.policy.npc_values,npc);const sheet=projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});assert.equal(sheet.attributes.length,15);assert.equal(sheet.attributes.find(a=>a.id==='durability').value,9);const db=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{db.close();}};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER durability_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER durability_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ check();for(let i=0;i<6;i++)await act('REST_HOME');
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ for(let i=0;i<24&&!available('M3_TACTICAL_ENTER');i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');await act('M3_TACTICAL_STRIKE');
+ const before=state.view.ownStatus.health.current,heavy=await act('M3_TACTICAL_STRIKE',true);
+ assert.equal(heavy.content_version,'m3-tactical-durability-review-v1');assert.equal(heavy.own_effects[0].own_hp_lost,1);assert.equal(heavy.own_effects[0].own_injury_added,true);assert.equal(state.view.ownStatus.health.current,before-1);assert.match(state.passages.at(-1).text,/You lose 1 HP/);
+ assert.equal(state.journal.tacticalOpportunity.status,'active');assert.equal(state.journal.tacticalOpportunity.hp_lost,2);assert.equal(state.journal.tacticalOpportunity.landed_strikes,2);assert.equal(state.view.dailyActivity.total.encounter_ms,15000);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,encounterReview:load('../data/combat/m3_tactical_native_fixture.review.json')}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();
+ await act('M3_TACTICAL_WITHDRAW');assert.equal(state.journal.tacticalOpportunity.status,'withdrawn');platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_DURABILITY_SQLITE '+JSON.stringify({durability:9,heavyRawHp:3,heavyLoss:1,rollback:true,coldReopen:true,registryMatched:true,completeGenesis:false}));
+});
+
+test('natural 15 V10 native technical craft, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),intelligence:5,dexterity:5},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,craftReview:'technical-v1'});
+ assert.equal(normalizeClockFeatureReview(review).craftReview,'technical-v1');assert.throws(()=>normalizeClockFeatureReview({...review,craftReview:false}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.equal(root().world.economy.craft_review.version,'natural15-craft-technical-v1');assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER craft_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER craft_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ assert.ok(available('CRAFT_ANALYZE'));assert.ok(!available('CRAFT_DISCOVER'));assert.ok(!available('CRAFT_ASSEMBLE'));
+ const {catalogRows,shortcutRows}=await import('./scoped_action_catalog.mjs');assert.ok(shortcutRows(catalogRows(state.view)).some(c=>c.id.startsWith('CRAFT_ANALYZE-')));
+ const analysis=await act('CRAFT_ANALYZE');assert.equal(analysis.content_version,'natural15-craft-analysis-v1');assert.match(state.passages.at(-1).text,/understand its existing design/);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ await act('CRAFT_GATHER');assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-METAL').quantity,2);assert.ok(!available('CRAFT_GATHER'));
+ const assembled=await act('CRAFT_ASSEMBLE',true);assert.equal(assembled.end_ms-assembled.start_ms,60000);assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-SIGNAL-GADGET').quantity,1);assert.ok(root().world.economy.shop.inventory.filter(i=>i.item_id!=='REVIEW-SIGNAL-GADGET').every(i=>i.quantity===0));assert.match(state.passages.at(-1).text,/signal gadget is ready/);assert.ok(!available('CRAFT_ASSEMBLE'));
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,craftReview:true}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_TECH_CRAFT_SQLITE '+JSON.stringify({intelligence:5,dexterity:5,analysis:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
+});
+
+
+test('natural 15 V10 native perception search, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),perception:5,intelligence:5,dexterity:5},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,craftReview:'perception-v1'});
+ assert.equal(normalizeClockFeatureReview(review).craftReview,'perception-v1');assert.throws(()=>normalizeClockFeatureReview({...review,craftReview:false}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.equal(root().world.economy.craft_review.version,'natural15-craft-perception-v1');assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER craft_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER craft_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ assert.ok(available('CRAFT_SEARCH'));assert.ok(!available('CRAFT_ANALYZE'));assert.ok(!available('CRAFT_DISCOVER'));assert.ok(!available('CRAFT_ASSEMBLE'));
+ const {catalogRows,shortcutRows}=await import('./scoped_action_catalog.mjs');assert.ok(shortcutRows(catalogRows(state.view)).some(c=>c.id.startsWith('CRAFT_SEARCH-')));
+ const search=await act('CRAFT_SEARCH',true);assert.equal(search.content_version,'natural15-craft-search-v1');assert.deepEqual(search.own_effects,[{kind:'craft_search',noticed:true}]);assert.match(state.passages.at(-1).text,/notice a damaged signal gadget/);assert.ok(!available('CRAFT_SEARCH'));assert.ok(available('CRAFT_ANALYZE'));assert.equal(root().world.economy.craft_review.noticed,true);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ const analysis=await act('CRAFT_ANALYZE');assert.equal(analysis.content_version,'natural15-craft-analysis-v1');assert.match(state.passages.at(-1).text,/understand its existing design/);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ await act('CRAFT_GATHER');assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-METAL').quantity,2);assert.ok(!available('CRAFT_GATHER'));
+ const assembled=await act('CRAFT_ASSEMBLE');assert.equal(assembled.end_ms-assembled.start_ms,60000);assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-SIGNAL-GADGET').quantity,1);assert.ok(root().world.economy.shop.inventory.filter(i=>i.item_id!=='REVIEW-SIGNAL-GADGET').every(i=>i.quantity===0));assert.match(state.passages.at(-1).text,/signal gadget is ready/);assert.ok(!available('CRAFT_ASSEMBLE'));
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,craftReview:'technical-v1'}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_PERCEPTION_SQLITE '+JSON.stringify({perception:5,intelligence:5,dexterity:5,noticed:true,analysis:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
+});
+
+
+test('natural 15 V10 native accessible starter craft, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),perception:1,intelligence:1,dexterity:1},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,craftReview:'accessible-v1'});
+ assert.equal(normalizeClockFeatureReview(review).craftReview,'accessible-v1');assert.throws(()=>normalizeClockFeatureReview({...review,craftReview:false}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.equal(root().world.economy.craft_review.version,'natural15-craft-accessible-v1');assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);const daily=state.view.dailyActivity;assert.ok(daily,'daily activity must remain available after crafting');assert.equal(daily.total.recorded_ms,root().receipts.reduce((ms,x)=>ms+x.receipt.end_ms-x.receipt.start_ms,0));};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER craft_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER craft_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ assert.ok(available('CRAFT_SURVEY'));assert.ok(!available('CRAFT_ANALYZE'));assert.ok(!available('CRAFT_DISCOVER'));assert.ok(!available('CRAFT_ASSEMBLE'));
+ const {catalogRows,shortcutRows}=await import('./scoped_action_catalog.mjs');assert.ok(shortcutRows(catalogRows(state.view)).some(c=>c.id.startsWith('CRAFT_SURVEY-')));
+ const search=await act('CRAFT_SURVEY',true);assert.equal(search.content_version,'natural15-craft-accessible-receipt-v1');assert.deepEqual(search.own_effects,[{kind:'craft_survey',extra_detail:false}]);assert.match(state.passages.at(-1).text,/simple assembly card/);assert.ok(!available('CRAFT_SURVEY'));assert.ok(!available('CRAFT_ANALYZE'));assert.ok(available('CRAFT_READ_BASIC'));assert.equal(root().world.economy.craft_review.noticed,false);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ const analysis=await act('CRAFT_READ_BASIC');assert.equal(analysis.content_version,'natural15-craft-accessible-receipt-v1');assert.match(state.passages.at(-1).text,/basic design/);assert.deepEqual(root().world.economy.shop.inventory,[]);
+ await act('CRAFT_GATHER');assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-METAL').quantity,2);assert.ok(!available('CRAFT_GATHER'));
+ const assembled=await act('CRAFT_ASSEMBLE_BASIC');assert.equal(assembled.end_ms-assembled.start_ms,30000);assert.equal(root().world.economy.shop.inventory.find(i=>i.item_id==='REVIEW-BASIC-MARKER').quantity,1);assert.ok(root().world.economy.shop.inventory.filter(i=>i.item_id!=='REVIEW-BASIC-MARKER').every(i=>i.quantity===0));assert.match(state.passages.at(-1).text,/basic marker is ready/);assert.ok(!available('CRAFT_ASSEMBLE'));assert.ok(!available('CRAFT_ASSEMBLE_BASIC'));
+ assert.equal(state.view.dailyActivity.total.crafting_ms,45000);
+ const saved=f.record(),passages=state.passages,journal=state.journal,dailyActivity=state.view.dailyActivity;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,craftReview:'technical-v1'}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);assert.deepEqual(state.view.dailyActivity,dailyActivity);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_ACCESSIBLE_SQLITE '+JSON.stringify({perception:1,intelligence:1,dexterity:1,noticed:false,basicCraft:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
+});
+
+test('natural 15 V10 native Creativity obstacle, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),creativity:5},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,clinicApproachReview:true,clinicBatchedWalkingReview:true,handcartReview:true});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,economy=root().world.economy;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.economy,economy);assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER creative_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER creative_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ const go=async(target,row)=>{for(let i=0;i<40&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':row);assert.equal(root().world.player.location_id,target);};
+ assert.ok(!available('INCIDENT_PIVOT_CLEAR'));
+ for(const target of ['LOC-0002','LOC-0003','LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
+ assert.ok(available('INCIDENT_PIVOT_CLEAR'));assert.ok(available('INCIDENT_CLEAR'));assert.ok(available('INCIDENT_DECLINE'));
+ const result=await act('INCIDENT_PIVOT_CLEAR',true);assert.equal(result.content_version,'rpg-handcart-creativity-v1');assert.equal(result.own_effects[0].passage,'clear');assert.equal(result.own_effects[0].mastery_delta,0);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);assert.match(state.passages.at(-1).text,/turn it on its wheels/);
+ assert.equal(state.journal.handcartOpportunity.status,'completed');assert.ok(!available('INCIDENT_PIVOT_CLEAR'));await go('LOC-0009','TRAVEL');
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_CREATIVITY_SQLITE '+JSON.stringify({creativity:5,strength:1,balance:1,passage:'clear',rollback:true,coldReopen:true,completeGenesis:false}));
+});
+
+// Candidate native acceptance: opt-in Charisma, real fixture dialogue, rollback and exact reopen.
+test('natural 15 V10 native Charisma role, narrative and exact SQLite recovery',async t=>{
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ for(const charisma of [1,5]){
+  const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+  const values={...freshNaturalValues(),charisma},naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+  const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+  const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,workRoleReview:'charisma-v1'});
+  let platform=f.platform(null,false,review),ref={current:null};
+  let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  let state=opened.model,game=ref.current.session;
+  const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+  const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+  const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.equal(root().world.work_role_review,'charisma-v1');assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.ok(state.journal);assert.ok(state.view.dailyActivity);assert.ok(state.view.financeHistory);};
+  const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+   if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER charisma_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+   state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER charisma_fail');}finally{db.close();}state=await game.refresh();}
+   assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+  assert.ok(!available('ASK_WORK_ROLE'));
+  for(let i=0;i<6;i++)await act('REST_HOME');
+  for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+  await act('LOOK');await act('GREET');assert.equal((await act('TALK')).outcome,'completed');assert.equal((await act('ASK_NAME')).outcome,'completed');
+  assert.ok(available('ASK_WORK_ROLE'));const social=state.view.dailyActivity.total.social_ms;
+  const receipt=await act('ASK_WORK_ROLE',true);
+  assert.equal(receipt.content_version,'natural15-charisma-role-v1');assert.equal(receipt.outcome,charisma===5?'completed':'refused');
+  assert.match(state.passages.at(-1).text,/ask about the person’s work/);
+  assert.ok(state.passages.at(-1).text.includes(receipt.visible_counterparty_response.text));
+  assert.equal(available('ASK_WORK_ROLE'),charisma===1);assert.equal(state.view.dailyActivity.total.social_ms-social,receipt.end_ms-receipt.start_ms);
+  const saved=f.record(),passages=state.passages,journal=state.journal,daily=state.view.dailyActivity;platform.close();
+  const bytes=readFileSync(f.worldPath),{workRoleReview:removed,...without}=review;
+  const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);assert.deepEqual(state.view.dailyActivity,daily);check();platform.close();assert.equal(f.creates(),1);
+  console.log('NATURAL15_CHARISMA_SQLITE '+JSON.stringify({charisma,outcome:receipt.outcome,rollback:true,coldReopen:true,completeGenesis:false}));
+ }
+});
+
+ // Pending integration of the contextual response in the existing Clock.
+ test('natural 15 V10 native Empathy cue, scoped response and exact SQLite recovery',async t=>{
+  const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+  const {validEmpathyObservationReceipt}=await import('../tools/natural15_empathy_observation.mjs');
+  const {validEmpathyResponseReceipt,followsEmpathyCue}=await import('../tools/natural15_empathy_response_receipt.mjs');
+  for(const empathy of [1,5]){
+   const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+   const values={...freshNaturalValues(),empathy};
+   const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+   const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+   const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+   const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,empathyReview:'cue-v1'});
+   let platform=f.platform(null,false,review),ref={current:null};
+   let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+   let state=opened.model,game=ref.current.session;
+   const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+   const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+   const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.equal(root().world.empathy_review,'cue-v1');assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.ok(state.journal&&state.view.dailyActivity&&state.view.financeHistory&&state.view.practice);assert.equal(state.view.dailyActivity.total.recorded_ms,root().receipts.reduce((n,x)=>n+x.receipt.end_ms-x.receipt.start_ms,0));};
+   const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,'missing '+row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+    if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER empathy_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+    state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER empathy_fail');}finally{db.close();}state=await game.refresh();}
+    assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+   assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   for(let i=0;i<6;i++)await act('REST_HOME');
+   for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+   assert.equal((await act('LOOK')).observed_facts.length,1);assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   assert.equal((await act('GREET')).outcome,'completed');
+   const cue=await act('LOOK',true);
+   assert.ok(validEmpathyObservationReceipt(cue,epoch));assert.equal(cue.observed_facts.length,2);assert.equal(cue.observed_facts[1].text,'They step back and pause.');
+   assert.ok(state.passages.at(-1).text.includes('They step back and pause.'));
+   assert.equal(available('ASK_IF_NEEDS_SPACE'),empathy===5);assert.ok(available('TALK'));
+   // Persist the cue before its optional response: opening cannot consume it.
+   const cueRecord=f.record(),cuePassages=state.passages,cueChoices=state.view.choices;
+   platform.close();platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});
+   assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;
+   assert.deepEqual(f.record(),cueRecord);assert.deepEqual(state.passages,cuePassages);assert.deepEqual(state.view.choices,cueChoices);check();
+   const social=state.view.dailyActivity.total.social_ms,accepted=state.view.activity.accepted_conversations;
+   let outcome='not-offered';
+   if(empathy===5){
+    const receipt=await act('ASK_IF_NEEDS_SPACE',true);
+    assert.ok(validEmpathyResponseReceipt(receipt,epoch));assert.ok(followsEmpathyCue(receipt,cue,epoch));assert.equal(receipt.outcome,'completed');
+    assert.equal(receipt.visible_counterparty_response.text,'A moment, please.');
+    assert.ok(state.passages.at(-1).text.includes(receipt.visible_counterparty_response.text));
+    assert.equal(state.view.dailyActivity.total.social_ms-social,receipt.end_ms-receipt.start_ms);outcome=receipt.outcome;
+   }else{
+    assert.equal((await act('LOOK')).observed_facts.length,1);
+    assert.equal(state.view.dailyActivity.total.social_ms,social);
+   }
+   assert.equal(state.view.activity.accepted_conversations,accepted);assert.ok(!available('ASK_IF_NEEDS_SPACE'));
+   assert.equal(root().receipts.filter(x=>x.receipt.source_row_id==='ASK_IF_NEEDS_SPACE').length,empathy===5?1:0);
+   const saved=f.record(),passages=state.passages,journal=state.journal,daily=state.view.dailyActivity;platform.close();
+   const bytes=readFileSync(f.worldPath),{empathyReview:removed,...without}=review;
+   const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+   platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+   state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);assert.deepEqual(state.view.dailyActivity,daily);check();platform.close();assert.equal(f.creates(),1);
+   console.log('NATURAL15_EMPATHY_SQLITE '+JSON.stringify({empathy,cueObserved:true,optionalResponse:empathy===5,outcome,rollback:true,cueColdReopen:true,coldReopen:true,completeGenesis:false}));
+  }
+ });

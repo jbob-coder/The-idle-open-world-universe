@@ -10,6 +10,7 @@ function ActivitySummary({activity,date}){
  return <View style={{gap:6}}>
   <Text accessibilityRole="header" style={s.heading}>Today's recorded activity</Text>
   {activityLabels.map(([key,label])=><Text key={key} style={s.note}>{label}: {duration(activity.today[key])}</Text>)}
+  {[['crafting_ms','Crafting'],['medical_ms','Medical treatment']].filter(([key])=>Object.hasOwn(activity.today,key)).map(([key,label])=><Text key={key} style={s.note}>{label}: {duration(activity.today[key])}</Text>)}
   <Text style={s.heading}>Total today: {duration(activity.today.recorded_ms)}</Text>
   <Text accessibilityRole="header" style={s.heading}>Recent activity</Text>
   {activity.recent_days.map(row=><Text key={row.date} style={s.note}>{row.date}: {duration(row.recorded_ms)}</Text>)}

@@ -1,3 +1,5 @@
+import {freshNaturalValues} from './natural_attributes_v10.mjs';
+import {resolveNatural15CharismaRole,replayNatural15CharismaRole} from './m1a_conversation.mjs';
 // Opt-in disposable review only. Run: node --test tools/check_m1a_work_role_review.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,4 +75,40 @@ test('actual opt-in Clock gateway learns role once and reconstructs it across re
  await assert.rejects(async()=>createM1aDemoGateway({...opts,store:badStore}).readFrame(),/fixture receipt causal mismatch/);
  assert.equal(badStore.read(),badBytes);assert.equal(store.read(),saved);
  const off=createM1aDemoGateway({...opts,store:createAtomicMemoryStore(),workRoleReview:false});assert.ok(!(await off.readView()).choices.some(c=>c.row_id===row));
+});
+
+test('Natural15 opt-in role mode exercises Charisma through Clock and preserves old role mode',async()=>{
+ for(const charisma of [1,5,20]){
+  const fixture=json('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=json('../data/world/local_route_design.json'),store=createAtomicMemoryStore();
+  const values={...freshNaturalValues(),charisma};
+  const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const opts={store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:epoch,workRoleReview:'charisma-v1',naturalBalanceReview};
+  let g=createM1aDemoGateway(opts),seq=0;
+  const command=async row=>{const c=(await g.readView()).choices.find(x=>x.row_id===row);assert.ok(c,row);return {choice_id:c.choice_id,command_id:'CHAR-QA-'+(++seq)}};
+  const act=async row=>{const x=await g.submit(await command(row));assert.equal(x.status,'committed');return x.receipt};
+  for(let i=0;i<6;i++)await act('REST_HOME');
+  for(const name of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','LOOK','GREET','TALK','ASK_NAME'])await act(name);
+  const cmd=await command('ASK_WORK_ROLE'),before=store.read(),fault=createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}});
+  assert.equal((await fault.submit(cmd)).status,'pending');assert.equal(store.read(),before);
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');const receipt=result.receipt;
+  assert.equal(receipt.content_version,'natural15-charisma-role-v1');assert.equal(receipt.outcome,charisma>=5?'completed':'refused');
+  const frame=await g.readFrame(),segments=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));
+  assert.equal(frame.view.visible_facts.some(f=>f.fact_id.startsWith('FIX-WORK-ROLE-')),charisma>=5);
+  assert.ok(projectB2DailyActivity(frame.view,segments,epoch));assert.ok(projectB2Exploration(frame.view,segments,epoch));
+  assert.equal(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(receipt)}).variant_id,'charisma-role.'+receipt.outcome);
+  const saved=store.read();assert.deepEqual((await g.submit(cmd)).receipt,receipt);assert.equal(store.read(),saved);
+  g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);
+  await assert.rejects(async()=>createM1aDemoGateway({...opts,workRoleReview:true}).readView(),/work role review config mismatch/);
+ }
+});
+
+test('Charisma receipt enforces valid epoch and fictional calendar bounds',()=>{
+ const binding={command_id:'CHAR-BOUND',choice_id:'ASK_WORK_ROLE-0',row_id:'ASK_WORK_ROLE',world_id:'M1A-FIX',epoch_id:'E-QA',actor_id:'FIX-P',actor_visible_revision:0,prepared_ms:10000};
+ const receipt={receipt_id:'RCPT-CHAR-BOUND',command_id:binding.command_id,world_id:binding.world_id,epoch_id:binding.epoch_id,actor_id:binding.actor_id,source_choice_id:binding.choice_id,source_row_id:binding.row_id,start_ms:10000,end_ms:15000,outcome:'completed',visible_event_ids:['FIX-PLAYER-1'],observed_facts:[],own_effects:[],visible_counterparty_response:{source_id:'LOBBY-PERSON',text:'I do maintenance work in this building.'},activity_view:null,resulting_public_head:{actor_visible_revision:1},content_version:'natural15-charisma-role-v1'};
+ assert.equal(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(receipt)}).variant_id,'charisma-role.completed');
+ for(const patch of [{start_ms:-5000,end_ms:0},{epoch_id:''},{epoch_id:'bad epoch'},{epoch_id:'A'.repeat(41)},{start_ms:315537897599999,end_ms:315537897604999}]){
+  const bad={...receipt,...patch};
+  assert.throws(()=>validateM1aScopedReceipt(bad,{...binding,epoch_id:bad.epoch_id,prepared_ms:bad.start_ms}));
+  assert.equal(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(bad)}).variant_id,null);
+ }
 });

@@ -1,6 +1,9 @@
+import {empathyResponseVersion,validEmpathyResponseReceipt} from '../tools/natural15_empathy_response_receipt.mjs';
+import {empathyObservationVersion,validEmpathyObservationReceipt} from '../tools/natural15_empathy_observation.mjs';
 import {EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt} from '../tools/b2_employment_exit.mjs';
 import {clinicTreatmentVersion,clinicTreatmentNarration} from '../tools/b2_m2_receipt_contract.mjs';
-import {handcartVersion,handcartRestorationVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
+import {craftVersion,craftAnalysisVersion,craftSearchVersion,craftAccessibleVersion,isCraftVersion,validCraftReceipt,craftNarration} from '../tools/natural15_craft_fixture.mjs';
+import {handcartVersion,handcartRestorationVersion,handcartCreativityVersion,validHandcartReceipt} from '../tools/rpg_handcart_receipt.mjs';
 // Bundled B2 prose v1. Presentation only, after scoped receipt validation.
 // Descriptions from docs/WORLD.md, no invented NPC observations or runtime AI.
 import {AGILITY_PRACTICE_VERSION,validAgilityPracticeReceipt,validTrainingReceipt,isBalancePractice,STRENGTH_PRACTICE_VERSION,validStrengthPracticeReceipt} from '../tools/b2_training.mjs';
@@ -25,9 +28,9 @@ const waits=Object.freeze([
  ]);
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
-import {drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
-import {tacticalCue} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
+import {charismaRoleVersion,validCharismaRoleReceipt,drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
+import {tacticalCue,durabilityTacticalVersion} from '../tools/m3_encounter_review.mjs';
+const versions=Object.freeze({[empathyResponseVersion]:'b2-natural15-empathy-response-prose-v1',[empathyObservationVersion]:'b2-natural15-empathy-observation-v1',[craftVersion]:'b2-natural15-craft-prose-v1',[craftAnalysisVersion]:'b2-natural15-analysis-prose-v1',[craftSearchVersion]:'b2-natural15-search-prose-v1',[craftAccessibleVersion]:'b2-natural15-accessible-craft-prose-v1',[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[handcartCreativityVersion]:'b2-handcart-creativity-prose-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[charismaRoleVersion]:'b2-natural15-charisma-prose-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[durabilityTacticalVersion]:'b2-m3-tactical-durability-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -38,17 +41,20 @@ function baseVariant(r){
  if(!positive(rev)||!Array.isArray(r.own_effects))return null;
  const slot=(rev-1)%3;
  const eco=r.own_effects.length===1?r.own_effects[0]:null;
+ if(isCraftVersion(r.content_version))return validCraftReceipt(r)?{id:'craft.'+r.source_row_id,text:craftNarration(r)}:null;
  if(r.content_version===EMPLOYMENT_EXIT_VERSION)return validEmploymentExitReceipt(r)?{id:'employment.resign.v1',text:'You resign from the maintenance job.'+(eco.payable_minor>0?' You are still owed '+(eco.payable_minor/100).toFixed(2)+' CR.':'')}:null;
  if(r.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(r);return text?{id:'clinic.treatment.v1',text}:null;}
+ if(r.content_version===handcartCreativityVersion)return validHandcartReceipt(r)?{id:'handcart.pivot.clear.v1',text:'Instead of lifting the handcart, you turn it on its wheels and guide it alongside the wall. The passage is clear.'}:null;
  if(r.content_version===handcartRestorationVersion)return validHandcartReceipt(r)?{id:'handcart.restore.v1',text:'You release the wedge. The handcart still narrows the passage, but you can reach the clinic again.'}:null;
  if(r.content_version===handcartVersion){if(!validHandcartReceipt(r))return null;const use=eco.action.includes('_GRIP_');let text=eco.result==='declined'?'You leave the handcart where it stands.':eco.result==='failed_actual'?'You try to shift the handcart, but it stays in place.':eco.passage==='clear'?'You move the handcart aside, leaving the passage clear.':'You wedge the handcart across the passage. The way to the clinic is blocked.';if(use)text+=' You use Grip Bias during the attempt.';if(eco.unlocked.length)text+=' Your practice reveals a new technique.';return {id:'handcart.'+eco.action+'.'+eco.result,text};}
  if(r.content_version===STRENGTH_PRACTICE_VERSION)return validStrengthPracticeReceipt(r)?{id:'practice.strength.v1',text:'You spend a minute on controlled strength exercises, using your own body for resistance.'}:null;
  if(r.content_version===AGILITY_PRACTICE_VERSION)return validAgilityPracticeReceipt(r)?{id:'practice.agility.v1',text:'You practise quick steps and changes of direction for a minute.'}:null;
+ if(r.content_version===charismaRoleVersion)return validCharismaRoleReceipt(r)?{id:'charisma-role.'+r.outcome,text:'You ask about the person’s work in the building.'}:null;
  if(r.content_version==='m1a-work-role-review-v1'){
   if(r.source_row_id!=='ASK_WORK_ROLE'||r.own_effects.length!==0||!['completed','refused','failed_actual'].includes(r.outcome))return null;
   return {id:'work-role.'+r.outcome,text:'You ask about the person’s work in the building.'};
  }
- if(r.content_version===tacticalVersion||r.content_version===tacticalCounterVersion||r.content_version===tacticalGripBraceVersion){
+ if(r.content_version===tacticalVersion||r.content_version===durabilityTacticalVersion||r.content_version===tacticalCounterVersion||r.content_version===tacticalGripBraceVersion){
   if(!validTacticalReceipt(r))return null;
   const row=r.source_row_id;
   let text=row===tacticalGripBraceRow?'You plant a hand on the floor and use Grip Bias to brace against the heavy strike. You land a controlled counter.':row===tacticalCounterRow?'You evade the quick strike and land a controlled counter.':row==='M3_TACTICAL_ENTER'?'You agree to a three-exchange practice bout.':row==='M3_TACTICAL_WITHDRAW'?'You end the practice bout.':row==='M3_TACTICAL_GUARD'?'You keep your guard and do not strike.':eco.threat==='opening'?'You strike during the exposed opening.':eco.threat==='heavy'?'You exchange a strike against the stronger attack.':'You exchange a quick strike.';
@@ -100,6 +106,8 @@ function baseVariant(r){
  if(r.source_row_id==='ASK_NAME'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'name.'+r.outcome,text:'You ask the person’s name.'};
  if(r.source_row_id==='TALK'&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:'talk.'+r.outcome,text:r.outcome==='completed'?'You share a brief conversation with the person in the lobby.':'You ask whether the person has a moment to talk.'};
  if(['GREET','GREET_AGAIN'].includes(r.source_row_id)&&['completed','refused','failed_actual'].includes(r.outcome)&&r.own_effects.length===0)return {id:(r.source_row_id==='GREET_AGAIN'?'greet.again.':'greet.')+r.outcome,text:r.outcome==='failed_actual'?'You greet the person, but receive no reply.':r.source_row_id==='GREET_AGAIN'?'You greet the person again.':'You greet the person in the lobby.'};
+ if(r.content_version===empathyResponseVersion)return validEmpathyResponseReceipt(r)?{id:'empathy.response.'+r.outcome,text:'You ask whether they would like a moment to themselves.'}:null;
+ if(r.content_version===empathyObservationVersion)return validEmpathyObservationReceipt(r)?{id:'look.empathy.'+(r.observed_facts.length===2?'cue':'presence'),text:'You take a moment to look around the shared lobby.'}:null;
  if(r.source_row_id==='LOOK'&&r.outcome==='completed'&&r.own_effects.length===0)return {id:'look.lobby',text:'You take a moment to look around the shared lobby.'};
  if(validHomeRestReceipt(r))return {id:'rest.home.five.v1',text:'You spend five minutes resting in your apartment. You stay where you are as the time passes.'};
  if(validMinuteWaitReceipt(r))return {id:'wait.minute.v1',text:'You remain in the apartment for a full minute. The time passes while you stay where you are.'};

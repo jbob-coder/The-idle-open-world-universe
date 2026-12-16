@@ -1,3 +1,6 @@
+import {reviewEmpathy,resolveEmpathy,replayEmpathy,projectEmpathyCueFromReceipt} from './natural15_empathy_review_candidate.mjs';
+import {empathyResponseRow,followsEmpathyCue} from './natural15_empathy_response_receipt.mjs';
+import {empathyObservationVersion,stageEmpathyObservation} from './natural15_empathy_observation.mjs';
 import {openB2ClinicEconomyReview,openB2ClinicStaffReview,previewB2StaffedTreatmentReview,stageB2StaffedTreatmentReview} from './b2_clinic_service_review.mjs';
 import {validB2ClinicConfig} from './b2_economy_review.mjs';
 import {clinicTreatmentRow,clinicTreatmentMs} from './b2_m2_receipt_contract.mjs';
@@ -20,7 +23,7 @@ import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 import {createHistoricalNpcClockReplay} from './historical_npc_clock_replay.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
-import {conversationWindow,resolveM1aConversation,replayM1aConversation,resolveM1aWorkRole,replayM1aWorkRole} from './m1a_conversation.mjs';
+import {conversationWindow,resolveM1aConversation,replayM1aConversation,resolveM1aWorkRole,replayM1aWorkRole,resolveNatural15CharismaRole,replayNatural15CharismaRole} from './m1a_conversation.mjs';
 import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './m1a_relationship.mjs';
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
@@ -29,12 +32,13 @@ import {AGILITY_PRACTICE_ROW,canPracticeAgility,STRENGTH_PRACTICE_ROW,canPractic
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {assertB2OpeningFinance,openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows,isMaintenanceJobRow,validMaintenanceQualificationReview,qualifiesB2Maintenance} from './b2_economy_review.mjs';
 import {canB2ExpiredJobReapply,stageB2FixtureJobReapply} from './b2_employment_reapplication_review.mjs';
+import {craftRows,isCraftRow,craftDuration,openCraftFixture,craftChoices,stageCraftFixture,technicalCraftMode,perceptiveCraftMode,accessibleCraftMode} from './natural15_craft_fixture.mjs';
 import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
-import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {m2Duration,clockContentVersion,charismaRoleVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
-import {gripBraceDefinitionVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
+import {gripBraceDefinitionVersion,isDurabilityTacticalDefinition,durabilityTacticalVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -54,7 +58,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
 const equal=(a,b)=>canonicalWorldJson(a)===canonicalWorldJson(b);
 
 export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P',
-  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,employmentReapplicationReview=false,employmentExitReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
+  seed='M1A-FIXTURE-v1',npcClock=false,expectedEpoch='E1',economyReview=false,awakeningReview=null,healthReview=null,encounterReview=null,workRoleReview=false,empathyReview=false,employmentReapplicationReview=false,employmentExitReview=false,openingFinanceReview=null,naturalBalanceReview=null,maintenanceQualificationReview=null,clinicApproachReview=false,clinicBatchedWalkingReview=false,handcartReview=false,clinicTreatmentReview=null,craftReview=false,npcPolicy=decideM1aNpcIntent,canTraverse=({route_id})=>accessible.has(route_id)||(clinicApproachReview===true&&isClinicApproachRoute(route_id))}){
  ok(store&&typeof store.read==='function'&&typeof store.compareAndSwap==='function','missing CAS store');
  const fresh=fixture?.version==='npc-m1a-synthetic-v0.3';
  ok(fixture?.status==='review_only'&&(fresh||fixture.version==='npc-m1a-synthetic-v0.2')&&(!fresh||npcClock===true),'not M1-A fixture');
@@ -65,8 +69,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(typeof seed==='string'&&seed.length>0&&seed.length<=128,'invalid fixture seed');
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
  ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
- ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8,9].includes(naturalBalanceReview?.version)),'batched clinic walking requires explicit conditioning review');
- ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
+ ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8,9,10].includes(naturalBalanceReview?.version)),'batched clinic walking requires an explicit compatible natural review');
+ ok(workRoleReview===false||((workRoleReview===true||workRoleReview==='charisma-v1'&&naturalBalanceReview?.version===10)&&fresh&&npcClock),'work role requires explicit age-free Clock review');
+ ok(empathyReview===false||(empathyReview==='cue-v1'&&fresh&&npcClock&&naturalBalanceReview?.version===10),'empathy requires explicit Natural15 Clock review');
  ok(employmentExitReview===false||(employmentExitReview===true&&economyReview===true&&fresh&&npcClock),'employment exit requires explicit economy review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
@@ -79,12 +84,14 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthBinding=healthConfig===null?null:validateH1ClockReview(healthConfig);
  ok(healthBinding===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
  const healthStage=healthBinding?.domainStage??null;
+ ok(craftReview===false||([true,technicalCraftMode,perceptiveCraftMode,accessibleCraftMode].includes(craftReview)&&fresh&&npcClock&&economyReview&&healthStage&&naturalBalanceReview?.version===10),'craft requires explicit Natural15, health and economy review');
  const clinicTreatment=clinicTreatmentReview===null?null:copy(clinicTreatmentReview);
  ok(clinicTreatment===null||(fresh&&npcClock&&economyReview&&clinicApproachReview&&healthStage&&exact(clinicTreatment,['config','roster'])&&validB2ClinicConfig(clinicTreatment.config)&&clinicTreatment.config.rule.duration_ms===clinicTreatmentMs&&typeof healthStage.advanceTreatment==='function'),'invalid explicit clinic treatment review');
- ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires explicit V8 clinic/health/mastery review');
+ ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9,10].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires compatible clinic/health/mastery review');
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
+ const receiptVersion=row=>row==='LOOK'&&empathyReview==='cue-v1'?empathyObservationVersion:row==='ASK_WORK_ROLE'&&workRoleReview==='charisma-v1'?charismaRoleVersion:row==='M3_TACTICAL_STRIKE'&&isDurabilityTacticalDefinition(encounterConfig?.version)?durabilityTacticalVersion:clockContentVersion(row);
  const brace=encounterConfig?.version===gripBraceDefinitionVersion;
  ok(!brace||(naturalBalanceReview?.version>=4&&typeof awakeningReview?.createGripBrace==='function'),'combat ability requires scoped natural and mastery review');
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch,gripBraceReview:brace?awakeningReview.createGripBrace():null});
@@ -109,7 +116,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(clinicApproachReview)initial.clinic_approach_review=true;
  if(clinicBatchedWalkingReview)initial.clinic_batched_walking_review=true;
  if(handcartStage){initial.handcart_review=true;initial.handcart=null;}
- if(workRoleReview)initial.work_role_review=true;
+ if(workRoleReview)initial.work_role_review=workRoleReview;
+ if(empathyReview)initial.empathy_review=empathyReview;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  if(employmentExitReview)initial.employment_exit_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -132,7 +140,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(encounterStage){initial.encounter_review_config=copy(encounterConfig);initial.encounter=encounterStage.open(initial);}
  }
  if(clinicTreatment){initial.economy=openB2ClinicEconomyReview(initial,clinicTreatment.config,healthConfig.policy,openingFinance);initial.clinic_staff_review=openB2ClinicStaffReview(initial,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,openingFinance);}
- // This initial review lane admits only positive-HP, damage-free recovery.
+ if(craftReview)initial.economy.craft_review=openCraftFixture(craftReview);
+  const craftContext=w=>[projectNaturalBalance(w.natural_balance).values,healthStage.ownHealth(w,w.health)];
+  const stageCraftAction=(w,row,end)=>{if(!isCraftRow(row))return null;ok(craftReview&&w.encounter?.phase!=='active','craft review not admitted');return stageCraftFixture(w,...craftContext(w),row,end);};
+  // This initial review lane admits only positive-HP, damage-free recovery.
  // Each committed interval is evaluated once for both explicit subjects.
  const healthEligible=()=>copy(healthConfig.eligible);
  // The fixture owns this single object. Player commands contain no contact data.
@@ -183,8 +194,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  // admitted visibility area. Do not infer general perception from co-location.
  const canObserve=(player,npc)=>npcClock&&player.transit===null&&player.location_id==='LOC-0003'&&
    npc?.location_id===player.location_id&&npc.condition?.life_status==='living';
- const observation=(player,npc,end,revision)=>{
+ const observation=(player,npc,end,revision,prior=null)=>{
    ok(canObserve(player,npc),'fixture observation not authorized');
+   if(empathyReview==='cue-v1')return stageEmpathyObservation(player,npc,prior,end-5000,end,revision);
    return [{fact_id:'FIX-LOOK-'+revision,source_id:'FIX-PLAYER-'+revision,as_of_ms:end,
       text:'Someone else is present in the shared lobby.',certainty:'observed'}];
  };
@@ -199,16 +211,30 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  };
  const moving=row=>['TRAVEL','RETURN','RESUME'].includes(row);
  const conditioningWalkContext=(p,row)=>{
-   if(!clinicBatchedWalkingReview||!moving(row))return null;
+   if(!clinicBatchedWalkingReview||!moving(row)||initial.natural_balance?.policy.version===10)return null;
    const route=p.transit?.route_id??nextLeg(p.location_id,row)?.[0];
    return isClinicApproachRoute(route)?{route_id:route,duration_ms:movementDuration(p,row)}:null;
  };
- const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE'].includes(row);
+ function empathyContext(player,npc,natural,prior,revision,now,memory){
+   if(empathyReview!=='cue-v1'||!memory||!canObserve(player,npc)||!natural||conversationWindow(opening,now).end>MAX_TICK)return null;
+   const ctx={world_id:npc.world_id,epoch_id:npc.epoch_id,encounter_id:'FIX-LOOK-'+revision,actor_id:player.actor_id,subject_id:npc.actor_id,revision,now,location_id:player.location_id,present:true,can_communicate:true};
+   const knowledge=projectEmpathyCueFromReceipt(prior,ctx);
+   if(!knowledge)return null;
+   const values=projectNaturalBalance(natural).values;
+   return reviewEmpathy(values,npc,knowledge,ctx)?.choice===empathyResponseRow?{values,knowledge,ctx}:null;
+ }
+ function empathyReply(player,npc,natural,prior,revision,start,end,memory,workReserved=null){
+   const context=empathyContext(player,npc,natural,prior,revision,start,memory);
+   ok(context,'fixture empathy response not authorized');
+   const {values,knowledge,ctx}=context;
+   return workReserved===null?replayEmpathy(values,npc,knowledge,ctx,memory,end):resolveEmpathy(values,npc,knowledge,ctx,memory,workReserved,end);
+ }
+ const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE',empathyResponseRow].includes(row);
  // Replay only deterministic fixture player movement, not NPC decisions or
  // historical access policy. A shaped receipt is not proof of an actual arrival.
- function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null){
+ function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,expectedEconomyEffects=[],expectedAwakeningFacts=[],knownWorkRole=null,natural=null,priorReceipt=null){
    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
-   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(r.source_row_id))?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
+   ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?movementDuration(player,r.source_row_id):(isTrainingPractice(r.source_row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(r.source_row_id))?BALANCE_PRACTICE_MS:r.source_row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(r.source_row_id)?economyDuration(r.source_row_id):isCraftRow(r.source_row_id)?craftDuration(r.source_row_id):isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:(m2Duration(r.source_row_id)??5000))),'fixture receipt interval mismatch');
    let next=player,effects=expectedEconomyEffects,outcome=expectedEconomyEffects.some(e=>e.kind==='handcart_incident'&&e.result==='failed_actual')?'failed_actual':'completed';
    if(move){
      let transit=player.transit;
@@ -239,9 +265,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      ok(observed&&memory&&canObserve(player,npc),'fixture conversation not authorized');
      const talk=replayM1aConversation(npc,start,end,memory);outcome=talk.outcome;response=talk.response;
    }
-   if(r.source_row_id==='ASK_WORK_ROLE'){
+   if(r.source_row_id===empathyResponseRow){
+      ok(followsEmpathyCue(r,priorReceipt,admission.epoch_id),'fixture empathy cue mismatch');
+      const answer=empathyReply(player,npc,natural,priorReceipt,revision-1,start,end,memory);outcome=answer.outcome;response=answer.response;
+    }
+    if(r.source_row_id==='ASK_WORK_ROLE'){
      ok(workRoleReview&&observed&&memory&&relationship?.rapport>0&&knownName&&!knownWorkRole&&canObserve(player,npc),'fixture work role not authorized');
-     const role=replayM1aWorkRole(npc,start,end,memory);outcome=role.outcome;response=role.response;
+     const role=workRoleReview==='charisma-v1'?replayNatural15CharismaRole(npc,start,end,memory,projectNaturalBalance(natural).values):replayM1aWorkRole(npc,start,end,memory);outcome=role.outcome;response=role.response;
    }
    if(r.source_row_id==='ASK_NAME'){
      ok(observed&&memory&&relationship?.rapport>0&&!knownName&&canObserve(player,npc),'fixture name request not authorized');
@@ -260,7 +290,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(r.source_row_id==='END_CONTACT')ok(knownContact&&player.transit===null,'fixture contact withdrawal not authorized');
    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
-      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):expectedAwakeningFacts)&&
+      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,empathyReview==='cue-v1'?npc:initial.npc,end,revision,memory):expectedAwakeningFacts)&&
       equal(r.visible_counterparty_response,response),'fixture receipt causal mismatch');
    return next;
  }
@@ -287,7 +317,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     ok(clinicTreatment?equal(root.world.clinic_staff_review,initial.clinic_staff_review):!Object.hasOwn(root.world,'clinic_staff_review'),'clinic staff config mismatch');
    ok(clinicBatchedWalkingReview?root.world.clinic_batched_walking_review===true:!Object.hasOwn(root.world,'clinic_batched_walking_review'),'clinic batched walking config mismatch');
    ok(handcartStage?root.world.handcart_review===true:!Object.hasOwn(root.world,'handcart_review'),'handcart config mismatch');
-   ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
+   ok(workRoleReview?root.world.work_role_review===workRoleReview:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
+   ok(empathyReview?root.world.empathy_review===empathyReview:!Object.hasOwn(root.world,'empathy_review'),'empathy review config mismatch');
    ok(maintenance===null?!Object.hasOwn(root.world,'maintenance_qualification_review'):equal(root.world.maintenance_qualification_review,maintenance),'maintenance qualification policy mismatch');
    let naturalBalance=initial.natural_balance;
    let economy=initial.economy,awakening=initial.awakening,health=initial.health,encounter=initial.encounter,handcart=initial.handcart;
@@ -300,17 +331,18 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE','END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,clinicTreatmentRow].includes(r.source_row_id) &&
+       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','ASK_WORK_ROLE',empathyResponseRow,'END_CONTACT',...trainingRows,STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW,...messageRows,...economyRows,...awakeningRows,...allEncounterRows,...handcartRows,...craftRows,clinicTreatmentRow].includes(r.source_row_id) &&
        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
        r.resulting_public_head?.actor_visible_revision===i+1 &&
-       r.content_version===(clockContentVersion(r.source_row_id)),'invalid fixture receipt chain');
+       r.content_version===(receiptVersion(r.source_row_id)),'invalid fixture receipt chain');
      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
      let economyEffects=[];
      if(isEconomyRow(r.source_row_id)){ok(economyReview,'economy review not enabled');const staged=stageEconomy(economy,player,r.source_row_id,r.start_ms,r.end_ms,i+1,naturalBalance);economy=staged.state;economyEffects=staged.effects;}
-     let awakeningFacts=[];
+     const crafted=stageCraftAction({...initial,player,revision:i,now_ms:r.start_ms,economy,natural_balance:naturalBalance,health,encounter},r.source_row_id,r.end_ms);if(crafted){economy=crafted.state;economyEffects.push(...crafted.effects);}
+      let awakeningFacts=[];
       const incidentBefore={...initial,player,revision:i,now_ms:r.start_ms,natural_balance:naturalBalance,health,awakening,encounter,handcart};
       const incident=stageHandcart(incidentBefore,r.source_row_id,r.command_id,r.end_ms);
       if(incident){handcart=incident.state;economyEffects.push(incident.effect);}
@@ -323,7 +355,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
          const treatment=clinicAction(before,r.source_row_id,r.end_ms);if(treatment){economy=treatment.state;economyEffects.push(...treatment.effects);}
          if(encounterStage){const nextClock=replayHistoricalClock(historicalClock,{start_ms:r.start_ms,end_ms:r.end_ms});const e=advanceEncounter({...before,awakening:incidentBefore.awakening},encounter,health,r.source_row_id,r.end_ms,nextClock,r.command_id);if(e.masteryPatch)awakening=mergeHandcartMastery({state:awakening},e).state;encounter=e.encounter;health=treatment?treatment.health:e.health;historicalClock=nextClock;if(e.outcome)economyEffects.push(e.outcome);}else health=treatment?treatment.health:advanceHealth(before,health,r.end_ms);}
       const walkContext=conditioningWalkContext(player,r.source_row_id);
-      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance);
+      player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,economyEffects,awakeningFacts,knownWorkRole,naturalBalance,i?root.receipts[i-1].receipt:null);
      if(naturalBalance)naturalBalance=advanceNaturalBalance(naturalBalance,r,walkContext);
      handcart=discoverHandcart({...initial,player,revision:i+1,now_ms:r.end_ms},handcart);
      foundation=advanceFoundation(foundation,r.source_row_id);
@@ -353,11 +385,11 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole};
  }
  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
-   choice_id:`${row}-${world.revision}`,row_id:row,row_version:clockContentVersion(row),
+   choice_id:`${row}-${world.revision}`,row_id:row,row_version:receiptVersion(row),
    actor_id:playerId,world_id:world.world_id,epoch_id:world.epoch_id,
    actor_visible_revision:world.revision,prepared_ms:world.now_ms,
    expires_ms:Math.min(MAX_TICK,world.now_ms+60000),
-   label,preview:{kind:'conditional',...(Number.isSafeInteger(durationMs)&&durationMs>0&&durationMs<=MAX_TICK-world.now_ms?{expected_duration_ms:durationMs}:{}),...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:world.natural_balance?(world.natural_balance.value===20?'One minute of controlled practice. Your natural Balance is already at its maximum.':'One minute of controlled practice, then a one-minute interval. Qualifying sessions count toward the next Balance increase.'):'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
+   label,preview:{kind:'conditional',...(Number.isSafeInteger(durationMs)&&durationMs>0&&durationMs<=MAX_TICK-world.now_ms?{expected_duration_ms:durationMs}:{}),...(isBalancePractice(row)?{warning_text:'One minute of balance practice. Three completed foundation sessions unlock controlled practice; no guaranteed attribute growth.'}:row===CONTROL_PRACTICE_ROW?{warning_text:world.natural_balance?.policy.version===10?'One minute of controlled practice. This does not increase natural attributes.':world.natural_balance?(world.natural_balance.value===20?'One minute of controlled practice. Your natural Balance is already at its maximum.':'One minute of controlled practice, then a one-minute interval. Qualifying sessions count toward the next Balance increase.'):'One minute of controlled balance practice, followed by a one-minute interval before repeating it. No guaranteed attribute growth.'}:row==='ASK_NAME'?{warning_text:'The person may decline. A name is not permission to contact them.'}:row==='ASK_CONTACT'?{warning_text:'The person may decline. Exchange does not guarantee replies.'}:row==='END_CONTACT'?{warning_text:'Withdraw your contact permission. A new exchange requires consent.'}:{}),...(relationship?{warning_text:b2RelationshipPreview(relationship,row,world.now_ms+durationMs)}:{})},warnings:[]
  });
  // Only a boolean policy decision is authoritative, at availability and final admission.
  const routeAllowed=(query,world)=>{
@@ -366,7 +398,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    ok(allowed===true||allowed===false,'invalid route authority result');
    return allowed;
  };
- function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null){
+ function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null,priorReceipt=null){
    const p=world.player, choices=[];
    const encounterChoices=encounterStage?encounterStage.choices(world,world.encounter,world.health,encounterAvailability(world)).map(c=>makeChoice(world,c.row_id,c.label,c.duration_ms)):[];
    if(encounterStage&&world.encounter.phase==='active')return encounterChoices;
@@ -392,6 +424,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      choices.push(makeChoice(world,'ASK_NAME','Ask the person’s name',conversationWindow(opening,world.now_ms).end-world.now_ms));
    if(observed&&memory&&relationship?.rapport>0&&knownName&&!knownContact&&canObserve(p,world.npc)&&conversationWindow(opening,world.now_ms).end<=MAX_TICK)
      choices.push(makeChoice(world,'ASK_CONTACT','Ask to exchange contact information',conversationWindow(opening,world.now_ms).end-world.now_ms));
+   if(observed&&empathyContext(p,world.npc,world.natural_balance,priorReceipt,world.revision,world.now_ms,memory))choices.push(makeChoice(world,empathyResponseRow,'Ask if they need a moment',conversationWindow(opening,world.now_ms).end-world.now_ms));
    if(workRoleReview&&observed&&memory&&relationship?.rapport>0&&knownName&&!knownWorkRole&&canObserve(p,world.npc)&&conversationWindow(opening,world.now_ms).end<=MAX_TICK)
       choices.push(makeChoice(world,'ASK_WORK_ROLE','Ask about the person’s work',conversationWindow(opening,world.now_ms).end-world.now_ms));
     if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)choices.push(makeChoice(world,'END_CONTACT','Withdraw contact permission',5000));
@@ -405,12 +438,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
    if(economyReview)for(const choice of economyChoices(world.economy,p,world.now_ms,employmentExitReview))if(!isMaintenanceJobRow(choice.row)||maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms))choices.push(makeChoice(world,choice.row,choice.label,choice.duration));
    if(employmentReapplicationReview&&maintenanceAllowed(world.natural_balance,p,world.revision,world.now_ms)&&canB2ExpiredJobReapply(world.economy,p,world.now_ms))choices.push(makeChoice(world,'APPLY_JOB','Reapply for the maintenance job',economyDuration('APPLY_JOB')));
-   if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
+   if(craftReview)for(const c of craftChoices(world,...craftContext(world)))choices.push(makeChoice(world,c.row,c.label,c.duration));
+    if(awakeningReview&&world.now_ms+5000<=MAX_TICK)for(const c of awakeningReview.choices(world,world.awakening))if(world.now_ms+c.durationMs<=MAX_TICK)choices.push(makeChoice(world,c.rowId,c.label,c.durationMs));
    if(handcartStage&&world.handcart)for(const c of handcartStage.choices(world,world.handcart))choices.push(makeChoice(world,c.row_id,c.label,c.duration_ms));
    const offer=clinicOffer(world);if(offer)choices.push(makeChoice(world,clinicTreatmentRow,'Receive treatment — '+(offer.fee_minor/100).toFixed(2)+' CR',offer.duration_ms));
    return healthBinding?[...choices,...encounterChoices].filter(c=>healthBinding.allows(world,world.health,c.row_id)):[...choices,...encounterChoices];
  }
- function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null){
+ function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,knownWorkRole=null,priorReceipt=null){
    const t=world.player.transit;
    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
    const abilityPage=awakeningReview?.status?.(world,world.awakening)??null;
@@ -423,7 +457,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      location,own_status:{...(world.natural_balance?{natural_balance:projectNaturalBalance(world.natural_balance)}:{}),...(economyReview?{credits:economyBalance(world.economy),inventory:projectOwnInventory(world,awakeningReview!==null),...(employment?{employment}:{})}:{}),...(healthStage?{health:healthBinding.ownHealth(world,world.health),own_injuries:healthStage.ownInjuries(world,world.health)}:{}),...(abilityPage?{ability_page:abilityPage}:{})},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[]),...(knownWorkRole?[copy(knownWorkRole)]:[])],known_capabilities:awakeningReview?awakeningReview.capabilities(world,world.awakening):[],
      active_activity:t?{kind:'travel',route_id:t.route_id,
        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
-     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole)};
+     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole,priorReceipt)};
  }
  const buildWork=(s,end,event)=>({
    world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
@@ -436,10 +470,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    task_evidence_id:'FIX-TASK-MAINTENANCE',expected_subject_revision:s.npc.revision
  });
 
- function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null){
+ function stage(world,choice,memory=null,relationship=null,knownName=null,commandId=null,priorReceipt=null){
    const isMove=moving(choice.row_id),s=copy(world),start=s.now_ms;
    let travel=null,route=null,before=0;
-   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(choice.row_id))?BALANCE_PRACTICE_MS:choice.row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
+   const until=conversation(choice.row_id)?conversationWindow(opening,start).end:start+(isMove?movementDuration(s.player,choice.row_id):(isTrainingPractice(choice.row_id)||[STRENGTH_PRACTICE_ROW,AGILITY_PRACTICE_ROW].includes(choice.row_id))?BALANCE_PRACTICE_MS:choice.row_id===clinicTreatmentRow?clinicTreatmentMs:isEconomyRow(choice.row_id)?economyDuration(choice.row_id):isCraftRow(choice.row_id)?craftDuration(choice.row_id):isHomeRest(choice.row_id)?HOME_REST_MS:isMinuteWait(choice.row_id)?MINUTE_WAIT_MS:(m2Duration(choice.row_id)??5000));
    if(isHomeRest(choice.row_id))ok(canHomeRest(world.player,npcClock),'fixture home rest not authorized');
    if(isMinuteWait(choice.row_id))ok(canWaitMinute(world.player,npcClock),'fixture minute wait not authorized');
    if(isTrainingPractice(choice.row_id))ok(canPracticeBalance(world.player,npcClock),'fixture training not authorized');
@@ -478,13 +512,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        const {begin}=conversationWindow(opening,start);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:begin});
        const workReserved=decideM1aNpcIntent(snapshot.npc,{start_ms:begin,end_ms:until})==='work';
-       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved,admission.epoch_id):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):choice.row_id==='ASK_WORK_ROLE'?resolveM1aWorkRole(snapshot.npc,start,until,memory,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
+       talk=choice.row_id===empathyResponseRow?empathyReply(world.player,snapshot.npc,world.natural_balance,priorReceipt,world.revision,start,until,memory,workReserved):choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved,admission.epoch_id):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):choice.row_id==='ASK_WORK_ROLE'?(workRoleReview==='charisma-v1'?resolveNatural15CharismaRole(snapshot.npc,start,until,memory,workReserved,projectNaturalBalance(world.natural_balance).values):resolveM1aWorkRole(snapshot.npc,start,until,memory,workReserved)):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:begin,end_ms:until});
-       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):choice.row_id==='ASK_WORK_ROLE'?replayM1aWorkRole(snapshot.npc,start,until,memory):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
+       ok(equal(talk,choice.row_id===empathyResponseRow?empathyReply(world.player,snapshot.npc,world.natural_balance,priorReceipt,world.revision,start,until,memory):choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):choice.row_id==='ASK_WORK_ROLE'?(workRoleReview==='charisma-v1'?replayNatural15CharismaRole(snapshot.npc,start,until,memory,projectNaturalBalance(world.natural_balance).values):replayM1aWorkRole(snapshot.npc,start,until,memory)):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
      const treatment=clinicAction(world,choice.row_id,until);
-     const economy=treatment??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
+     const economy=treatment??stageCraftAction(world,choice.row_id,until)??(isEconomyRow(choice.row_id)?stageEconomy(world.economy,world.player,choice.row_id,start,until,s.revision+1,world.natural_balance):null);
      const incident=stageHandcart(world,choice.row_id,commandId,until);
      let awakening=awakeningReview?mergeHandcartMastery(awakeningReview.advance(world,world.awakening,choice.row_id,commandId,until),incident):null;
      const encounter=encounterStage?advanceEncounter(world,world.encounter,world.health,choice.row_id,until,clock,commandId):null;
@@ -538,9 +572,10 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      ok(replay.choice_id===command.choice_id,'divergent command identity');
      return {status:'committed',receipt:copy(replay.receipt)};
    }
-   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole).find(c=>c.choice_id===command.choice_id);
+   const priorReceipt=root.receipts.at(-1)?.receipt??null;
+   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole,priorReceipt).find(c=>c.choice_id===command.choice_id);
    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
-   const result=stage(root.world,choice,memory,relationship,knownName,command.command_id);
+   const result=stage(root.world,choice,memory,relationship,knownName,command.command_id,priorReceipt);
    if(result===null)return {status:'rejected'};
    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
      resolveM1aGreeting(result.state.npc,result.receipt.start_ms,result.receipt.end_ms,choice.row_id==='GREET_AGAIN'?memory:null):null;
@@ -549,15 +584,15 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
      actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
      start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
      outcome:result.talk?.outcome??greeting?.outcome??result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
-     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
+     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision,memory):(result.awakeningFacts??[]),own_effects:result.receipt.own_effects,
      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
      resulting_public_head:{actor_visible_revision:result.state.revision},
-     content_version:clockContentVersion(choice.row_id)};
+     content_version:receiptVersion(choice.row_id)};
    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
    const replayTreatment=clinicAction(root.world,choice.row_id,receipt.end_ms);
-   const replayEconomy=replayTreatment??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
+   const replayEconomy=replayTreatment??stageCraftAction(root.world,choice.row_id,receipt.end_ms)??(isEconomyRow(choice.row_id)?stageEconomy(root.world.economy,root.world.player,choice.row_id,receipt.start_ms,receipt.end_ms,result.state.revision,root.world.natural_balance):null);
    if(replayEconomy)ok(equal(replayEconomy.state,result.state.economy),'economy staged replay mismatch');
    const replayIncident=stageHandcart(root.world,choice.row_id,command.command_id,receipt.end_ms);
    if(handcartStage)ok(equal(discoverHandcart(result.state,replayIncident?.state??root.world.handcart),result.state.handcart),'handcart staged replay mismatch');
@@ -567,7 +602,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(replayAwakening)ok(equal(replayAwakening.state,result.state.awakening),'awakening staged replay mismatch');
    if(replayEncounter)ok(equal(replayEncounter.encounter,result.state.encounter)&&equal(replayTreatment?replayTreatment.health:replayEncounter.health,result.state.health),'encounter staged replay mismatch');
    else if(healthStage)ok(equal(replayTreatment?replayTreatment.health:advanceHealth(root.world,root.world.health,receipt.end_ms),result.state.health),'health staged replay mismatch');
-   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance),result.state.player),
+   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,[...(replayEconomy?.effects??[]),...(replayAwakening?.effects??[]),...(replayEncounter?.outcome?[replayEncounter.outcome]:[]),...(replayIncident?[replayIncident.effect]:[])],replayAwakening?.facts??[],knownWorkRole,root.world.natural_balance,priorReceipt),result.state.player),
       'fixture staged player mismatch');
    if(npcClock)auditNpcClock(result.state);
    if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
@@ -612,8 +647,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    return {status:'pending'};
  }
  read(); // Reject incompatible stored data before exposing a gateway.
- return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole)},
-   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole),receipts:root.receipts.map(item=>copy(item.receipt))};},
+ return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole,root.receipts.at(-1)?.receipt??null)},
+   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,knownWorkRole,root.receipts.at(-1)?.receipt??null),receipts:root.receipts.map(item=>copy(item.receipt))};},
    submit:async command=>submit(command),
    reconcile:async command=>reconcile(command),
    reconcilePrepared:async binding=>reconcilePrepared(binding)});
