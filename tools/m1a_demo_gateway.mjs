@@ -29,7 +29,7 @@ import {AGILITY_PRACTICE_ROW,canPracticeAgility,STRENGTH_PRACTICE_ROW,canPractic
 import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
 import {assertB2OpeningFinance,openB2EconomyReview,economyBalance,economyChoices,economyDuration,stageB2EconomyReview,isEconomyRow,economyRows,isMaintenanceJobRow,validMaintenanceQualificationReview,qualifiesB2Maintenance} from './b2_economy_review.mjs';
 import {canB2ExpiredJobReapply,stageB2FixtureJobReapply} from './b2_employment_reapplication_review.mjs';
-import {craftRows,isCraftRow,craftDuration,openCraftFixture,craftChoices,stageCraftFixture} from './natural15_craft_fixture.mjs';
+import {craftRows,isCraftRow,craftDuration,openCraftFixture,craftChoices,stageCraftFixture,technicalCraftMode} from './natural15_craft_fixture.mjs';
 import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
@@ -80,7 +80,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const healthBinding=healthConfig===null?null:validateH1ClockReview(healthConfig);
  ok(healthBinding===null||(fresh&&npcClock),'health requires explicit age-free Clock review');
  const healthStage=healthBinding?.domainStage??null;
- ok(craftReview===false||(craftReview===true&&fresh&&npcClock&&economyReview&&healthStage&&naturalBalanceReview?.version===10),'craft requires explicit Natural15, health and economy review');
+ ok(craftReview===false||([true,technicalCraftMode].includes(craftReview)&&fresh&&npcClock&&economyReview&&healthStage&&naturalBalanceReview?.version===10),'craft requires explicit Natural15, health and economy review');
  const clinicTreatment=clinicTreatmentReview===null?null:copy(clinicTreatmentReview);
  ok(clinicTreatment===null||(fresh&&npcClock&&economyReview&&clinicApproachReview&&healthStage&&exact(clinicTreatment,['config','roster'])&&validB2ClinicConfig(clinicTreatment.config)&&clinicTreatment.config.rule.duration_ms===clinicTreatmentMs&&typeof healthStage.advanceTreatment==='function'),'invalid explicit clinic treatment review');
  ok(handcartReview===false||(handcartReview===true&&clinicApproachReview&&[8,9,10].includes(naturalBalanceReview?.version)&&healthStage&&typeof awakeningReview?.createHandcart==='function'),'handcart requires compatible clinic/health/mastery review');
@@ -135,7 +135,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    if(encounterStage){initial.encounter_review_config=copy(encounterConfig);initial.encounter=encounterStage.open(initial);}
  }
  if(clinicTreatment){initial.economy=openB2ClinicEconomyReview(initial,clinicTreatment.config,healthConfig.policy,openingFinance);initial.clinic_staff_review=openB2ClinicStaffReview(initial,clinicTreatment.config,healthConfig.policy,clinicTreatment.roster,openingFinance);}
- if(craftReview)initial.economy.craft_review=openCraftFixture();
+ if(craftReview)initial.economy.craft_review=openCraftFixture(craftReview);
   const craftContext=w=>[projectNaturalBalance(w.natural_balance).values,healthStage.ownHealth(w,w.health)];
   const stageCraftAction=(w,row,end)=>{if(!isCraftRow(row))return null;ok(craftReview&&w.encounter?.phase!=='active','craft review not admitted');return stageCraftFixture(w,...craftContext(w),row,end);};
   // This initial review lane admits only positive-HP, damage-free recovery.
