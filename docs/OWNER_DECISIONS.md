@@ -1,3 +1,32 @@
+## CURRENT — Delegated Flexibility audit and retirement (2026-12-15 AST)
+
+Under the owner's instruction to proceed automatically with attribute design, the design coordinator decided to retire Flexibility (`flexibility`) as an independent spendable natural attribute. This is a delegated design decision, not a separately spoken owner approval or a runtime change. Target roster: 25 (7 physical, 10 mental, 8 social); five retained functional roles previously owner-approved, twenty retained roles pending. Retired IDs: movement_speed, coordination, flexibility. All retained player stats start at 1 and retain the natural human cap of 20. Earlier counts of 26–28 describe historical checkpoints.
+
+### Gameplay rationale and alternatives
+
+Actual catalog describes Flexibility as usable joint mobility, distinct in real anatomy but too narrow as an independent investment in this text RPG. No unique recurring gameplay loop or calibrated Flexibility consumer was established by the inspected sources. Retaining it would require either rare bespoke checks or duplicate gates on common maneuvers. Do not invent a universal injury-prevention bonus merely to justify it. Do not conflate rapid body control with the range of motion of a joint or assign every former Flexibility check automatically to Agility.
+
+Scenario comparison (design analysis, not engine execution):
+
+| Scenario | Proposed authority without independent Flexibility |
+|---|---|
+| Duck under a moving obstacle or change posture quickly | Agility for the rapid controlled maneuver; actual clearance/anatomy for feasibility |
+| Crawl through a narrow opening | Authored dimensions, body/anatomy and current injury restrictions; Agility only if rapid controlled movement actually matters |
+| Reach or manipulate an object in an awkward position | Actual reach and posture conditions; Dexterity only for precision manipulation |
+| Escape a restraint | Specific restraint, available movement, tools, abilities and relevant Strength or Dexterity; no generic extra Flexibility roll |
+| Movement limited by an injury | Actual anatomical functional restriction, not a new permanent stat or duplicate damage |
+| Superhuman elasticity or extreme joint range | Explicit ability/species effect with authored limits; not a hidden replacement natural stat |
+
+Normal movement must remain possible at starting attributes, subject to actual conditions. Preserve existing Agility and Dexterity roles; no new general mobility formula, injury immunity, speed bonus, separate passive or automatic growth. Existing Balance remains a separate pending review: it has actual historical training and tactical consumers, so it must be audited independently rather than silently absorbed.
+
+### Inspected evidence and migration requirements
+
+On this documentation branch, `mobile/approved_status_model.mjs` blob af39951b0c9bcab0c1287eaed20b060e2c4bcb8c defines the 28-entry catalog including Flexibility. `tools/b2_training.mjs` blob 2d4d249893f36f38bda8da2f853f4601130a4fb1 defines the same ordered 28 IDs and exact-key validation in legacy natural policy. Executed a read-only JavaScript catalog comparison: both original catalogs match; excluding all three retired IDs yields 25 unique IDs, group counts 7/10/8 and all five approved retained roles present (six boolean checks passed). This is a roster/design check only, not native or gameplay testing; inspected branch is not claimed to be latest installed APK or complete engine dependency coverage.
+
+Version new roster, creation, player/NPC generation, status, evaluator, authored requirements and save admission together through existing authority. Audit references across actual integration head and abilities; preserve old readers, receipts, historical data and original behavior on replay. Do not silently reallocate points, drop existing save keys, or delete old code. Confirm no active retired-stat requirements on new policy, contextual mobility and injury constraints, equivalent player/NPC rules, rollback/retry/reopen and no regression in authored maneuvers. No code, save, APK or native tests changed by this documentation step.
+
+Mandatory health/damage/wounds/combat balance gate remains OPEN after all 25 retained definitions and before moving to another design area. Next: Balance (Equilibrio), evaluate stable posture/knockdown/terrain vs Agility and actual existing consumer dependencies, then Recovery. Numeric calibration and dashboard reconciliation remain pending.
+
 ## CURRENT — Owner-approved Dexterity and removal of Coordination (2026-12-15 AST)
 
 Owner approved retaining Dexterity (Destreza, legacy ID `dexterity`) and removing Coordination (`coordination`) as an independent natural attribute after the voice design review. The target roster is now 26 (28 originally, minus movement_speed and coordination); five functional roles are approved: Strength, Agility, Endurance, Durability and Dexterity. All retained player natural attributes start at 1 and have a natural human cap of 20. Earlier counts of 27 and independent Coordination descriptions below are historical where inconsistent with this decision.
