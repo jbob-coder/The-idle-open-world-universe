@@ -26,8 +26,8 @@ const waits=Object.freeze([
 // Receipt-version mapping is immutable for the existing B2 fixture.
 // Only validated actor-visible facts are supplied; never consult private state.
 import {drillTechniques,isDrillRow,clockContentVersion,drillBlockRow,drillBlockVersion,tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,tacticalVersion,validTacticalReceipt} from '../tools/b2_m2_receipt_contract.mjs';
-import {tacticalCue} from '../tools/m3_encounter_review.mjs';
-const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
+import {tacticalCue,durabilityTacticalVersion} from '../tools/m3_encounter_review.mjs';
+const versions=Object.freeze({[EMPLOYMENT_EXIT_VERSION]:'b2-employment-exit-review-v1',[clinicTreatmentVersion]:'b2-clinic-treatment-prose-v1',[handcartVersion]:'b2-handcart-review-v1',[handcartRestorationVersion]:'b2-handcart-restoration-v1',[AGILITY_PRACTICE_VERSION]:'b2-agility-practice-review-v1',[STRENGTH_PRACTICE_VERSION]:'b2-strength-practice-review-v1','m1a-demo-v1':PROSE_VERSION,'m2-awakening-review-v1':'b2-m2-awakening-review-v1','m2-contact-drill-review-v1':'b2-m2-contact-drill-review-v1',[drillBlockVersion]:'b2-grip-block-review-v1','m2-contact-technique-review-v1':'b2-m2-contact-technique-review-v1','m3-sparring-review-v1':'b2-m3-sparring-review-v1','m1a-work-role-review-v1':'b2-work-role-review-v1',[tacticalVersion]:'b2-m3-tactical-review-v1',[durabilityTacticalVersion]:'b2-m3-tactical-durability-review-v1',[tacticalCounterVersion]:'b2-m3-tactical-counter-review-v1',[tacticalGripBraceVersion]:'b2-m3-grip-brace-review-v1'});
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const safeText=(x,max=1024)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -48,7 +48,7 @@ function baseVariant(r){
   if(r.source_row_id!=='ASK_WORK_ROLE'||r.own_effects.length!==0||!['completed','refused','failed_actual'].includes(r.outcome))return null;
   return {id:'work-role.'+r.outcome,text:'You ask about the person’s work in the building.'};
  }
- if(r.content_version===tacticalVersion||r.content_version===tacticalCounterVersion||r.content_version===tacticalGripBraceVersion){
+ if(r.content_version===tacticalVersion||r.content_version===durabilityTacticalVersion||r.content_version===tacticalCounterVersion||r.content_version===tacticalGripBraceVersion){
   if(!validTacticalReceipt(r))return null;
   const row=r.source_row_id;
   let text=row===tacticalGripBraceRow?'You plant a hand on the floor and use Grip Bias to brace against the heavy strike. You land a controlled counter.':row===tacticalCounterRow?'You evade the quick strike and land a controlled counter.':row==='M3_TACTICAL_ENTER'?'You agree to a three-exchange practice bout.':row==='M3_TACTICAL_WITHDRAW'?'You end the practice bout.':row==='M3_TACTICAL_GUARD'?'You keep your guard and do not strike.':eco.threat==='opening'?'You strike during the exposed opening.':eco.threat==='heavy'?'You exchange a strike against the stronger attack.':'You exchange a quick strike.';
