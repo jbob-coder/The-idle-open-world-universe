@@ -34,7 +34,7 @@ import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
 import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
-import {gripBraceDefinitionVersion,durabilityTacticalDefinitionVersion,durabilityTacticalVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
+import {gripBraceDefinitionVersion,isDurabilityTacticalDefinition,durabilityTacticalVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
 
 const MAX_CHECKPOINT_CHARS=3000000;
@@ -85,7 +85,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
- const receiptVersion=row=>row==='M3_TACTICAL_STRIKE'&&encounterConfig?.version===durabilityTacticalDefinitionVersion?durabilityTacticalVersion:clockContentVersion(row);
+ const receiptVersion=row=>row==='M3_TACTICAL_STRIKE'&&isDurabilityTacticalDefinition(encounterConfig?.version)?durabilityTacticalVersion:clockContentVersion(row);
  const brace=encounterConfig?.version===gripBraceDefinitionVersion;
  ok(!brace||(naturalBalanceReview?.version>=4&&typeof awakeningReview?.createGripBrace==='function'),'combat ability requires scoped natural and mastery review');
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch,gripBraceReview:brace?awakeningReview.createGripBrace():null});
