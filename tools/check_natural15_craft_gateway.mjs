@@ -39,3 +39,35 @@ test('V10 Clock: discover, gather and assemble with Dexterity, finite materials,
   await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:false}).readView());assert.equal(store.read(),saved);
  }
 });
+
+test('V10 technical analysis: Intelligence discovers a missing design, Dexterity separately controls assembly',async()=>{
+ for(const [intelligence,dexterity] of [[4,20],[5,4],[5,5],[20,5]]){
+  const store=createAtomicMemoryStore(),initial_values={...freshNaturalValues(),intelligence,dexterity,creativity:20};
+  const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const opts={store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-TECH-N15',economyReview:true,healthReview,naturalBalanceReview,craftReview:'technical-v1'};
+  let g=createM1aDemoGateway(opts),seq=0;
+  const rows=async()=>(await g.readView()).choices.map(c=>c.row_id);
+  const act=async row=>{const c=(await g.readView()).choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'TECH-QA-'+(++seq)};const out=await g.submit(cmd);assert.equal(out.status,'committed');return out.receipt;};
+  assert.ok(!(await rows()).includes('CRAFT_ANALYZE'));
+  for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&(await g.readView()).location.anchor_id!==target;i++)await act((await g.readView()).location.route_id?'RESUME':'TRAVEL');assert.equal((await g.readView()).location.anchor_id,target);}
+  assert.equal((await rows()).includes('CRAFT_ANALYZE'),intelligence>=5);
+  assert.ok(!(await rows()).includes('CRAFT_DISCOVER'));assert.ok(!(await rows()).includes('CRAFT_GATHER'));assert.ok(!(await rows()).includes('CRAFT_ASSEMBLE'));
+  const pre=JSON.parse(store.read()).world.economy;
+  if(intelligence>=5){
+   const c=(await g.readView()).choices.find(x=>x.row_id==='CRAFT_ANALYZE'),cmd={choice_id:c.choice_id,command_id:'TECH-QA-'+(++seq)},bytes=store.read();
+   const fault=createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}});
+   assert.equal((await fault.submit(cmd)).status,'pending');assert.equal(store.read(),bytes);
+   const result=await g.submit(cmd);assert.equal(result.status,'committed');assert.ok(validCraftReceipt(result.receipt,'E-TECH-N15'));
+   assert.equal(result.receipt.content_version,'natural15-craft-analysis-v1');assert.equal(result.receipt.end_ms-result.receipt.start_ms,30000);
+   assert.deepEqual(result.receipt.own_effects,[{kind:'craft_analysis',recipe_id:'REVIEW-SIGNAL-GADGET',finding_id:'REVIEW-SIGNAL-CIRCUIT-UNDERSTOOD'}]);
+   assert.match(craftNarration(result.receipt),/understand its existing design/);assert.deepEqual((await g.readView()).own_status.inventory,[]);
+   const saved=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),saved);
+   assert.ok(!(await rows()).includes('CRAFT_ANALYZE'));assert.ok((await rows()).includes('CRAFT_GATHER'));
+   await act('CRAFT_GATHER');assert.equal((await rows()).includes('CRAFT_ASSEMBLE'),dexterity>=5);
+   if(dexterity>=5){await act('CRAFT_ASSEMBLE');assert.deepEqual((await g.readView()).own_status.inventory,[{item_id:'REVIEW-SIGNAL-GADGET',quantity:1}]);}
+  }else assert.deepEqual((await g.readView()).own_status.inventory,[]);
+  assert.deepEqual(JSON.parse(store.read()).world.economy.worker,pre.worker);assert.deepEqual((await g.readView()).own_status.natural_balance.values,initial_values);
+  const saved=store.read(),frame=await g.readFrame();g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);
+  await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:true}).readView());assert.equal(store.read(),saved);
+ }
+});
