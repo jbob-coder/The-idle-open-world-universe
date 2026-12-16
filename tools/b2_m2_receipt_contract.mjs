@@ -18,8 +18,8 @@ export function clinicTreatmentNarration(r){
 }
 import {isHandcartRow,handcartVersion,handcartRestorationRow,handcartRestorationVersion} from './rpg_handcart_receipt.mjs';
 // Shared exact row/version dispatch for the Clock review lineage, not authorization.
-import {tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt} from './m3_encounter_review.mjs';
-export {tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt};
+import {tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,durabilityTacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt} from './m3_encounter_review.mjs';
+export {tacticalGripBraceRow,tacticalGripBraceVersion,tacticalCounterRow,tacticalCounterVersion,encounterRows,encounterVersion,isEncounterRow,tacticalRows,tacticalVersion,durabilityTacticalVersion,isTacticalRow,allEncounterRows,validTacticalReceipt};
 export const fragmentRows=Object.freeze(['M2_INSPECT','M2_CLAIM','M2_ACTIVATE']);
 export const drillRow='TRAIN_CONTACT_BIAS';
 export const techniqueRows=Object.freeze(['TRAIN_RELEASE_BIAS','TRAIN_GRIP_BIAS_2']);
@@ -35,3 +35,6 @@ export const workRoleRow='ASK_WORK_ROLE';
 export const workRoleVersion='m1a-work-role-review-v1';
 import {AGILITY_PRACTICE_ROW,AGILITY_PRACTICE_VERSION,STRENGTH_PRACTICE_ROW,STRENGTH_PRACTICE_VERSION} from './b2_training.mjs';
 export const clockContentVersion=row=>row===RESIGN_JOB_ROW?EMPLOYMENT_EXIT_VERSION:row===clinicTreatmentRow?clinicTreatmentVersion:row===handcartRestorationRow?handcartRestorationVersion:isHandcartRow(row)?handcartVersion:row===AGILITY_PRACTICE_ROW?AGILITY_PRACTICE_VERSION:row===STRENGTH_PRACTICE_ROW?STRENGTH_PRACTICE_VERSION:row===workRoleRow?workRoleVersion:row===tacticalGripBraceRow?tacticalGripBraceVersion:row===tacticalCounterRow?tacticalCounterVersion:isTacticalRow(row)?tacticalVersion:isEncounterRow(row)?encounterVersion:row===drillBlockRow?drillBlockVersion:row===drillRow?'m2-contact-drill-review-v1':techniqueRows.includes(row)?techniqueVersion:fragmentRows.includes(row)?'m2-awakening-review-v1':'m1a-demo-v1';
+
+// Read-only receipt consumers accept the explicit new strike version only with its strict validated effect. Writer admission still binds the pinned configuration.
+export const validClockReceiptVersion=(r,expectedEpoch)=>!!r&&(r.content_version===durabilityTacticalVersion?validTacticalReceipt(r,expectedEpoch):r.content_version===clockContentVersion(r.source_row_id));
