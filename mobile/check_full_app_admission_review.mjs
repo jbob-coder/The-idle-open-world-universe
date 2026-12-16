@@ -2076,3 +2076,35 @@ test('natural 15 V10 registry-backed Clock, Character and exact file SQLite reco
  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(state.passages,passages);assert.deepEqual(f.record(),committed);check();
  platform.close();assert.equal(f.creates(),1);console.log('NATURAL15_V10_SQLITE '+JSON.stringify({attributes:15,initial:1,playerMaxHp:24,npcMaxHp:40,travelMs:elapsed,actions:JSON.parse(committed.bytes).revision,rollback:true,coldReopen:true,registryMatched:true,completeGenesis:false}));
 });
+
+test('natural 15 V10 native Durability strike, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),agility:4,balance:4,durability:9},npc={...freshNaturalValues(),endurance:5,recovery:5,durability:20};
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array.from({length:20},(_,i)=>20000-i*900)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>s.actor_id==='FIX-P'?{...s,current_hp:24,max_hp:24}:{...s,current_hp:40,max_hp:40})};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview});
+ assert.throws(()=>normalizeClockFeatureReview({...review,healthReview:features.healthReview}));
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.natural_balance.policy.npc_values,npc);const sheet=projectApprovedStatus(state.view,profile,{busy:state.busy,pending:state.pending||state.recoveryRequired});assert.equal(sheet.attributes.length,15);assert.equal(sheet.attributes.find(a=>a.id==='durability').value,9);const db=new DatabaseSync(f.lockPath,{readOnly:true});try{assert.equal(db.prepare('SELECT epoch FROM clock_epoch_reservation WHERE singleton=1').get().epoch,epoch);}finally{db.close();}};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER durability_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER durability_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ check();for(let i=0;i<6;i++)await act('REST_HOME');
+ for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+ for(let i=0;i<24&&!available('M3_TACTICAL_ENTER');i++)await act('WAIT');
+ await act('M3_TACTICAL_ENTER');await act('M3_TACTICAL_STRIKE');
+ const before=state.view.ownStatus.health.current,heavy=await act('M3_TACTICAL_STRIKE',true);
+ assert.equal(heavy.content_version,'m3-tactical-durability-review-v1');assert.equal(heavy.own_effects[0].own_hp_lost,1);assert.equal(heavy.own_effects[0].own_injury_added,true);assert.equal(state.view.ownStatus.health.current,before-1);assert.match(state.passages.at(-1).text,/You lose 1 HP/);
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ const bytes=readFileSync(f.worldPath);const wrong=f.platform(null,false,normalizeClockFeatureReview({...review,encounterReview:load('../data/combat/m3_tactical_native_fixture.review.json')}));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();
+ await act('M3_TACTICAL_WITHDRAW');assert.equal(state.journal.tacticalOpportunity.status,'withdrawn');platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_DURABILITY_SQLITE '+JSON.stringify({durability:9,heavyRawHp:3,heavyLoss:1,rollback:true,coldReopen:true,registryMatched:true,completeGenesis:false}));
+});
