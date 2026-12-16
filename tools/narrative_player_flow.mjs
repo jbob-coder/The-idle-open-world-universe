@@ -164,14 +164,14 @@ function checkPreview(value,preparedMs) {
 import {fragmentRows as m2Rows,drillRow,drillBlockRow,drillBlockVersion,m2Duration,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
-const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id);
-import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
+const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id)||(r.content_version===durabilityTacticalVersion&&validTacticalReceipt(r));
+import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,durabilityTacticalVersion,validDurabilityTacticalEffect,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
   if(value?.kind==='job_resigned')return validEmploymentExitEffect(value);
   if(value?.kind==='clinic_treatment')return validClinicTreatmentEffect(value);
   if(value?.kind==='handcart_incident')return validHandcartEffect(value);
-  if(value?.kind==='m3_tactical')return validTacticalEffect(value);
+  if(value?.kind==='m3_tactical')return validTacticalEffect(value)||validDurabilityTacticalEffect(value);
   if(record(value,['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'],['kind','action','result','exchange_count','ending','own_hp_lost','own_injury_added'])&&value.kind==='m3_encounter'&&isEncounterRow(value.action)&&!isTacticalRow(value.action)&&ms(value.exchange_count)&&value.exchange_count<=2&&typeof value.own_injury_added==='boolean'){
     if(value.action==='M3_ENTER')return value.result==='entered'&&value.exchange_count===0&&value.ending===null&&value.own_hp_lost===0&&!value.own_injury_added;
     if(value.action==='M3_WITHDRAW')return value.result==='withdrawn'&&value.exchange_count<2&&value.ending==='withdrawn'&&value.own_hp_lost===0&&!value.own_injury_added;
@@ -287,7 +287,7 @@ function checkReceipt(receipt, pending) {
   if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
-  const tactical=isTacticalRow(receipt.source_row_id)||receipt.content_version===tacticalVersion||receipt.own_effects.some(e=>e.kind==='m3_tactical');
+  const tactical=isTacticalRow(receipt.source_row_id)||(receipt.content_version===tacticalVersion||receipt.content_version===durabilityTacticalVersion)||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
     if(!isEncounterRow(receipt.source_row_id)||receipt.content_version!==encounterVersion||receipt.outcome!=='completed'||receipt.end_ms-receipt.start_ms!==5000||receipt.own_effects.length!==1||receipt.own_effects[0].kind!=='m3_encounter'||receipt.own_effects[0].action!==receipt.source_row_id||receipt.activity_view!==null||receipt.visible_counterparty_response!==null||receipt.observed_facts.length!==0)fail('invalid encounter scoped receipt');
