@@ -27,6 +27,11 @@ export function shortcutRows(rows){
  if(opportunities.length){const leave=rows.find(c=>/^RETURN-\d+$/.test(c.id));return leave?[...opportunities,leave]:opportunities;}
  return rows.slice(0,2);
 }
+// The catalog is needed only when the current shortcuts omit an authorized choice.
+export function hasAdditionalActions(rows,shortcuts){
+ const visible=new Set(shortcuts.map(c=>c.id));
+ return rows.some(c=>!visible.has(c.id));
+}
 export function canSelectCatalogRow(view,id){return catalogRows(view).some(c=>c.id===id);}
 
 export function actionTimeLabel(row){
