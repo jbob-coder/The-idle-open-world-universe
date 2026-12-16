@@ -1,4 +1,4 @@
-// Candidate schema only. Historical Clock policies and receipts remain authoritative.
+// Explicit V10 review schema and authored requirements. Historical policies remain versioned.
 const freeze=Object.freeze;
 export const NATURAL_GROUPS=freeze({physical:freeze(['strength','agility','endurance','durability','dexterity','balance','recovery']),mental:freeze(['intelligence','perception','creativity']),social:freeze(['charisma','empathy','leadership','deception','intimidation'])});
 export const NATURAL_IDS=freeze(Object.values(NATURAL_GROUPS).flat());
@@ -19,4 +19,40 @@ export function stageLegacyNaturalValues(values){
  if(retainedOutOfRange.length||retiredNonBaseline.length)return freeze({ready:false,legacy,retainedOutOfRange,retiredNonBaseline});
  const active=freeze(Object.fromEntries(NATURAL_IDS.map(id=>[id,legacy[id]])));
  return freeze({ready:true,schema:NATURAL_SCHEMA,active,legacy});
+}
+
+
+// Shared deterministic evaluator; context/availability and commit remain the
+// caller's existing authority. Validate every branch before resolution.
+export function evaluateNaturalRequirement(values,requirement){
+ if(!validNaturalValues(values))throw new TypeError('invalid natural values for requirement');
+ let nodes=0;
+ function visit(r,depth){
+  if(++nodes>128||depth>8||r===null||typeof r!=='object'||Array.isArray(r))throw new TypeError('invalid natural requirement tree');
+  if(r.kind==='always'){
+   if(!exact(r,['kind']))throw new TypeError('invalid unconditional requirement');
+   return true;
+  }
+  if(r.kind==='minimum'){
+   if(!exact(r,['kind','attribute_id','minimum'])||!NATURAL_IDS.includes(r.attribute_id)||!valid(r.minimum,1))throw new TypeError('invalid natural minimum requirement');
+   return values[r.attribute_id]>=r.minimum;
+  }
+  if(!['all','any'].includes(r.kind)||!exact(r,['kind','conditions'])||!Array.isArray(r.conditions)||r.conditions.length<1||r.conditions.length>32||Reflect.ownKeys(r.conditions).length!==r.conditions.length+1||!Array.from({length:r.conditions.length},(_,i)=>Object.hasOwn(r.conditions,i)).every(Boolean))throw new TypeError('invalid natural requirement group');
+  const results=r.conditions.map(x=>visit(x,depth+1));
+  return r.kind==='all'?results.every(Boolean):results.some(Boolean);
+ }
+ return visit(requirement,0);
+}
+// Ordered authored variants, one explicit final fallback. Returns an ID only.
+export function selectNaturalOutcome(values,variants){
+ if(!validNaturalValues(values)||!Array.isArray(variants)||variants.length<1||variants.length>32||Reflect.ownKeys(variants).length!==variants.length+1)throw new TypeError('invalid natural outcome variants');
+ const ids=new Set();
+ const results=Array.from({length:variants.length},(_,i)=>{
+  if(!Object.hasOwn(variants,i))throw new TypeError('missing natural outcome variant');
+  const v=variants[i];
+  if(!exact(v,['outcome_id','requirement'])||typeof v.outcome_id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(v.outcome_id)||ids.has(v.outcome_id)||(v.requirement?.kind==='always')!==(i===variants.length-1))throw new TypeError('invalid authored natural outcome');
+  ids.add(v.outcome_id);
+  return evaluateNaturalRequirement(values,v.requirement);
+ });
+ return variants[results.indexOf(true)].outcome_id;
 }

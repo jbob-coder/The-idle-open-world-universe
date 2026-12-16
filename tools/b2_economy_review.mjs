@@ -7,6 +7,7 @@ import {stageM1aWork,stageM1aPayment} from './npc_life_m1a.mjs';
 import {stageM1aPurchaseWithOwnEffectCandidate} from './m1a_purchase_stage_candidate.mjs';
 import {MAX_TICK} from './world_calendar.mjs';
 import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs';
+import {evaluateNaturalRequirement} from './natural_attributes_v10.mjs';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const ok=(v,m)=>{if(!v)throw Error(m)};
 const tick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
@@ -149,5 +150,6 @@ export function qualifiesB2Maintenance(policy,natural,scope){
  ok(validMaintenanceQualificationReview(policy),'invalid maintenance qualification policy');
  const value=projectNaturalBalance(natural);
  ok([2,3].includes(value.version)&&natural.through_ms===scope.now_ms&&validNaturalBalanceStatus(value,scope),'maintenance attribute scope mismatch');
+ if(value.version===3)return evaluateNaturalRequirement(value.values,{kind:'all',conditions:[{kind:'minimum',attribute_id:'strength',minimum:Math.max(1,policy.minimum_strength)},{kind:'minimum',attribute_id:'endurance',minimum:Math.max(1,policy.minimum_endurance)}]});
  return value.values.strength>=policy.minimum_strength&&value.values.endurance>=policy.minimum_endurance;
 }

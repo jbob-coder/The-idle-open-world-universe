@@ -1,5 +1,5 @@
 import {isClinicApproachRoute} from './clinic_approach_review.mjs';
-import {validNaturalValues as validNatural15Values} from './natural_attributes_v10.mjs';
+import {validNaturalValues as validNatural15Values,evaluateNaturalRequirement} from './natural_attributes_v10.mjs';
 // Review-only local training action. A completed practice interval is
 // evidence of practice, not proof of improved attributes, earned credits or XP.
 export const BALANCE_PRACTICE_ROW='TRAIN_BALANCE';
@@ -205,7 +205,7 @@ export function controlledStrikeRequirement(w,threat){
  if(![4,5,6,7,8,9,10].includes(s?.policy?.version))return null;
  balanceCheck(validNaturalBalanceState(s)&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.actor_id===w.player?.actor_id&&s.revision===w.revision&&s.through_ms===w.now_ms,'natural tactical state scope mismatch');
  if(threat==='opening')return null;
- if(s.policy.version===10){const quick=threat==='light',attribute=quick?'Agility':'Balance',value=s.policy.initial_values[quick?'agility':'balance'],minimum=s.policy.controlled_strike_min[quick?'quick_agility':'heavy_balance'];return value<minimum?{attribute,minimum}:null;}
+ if(s.policy.version===10){const quick=threat==='light',attribute=quick?'Agility':'Balance',attribute_id=quick?'agility':'balance',minimum=s.policy.controlled_strike_min[quick?'quick_agility':'heavy_balance'];return evaluateNaturalRequirement(s.policy.initial_values,{kind:'minimum',attribute_id,minimum})?null:{attribute,minimum};}
  const quick=threat==='light',attribute=quick?'Agility':'Balance',value=quick?(s.policy.version===9?s.agility_value:s.policy.initial_values.agility):s.value,minimum=quick?s.policy.controlled_strike_min.quick_agility:s.policy.controlled_strike_min.heavy_balance;
  return value<minimum?{attribute,minimum}:null;
 }

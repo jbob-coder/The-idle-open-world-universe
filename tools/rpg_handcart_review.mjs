@@ -1,6 +1,7 @@
 // Detached authored incident: existing Clock must authenticate and commit all effects.
 import {projectQuestLifecycle} from './quest_lifecycle_reference.mjs';
 import {projectNaturalBalance,validNaturalBalanceStatus} from './b2_training.mjs';
+import {evaluateNaturalRequirement} from './natural_attributes_v10.mjs';
 import {createContactBiasReview} from './contact_bias_review.mjs';
 import {createPilotMasteryReview} from './pilot_mastery_review.mjs';
 import {nextMasteryDaySlice} from '../docs/qa/m2_mastery_day_slice_review.mjs';
@@ -95,7 +96,9 @@ export function createRpgHandcartReview({catalog,policy,health,review}){
     masteryPatch={masteryHistory:history,progression,mastery_delta:progression.core-a.progress.core,unlocked:progression.available.filter(x=>!a.progress.available.includes(x))};
    }else ok(input.contact===null,'unrequested contact');
    // Provisional abstract traction index, not physics or production balance.
-   traction=v.strength*coefficient;const passed=v.balance>=7&&traction>=(intent==='help'?5000:4000);
+   traction=v.strength*coefficient;const requiredTraction=intent==='help'?5000:4000;
+   const minimumStrength=Math.ceil(requiredTraction/coefficient);
+   const passed=w.natural_balance.policy.version===10?(minimumStrength<=20&&evaluateNaturalRequirement(v,{kind:'all',conditions:[{kind:'minimum',attribute_id:'balance',minimum:7},{kind:'minimum',attribute_id:'strength',minimum:minimumStrength}]})):v.balance>=7&&traction>=requiredTraction;
    outcome=passed?'completed':'failed_actual';if(passed)n.passage=intent==='help'?'clear':'fully_obstructed';
   }else ok(input.contact===null);
   const fact={...sc,at_ms:end,evidence_id:'HANDCART-'+revision};
