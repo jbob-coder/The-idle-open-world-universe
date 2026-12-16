@@ -93,3 +93,29 @@ test('V10 perception: search detects an existing hidden object independently of 
   const frame=await g.readFrame();g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:'technical-v1'}).readView());assert.equal(store.read(),saved);
  }
 });
+
+test('V10 accessible craft: all-one start, optional perception shortcut, independent intelligence and finite alternatives',async()=>{
+ for(const [perception,intelligence,dexterity] of [[1,1,1],[5,1,5],[1,5,5],[5,5,1]]){
+  const store=createAtomicMemoryStore(),initial_values={...freshNaturalValues(),perception,intelligence,dexterity};
+  const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const opts={store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-ACCESS-N15',economyReview:true,healthReview,naturalBalanceReview,craftReview:'accessible-v1'};
+  let g=createM1aDemoGateway(opts),seq=0;
+  const rows=async()=>(await g.readView()).choices.map(c=>c.row_id);
+  const act=async row=>{const c=(await g.readView()).choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'ACCESS-QA-'+(++seq)};const out=await g.submit(cmd);assert.equal(out.status,'committed');return out.receipt;};
+  assert.ok(!(await rows()).includes('CRAFT_SURVEY'));
+  for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&(await g.readView()).location.anchor_id!==target;i++)await act((await g.readView()).location.route_id?'RESUME':'TRAVEL');assert.equal((await g.readView()).location.anchor_id,target);}
+  const survey=await act('CRAFT_SURVEY');assert.ok(validCraftReceipt(survey,'E-ACCESS-N15'));assert.deepEqual(survey.own_effects,[{kind:'craft_survey',extra_detail:perception>=5}]);
+  assert.match(craftNarration(survey),/simple assembly card/);assert.equal(/faded assembly diagram/.test(craftNarration(survey)),perception>=5);assert.ok(!(await rows()).includes('CRAFT_SURVEY'));
+  assert.ok((await rows()).includes('CRAFT_READ_BASIC'));assert.ok((await rows()).includes('CRAFT_GATHER'));assert.equal((await rows()).includes('CRAFT_DISCOVER'),perception>=5);assert.equal((await rows()).includes('CRAFT_ANALYZE'),intelligence>=5);
+  await act('CRAFT_GATHER');await act('CRAFT_READ_BASIC');assert.ok((await rows()).includes('CRAFT_ASSEMBLE_BASIC'));
+  if(perception>=5)await act('CRAFT_DISCOVER');else if(intelligence>=5)await act('CRAFT_ANALYZE');
+  assert.equal((await rows()).includes('CRAFT_ASSEMBLE'),(perception>=5||intelligence>=5)&&dexterity>=5);
+  const row=dexterity>=5?'CRAFT_ASSEMBLE':'CRAFT_ASSEMBLE_BASIC',id=dexterity>=5?'REVIEW-SIGNAL-GADGET':'REVIEW-BASIC-MARKER';
+  const c=(await g.readView()).choices.find(x=>x.row_id===row),cmd={choice_id:c.choice_id,command_id:'ACCESS-QA-'+(++seq)},before=store.read();
+  assert.equal((await createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}}).submit(cmd)).status,'pending');assert.equal(store.read(),before);
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');assert.ok(validCraftReceipt(result.receipt,'E-ACCESS-N15'));assert.deepEqual((await g.readView()).own_status.inventory,[{item_id:id,quantity:1}]);
+  assert.ok(!(await rows()).includes('CRAFT_ASSEMBLE_BASIC'));assert.ok(!(await rows()).includes('CRAFT_ASSEMBLE'));assert.ok(!(await rows()).includes('CRAFT_GATHER'));assert.deepEqual((await g.readView()).own_status.natural_balance.values,initial_values);
+  const saved=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),saved);
+  const frame=await g.readFrame();g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:'perception-v1'}).readView());assert.equal(store.read(),saved);
+ }
+});
