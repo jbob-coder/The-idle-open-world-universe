@@ -1,6 +1,6 @@
 import {RESIGN_JOB_ROW,EMPLOYMENT_EXIT_VERSION,validEmploymentExitReceipt,validEmploymentExitEffect} from './b2_employment_exit.mjs';
 import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentEffect,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
-import {isHandcartRow,handcartVersion,handcartRestorationVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
+import {isHandcartRow,handcartVersion,handcartRestorationVersion,handcartCreativityVersion,validHandcartEffect,validHandcartReceipt} from './rpg_handcart_receipt.mjs';
 // Portable player-side controller. The injected gateway is the only authority.
 // It must authenticate the actor, issue prepared choices, and return committed scoped receipts.
 import {validB2EmploymentStatus} from './b2_employment_status.mjs';
@@ -237,6 +237,7 @@ function elapsed(msValue) {
 }
 
 function renderReceipt(receipt) {
+   if(receipt.content_version===handcartCreativityVersion){if(!validHandcartReceipt(receipt))fail('invalid creative handcart receipt');return 'Instead of lifting the handcart, you turn it on its wheels and guide it alongside the wall. The passage is clear.';}
    if(isCraftVersion(receipt.content_version))return craftNarration(receipt);
   if(receipt.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(receipt);if(!text)fail('invalid clinic narration');return text;}
   const duration = receipt.end_ms - receipt.start_ms;
@@ -287,7 +288,7 @@ function checkReceipt(receipt, pending) {
       receipt.start_ms < pending.prepared_ms) fail('invalid scoped receipt');
   if((receipt.source_row_id===STRENGTH_PRACTICE_ROW||receipt.content_version===STRENGTH_PRACTICE_VERSION)&&!validStrengthPracticeReceipt(receipt))fail('invalid strength practice receipt');
   if((receipt.source_row_id===AGILITY_PRACTICE_ROW||receipt.content_version===AGILITY_PRACTICE_VERSION)&&!validAgilityPracticeReceipt(receipt))fail('invalid agility practice receipt');
-  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
+  if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.content_version===handcartCreativityVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
   if((isCraftRow(receipt.source_row_id)||isCraftVersion(receipt.content_version)||receipt.own_effects.some(e=>['craft','craft_discovery','craft_gather','craft_analysis','craft_search','craft_survey','craft_basic_known'].includes(e.kind)))&&!validCraftReceipt(receipt,pending.epoch_id))fail('invalid craft receipt');
