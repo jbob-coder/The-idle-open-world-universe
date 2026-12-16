@@ -161,10 +161,10 @@ function checkPreview(value,preparedMs) {
     (value.warning_text === undefined || safeText(value.warning_text, 256)) &&
     (value.expected_duration_ms === undefined || (ms(value.expected_duration_ms) && value.expected_duration_ms>0 && value.expected_duration_ms<=MAX_TICK-preparedMs));
 }
-import {fragmentRows as m2Rows,drillRow,drillBlockRow,drillBlockVersion,m2Duration,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
+import {fragmentRows as m2Rows,drillRow,drillBlockRow,drillBlockVersion,m2Duration,isDrillRow,drillTechniques,techniqueVersion,clockContentVersion,validClockReceiptVersion,workRoleRow,workRoleVersion} from './b2_m2_receipt_contract.mjs';
 const m2Version='m2-awakening-review-v1';
 const drillVersion=clockContentVersion(drillRow);
-const clockReceipt=r=>r.content_version===clockContentVersion(r.source_row_id)||(r.content_version===durabilityTacticalVersion&&validTacticalReceipt(r));
+const clockReceipt=validClockReceiptVersion;
 import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,durabilityTacticalVersion,validDurabilityTacticalEffect,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
 function checkEffect(value) {
