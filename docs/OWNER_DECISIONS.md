@@ -1,3 +1,33 @@
+## CURRENT — Delegated final natural-attribute roster review (2026-12-15 AST)
+
+Under the owner's instruction to continue autonomously, retain Empathy (`empathy`), Leadership (`leadership`), Deception (`deception`) and Intimidation (`intimidation`); retire Social awareness (`social_awareness`) as an independent attribute. These are delegated design decisions, not individually explicit owner approvals. Target roster: 15 unique natural attributes (7 physical, 3 mental, 5 social). All 15 retained functional roles defined; zero unresolved original candidates. Thirteen retired IDs: movement_speed, coordination, flexibility, reasoning, awareness, composure, willpower, memory, concentration, adaptability, persuasion, negotiation, social_awareness. Initial player natural stats 1; natural human cap 20. Do not change the approved separation of natural stats and powers/abilities.
+
+### Remaining social roles and independent gameplay value
+
+| Attribute | Functional role | Representative authored gameplay | Boundary |
+|---|---|---|---|
+| Empathy | Interpret accessible emotional and interpersonal cues | A hero recognizes that a witness is distressed and can choose a supportive response; a villain notices an interpersonal vulnerability | No reading private thoughts, automatic lie detection, guaranteed trust or forced kindness |
+| Leadership | Coordinate willing participants toward a shared objective | Organize a rescue team or an allied faction operation with complementary roles | Charisma may help recruit; Leadership concerns coordination after agreement. No free followers, resources, obedience or extra actions without actual participants |
+| Deception | Present a plausible false or incomplete account | Maintain an undercover identity or attempt a fictional bluff in an authored encounter | No rewriting facts, guaranteed lies, automatic knowledge, or universal bypass of evidence |
+| Intimidation | Communicate credible pressure to influence a response | An opponent may choose to back down rather than fight; a threatened NPC may refuse, seek help or retaliate | No automatic surrender or fear meter. Threat credibility, context and NPC agency remain authoritative |
+| Social awareness (retired) | Previously recognition of social context and roles | Accessible cues remain in scene descriptions; Empathy interprets emotional/social signals, Intelligence understands institutions and explicit roles when relevant | No blanket replacement stat, duplicate check, or requirement to invest points to recognize plainly stated facts |
+
+Charisma remains the voluntary interpersonal influence stat. Keep each retained social contribution distinct: reception of a request (Charisma), interpreting a person's accessible signals (Empathy), coordinating willing groups (Leadership), presenting a misleading account (Deception), and communicating credible pressure (Intimidation). Do not require all five for ordinary interactions. One primary stat for each independent relevant contribution, with other requirements only for genuinely separate tasks. All feasible ordinary player choices remain available at 1. Explicitly authored consequences may include refusal, counteroffers, retreat or conflict even at 20. Existing relationships, knowledge, reputation, authority, interests, resources, and NPC autonomy remain independent. No mandatory morality, personality, employment, stress meter, universal social success chance, automatic stat growth from repeated use, runtime AI or power changes. Same applicable natural-stat semantics for human NPCs and player.
+
+### Consolidated target registry (design, not runtime)
+
+| Group | Stable IDs |
+|---|---|
+| Physical (7) | strength, agility, endurance, durability, dexterity, balance, recovery |
+| Mental (3) | intelligence, perception, creativity |
+| Social (5) | charisma, empathy, leadership, deception, intimidation |
+
+Preserve previously defined individual roles, including Endurance max HP = 24 + 4 × (endurance − 1) for natural values 1–20, and deferred numerical decisions for damage mitigation, recovery, wounds, social effects and crafting. Do not reinterpret the roster as new implementation or as permission to redistribute legacy investment.
+
+Evidence: inspected `mobile/approved_status_model.mjs` blob af39951b0c9bcab0c1287eaed20b060e2c4bcb8c (original social definitions); `docs/NPC_BLUEPRINT.md` blob 9c7b68dd311f951c79e4a5d9ed397a56a0c312bb (relationship authority, private knowledge and independent NPC interests; historical conflicting age wording is not current authority); `docs/GAMEPLAY.md` blob 7e66b231df4c1881e69f383a7b93ba36a7d4745b (NPC autonomy and no guaranteed cooperation). Read-only filtering of original 28-ID status catalog verified 15 unique target IDs and exact group counts 7/3/5. No gameplay tests executed. The original functional-role review is complete; numerical tuning and implementation are not. During the single coordinated versioned migration, audit actual integration head, authored requirements, character/NPC creation, background bonuses, UI, save and replay compatibility, preserve historical readers/data/receipts, and avoid silent point redistribution. Verify distinct social outcomes, ordinary access at 1, credible refusal at 20, no private knowledge leakage or forced NPC behavior, resource/authority integrity, no retired-stat gates in new policy, rollback/retry/reopen. Leadership requires representative group content to prove meaningful recurring value; Empathy, Deception and Intimidation similarly require authored scenario coverage. If content cannot sustain them, reopen design transparently.
+
+Next mandatory gate: integrate and calibrate health, damage, wounds and combat balance; audit and execute the previously agreed single roster migration in coordination with integration ownership, followed by native tests and dashboard reconciliation before moving to another design area. No engine, main, save, APK, ability or native test changes in this documentation update.
+
 ## CURRENT — Delegated Charisma, Persuasion and Negotiation review (2026-12-15 AST)
 
 Under the owner's instruction to continue autonomously, retain Charisma (Carisma, `charisma`) and retire Persuasion (`persuasion`) and Negotiation (`negotiation`) as independent natural attributes. This is a delegated design decision, not separate explicit owner approval of each retirement. Target roster: 16 (7 physical, 3 mental, 6 social); eleven retained functional roles defined and five social candidates pending. Twelve retired IDs: movement_speed, coordination, flexibility, reasoning, awareness, composure, willpower, memory, concentration, adaptability, persuasion, negotiation. All retained player natural attributes start at 1 and cap naturally at 20.
