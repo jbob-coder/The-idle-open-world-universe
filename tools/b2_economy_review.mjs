@@ -148,6 +148,6 @@ export function qualifiesB2Maintenance(policy,natural,scope){
  if(policy===null)return true;
  ok(validMaintenanceQualificationReview(policy),'invalid maintenance qualification policy');
  const value=projectNaturalBalance(natural);
- ok(value.version===2&&natural.through_ms===scope.now_ms&&validNaturalBalanceStatus(value,scope),'maintenance attribute scope mismatch');
+ ok([2,3].includes(value.version)&&natural.through_ms===scope.now_ms&&validNaturalBalanceStatus(value,scope),'maintenance attribute scope mismatch');
  return value.values.strength>=policy.minimum_strength&&value.values.endurance>=policy.minimum_endurance;
 }

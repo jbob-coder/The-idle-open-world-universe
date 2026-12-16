@@ -2,7 +2,8 @@
 // Resolved damage and recovery eligibility MUST come from trusted host authority.
 // No player-submitted damage, autonomous time, new save store, age or runtime AI.
 import {MAX_TICK} from './world_calendar.mjs';
-import {naturalRecoveryPeriod} from './b2_training.mjs';
+import {naturalRecoveryPeriod,natural15ActorValues} from './b2_training.mjs';
+import {naturalMaxHp} from './natural_attributes_v10.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const tick=x=>nat(x)&&x<=MAX_TICK;
@@ -43,6 +44,8 @@ export function createH1HealthReview(policy){
   const ids=new Set();
   const actors=subjects.map(x=>{
    ok(exact(x,['actor_id','current_hp','max_hp','initialization_id'])&&id(x.actor_id)&&!ids.has(x.actor_id)&&nat(x.current_hp)&&pos(x.max_hp)&&x.current_hp<=x.max_hp&&id(x.initialization_id));
+   const natural=natural15ActorValues(w,x.actor_id,true);
+   if(natural)ok(x.max_hp===naturalMaxHp(natural.endurance),'natural 15 initial HP mismatch');
    ids.add(x.actor_id);
    return {...copy(x),subject_revision:w.revision,carry_ms:0,injuries:[]};
   });
@@ -53,7 +56,9 @@ export function createH1HealthReview(policy){
   ok(worldOk(w)&&exact(s,['version','policy_version','world_id','epoch_id','revision','through_ms','actors'])&&s.version===version&&s.policy_version===p.version&&s.world_id===w.world_id&&s.epoch_id===w.epoch_id&&s.revision===w.revision&&s.through_ms===w.now_ms&&Array.isArray(s.actors)&&s.actors.length>0&&s.actors.length<=256);
   const ids=new Set(),injuryIds=new Set(),ownPeriod=naturalRecoveryPeriod(w,p.hp_period_ms);
   for(const a of s.actors){
-   const period=a.actor_id===w.player.actor_id?ownPeriod:p.hp_period_ms;
+   const period=a.actor_id===w.player.actor_id?ownPeriod:naturalRecoveryPeriod(w,p.hp_period_ms,false,a.actor_id);
+   const natural=natural15ActorValues(w,a.actor_id);
+   if(natural)ok(a.max_hp===naturalMaxHp(natural.endurance),'natural 15 maximum HP mismatch');
    ok(exact(a,['actor_id','current_hp','max_hp','initialization_id','subject_revision','carry_ms','injuries'])&&id(a.actor_id)&&!ids.has(a.actor_id)&&id(a.initialization_id)&&a.subject_revision===w.revision&&nat(a.current_hp)&&pos(a.max_hp)&&a.current_hp<=a.max_hp&&nat(a.carry_ms)&&(period===0?a.carry_ms===0:a.carry_ms<period)&&(a.current_hp<a.max_hp||a.carry_ms===0)&&Array.isArray(a.injuries)&&a.injuries.length<=256);
    ids.add(a.actor_id);
    for(const i of a.injuries){
@@ -104,7 +109,7 @@ export function createH1HealthReview(policy){
     // Zero HP is an unresolved incapacitation/fatality boundary, not death.
     // This bounded natural recovery path does not automatically revive it.
     if(a.current_hp===0){a.carry_ms=0;continue;}
-    const period=a.actor_id===w.player.actor_id?ownPeriod:p.hp_period_ms;
+    const period=a.actor_id===w.player.actor_id?ownPeriod:naturalRecoveryPeriod(w,p.hp_period_ms,true,a.actor_id);
     if(a.current_hp<a.max_hp&&period>0){
      const budget=a.carry_ms+elapsed;
      const gain=Math.min(a.max_hp-a.current_hp,Math.floor(budget/period));
