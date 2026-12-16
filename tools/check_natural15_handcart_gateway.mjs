@@ -33,3 +33,28 @@ test('V10 ordinary hero opportunity: Strength changes an actual handcart outcome
  }
  assert.equal(times[0],times[1]);
 });
+
+test('V10 Creativity: authored rolling alternative resolves a real obstacle without brute force or supernatural mastery',async()=>{
+ for(const creativity of [1,5,20]){
+  const store=createAtomicMemoryStore(),initial_values={...freshNaturalValues(),creativity};
+  const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const opts={store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-CREATIVITY-N15',economyReview:true,awakeningReview,healthReview,naturalBalanceReview,clinicApproachReview:true,clinicBatchedWalkingReview:true,handcartReview:true};
+  let g=createM1aDemoGateway(opts),seq=0;
+  const state=()=>JSON.parse(store.read()).world,choices=async()=>(await g.readView()).choices;
+  const act=async row=>{const c=(await choices()).find(x=>x.row_id===row);assert.ok(c,row);const out=await g.submit({choice_id:c.choice_id,command_id:'N15-CREATE-'+(++seq)});assert.equal(out.status,'committed');assert.deepEqual((await g.readView()).own_status.natural_balance.values,initial_values);return out.receipt;};
+  const go=async(target,direction)=>{for(let i=0;i<40&&(await g.readView()).location.anchor_id!==target;i++)await act((await g.readView()).location.route_id?'RESUME':direction);assert.equal((await g.readView()).location.anchor_id,target);};
+  assert.ok(!(await choices()).some(c=>c.row_id==='INCIDENT_PIVOT_CLEAR'));
+  const economy=state().economy;
+  for(const target of ['LOC-0002','LOC-0003','LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
+  assert.ok((await choices()).some(c=>c.row_id==='INCIDENT_CLEAR'));assert.ok((await choices()).some(c=>c.row_id==='INCIDENT_DECLINE'));
+  assert.equal((await choices()).some(c=>c.row_id==='INCIDENT_PIVOT_CLEAR'),creativity>=5);
+  const row=creativity>=5?'INCIDENT_PIVOT_CLEAR':'INCIDENT_CLEAR',c=(await choices()).find(x=>x.row_id===row),cmd={choice_id:c.choice_id,command_id:'N15-CREATE-'+(++seq)},before=store.read();
+  assert.equal((await createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}}).submit(cmd)).status,'pending');assert.equal(store.read(),before);
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');assert.equal(result.receipt.own_effects[0].result,creativity>=5?'completed':'failed_actual');assert.equal(state().handcart.passage,creativity>=5?'clear':'partly_obstructed');
+  assert.equal(result.receipt.content_version,creativity>=5?'rpg-handcart-creativity-v1':'rpg-handcart-receipt-v1');assert.equal(result.receipt.own_effects[0].mastery_delta,0);
+  assert.deepEqual(state().economy,economy);assert.equal(state().awakening.acquisition.actors['FIX-P'].core,null);assert.deepEqual((await g.readView()).own_status.natural_balance.values,initial_values);
+  assert.ok(!(await choices()).some(c=>c.row_id==='INCIDENT_PIVOT_CLEAR'));
+  const saved=store.read(),frame=await g.readFrame();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),saved);
+  g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);
+ }
+});
