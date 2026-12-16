@@ -52,3 +52,12 @@ Finish the social five without starting progression. In parallel, scope the firs
 ## Limitations
 
 Read-only inspection of current owner/world docs, issue #297, PR #330 and its independent QA comments; no new runtime test was executed for this planning document. Existing source-specific test logs above were actually retrieved and inspected. Does not independently establish current status of every other PR, production migrations, 50-ability inventory, full release or APK. All example scenarios and thresholds are provisional except recorded owner decisions.
+
+
+## Owner clarification — narrative predominates over action menus (2026-12-15 AST)
+
+Owner clarified in voice that GODSEED must feel like a novel and have more text than actions. Preserve the approved text-only UI, existing navigation and selection/Continue contract. This is a narrative pacing and presentation requirement, not authorization for a new UI or removal of player agency.
+
+Proposed implementation interpretation: substantial contextual prose is the primary reading surface; concise, distinct action choices appear below it only at meaningful decision points. Combine routine details into a coherent passage when the existing world/receipt contract permits. Expand important encounters, conversations and consequences naturally; use shorter passages when an ordinary transition does not merit extra detail. No rigid paragraph word count, forced action count or text-to-button ratio is approved. Do not pad prose, force choices to obtain more text, invent facts, or hide important action costs/risks. Preserve reading continuity and previous passages, and let the next committed result continue the scene. Combat and urgent choices may require a faster cadence without abandoning the narrative format.
+
+Acceptance: inspect actual rendered multi-day play; check that prose is the dominant experience, choices are meaningful and compact, context stays consistent, and the player is not repeatedly interrupted by trivial menus. Compare exploration, social dialogue and combat at target phone width. Human reading/interaction review is necessary; automated receipt checks alone cannot establish novel-like pacing. No UI/runtime change or test execution by this clarification.
