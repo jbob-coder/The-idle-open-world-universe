@@ -71,3 +71,25 @@ test('V10 technical analysis: Intelligence discovers a missing design, Dexterity
   await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:true}).readView());assert.equal(store.read(),saved);
  }
 });
+
+test('V10 perception: search detects an existing hidden object independently of technical knowledge and manual precision',async()=>{
+ for(const [perception,intelligence,dexterity] of [[4,20,20],[5,4,20],[5,5,4],[20,5,5]]){
+  const store=createAtomicMemoryStore(),initial_values={...freshNaturalValues(),perception,intelligence,dexterity};
+  const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const opts={store,fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-PERCEPTION-N15',economyReview:true,healthReview,naturalBalanceReview,craftReview:'perception-v1'};
+  let g=createM1aDemoGateway(opts),seq=0;
+  const rows=async()=>(await g.readView()).choices.map(c=>c.row_id);
+  const act=async row=>{const c=(await g.readView()).choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'SENSE-QA-'+(++seq)};const out=await g.submit(cmd);assert.equal(out.status,'committed');return out.receipt;};
+  assert.ok(!(await rows()).includes('CRAFT_SEARCH'));
+  for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&(await g.readView()).location.anchor_id!==target;i++)await act((await g.readView()).location.route_id?'RESUME':'TRAVEL');assert.equal((await g.readView()).location.anchor_id,target);}
+  assert.ok((await rows()).includes('CRAFT_SEARCH'));assert.ok(!(await rows()).includes('CRAFT_ANALYZE'));assert.ok(!(await rows()).includes('CRAFT_GATHER'));
+  const c=(await g.readView()).choices.find(x=>x.row_id==='CRAFT_SEARCH'),cmd={choice_id:c.choice_id,command_id:'SENSE-QA-'+(++seq)},bytes=store.read();
+  assert.equal((await createM1aDemoGateway({...opts,store:{read:()=>store.read(),compareAndSwap:()=>false}}).submit(cmd)).status,'pending');assert.equal(store.read(),bytes);
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');assert.ok(validCraftReceipt(result.receipt,'E-PERCEPTION-N15'));assert.equal(result.receipt.content_version,'natural15-craft-search-v1');assert.equal(result.receipt.end_ms-result.receipt.start_ms,5000);assert.deepEqual(result.receipt.own_effects,[{kind:'craft_search',noticed:perception>=5}]);assert.deepEqual((await g.readView()).own_status.inventory,[]);
+  const text=craftNarration(result.receipt);if(perception<5){assert.doesNotMatch(text,/gadget|connector/i);assert.ok((await rows()).includes('CRAFT_SEARCH'));const again=await act('CRAFT_SEARCH');assert.equal(again.own_effects[0].noticed,false);}else{assert.match(text,/notice a damaged signal gadget/);assert.ok(!(await rows()).includes('CRAFT_SEARCH'));}
+  assert.equal((await rows()).includes('CRAFT_ANALYZE'),perception>=5&&intelligence>=5);
+  if(perception>=5&&intelligence>=5){await act('CRAFT_ANALYZE');await act('CRAFT_GATHER');assert.equal((await rows()).includes('CRAFT_ASSEMBLE'),dexterity>=5);if(dexterity>=5){await act('CRAFT_ASSEMBLE');assert.deepEqual((await g.readView()).own_status.inventory,[{item_id:'REVIEW-SIGNAL-GADGET',quantity:1}]);}}
+  const saved=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),saved);assert.deepEqual((await g.readView()).own_status.natural_balance.values,initial_values);
+  const frame=await g.readFrame();g=createM1aDemoGateway(opts);assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),saved);await assert.rejects(async()=>await createM1aDemoGateway({...opts,craftReview:'technical-v1'}).readView());assert.equal(store.read(),saved);
+ }
+});
