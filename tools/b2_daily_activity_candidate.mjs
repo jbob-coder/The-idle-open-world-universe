@@ -1,5 +1,6 @@
 import {clinicTreatmentRow} from './b2_m2_receipt_contract.mjs';
 import {isHandcartRow} from './rpg_handcart_receipt.mjs';
+import {isCraftRow} from './natural15_craft_fixture.mjs';
 // Review-only daily accounting for an already validated M1-A controller frame.
 // No simulation, inferred needs, rewards, schedule, save changes or wall-clock time.
 import {projectB2Exploration} from './b2_chronicle.mjs';
@@ -12,9 +13,10 @@ import {isDrillRow,isEncounterRow} from './b2_m2_receipt_contract.mjs';
 const DAY=86400000;
 const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms','awakening_ms','ability_practice_ms','encounter_ms'];
 const empty=()=>Object.fromEntries(fields.map(k=>[k,0]));
-const sum=row=>fields.reduce((n,k)=>n+row[k],0)+(row.medical_ms??0);
+const sum=row=>fields.reduce((n,k)=>n+row[k],0)+(row.medical_ms??0)+(row.crafting_ms??0);
 const date=t=>{const d=fromTick(t);return [String(d.year).padStart(4,'0'),String(d.month).padStart(2,'0'),String(d.day).padStart(2,'0')].join('-');};
 function category(row){
+ if(isCraftRow(row))return 'crafting_ms';
  if(row===clinicTreatmentRow)return 'medical_ms';
  if(['TRAVEL','RETURN','RESUME'].includes(row))return 'movement_ms';
  if(isHomeRest(row))return 'rest_ms';
@@ -52,7 +54,7 @@ export function projectB2DailyActivity(view,segments,expectedEpoch='E1'){
  }
  const a=exploration.activity;
  if(sum(all)!==a.elapsed_ms||all.movement_ms!==a.movement_ms||all.wait_ms+all.rest_ms!==a.wait_ms||
-    all.practice_ms!==practice.total_ms+independentTotal||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms+all.ability_practice_ms+all.encounter_ms+(all.medical_ms??0)!==a.other_ms)return null;
+    all.practice_ms!==practice.total_ms+independentTotal||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms+all.awakening_ms+all.ability_practice_ms+all.encounter_ms+(all.medical_ms??0)+(all.crafting_ms??0)!==a.other_ms)return null;
  const rows=daily.map((d,i)=>Object.freeze({date:date((first+i)*DAY),...d,recorded_ms:sum(d)}));
  if(rows.some((d,i)=>d.practice_ms!==practice.recent_days[i]?.practice_ms+independentDaily[i]))return null;
  return Object.freeze({version:'b2-daily-activity-review-v1',total:Object.freeze({...all,recorded_ms:sum(all)}),today:rows.at(-1),recent_days:Object.freeze(rows)});
