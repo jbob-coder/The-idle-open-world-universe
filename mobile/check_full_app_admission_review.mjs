@@ -2236,3 +2236,41 @@ test('natural 15 V10 native Creativity obstacle, narrative and exact SQLite reco
  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
  console.log('NATURAL15_CREATIVITY_SQLITE '+JSON.stringify({creativity:5,strength:1,balance:1,passage:'clear',rollback:true,coldReopen:true,completeGenesis:false}));
 });
+
+// Candidate native acceptance: opt-in Charisma, real fixture dialogue, rollback and exact reopen.
+test('natural 15 V10 native Charisma role, narrative and exact SQLite recovery',async t=>{
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ for(const charisma of [1,5]){
+  const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+  const values={...freshNaturalValues(),charisma},naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+  const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+  const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+  const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,workRoleReview:'charisma-v1'});
+  let platform=f.platform(null,false,review),ref={current:null};
+  let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  let state=opened.model,game=ref.current.session;
+  const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id;
+  const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+  const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.equal(root().world.work_role_review,'charisma-v1');assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.ok(state.journal);assert.ok(state.view.dailyActivity);assert.ok(state.view.financeHistory);};
+  const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+   if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER charisma_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+   state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER charisma_fail');}finally{db.close();}state=await game.refresh();}
+   assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+  assert.ok(!available('ASK_WORK_ROLE'));
+  for(let i=0;i<6;i++)await act('REST_HOME');
+  for(const target of ['LOC-0002','LOC-0003']){for(let i=0;i<20&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':'TRAVEL');assert.equal(root().world.player.location_id,target);}
+  await act('LOOK');await act('GREET');assert.equal((await act('TALK')).outcome,'completed');assert.equal((await act('ASK_NAME')).outcome,'completed');
+  assert.ok(available('ASK_WORK_ROLE'));const social=state.view.dailyActivity.total.social_ms;
+  const receipt=await act('ASK_WORK_ROLE',true);
+  assert.equal(receipt.content_version,'natural15-charisma-role-v1');assert.equal(receipt.outcome,charisma===5?'completed':'refused');
+  assert.match(state.passages.at(-1).text,/ask about the person’s work/);
+  assert.ok(state.passages.at(-1).text.includes(receipt.visible_counterparty_response.text));
+  assert.equal(available('ASK_WORK_ROLE'),charisma===1);assert.equal(state.view.dailyActivity.total.social_ms-social,receipt.end_ms-receipt.start_ms);
+  const saved=f.record(),passages=state.passages,journal=state.journal,daily=state.view.dailyActivity;platform.close();
+  const bytes=readFileSync(f.worldPath),{workRoleReview:removed,...without}=review;
+  const wrong=f.platform(null,false,normalizeClockFeatureReview(without));assert.equal(wrong.inspectAll().clock.state,'unavailable');assert.deepEqual(readFileSync(f.worldPath),bytes);
+  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+  state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);assert.deepEqual(state.view.dailyActivity,daily);check();platform.close();assert.equal(f.creates(),1);
+  console.log('NATURAL15_CHARISMA_SQLITE '+JSON.stringify({charisma,outcome:receipt.outcome,rollback:true,coldReopen:true,completeGenesis:false}));
+ }
+});

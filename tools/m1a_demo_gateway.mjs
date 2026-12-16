@@ -20,7 +20,7 @@ import {createNpcClockAudit} from './m1a_npc_clock_audit.mjs';
 import {createHistoricalNpcClockReplay} from './historical_npc_clock_replay.mjs';
 import {resolveM1aGreeting} from './m1a_greeting.mjs';
 import {rememberM1aGreeting} from './m1a_encounter_memory.mjs';
-import {conversationWindow,resolveM1aConversation,replayM1aConversation,resolveM1aWorkRole,replayM1aWorkRole} from './m1a_conversation.mjs';
+import {conversationWindow,resolveM1aConversation,replayM1aConversation,resolveM1aWorkRole,replayM1aWorkRole,resolveNatural15CharismaRole,replayNatural15CharismaRole} from './m1a_conversation.mjs';
 import {openB2Relationship,advanceB2Relationship,b2RelationshipPreview} from './m1a_relationship.mjs';
 import {resolveB2Name,replayB2Name} from './m1a_name_disclosure.mjs';
 import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
@@ -33,7 +33,7 @@ import {craftRows,isCraftRow,craftDuration,openCraftFixture,craftChoices,stageCr
 import {projectOwnInventory} from './own_inventory_custody.mjs';
 import {projectB2EmploymentStatus} from './b2_employment_status.mjs';
 import {isAwakeningRow,awakeningRows} from './b2_awakening_review.mjs';
-import {m2Duration,clockContentVersion} from './b2_m2_receipt_contract.mjs';
+import {m2Duration,clockContentVersion,charismaRoleVersion} from './b2_m2_receipt_contract.mjs';
 import {validateH1ClockReview} from './h1_clock_binding_review.mjs';
 import {gripBraceDefinitionVersion,isDurabilityTacticalDefinition,durabilityTacticalVersion,createM3EncounterReview,allEncounterRows,isEncounterRow,isEncounterWithdrawal} from './m3_encounter_review.mjs';
 export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
@@ -67,7 +67,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  ok(typeof npcClock==='boolean'&& (npcClock ? seed===NPC_CLOCK_FIXTURE_SEED&&npcPolicy===decideM1aNpcIntent : seed!==NPC_CLOCK_FIXTURE_SEED),'incompatible NPC clock fixture identity or policy');
  ok(clinicApproachReview===false||(clinicApproachReview===true&&fresh&&npcClock),'clinic approach requires explicit age-free Clock review');
  ok(clinicBatchedWalkingReview===false||(clinicBatchedWalkingReview===true&&clinicApproachReview===true&&[7,8,9,10].includes(naturalBalanceReview?.version)),'batched clinic walking requires an explicit compatible natural review');
- ok(workRoleReview===false||(workRoleReview===true&&fresh&&npcClock),'work role requires explicit age-free Clock review');
+ ok(workRoleReview===false||((workRoleReview===true||workRoleReview==='charisma-v1'&&naturalBalanceReview?.version===10)&&fresh&&npcClock),'work role requires explicit age-free Clock review');
  ok(employmentExitReview===false||(employmentExitReview===true&&economyReview===true&&fresh&&npcClock),'employment exit requires explicit economy review');
  ok(employmentReapplicationReview===false||(employmentReapplicationReview===true&&economyReview===true&&fresh&&npcClock),'employment reapplication requires explicit economy review');
  ok(economyReview===false||(economyReview===true&&fresh&&npcClock),'economy requires explicit age-free review');
@@ -87,7 +87,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  const handcartStage=handcartReview?awakeningReview.createHandcart(healthStage):null;
  ok(encounterReview===null||healthStage!==null,'encounter requires explicit H1 review');
  const encounterConfig=encounterReview===null?null:copy(encounterReview);
- const receiptVersion=row=>row==='M3_TACTICAL_STRIKE'&&isDurabilityTacticalDefinition(encounterConfig?.version)?durabilityTacticalVersion:clockContentVersion(row);
+ const receiptVersion=row=>row==='ASK_WORK_ROLE'&&workRoleReview==='charisma-v1'?charismaRoleVersion:row==='M3_TACTICAL_STRIKE'&&isDurabilityTacticalDefinition(encounterConfig?.version)?durabilityTacticalVersion:clockContentVersion(row);
  const brace=encounterConfig?.version===gripBraceDefinitionVersion;
  ok(!brace||(naturalBalanceReview?.version>=4&&typeof awakeningReview?.createGripBrace==='function'),'combat ability requires scoped natural and mastery review');
  const encounterStage=encounterConfig===null?null:createM3EncounterReview(encounterConfig,healthStage,{expectedEpoch,gripBraceReview:brace?awakeningReview.createGripBrace():null});
@@ -112,7 +112,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
  if(clinicApproachReview)initial.clinic_approach_review=true;
  if(clinicBatchedWalkingReview)initial.clinic_batched_walking_review=true;
  if(handcartStage){initial.handcart_review=true;initial.handcart=null;}
- if(workRoleReview)initial.work_role_review=true;
+ if(workRoleReview)initial.work_role_review=workRoleReview;
  if(employmentReapplicationReview)initial.employment_reapplication_review=true;
  if(employmentExitReview)initial.employment_exit_review=true;
  const openingFinance=openingFinanceReview===null?null:Object.freeze({version:1,world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId,policy_id:openingFinanceReview.policy_id,amount_minor:openingFinanceReview.amount_minor});
@@ -247,7 +247,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
    }
    if(r.source_row_id==='ASK_WORK_ROLE'){
      ok(workRoleReview&&observed&&memory&&relationship?.rapport>0&&knownName&&!knownWorkRole&&canObserve(player,npc),'fixture work role not authorized');
-     const role=replayM1aWorkRole(npc,start,end,memory);outcome=role.outcome;response=role.response;
+     const role=workRoleReview==='charisma-v1'?replayNatural15CharismaRole(npc,start,end,memory,projectNaturalBalance(natural).values):replayM1aWorkRole(npc,start,end,memory);outcome=role.outcome;response=role.response;
    }
    if(r.source_row_id==='ASK_NAME'){
      ok(observed&&memory&&relationship?.rapport>0&&!knownName&&canObserve(player,npc),'fixture name request not authorized');
@@ -293,7 +293,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
     ok(clinicTreatment?equal(root.world.clinic_staff_review,initial.clinic_staff_review):!Object.hasOwn(root.world,'clinic_staff_review'),'clinic staff config mismatch');
    ok(clinicBatchedWalkingReview?root.world.clinic_batched_walking_review===true:!Object.hasOwn(root.world,'clinic_batched_walking_review'),'clinic batched walking config mismatch');
    ok(handcartStage?root.world.handcart_review===true:!Object.hasOwn(root.world,'handcart_review'),'handcart config mismatch');
-   ok(workRoleReview?root.world.work_role_review===true:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
+   ok(workRoleReview?root.world.work_role_review===workRoleReview:!Object.hasOwn(root.world,'work_role_review'),'work role review config mismatch');
    ok(maintenance===null?!Object.hasOwn(root.world,'maintenance_qualification_review'):equal(root.world.maintenance_qualification_review,maintenance),'maintenance qualification policy mismatch');
    let naturalBalance=initial.natural_balance;
    let economy=initial.economy,awakening=initial.awakening,health=initial.health,encounter=initial.encounter,handcart=initial.handcart;
@@ -486,9 +486,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
        const {begin}=conversationWindow(opening,start);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:begin});
        const workReserved=decideM1aNpcIntent(snapshot.npc,{start_ms:begin,end_ms:until})==='work';
-       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved,admission.epoch_id):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):choice.row_id==='ASK_WORK_ROLE'?resolveM1aWorkRole(snapshot.npc,start,until,memory,workReserved):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
+       talk=choice.row_id==='ASK_CONTACT'?resolveB2Contact(snapshot.npc,start,until,relationship,knownName,workReserved,admission.epoch_id):choice.row_id==='ASK_NAME'?resolveB2Name(snapshot.npc,start,until,relationship,workReserved):choice.row_id==='ASK_WORK_ROLE'?(workRoleReview==='charisma-v1'?resolveNatural15CharismaRole(snapshot.npc,start,until,memory,workReserved,projectNaturalBalance(world.natural_balance).values):resolveM1aWorkRole(snapshot.npc,start,until,memory,workReserved)):resolveM1aConversation(snapshot.npc,start,until,memory,workReserved);
        snapshot=stageNpcClockWindows(snapshot,{start_ms:begin,end_ms:until});
-       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):choice.row_id==='ASK_WORK_ROLE'?replayM1aWorkRole(snapshot.npc,start,until,memory):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
+       ok(equal(talk,choice.row_id==='ASK_CONTACT'?replayB2Contact(snapshot.npc,start,until,relationship,knownName,admission.epoch_id):choice.row_id==='ASK_NAME'?replayB2Name(snapshot.npc,start,until,relationship):choice.row_id==='ASK_WORK_ROLE'?(workRoleReview==='charisma-v1'?replayNatural15CharismaRole(snapshot.npc,start,until,memory,projectNaturalBalance(world.natural_balance).values):replayM1aWorkRole(snapshot.npc,start,until,memory)):replayM1aConversation(snapshot.npc,start,until,memory)),'conversation occupancy mismatch');
      }else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});
      const clock=snapshot;
      const treatment=clinicAction(world,choice.row_id,until);

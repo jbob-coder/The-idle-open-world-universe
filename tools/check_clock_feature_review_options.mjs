@@ -22,3 +22,18 @@ reject(()=>n({...renewed,store:{}}));
 reject(()=>n({...renewed,economyReview:false}));
 reject(()=>o({...opt,expectedEpoch:'E1',featureReview:renewed}));
 console.log('36 scoped option assertions passed; no native host execution');
+
+// Charisma mode is an explicit native feature review, never inferred from a save.
+import {freshNaturalValues} from './natural_attributes_v10.mjs';
+const rolePolicy={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:{...freshNaturalValues(),charisma:5},npc_values:freshNaturalValues(),controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+const roleConfig=n({...f,naturalBalanceReview:rolePolicy,workRoleReview:'charisma-v1'});
+assert.equal(roleConfig.workRoleReview,'charisma-v1');assert.deepEqual(n(roleConfig),roleConfig);
+assert.equal(o({...opt,featureReview:roleConfig}).workRoleReview,'charisma-v1');
+assert.equal(s(roleConfig,'legacy','E1'),null);assert.equal(s(roleConfig,'clock','E1'),null);
+assert.equal(Object.hasOwn(f,'workRoleReview'),false);
+for(const value of [true,false,0,1,null,undefined,'other'])reject(()=>n({...roleConfig,workRoleReview:value}));
+reject(()=>n({...f,workRoleReview:'charisma-v1'}));
+reject(()=>n({...roleConfig,naturalBalanceReview:{...rolePolicy,version:9}}));
+reject(()=>o({...opt,expectedEpoch:'E1',featureReview:roleConfig}));
+rolePolicy.initial_values.charisma=1;assert.equal(roleConfig.naturalBalanceReview.initial_values.charisma,5);
+console.log('17 additional Charisma feature option assertions passed');
