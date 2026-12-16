@@ -12,7 +12,7 @@ test('actual V10 Clock: same travel, distinct tactical requirements, no growth, 
  const intervals=[];
  for(const [agility,balance] of [[1,1],[4,1],[1,4]]){
   const store=createAtomicMemoryStore(),p=policy(agility,balance),subjects=[{actor_id:'FIX-P',current_hp:24,max_hp:24,initialization_id:'INIT-P'},{actor_id:'FIX-W',current_hp:40,max_hp:40,initialization_id:'INIT-W'}],healthReview={policy:hpPolicy,subjects,eligible:subjects.map(s=>({actor_id:s.actor_id,allowed:true}))};
-  const opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-NATURAL15',healthReview,encounterReview:read('../data/combat/m3_tactical_fixture.review.json'),naturalBalanceReview:p};
+  const opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'M3-TACTICAL-A',healthReview,encounterReview:read('../data/combat/m3_tactical_fixture.review.json'),naturalBalanceReview:p};
   let reject=false,n=0;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
   const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
   const has=async row=>(await g.readView()).choices.some(x=>x.row_id===row);
