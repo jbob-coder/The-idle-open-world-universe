@@ -167,7 +167,9 @@ const drillVersion=clockContentVersion(drillRow);
 const clockReceipt=validClockReceiptVersion;
 import {isEncounterRow,encounterVersion,isTacticalRow,tacticalVersion,durabilityTacticalVersion,validDurabilityTacticalEffect,validTacticalEffect,validTacticalReceipt} from './m3_encounter_review.mjs';
 import {validOwnInjuryList} from './h1_health_review.mjs';
+import {isCraftRow,craftVersion,validCraftEffect,validCraftReceipt,craftNarration} from './natural15_craft_fixture.mjs';
 function checkEffect(value) {
+   if(validCraftEffect(value))return true;
   if(value?.kind==='job_resigned')return validEmploymentExitEffect(value);
   if(value?.kind==='clinic_treatment')return validClinicTreatmentEffect(value);
   if(value?.kind==='handcart_incident')return validHandcartEffect(value);
@@ -235,6 +237,7 @@ function elapsed(msValue) {
 }
 
 function renderReceipt(receipt) {
+   if(receipt.content_version===craftVersion)return craftNarration(receipt);
   if(receipt.content_version===clinicTreatmentVersion){const text=clinicTreatmentNarration(receipt);if(!text)fail('invalid clinic narration');return text;}
   const duration = receipt.end_ms - receipt.start_ms;
   const effects = receipt.own_effects;
@@ -287,6 +290,7 @@ function checkReceipt(receipt, pending) {
   if((isHandcartRow(receipt.source_row_id)||receipt.content_version===handcartVersion||receipt.content_version===handcartRestorationVersion||receipt.own_effects.some(e=>e.kind==='handcart_incident'))&&!validHandcartReceipt(receipt,pending.epoch_id))fail('invalid handcart receipt');
   if((receipt.source_row_id===RESIGN_JOB_ROW||receipt.content_version===EMPLOYMENT_EXIT_VERSION||receipt.own_effects.some(e=>e.kind==='job_resigned'))&&!validEmploymentExitReceipt(receipt))fail('invalid employment exit receipt');
   if((receipt.source_row_id===clinicTreatmentRow||receipt.content_version===clinicTreatmentVersion||receipt.own_effects.some(e=>e.kind==='clinic_treatment'))&&!validClinicTreatmentReceipt(receipt))fail('invalid clinic treatment receipt');
+  if((isCraftRow(receipt.source_row_id)||receipt.content_version===craftVersion||receipt.own_effects.some(e=>['craft','craft_discovery','craft_gather'].includes(e.kind)))&&!validCraftReceipt(receipt,pending.epoch_id))fail('invalid craft receipt');
   const tactical=isTacticalRow(receipt.source_row_id)||(receipt.content_version===tacticalVersion||receipt.content_version===durabilityTacticalVersion)||receipt.own_effects.some(e=>e.kind==='m3_tactical');
   if(tactical&&!validTacticalReceipt(receipt,pending.epoch_id))fail('invalid tactical scoped receipt');
   if(!tactical&&(isEncounterRow(receipt.source_row_id)||receipt.content_version===encounterVersion||receipt.own_effects.some(e=>e.kind==='m3_encounter'))){
