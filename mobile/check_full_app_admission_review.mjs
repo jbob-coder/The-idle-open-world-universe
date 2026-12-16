@@ -2206,3 +2206,32 @@ test('natural 15 V10 native accessible starter craft, narrative and exact SQLite
  platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
  console.log('NATURAL15_ACCESSIBLE_SQLITE '+JSON.stringify({perception:1,intelligence:1,dexterity:1,noticed:false,basicCraft:true,finiteMaterials:true,rollback:true,coldReopen:true,completeGenesis:false}));
 });
+
+test('natural 15 V10 native Creativity obstacle, narrative and exact SQLite recovery',async t=>{
+ const f=setup(t,false),features=createSkeletonFeatureReview({definition,catalog,policy,healthPolicy,encounterDefinition},digest);
+ const {freshNaturalValues}=await import('../tools/natural_attributes_v10.mjs');
+ const values={...freshNaturalValues(),creativity:5},npc=freshNaturalValues();
+ const naturalBalanceReview={version:10,policy_id:'NATURAL-15-REVIEW',initial_values:values,npc_values:npc,controlled_strike_min:{quick_agility:4,heavy_balance:4},hp_recovery_periods_ms:[0,...Array(20).fill(60000)]};
+ const healthReview={...features.healthReview,policy:{...features.healthReview.policy,version:'H1-natural15-physical-review-v1'},subjects:features.healthReview.subjects.map(s=>({...s,current_hp:24,max_hp:24}))};
+ const encounterReview={...load('../data/combat/m3_tactical_native_fixture.review.json'),version:'m3-tactical-durability-native-fixture-v1'};
+ const review=normalizeClockFeatureReview({...features,healthReview,naturalBalanceReview,encounterReview,clinicApproachReview:true,clinicBatchedWalkingReview:true,handcartReview:true});
+ let platform=f.platform(null,false,review),ref={current:null};
+ let opened=await openFreshMigratedPreview({platform,activeRef:ref,profile,inspectAll:platform.inspectAll});assert.equal(opened.status,'open');
+ let state=opened.model,game=ref.current.session;
+ const root=()=>JSON.parse(f.record().bytes),epoch=root().world.epoch_id,economy=root().world.economy;
+ const available=row=>state.view.choices.some(c=>c.id===row+'-'+state.view.revision);
+ const check=()=>{assert.equal(root().world.epoch_id,epoch);assert.deepEqual(root().world.natural_balance.policy.initial_values,values);assert.deepEqual(root().world.economy,economy);assert.ok(state.journal);assert.ok(state.view.practice);assert.ok(state.view.financeHistory);};
+ const act=async(row,fault=false)=>{const rev=state.view.revision,c=state.view.choices.find(x=>x.id===row+'-'+rev);assert.ok(c,row);const before=f.record();game.select(c.id);assert.deepEqual(f.record(),before);
+  if(fault){const db=new DatabaseSync(f.worldPath);try{db.exec("CREATE TRIGGER creative_fail BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");}finally{db.close();}}
+  state=await game.continue();if(fault){assert.equal(state.pending,true);assert.deepEqual(f.record(),before);const db=new DatabaseSync(f.worldPath);try{db.exec('DROP TRIGGER creative_fail');}finally{db.close();}state=await game.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);check();return root().receipts.at(-1).receipt;};
+ const go=async(target,row)=>{for(let i=0;i<40&&root().world.player.location_id!==target;i++)await act(root().world.player.transit?'RESUME':row);assert.equal(root().world.player.location_id,target);};
+ assert.ok(!available('INCIDENT_PIVOT_CLEAR'));
+ for(const target of ['LOC-0002','LOC-0003','LOC-0004','LOC-0005','LOC-0006'])await go(target,'TRAVEL');
+ assert.ok(available('INCIDENT_PIVOT_CLEAR'));assert.ok(available('INCIDENT_CLEAR'));assert.ok(available('INCIDENT_DECLINE'));
+ const result=await act('INCIDENT_PIVOT_CLEAR',true);assert.equal(result.content_version,'rpg-handcart-creativity-v1');assert.equal(result.own_effects[0].passage,'clear');assert.equal(result.own_effects[0].mastery_delta,0);assert.equal(root().world.awakening.acquisition.actors['FIX-P'].core,null);assert.match(state.passages.at(-1).text,/turn it on its wheels/);
+ assert.equal(state.journal.handcartOpportunity.status,'completed');assert.ok(!available('INCIDENT_PIVOT_CLEAR'));await go('LOC-0009','TRAVEL');
+ const saved=f.record(),passages=state.passages,journal=state.journal;platform.close();
+ platform=f.platform(null,false,review);ref={current:null};opened=await openExistingMigratedPreview({platform,activeRef:ref,targetMode:'clock',inspectAll:platform.inspectAll});assert.equal(opened.status,'open');state=opened.model;game=ref.current.session;assert.deepEqual(f.record(),saved);assert.deepEqual(state.passages,passages);assert.deepEqual(state.journal,journal);check();platform.close();assert.equal(f.creates(),1);
+ console.log('NATURAL15_CREATIVITY_SQLITE '+JSON.stringify({creativity:5,strength:1,balance:1,passage:'clear',rollback:true,coldReopen:true,completeGenesis:false}));
+});
