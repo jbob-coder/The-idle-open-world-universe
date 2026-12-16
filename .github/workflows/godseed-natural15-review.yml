@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 061c501cdecb7cd943db0b63a1aa955d2e1c1927
+          ref: e352e7b590a06f903ada39f27b154a02aad1cf0c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Exact source and domain/regression tests
         run: |
-          test "$(git rev-parse HEAD)" = "061c501cdecb7cd943db0b63a1aa955d2e1c1927"
+          test "$(git rev-parse HEAD)" = "e352e7b590a06f903ada39f27b154a02aad1cf0c"
           test -z "$(git status --porcelain)"
           node --version
           node --test tools/check_natural_durability_review.mjs tools/check_natural_attributes_v10.mjs tools/check_natural15_requirements.mjs tools/check_natural15_clock_domain.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural15_gateway.mjs tools/check_natural15_handcart_gateway.mjs tools/check_rpg_handcart_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
