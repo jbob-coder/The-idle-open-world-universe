@@ -30,3 +30,33 @@ test('actual V10 Clock: same travel, distinct tactical requirements, no growth, 
  }
  assert.equal(new Set(intervals).size,1);
 });
+
+test('V10 Durability actual tactical strike: baseline, mitigation, atomic retry and cold replay',async()=>{
+ const results=[];
+ for(const durability of [1,5,9,20]){
+  const store=createAtomicMemoryStore(),base=policy(4,4),p={...base,initial_values:{...base.initial_values,durability}},subjects=[{actor_id:'FIX-P',current_hp:24,max_hp:24,initialization_id:'INIT-P'},{actor_id:'FIX-W',current_hp:40,max_hp:40,initialization_id:'INIT-W'}];
+  const healthReview={policy:{...hpPolicy,version:'H1-natural15-physical-review-v1'},subjects,eligible:subjects.map(s=>({actor_id:s.actor_id,allowed:true}))};
+  const encounterReview={...read('../data/combat/m3_tactical_fixture.review.json'),version:'m3-tactical-durability-fixture-v1'};
+  const opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'M3-TACTICAL-A',healthReview,encounterReview,naturalBalanceReview:p};
+  let reject=false,n=0;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
+  const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
+  const has=async row=>(await g.readView()).choices.some(x=>x.row_id===row);
+  const act=async(row,fault=false)=>{const v=await g.readView(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'DUR-'+(++n)},before=store.read();
+   if(fault){reject=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);reject=false;}
+   const result=await g.submit(cmd);assert.equal(result.status,'committed');const bytes=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),bytes);return result.receipt;};
+  for(let i=0;i<6;i++)await act('REST_HOME');
+  for(let i=0;i<40&&JSON.parse(store.read()).world.player.location_id!=='LOC-0003';i++)await act(JSON.parse(store.read()).world.player.transit?'RESUME':'TRAVEL');
+  assert.equal(JSON.parse(store.read()).world.player.location_id,'LOC-0003');
+  for(let i=0;i<360&&!await has('M3_TACTICAL_ENTER');i++)await act('WAIT');
+  await act('M3_TACTICAL_ENTER');
+  const light=await act('M3_TACTICAL_STRIKE');assert.equal(light.content_version,'m3-tactical-durability-review-v1');assert.equal(light.own_effects[0].own_hp_lost,1);
+  const before=(await g.readView()).own_status.health.current,heavy=await act('M3_TACTICAL_STRIKE',true),loss=Math.max(1,3-Math.floor((durability-1)/4));
+  assert.equal(heavy.content_version,'m3-tactical-durability-review-v1');assert.equal(heavy.own_effects[0].own_durability,durability);assert.equal(heavy.own_effects[0].own_hp_lost,loss);assert.equal(heavy.own_effects[0].own_injury_added,true);assert.equal((await g.readView()).own_status.health.current,before-loss);
+  assert.deepEqual((await g.readView()).own_status.natural_balance.values,p.initial_values);
+  results.push(loss);
+  const frame=await g.readFrame(),bytes=store.read();g=open();assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),bytes);
+  assert.throws(()=>open({encounterReview:{...encounterReview,version:'m3-tactical-fixture-v1'}}));assert.equal(store.read(),bytes);
+  await act('M3_TACTICAL_WITHDRAW');
+ }
+ assert.deepEqual(results,[3,2,1,1]);
+});
