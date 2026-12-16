@@ -1,0 +1,31 @@
+name: GODSEED natural 15 scoped native review
+on:
+  push:
+    branches: [work/godseed-natural15-schema-20261215]
+    paths: [.github/workflows/godseed-natural15-review.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-natural15-review
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: adf133b7d31787fe7aadf69fadf4e9941ddf9d5c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and domain/regression tests
+        run: |
+          test "$(git rev-parse HEAD)" = "adf133b7d31787fe7aadf69fadf4e9941ddf9d5c"
+          test -z "$(git status --porcelain)"
+          node --version
+          node --test tools/check_natural_attributes_v10.mjs tools/check_natural15_clock_domain.mjs tools/check_natural15_gateway.mjs tools/check_natural_agility_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_h1_clock_gateway_review.mjs mobile/check_starting_attributes_one_review.mjs mobile/check_approved_status.mjs
+      - name: Existing native host with disposable SQLite
+        if: ${{ !cancelled() }}
+        run: node --experimental-sqlite --test --test-name-pattern='natural 15 V10 registry-backed|explicit V4 natural Balance' mobile/check_full_app_admission_review.mjs
