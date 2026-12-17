@@ -23,17 +23,17 @@ export function createPlanningReference(spec,decide,checkpoint=null){
   const base={plan_id:definition.plan_id,plan_revision:revision};
   if(pending)return {...base,kind:"busy",attempt_id:pending.attempt_id};
   if(profile.life_status!=="active")return {...base,kind:"inactive"};
-  if(profile.now<nextReview)return {...base,kind:"wait",review_after_tick:nextReview};
+  const coolingDown=profile.now<nextReview;
   const goal=profile.goals.find(g=>g.id===definition.goal_id),active=goal?.status==="active";
   const complete=[...steps.values()].every(done),ready=new Set([...steps.values()].filter(s=>!done(s)&&s.requires.every(r=>done(steps.get(r)))).map(s=>s.id));
   const candidates=opportunities.filter(o=>{
    const link=options.get(o.id);if(!link)return true;
    ensure(link.action===o.action_id,"plan option action mismatch");
    // Step-specific occurrence IDs are reserved for this plan. Unrelated activities remain selectable.
-   return active&&!complete&&ready.has(link.step)&&o.kind==="action";
+   return !coolingDown&&active&&!complete&&ready.has(link.step)&&o.kind==="action";
   });
   const decision=decide(profile,knowledge,candidates);
-  if(decision.kind!=="intent")return {...base,kind:decision.kind,decision};
+  if(decision.kind!=="intent")return coolingDown?{...base,kind:"wait",review_after_tick:nextReview}:{...base,kind:decision.kind,decision};
   const link=options.get(decision.opportunity_id);
   return {...base,kind:"intent",decision,step_id:link?.step??null};
  }
