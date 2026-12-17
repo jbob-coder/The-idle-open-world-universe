@@ -1,0 +1,61 @@
+# Narrative, controls and presentation
+
+[Home](../GODSEED_BIBLE.md) · [Owner decision register](decisions.md) · [Task record template](record-template.md)
+
+## Rules
+
+Original, text-only RPG. Authored, versioned conditional prose, never runtime AI. Narrative dominates; offer compact meaningful choices. Use second-person player viewpoint and natural direct dialogue. The player reads/selects, then Continue commits once. Maintain history and reading position. Artwork is disabled until explicit owner restoration; no arbitrary decorative changes or UI-created world facts.
+
+## Observed state and limits
+
+Review host, B2 novel, session, action catalog, status and history exist at the candidate. Some opening/transition prose is brief; the actual novel-like player experience and installed Android layout need validation. No approved rigid word count or action-to-text ratio.
+
+## Authority and design sources
+
+- [`docs/GAMEPLAY.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/GAMEPLAY.md)
+- [`docs/NARRATIVE_VARIATION.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/NARRATIVE_VARIATION.md)
+- [`docs/INTERFACE.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/INTERFACE.md)
+- [`docs/qa/GODSEED_FIRST_PLAYABLE_DECISION_REVIEW_20261215.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/qa/GODSEED_FIRST_PLAYABLE_DECISION_REVIEW_20261215.md)
+- [`docs/qa/PLAYER_FLOW_APK_ACCEPTANCE.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/qa/PLAYER_FLOW_APK_ACCEPTANCE.md)
+
+## Code and data entry points
+
+- [`mobile/index.js`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/index.js)
+- [`mobile/b2_novel.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/b2_novel.mjs)
+- [`mobile/b2_introduction.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/b2_introduction.mjs)
+- [`mobile/scoped_action_catalog.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/scoped_action_catalog.mjs)
+- [`mobile/reading_anchor.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/reading_anchor.mjs)
+- [`mobile/approved_status_model.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/approved_status_model.mjs)
+- [`tools/m1a_player_session.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/m1a_player_session.mjs)
+- [`tools/narrative_player_flow.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/narrative_player_flow.mjs)
+- [`tools/b2_chronicle.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/b2_chronicle.mjs)
+
+These links pin the inspected review source, rather than granting approval to replace or activate it. Read the corresponding actual files at the exact target HEAD before editing.
+
+## Tests to consider
+
+- [`tools/check_m1a_player_session.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/check_m1a_player_session.mjs)
+- [`tools/check_narrative_player_flow.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/check_narrative_player_flow.mjs)
+- [`tools/check_b2_discovered_map.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/tools/check_b2_discovered_map.mjs)
+- [`mobile/check_current_narrative_coverage.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/check_current_narrative_coverage.mjs)
+- [`mobile/check_reading_anchor.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/check_reading_anchor.mjs)
+- [`mobile/check_scoped_action_catalog.mjs`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/check_scoped_action_catalog.mjs)
+
+Inspect the runner and prerequisites first. Use Node for portable suites and native SQLite/device tooling when the scope requires it. These are existing runner references, not new test results.
+
+## Connected areas
+
+- [Clock, calendar and travel](01-clock-travel.md)
+- [World, events and NPCs](02-world-events-npcs.md)
+- [Character creation and natural attributes](03-character-attributes.md)
+- [Health, injury and combat](04-health-combat.md)
+- [Superhuman abilities, mastery and progression](05-abilities-progression.md)
+- [Economy, work and inventory](06-economy.md)
+- [World storage, identity and recovery](08-persistence-recovery.md)
+- [Platform, QA and release](09-delivery-qa.md)
+
+## Acceptance focus
+
+Choices grounded in live actor scope; selection read-only; prose agrees with receipt; no private facts or replay rewriting; readability, scroll, history, pending-state handling and device accessibility.
+
+Record the task under [records](records/README.md). Link affected cards, exact sources, changed paths and executed evidence.
