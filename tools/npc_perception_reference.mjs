@@ -6,6 +6,7 @@ export function createPerceptionReference(worldId,checkpoint=null){
   const receipts=new Map(), processed=new Set();let lastTick=0;
   const copyClaims=claims=>{
     if(!Array.isArray(claims)||claims.length===0||claims.length>100)throw Error("invalid claims");
+    for(let i=0;i<claims.length;i++)if(!Object.hasOwn(claims,i))throw Error("invalid sparse claims");
     const keys=new Set();
     return claims.map(c=>{
       if(!c||typeof c.key!=="string"||c.key.length<1||c.key.length>128||typeof c.value!=="string"||c.value.length<1||c.value.length>2000||keys.has(c.key))throw Error("invalid claim");
