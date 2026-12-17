@@ -3,6 +3,7 @@
 - Status: OPEN / BLOCKED / CLOSED / CANCELLED
 - Date/time (AST):
 - Agent or owner:
+- Opening phrase (three repetitions in the start log for unattended work):
 - Repository / branch / starting SHA:
 - Objective and acceptance criteria:
 - Affected [area cards](../GODSEED_BIBLE.md):

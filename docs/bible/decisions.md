@@ -24,6 +24,8 @@ These record direct owner input from the active GODSEED conversation. Canonical 
 - Engineering interpretation for review: evaluate that optional opportunity chance once per entire trip rather than once per route fragment, and continue if there is no eligible meaningful event. Required route/access failures and already-existing world events remain distinct. A deterministic replayable choice and lasting consequences still require implementation and tests. No universal ten-minute cap was approved.
 - Maintain the Bible as an active development reference. **Every task must be documented in the Bible**, with its sources and connected systems, start, result or failure, tests, limitations and next step.
 
+- Owner follow-up in voice (2026-12-16 AST): apply this rule to all work supporting GODSEED. Repeat one GODSEED phrase three times at the start of each work cycle. All work done for GODSEED is covered, including documentation, research, QA, APK builds, support tools, Jack-Server operations, automation, integration and handoffs. This does not transfer the requirement to unrelated projects. Working phrase selected for clarity: "GODSEED. Leer, ejecutar, verificar y documentar." See [the Bible](../GODSEED_BIBLE.md#mandatory-opening-phrase). No game or release behavior has been changed.
+
 ## Open or conflicting source
 
 - Candidate README cites 28 natural attributes while its newer owner/attribute document establishes 15. Use Natural-15 for current design and preserve old-version compatibility.

@@ -11,6 +11,11 @@ Owner instruction, 2026-12-16 AST: record every GODSEED task. The directory is t
 - If access prevents saving to the repository, preserve an explicitly labelled local record, report the blocker and reconcile it on the next authorized cycle. Never claim remote persistence until verified.
 - Before proposing integration, ensure a record covers the actual diff and links each affected card. Missing evidence or mandatory peer review is a pending gate, not a passed result.
 
-## First record
+All work done for GODSEED is covered, including documentation, research, QA, APK builds, support tools, Jack-Server operations, automation, integration and handoffs. This does not transfer the requirement to unrelated projects.
+
+Record the opening phrase three times when work is unattended; otherwise record the start and proceed with the same evidence/closure rules. See [opening phrase](../../GODSEED_BIBLE.md#mandatory-opening-phrase).
+
+## Task records
 
 - [Initial Bible creation and source audit](20261216-bible-initial.md)
+- [Mandatory scope and opening phrase](20261216-bible-opening-phrase.md)

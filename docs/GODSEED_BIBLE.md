@@ -56,10 +56,14 @@ A card can reference a newer review commit to make a dependency discoverable. Th
 - No invented files, APIs, test passes, data, requirements or game canon. If a required file is unavailable, recover the source or record that dependency.
 - A proposed design, reviewed implementation, test result and installed release are different states. Use the applicable review process and one Clock/transaction authority. No runtime AI in shipped gameplay.
 - No broad replacement of existing systems to make a test pass. Preserve compatibility, user data and peer branches. Fix root causes, record failures and rerun affected tests. Do not use paid or redundant build jobs.
-- Every task leaves a record in the Bible. This is mandatory by owner instruction on 2026-12-16 AST, including read-only inspections, failed attempts, and routine changes. Multiple agents write separate records; no shared log overwrites.
+- Every task leaves a record in the Bible. All work done for GODSEED is covered, including documentation, research, QA, APK builds, support tools, Jack-Server operations, automation, integration and handoffs. This does not transfer the requirement to unrelated projects. This is mandatory by owner instruction on 2026-12-16 AST, including read-only inspections, failed attempts, and routine changes. Multiple agents write separate records; no shared log overwrites.
 
 ## Continuity
 
 [Decision register](bible/decisions.md) · [Task records](bible/records/README.md) · [Template](bible/record-template.md) · [Initial documentation record](bible/records/20261216-bible-initial.md)
 
 Review status: the Bible is prepared on an isolated branch. Merge/adoption by active gameplay branches requires the ordinary peer review process. No game or APK acceptance is implied.
+
+## Mandatory opening phrase
+
+At the start of each bounded GODSEED work cycle, say or write the same opening phrase three times in the progress update: "GODSEED. Leer, ejecutar, verificar y documentar." The owner requested three repetitions; the exact wording is a delegated choice recorded here. Do not use the phrase as a substitute for the mandatory task record, real tests or peer review. For unattended work, put the three repetitions in the cycle's start record or log. This is an agent workflow instruction only; it never changes in-game dialogue, runtime or player-facing text.
