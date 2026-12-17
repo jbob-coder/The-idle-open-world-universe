@@ -1,0 +1,9 @@
+# GODSEED — owner-authorized area permits (2026-12-16 AST)
+
+- Status: OPEN
+- Opening: GODSEED. Leer, ejecutar, verificar y documentar. / GODSEED. Leer, ejecutar, verificar y documentar. / GODSEED. Leer, ejecutar, verificar y documentar.
+- Repository: jbob-coder/The-idle-open-world-universe; baseline a21f2df0fe7af531db92ebf24983962e519b9d1b; task branch docs/godseed-scoped-owner-permits-20261216.
+- Owner authorization: verbal instruction in the 2026-12-16 voice conversation: permission can be verbal or written but must identify the project area; no work on a separate area unless it directly collaborates with the current task. Example: work on stats does not authorize map work. Prior owner requested the ability to close the authorized area, including unfinished work.
+- Objective: document scoped permits, limits, read-only dependencies and revocation without changing game code or overriding the [integration hold](../09-delivery-qa.md).
+- Affected sources: [Bible](../../GODSEED_BIBLE.md), [AGENTS](../../../AGENTS.md), [record template](../record-template.md), [attributes](../03-character-attributes.md), [clock/travel](../01-clock-travel.md), [QA](../09-delivery-qa.md), [coordination](../../AGENT_COORDINATION.md).
+- Scope: governance documentation only; review source readback, links, rule conflicts and example decisions. No runtime tests or build jobs warranted. No implementation of administrative or CI enforcement; main protection remains a separate blocker.
