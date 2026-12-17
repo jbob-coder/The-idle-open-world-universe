@@ -2,6 +2,10 @@
 
 [Home](../GODSEED_BIBLE.md) · [Owner decision register](decisions.md) · [Task record template](record-template.md)
 
+## Location catalog
+
+[Owner dashboard table: 26 existing + 26 proposed places](map-location-catalog.md). Review-only descriptive expansion, preserves the existing graph; new location/route IDs, physical registration, access and travel durations are not active runtime.
+
 ## Rules
 
 One shared fictional clock. Reading, selecting and real waiting do not advance it. Each admitted action has a declared duration and advances only by its resolved time. Preserve partial progress and count NPC time concurrently. Use stable location and route IDs and actual route admission. A route design is not permission.
