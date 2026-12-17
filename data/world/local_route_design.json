@@ -1,0 +1,445 @@
+{
+  "version": "local-route-design-v1",
+  "status": "review_only",
+  "source_blob": "31df1d9d01f2dba2acf9fa3d344f368c22bf6070",
+  "locations": [
+    {
+      "id": "LOC-0001",
+      "name": "Apartment B2",
+      "area": "Residential building",
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0002",
+      "name": "Upper-floor landing",
+      "area": "Residential building",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0003",
+      "name": "Building lobby",
+      "area": "Residential building",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0004",
+      "name": "Building entrance",
+      "area": "Residential street",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0005",
+      "name": "Residential street junction",
+      "area": "Residential street",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0006",
+      "name": "Town services junction",
+      "area": "Town center",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0007",
+      "name": "Local bus stop",
+      "area": "Residential street",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0008",
+      "name": "Grocery store",
+      "area": "Town center",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0009",
+      "name": "Community clinic",
+      "area": "Town center",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0010",
+      "name": "Repair workshop",
+      "area": "Town center",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0011",
+      "name": "Local school",
+      "area": "Inland neighborhood",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0012",
+      "name": "Coastal road junction",
+      "area": "Coastal corridor",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0013",
+      "name": "Fishing harbor",
+      "area": "Waterfront",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0014",
+      "name": "Community recreation area",
+      "area": "Inland neighborhood",
+      "kind": "anchor"
+    },
+    {
+      "id": "LOC-0015",
+      "name": "Apartment B1",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0016",
+      "name": "Residential dwelling 01",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0017",
+      "name": "Residential dwelling 02",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0018",
+      "name": "Residential dwelling 03",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0019",
+      "name": "Residential dwelling 04",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0020",
+      "name": "Town dwelling 01",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0021",
+      "name": "Town dwelling 02",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0022",
+      "name": "Inland dwelling 01",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0023",
+      "name": "Inland dwelling 02",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0024",
+      "name": "Waterfront dwelling 01",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0025",
+      "name": "Waterfront dwelling 02",
+      "area": null,
+      "kind": "dwelling"
+    },
+    {
+      "id": "LOC-0026",
+      "name": "Residential dwelling 05",
+      "area": null,
+      "kind": "dwelling"
+    }
+  ],
+  "routes": [
+    {
+      "id": "RTE-0001",
+      "from": "LOC-0001",
+      "to": "LOC-0002",
+      "distance_m": 6,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0002",
+      "from": "LOC-0002",
+      "to": "LOC-0003",
+      "distance_m": 9,
+      "modes": [
+        "walk",
+        "stairs"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0003",
+      "from": "LOC-0003",
+      "to": "LOC-0004",
+      "distance_m": 8,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0004",
+      "from": "LOC-0004",
+      "to": "LOC-0005",
+      "distance_m": 100,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0005",
+      "from": "LOC-0005",
+      "to": "LOC-0006",
+      "distance_m": 200,
+      "modes": [
+        "walk",
+        "road_vehicle"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0006",
+      "from": "LOC-0005",
+      "to": "LOC-0007",
+      "distance_m": 70,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0007",
+      "from": "LOC-0006",
+      "to": "LOC-0008",
+      "distance_m": 30,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0008",
+      "from": "LOC-0006",
+      "to": "LOC-0009",
+      "distance_m": 80,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0009",
+      "from": "LOC-0006",
+      "to": "LOC-0010",
+      "distance_m": 60,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0010",
+      "from": "LOC-0005",
+      "to": "LOC-0011",
+      "distance_m": 330,
+      "modes": [
+        "walk",
+        "road_vehicle"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0011",
+      "from": "LOC-0006",
+      "to": "LOC-0012",
+      "distance_m": 210,
+      "modes": [
+        "walk",
+        "road_vehicle"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0012",
+      "from": "LOC-0012",
+      "to": "LOC-0013",
+      "distance_m": 220,
+      "modes": [
+        "walk",
+        "road_vehicle"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0013",
+      "from": "LOC-0005",
+      "to": "LOC-0014",
+      "distance_m": 160,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0014",
+      "from": "LOC-0002",
+      "to": "LOC-0015",
+      "distance_m": 14,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0015",
+      "from": "LOC-0005",
+      "to": "LOC-0016",
+      "distance_m": 50,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0016",
+      "from": "LOC-0005",
+      "to": "LOC-0017",
+      "distance_m": 50,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0017",
+      "from": "LOC-0005",
+      "to": "LOC-0018",
+      "distance_m": 100,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0018",
+      "from": "LOC-0005",
+      "to": "LOC-0019",
+      "distance_m": 95,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0019",
+      "from": "LOC-0006",
+      "to": "LOC-0020",
+      "distance_m": 55,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0020",
+      "from": "LOC-0006",
+      "to": "LOC-0021",
+      "distance_m": 55,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0021",
+      "from": "LOC-0011",
+      "to": "LOC-0022",
+      "distance_m": 55,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0022",
+      "from": "LOC-0011",
+      "to": "LOC-0023",
+      "distance_m": 55,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0023",
+      "from": "LOC-0013",
+      "to": "LOC-0024",
+      "distance_m": 60,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0024",
+      "from": "LOC-0013",
+      "to": "LOC-0025",
+      "distance_m": 70,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    },
+    {
+      "id": "RTE-0025",
+      "from": "LOC-0005",
+      "to": "LOC-0026",
+      "distance_m": 60,
+      "modes": [
+        "walk"
+      ],
+      "direction": "both",
+      "access": "unresolved"
+    }
+  ]
+}
