@@ -4,6 +4,10 @@
 
 Start here for every GODSEED task, including when using ChatGPT Instant. Original text RPG, meaningful hero/villain opportunities and character development. This is a compact map of authoritative sources, runtime connections and evidence. Use active source documents for detailed rules. No new gameplay system or release is claimed by this index.
 
+## Owner-authorized area scope
+
+Every task requires a current [area permit](bible/owner-area-permits.md) based on an explicit speech or text authorization specifying the area, objective, permissible write paths and any necessary collaborating area. Read dependencies without treating them as write permission. The continuation symbol only resumes the active scope; owner closure, revocation or completion ends it. The gameplay integration hold remains in force.
+
 ## Read in this order
 
 1. Verify repository `jbob-coder/The-idle-open-world-universe`, branch, exact HEAD and existing work. Read [AGENTS.md](../AGENTS.md), [owner decisions on main](https://github.com/jbob-coder/The-idle-open-world-universe/blob/73a5cf491447ddfa91eff4c58c4c3af6c3a650bb/docs/OWNER_DECISIONS.md) and the [decision register](bible/decisions.md). Check newer owner decisions, [coordination #108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108) and [master ledger #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Read the actual target head and latest handoff.

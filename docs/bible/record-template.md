@@ -5,6 +5,13 @@
 - Agent or owner:
 - Opening phrase (three repetitions in the start log for unattended work):
 - Repository / branch / starting SHA:
+- Owner area permit ID/status (ACTIVE / BLOCKED / CLOSED / REVOKED):
+- Owner authorization (speech/text, date and source reference):
+- Primary authorized area and objective:
+- Explicit allowed writable paths/operations:
+- Additional collaborating area(s) and explicitly authorized write paths (if any):
+- Read-only dependencies and prohibited/out-of-scope areas:
+- Permit amendment/closure/revocation evidence (if applicable):
 - Objective and acceptance criteria:
 - Affected [area cards](../GODSEED_BIBLE.md):
 - Decisions / original source links and exact versions:
