@@ -1,6 +1,6 @@
 # GODSEED — Interaction row map and narrative preparation
 
-Status: owner-approved direction (Q20, Q31–34); proposed technical design awaiting review. No live content engine is implemented. Preserve the approved vertical text-only interface, prepared choices, one shared clock, observation boundaries, and atomic Continue.
+Status: owner-approved direction (Q20, Q31–34), with historical proposal details retained below. **Current precedence (2026-12-12 AST):** latest OWNER_DECISIONS and #108 override old age, artwork, phone UI and runtime assumptions. No biological age or age-based eligibility; use actual institution, qualifications, access and attendance. Artwork eliminated, no future slots; no runtime AI. NPC autonomy and authored contextual prose remain required. Existing B2 review renderer and receipt controller are implemented in source, but final content breadth, integrated native/device acceptance and novel quality are not established. See [design concordance](qa/DESIGN_CONCORDANCE.md) A10 and [master plan #297](https://github.com/jbob-coder/The-idle-open-world-universe/issues/297). Preserve original historical receipt/render versions, text-only reading, prepared choices, one shared clock, observation boundaries, and atomic Continue.
 
 ## Workflow
 
@@ -27,7 +27,7 @@ A row is a reusable action/scene definition, not a fixed speech line. It contain
 | Home and routine | Wake, prepare breakfast, return home, sleep | Routine exception for opening/closing day; condition, weather, obligations alter prose. |
 | Neighbor | Greet, ask for advice, help with a task, decline | Prior contact, needs, alignment, trust, available time and knowledge. |
 | Shop | Buy, compare, inquire about work, offer help | Stock, prices, funds, seller condition, prior purchases. |
-| School | Attend lesson, ask a question, practice, socialize | Age, institution, attendance, teacher, skill, curriculum. |
+| School | Attend lesson, ask a question, practice, socialize | Institution, qualifications, access, attendance, teacher, skill, curriculum (age-free). |
 | Employment | Ask about vacancy, work shift, negotiate, resign | Actual opening, qualifications, employer funds, obligations, rare transitions. |
 | Health | Seek help, rest, accept/refuse treatment | Symptoms, knowledge, actual provider, treatment efficacy and costs. |
 | Travel | Choose route, board transport, approach destination | Actual access, distance, conditions, schedule and perceived hazards. |
