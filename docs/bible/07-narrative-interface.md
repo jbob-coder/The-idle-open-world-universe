@@ -4,7 +4,7 @@
 
 ## Historia del juego
 
-[Visión narrativa del propietario en párrafos](story.md). Recoge la vida cotidiana, la historia construida por decisiones del jugador, la progresión por capítulos y etapas hasta la etapa de superpoderes y la combinación de acciones con pasajes de novela pura. La forma de la transición, los acontecimientos, la cantidad y el avance de capítulos, y el ritmo de los pasajes siguen abiertos. Consultar el registro de versiones antes de desarrollar una escena concreta.
+[Visión narrativa del propietario en párrafos](story.md). Recoge la vida cotidiana, la historia construida por decisiones del jugador, la progresión por capítulos y etapas hasta la etapa de superpoderes y la combinación de acciones con pasajes de novela pura. Los capítulos avanzarán en relación con el calendario del mundo y la edad del personaje (un año por 365 días ficticios); la muerte del personaje sigue siendo posible. La decisión de edad es nueva y requiere reconciliación con la referencia anterior sin edad. Las fechas, edades iniciales y umbrales concretos, la cantidad de capítulos, los acontecimientos y el ritmo de los pasajes siguen abiertos. Consultar el registro de versiones antes de desarrollar una escena concreta.
 
 ## Rules
 
