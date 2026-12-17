@@ -55,3 +55,10 @@
 - Baseline 5111e26ae6030fdfddbfec42d5b2bf5f5610ae6d (#335 draft), main d870121cccc2e12896d75009eb9f809fec8bd2d5 unchanged from v0.5, whose sources and cross-area limitations remain applicable.
 - Change [story](../story.md), story navigation in [narrative](../07-narrative-interface.md) and this record. No age value, age-related power condition, age of death, starting date, successor rule or runtime change inferred. Existing age-free references still require reconciliation under a separately authorized implementation task.
 - Verification: exact remote readback, changed paths, unchanged main and draft status; no gameplay tests or independent review of the new head claimed. Next owner question: what exact age does the character start at? Map closed, integration hold remains.
+
+## v0.7 · 2026-12-17 AST · Starting age value
+
+- Continuing story-only permit 20261217-game-story-bible ACTIVE. Asked for the fixed starting age; owner voice response: “Cero, pero ya no te referimos eso” (transcript). Recorded the unambiguous numeric answer, zero years, and interpreted the rest as a request to move past this topic. No more starting-age questions unless the owner reopens it. Opening phrase repeated three times.
+- Baseline 7aa8c0d3e5b4fe1ecd4bce12fe4d2e34aef1c757 (#335 draft), main d870121cccc2e12896d75009eb9f809fec8bd2d5 unchanged since v0.5 source review. Age zero is now defined, with one year for each 365 in-game days and possible character death; do not infer infant gameplay, age-specific capabilities, time skips, chapter boundaries, calendar date, age-linked awakening or successor starting conditions.
+- Changed [story](../story.md), story navigation in [narrative](../07-narrative-interface.md), and this record only. Cross-domain age reconciliation still requires an authorized implementation task; no code, gameplay or other card changes. Verify exact readback, diff scope, draft and unchanged main. No runtime tests applicable or independent review claimed.
+- Next: continue discussing the world story and chapter contents beyond the initial age. Map closed, gameplay integration hold remains.
