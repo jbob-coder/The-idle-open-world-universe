@@ -4,7 +4,7 @@
 
 ## Historia del juego
 
-[Visión narrativa del propietario en párrafos](story.md). Recoge la vida cotidiana anterior al fenómeno, la incorporación progresiva de poderes y oportunidades y la continuidad de la experiencia. La forma de la transición, el ritmo, los acontecimientos y los capítulos permanecen abiertos. Consultar el registro de versiones antes de desarrollar una escena concreta.
+[Visión narrativa del propietario en párrafos](story.md). Recoge la vida cotidiana, la historia construida por decisiones del jugador, la progresión por capítulos y etapas hasta la etapa de superpoderes y la combinación de acciones con pasajes de novela pura. La forma de la transición, los acontecimientos, la cantidad y el avance de capítulos, y el ritmo de los pasajes siguen abiertos. Consultar el registro de versiones antes de desarrollar una escena concreta.
 
 ## Rules
 
