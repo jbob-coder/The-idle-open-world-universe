@@ -49,6 +49,6 @@ Inspect the runner and prerequisites first. Use Node for portable suites and nat
 
 ## Acceptance focus
 
-Player and NPC apply compatible rules; HP/injury/eligibility and action outcomes agree before and after save; interrupted/rejected action grants no effects; no double damage or recovery.
+Player and NPC apply compatible rules; HP/injury/eligibility and action outcomes agree before and after save; Rejected or uncommitted actions grant no effects. A committed interruption preserves only the time and authorized partial effects actually resolved. No unexecuted effects or duplicate damage or recovery.
 
 Record the task under [records](records/README.md). Link affected cards, exact sources, changed paths and executed evidence.
