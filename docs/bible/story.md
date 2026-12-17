@@ -1,10 +1,10 @@
 # GODSEED — Biblia de la historia del juego
 
-**Versión de conversación 0.1 · 2026-12-17 AST · SOLO HISTORIA.** El propietario cerró el área del mapa y autorizó trabajar en la historia dentro de la Biblia. Este documento reúne el argumento compatible con decisiones existentes y separa las propuestas narrativas de los hechos aprobados. No cambia mecánicas, mapa, NPC, atributos, datos, tiempo, APK, partidas ni la pausa de integración.
+**Versión de conversación 0.2 · 2026-12-17 AST · SOLO HISTORIA.** El propietario cerró el área del mapa y autorizó trabajar en la historia dentro de la Biblia. Este documento reúne el argumento compatible con decisiones existentes y separa las propuestas narrativas de los hechos aprobados. No cambia mecánicas, mapa, NPC, atributos, datos, tiempo, APK, partidas ni la pausa de integración.
 
 ## 1. Premisa del mundo (base aprobada)
 
-GODSEED es un RPG textual original situado en una Tierra alternativa de características reconocibles y geografía propia. Su mundo vive independientemente del personaje. Una onda cósmica alcanza la Tierra e introduce un fenómeno sin precedentes: aparecen capacidades sobrehumanas en algunas personas, meteoritos luminosos relacionados con el suceso y grietas espaciales. No todas las personas obtienen poderes ni adquieren automáticamente dominio o reconocimiento. Los acontecimientos se desarrollan durante la etapa inicial del fenómeno, cuando los habitantes y las instituciones todavía no comprenden por completo sus consecuencias.
+GODSEED es un RPG textual original situado en una Tierra alternativa de características reconocibles y geografía propia. Su mundo vive independientemente del personaje. Una onda cósmica alcanza la Tierra e introduce un fenómeno sin precedentes: aparecen capacidades sobrehumanas en algunas personas, meteoritos luminosos relacionados con el suceso y grietas espaciales. No todas las personas obtienen poderes ni adquieren automáticamente dominio o reconocimiento. La adaptación comienza en la etapa inicial del fenómeno, cuando los habitantes y las instituciones todavía no comprenden por completo sus consecuencias.
 
 El núcleo dramático es la respuesta de personas ordinarias y extraordinarias a esa transformación: oportunidades, intereses, miedo, responsabilidad, poder y decisiones con consecuencias. El jugador crea su propia trayectoria; puede actuar como héroe, villano, mantenerse al margen o tomar caminos diferentes según las circunstancias. El mundo no espera a que el protagonista acepte una misión.
 
@@ -14,14 +14,15 @@ El núcleo dramático es la respuesta de personas ordinarias y extraordinarias a
 
 | Etapa | Hecho o concepto | Estado de diseño |
 | --- | --- | --- |
-| Antes del fenómeno | Existe una sociedad ordinaria, con circunstancias y relaciones del personaje derivadas de su configuración narrativa. | Base compatible; historia personal exacta depende del personaje. |
+| Inicio jugable antes de la onda | Tomas decisiones cotidianas, eliges a quién dedicar tiempo y construyes relaciones. La introducción B2 es una apertura en revisión. | Orden confirmado por el propietario el 17 de diciembre de 2026. Duración abierta. |
 | Fenómeno cósmico | Una onda alcanza la Tierra; surgen manifestaciones, meteoritos y grietas espaciales. | Dirección aprobada; causa última, nombre oficial y fecha exacta no fijados en las fuentes revisadas. |
 | Primeras consecuencias | Personas e instituciones afrontan una realidad desconocida; clasificadores avanzados, licencias universales y poderes plenamente dominados no deben aparecer por defecto al comienzo. | Dirección aprobada; acontecimientos, fechas, lugares e instituciones concretas se deben diseñar. |
-| Inicio del jugador | El candidato B2 ofrece configuración de antecedentes e introducción en una vivienda; la selección de un núcleo pretendido no concede poder. | Apertura de revisión existente; relación exacta de su primera escena con el día del fenómeno no queda fijada por el material vigente inspeccionado. |
 | Desarrollo | Oportunidades narrativas y actividades independientes permiten explorar, actuar, entrenar y decidir cómo responder a los acontecimientos. | Dirección aprobada; capítulos y misiones particulares aún no aprobados como secuencia obligatoria. |
 | Consecuencias duraderas | Decisiones y acontecimientos pueden transformar la historia, reputación, relaciones y oportunidades; las grietas pueden tener efectos independientes del protagonista. | Dirección aprobada; no final moral único ni fin arbitrario de la vida RPG al cerrar una historia. |
 
-La cronología histórica **no** usa la edad, el cumpleaños ni un desbloqueo aleatorio por edad. Las referencias antiguas a comienzos de 5–18 años, día del cumpleaños o selección automática son históricas en los aspectos contradichos por decisiones posteriores. La Biblia actual exige adquisición elegible y un núcleo por actor. El nombre, identidad, biografía familiar y poder pretendido se derivan del proceso autorizado de creación, no de un protagonista obligatorio.
+**Decisión del propietario por voz, 17 de diciembre de 2026.** La vida cotidiana se juega antes de la onda y sigue disponible después. La partida continúa con el mismo personaje, sus decisiones y las mecánicas de base. La onda cambia las circunstancias. Las opciones nuevas aparecen según lo que el personaje sabe, puede hacer y tiene a su alcance. Sus actos pueden orientarlo hacia el heroísmo, la villanía u otros caminos. La onda por sí sola no le asigna un bando ni le concede un poder.
+
+La cronología vigente **no** usa la edad, el cumpleaños ni un desbloqueo aleatorio por edad. Las referencias antiguas a comienzos de 5–18 años, día del cumpleaños o selección automática son históricas en los aspectos contradichos por decisiones posteriores. La Biblia actual exige adquisición elegible y un núcleo por actor. El nombre, identidad, biografía familiar y poder pretendido se derivan del proceso autorizado de creación, no de un protagonista obligatorio.
 
 **Fuente de precedencia:** [decisiones vigentes de la Biblia](decisions.md), [amendment narrativa A02](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/OWNER_DECISIONS.md), [introducción B2](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/b2_introduction.mjs), [reglas de historia](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/mobile/tasks/STORY_PROGRESSION.md).
 
@@ -31,9 +32,9 @@ Estos son títulos de trabajo de **arcos posibles**, no capítulos obligatorios,
 
 | Arco | Función narrativa | Decisión central |
 | --- | --- | --- |
-| I — Una vida que cambia | Presentar la vida del personaje, los vínculos disponibles y las primeras señales del fenómeno, según el momento inicial que defina el propietario. | Qué hacer ante una anomalía: buscar información, proteger intereses, intervenir o continuar su vida. |
-| II — Lo desconocido | Abrir oportunidades independientes de descubrimiento. Los meteoritos, testimonios y cambios observables adquieren significado sin revelar conocimiento privado. | Intentar comprender, explorar, rechazar riesgos o perseguir una oportunidad elegible. |
-| III — Poder y responsabilidad | Cuando el personaje adquiere o presencia capacidades, mostrar sus consecuencias concretas. La sociedad debe responder sin que poder equivale automáticamente a heroísmo. | Emplear capacidades para ayudar, buscar ventajas personales, negociar o mantenerse al margen. |
+| I — Un día cualquiera | Vivir la rutina antes de la onda y conocer a otras personas. | Cumplir un compromiso, dedicar tiempo a alguien o seguir con tus planes. |
+| II — Lo desconocido | La onda alcanza la Tierra. Cada persona intenta entender lo ocurrido con la información que tiene. | Ayudar, investigar, sacar provecho o seguir con la rutina. |
+| III — Poder y responsabilidad | Cuando el personaje adquiere o presencia capacidades, mostrar sus consecuencias concretas. La sociedad debe responder sin que el poder equivalga automáticamente a heroísmo. | Emplear capacidades para ayudar, buscar ventajas personales, negociar o mantenerse al margen. |
 | IV — Una sociedad dividida | Los intereses de civiles, autoridades, personas con capacidades y organizaciones pueden entrar en conflicto mientras desarrollan respuestas al fenómeno y a las grietas. | Colaborar, oponerse, investigar, retirarse o construir relaciones según hechos y oportunidades reales. |
 | V — Legado abierto | Las decisiones y eventos acumulan historia. Los arcos pueden concluir sin clausurar el mundo ni obligar a aceptar una identidad moral. | Definir el futuro mediante las propias acciones y convivir con las consecuencias. |
 
@@ -41,13 +42,19 @@ Cada arco puede contener varias situaciones que evolucionan por sus propias cond
 
 ## 4. Sinopsis propuesta para leer como historia
 
-La Tierra continúa siendo reconocible después de que un fenómeno cósmico altera las reglas que sus habitantes creían conocer. Algunas personas comienzan a manifestar capacidades que ninguna institución comprende del todo. Fragmentos luminosos caen a la superficie y grietas abren acceso a lugares que desafían la experiencia humana. La transformación no reparte el poder por igual: la mayoría debe decidir cómo vivir ante una amenaza y una oportunidad que no pidió. Las reglas conocidas todavía existen, pero las respuestas de la sociedad se forman a medida que aparecen nuevos casos.
+**Escena ilustrativa propuesta.** Los detalles de esta escena quedan abiertos a revisión.
 
-Tu historia comienza con tus propias circunstancias, no con un destino que el juego te obliga a aceptar. Puedes perseguir el origen de lo ocurrido, aprovechar oportunidades, conocer a quienes experimentan las consecuencias o intentar conservar una vida ordinaria. Cada decisión puede modificar aquello que conoces, las relaciones que construyes y el papel que llegas a ocupar. Las acciones de otros personajes y los sucesos del mundo continúan incluso si decides permanecer ajeno. No se trata de seguir el camino de un héroe predeterminado, sino de descubrir quién llegas a ser en una humanidad que está cambiando.
+Antes de la onda, al salir de la imprenta, una vecina te pide ayuda para hacer unas copias. Su hermano busca trabajo. Si te quedas, ella te lo presenta y pasan un rato corrigiendo el currículo. También puedes irte a casa.
+
+Después de la onda vuelves a la imprenta. La misma vecina está en el mostrador. Esta vez trae una foto para un aviso de búsqueda. Su hermano desapareció.
+
+Si lo conociste y lo viste después de la onda, puedes contarle dónde lo viste. Si solo lo conociste, reconoces la cara, pero desconoces su paradero. Si nunca lo conociste, aún puedes preguntarle qué pasó y ayudar con los avisos. Quien tenga una pista puede compartirla, exigir dinero a cambio o guardársela. También puedes seguir con tu turno.
+
+La diferencia entre esas opciones nace de lo que viviste y de lo que decides hacer con esa información. Una sola elección deja consecuencias sin fijar para siempre quién eres.
 
 ## 5. Preguntas de canon abiertas (no resolver por invención)
 
-1. **Inicio cronológico:** ¿la primera escena jugable ocurre antes, durante o inmediatamente después de la onda? Es la decisión de mayor impacto para el primer capítulo. No inferir del sistema antiguo de edades.
+1. **Ritmo de la apertura.** Queda por definir cuánto dura la vida cotidiana previa y cómo se presenta la onda en la partida.
 2. **Fecha y nombre del fenómeno:** el año, día y denominación oficial se fijarán si el propietario decide que son relevantes; ningún nombre provisional de arco es canon.
 3. **Origen y conocimiento:** separar lo que ocurrió de lo que conocen los personajes; no definir una explicación cósmica definitiva, conspiración o antagonista sin autorización.
 4. **Apertura individual:** configuración de antecedentes e identidad y primera situación jugable deben reconciliarse con las decisiones vigentes. La introducción B2 existe en revisión, no garantiza activación total.
