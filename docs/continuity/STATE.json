@@ -1,0 +1,417 @@
+{
+  "schema_version": 1,
+  "project": "GODSEED",
+  "repository": "jbob-coder/The-idle-open-world-universe",
+  "observed_date": "2026-12-10",
+  "status": "dated observation; refresh before acting; actual Android scope guard confirmed, physical equivalence unknown",
+  "authority": {
+    "owner_decisions": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/OWNER_DECISIONS.md",
+    "charter": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/main/docs/AGENT_COORDINATION.md",
+    "gas01_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/312",
+    "master_ledger": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/297",
+    "readiness": "https://github.com/jbob-coder/The-idle-open-world-universe/issues/103",
+    "coordination": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108",
+    "owner_decisions_supersession": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/456ac47212ba3ec22746af67977e8f682fc3dbd7/docs/OWNER_DECISIONS.md",
+    "design_concordance": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5c3f050b5eddcee292a6e9077ff497bb16cdc62f/docs/CURRENT_DESIGN_RULES.md",
+    "note": "Main contains superseded age/awakening clauses; later explicit owner decisions prevail. Reverify latest owner decisions, not just main. Pinned reconciliation is not a merge claim."
+  },
+  "milestone": {
+    "id": "M0",
+    "status": "open",
+    "next_gate": "Existing P02 editor review/adopt or counterreview the prepared M0 adoption commit, reconcile other true blockers, verify actual corrected native head and matching APK; parallel reviewed M1–M3 feature work.",
+    "source": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606217701"
+  },
+  "refs": [
+    {
+      "role": "main",
+      "branch": "main",
+      "sha": "60a4ce09fd063810c39957f5f9370d89124de16a",
+      "evidence": "repository reference, not playable release"
+    },
+    {
+      "role": "foundation_review",
+      "branch": "review/godseed-p02-app-checkpoint-20261209",
+      "sha": "32602196508dd91b6866609ca6476770d1f01ba7",
+      "evidence": "Verified live head at inspection. Actual diagnostic Android checkout a97ef0f0: 29/29 native, 4/4 mocked capture, build/install pass, scope quarantine. No corrected app acceptance.",
+      "tested_sha": "a97ef0f07fbf986d17bf829fdc3a1f744eec3a57"
+    },
+    {
+      "role": "tested_ui_review",
+      "branch": "review/godseed-ui03-fresh-v4-admission",
+      "sha": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "evidence": "isolated Android review artifact; not consolidated host"
+    },
+    {
+      "role": "separate_recovery_candidate",
+      "branch": null,
+      "sha": "3921318ae88081ac8e8bedf6d2c27bbc3cb15275",
+      "evidence": "62/62 Node SQLite reported separately; adoption pending",
+      "run_id": 48438368938,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48438368938"
+    }
+  ],
+  "artifacts": [
+    {
+      "role": "isolated_review_apk",
+      "version": "0.2.14",
+      "source_sha": "0bc9ce9d2bff5c55f27f43a69c9e008cfb995629",
+      "run_id": 48436757931,
+      "artifact_id": 16349434234,
+      "archive_sha256": "1cabbfb155cac01dfae4ed3b3b9363b11089a81291f9fb01ddb8f27097a503ef",
+      "physical_a54": "unverified",
+      "url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48436757931/artifacts/16349434234"
+    }
+  ],
+  "next": {
+    "command": "Read completion_first below, then current #108 reservations and #319. Adopt existing reviewed source on designated lineage, run corrected-head acceptance, and deliver one matching reviewed APK; no repeat baseline. Preserve original Android failure record as historical evidence.",
+    "ref_role": "foundation_review",
+    "path": "mobile/check_full_app_admission_review.mjs",
+    "blob": "e115ee7abf200a5654ad282eaf26491f7768af5f",
+    "run_status": "29/29 affected native + 4/4 mocked capture PASS on a97ef0f0; actual APK build/static/install PASS; UI FAIL scope quarantine.",
+    "owner": "existing P02/UI03 designated editors; refresh reservations",
+    "acceptance": "Fresh main menu, actual canonical path and writer proof, New Game, committed action, normal close/reopen, persisted settings, offline and physical device evidence separately",
+    "execution_capability": {
+      "local_runtime": "Node 22.16.0; prior primitive probe; local source checkout unavailable",
+      "qualified_runner": "GitHub Actions Node 22.23.5, exact checkout and real SQLite",
+      "full_test": "PASS 107/107 + 128/128 affected suites on e91ed62a; Expo Android bundle export successful, not installed APK",
+      "tested_sha": "e91ed62a055e28a4838f44e7d95f65989c1268fb",
+      "run_id": 48464907974,
+      "job_id": 148874328413,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413",
+      "audit": "audits/AUD-20261209-04.md"
+    },
+    "settings_isolation": {
+      "status": "Adopted on actual P02 consolidated source; independently confirmed exact module blobs. Delayed readiness UI overwrite reproduced; proposed fix pending editor adoption and installed verification.",
+      "audit": "audits/AUD-20261209-04.md",
+      "runner": "audits/check_ui_settings_isolation.mjs",
+      "blob": "22c414ae5c1e9a2740c8287f2c20034b86b71a57",
+      "sdk_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/Storage.ts",
+      "sdk_source_blob": "dd41ecd8e8f469119872d341781474bc76ef20ac",
+      "migration_candidate": {
+        "pr": 317,
+        "source_sha": "79fbbe798261494b275be5369aba8665539b49b7",
+        "base": "c29cd4abdcf5ef2c461c791a607c0411f6e6d60a",
+        "source_blob": "027dddd6a6cf791c81e7837202a63cefcd8e069d",
+        "test_blob": "b37fd26ea65ecef2299589adc52ec13c9ea684bc",
+        "native": "24/24 importer cases, part of combined 40/40; real Node SQLite + injected Python memory deserializer",
+        "rationale": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/79fbbe798261494b275be5369aba8665539b49b7/mobile/tasks/UI_PREFERENCES_IMPORT_REVIEW.md",
+        "review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317"
+      },
+      "snapshot": {
+        "max_bytes": 4194304,
+        "format": "stable rollback mode only; no sidecars; verify original bytes before atomic commit",
+        "authority": "caller must prove canonical native path, retirement and exclusion; not world admission",
+        "sdk_sqlite_source": "https://github.com/expo/expo/blob/12d6ea8d413e5bc80e8808cca52f47b146d44a90/packages/expo-sqlite/src/SQLiteDatabase.ts"
+      },
+      "bootstrap": {
+        "source": "mobile/ui_preferences_bootstrap_candidate.mjs",
+        "blob": "aa57d5bd7c83ad07a02719386c0db8a5b5b04485",
+        "android_wrapper": "mobile/native_ui_preferences_candidate.js",
+        "wrapper_blob": "dfc9d8b267ac70fd0a518c8f4c028e0dd80e58cd",
+        "runner": "mobile/check_ui_preferences_bootstrap_candidate.mjs",
+        "runner_blob": "ca2a47ffef9c90dcd513008961f9c745c2bbbbf6",
+        "native": "16/16 caller cases, part of combined 40/40; real SQLite, injected SDK ports",
+        "adoption": "existing editor must supply verified authority and source mode, replace four UI calls, preserve independent world gate and fix uncertain settings error message"
+      },
+      "coupled_dependencies": {
+        "source": "91a6fd7fac749a8acf6d56fbd939fa625f4b0331",
+        "adopted_commit": "60befcbefb955203fd07742eec774ba09d7c03c0",
+        "blobs": {
+          "mobile/opening_guide.mjs": "8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1",
+          "mobile/streethop.mjs": "22caabd788a15224ef71e7a2a0317028856e3924",
+          "mobile/check_opening_guide.mjs": "6d3c5c167a095cbfe030af6d70cc7d3a1c57dc1b",
+          "mobile/check_streethop.mjs": "c02ba6b58758d049d5e4b7bd5e23603b08d51dde"
+        },
+        "tests": "25/25 navigation/tutorial and 40/40 settings on combined exact local source; actual React/PhonePanel/app NOT RUN"
+      },
+      "adopted": {
+        "source": "e91ed62a055e28a4838f44e7d95f65989c1268fb",
+        "entrypoint_blob": "3dbef7f85119de33c617b19ec7ac3f70ca40b2f4",
+        "importer": "027dddd6a6cf791c81e7837202a63cefcd8e069d",
+        "bootstrap": "aa57d5bd7c83ad07a02719386c0db8a5b5b04485",
+        "wrapper": "dfc9d8b267ac70fd0a518c8f4c028e0dd80e58cd",
+        "guide": "8df1d5c5dc4a5fb72aa01df02a7ba026364f17c1",
+        "streethop": "22caabd788a15224ef71e7a2a0317028856e3924",
+        "regression": {
+          "finding": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
+          "baseline": "4/9",
+          "proposed": "9/9",
+          "environment": "V8 exact extracted callbacks; injected UI state and store; no actual React/SQLite/Android",
+          "status": "proposal, not adopted"
+        }
+      }
+    },
+    "android_gate": {
+      "tested_sha": "a97ef0f07fbf986d17bf829fdc3a1f744eec3a57",
+      "live_sha": "32602196508dd91b6866609ca6476770d1f01ba7",
+      "workflow_sha": "9af52e41e57668a5a3256c289d846124d4ab30f4",
+      "job_id": 149377004366,
+      "run_id": 48609325340,
+      "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48609325340/job/149377004366",
+      "build": "PASS",
+      "static_manifest": "PASS",
+      "emulator_install": "PASS",
+      "startup": "FAIL; quarantined; primary=scope; cleanup=cleanup-authority",
+      "publication": "NOT_SCHEDULED (diagnostic only)",
+      "cause": "actual lexical alias mismatch confirmed; physical directory equivalence not verified",
+      "diagnostic": {
+        "first_and_last": {
+          "os": "android",
+          "release": "yes",
+          "document": "user-zero",
+          "sqlite": "data-alias",
+          "agreement": "no"
+        },
+        "native_tests": "29/29",
+        "capture_mock": "4/4",
+        "adoption": "PR #318 merged into P02 only",
+        "audit": "audits/AUD-20261210-03.md"
+      },
+      "prior_failed_gate": {
+        "tested_sha": "d64c0e7d02d9694f8cc6b7e201b8f67e383ab703",
+        "live_sha": "afc1652fffd0655d874c2b8b2aa05a7b725a28bc",
+        "job_id": 148883077218,
+        "run_id": 48467480097,
+        "run_url": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48467480097/job/148883077218",
+        "build": "PASS",
+        "static_manifest": "PASS",
+        "emulator_install": "PASS",
+        "startup": "FAIL; Saved world unavailable",
+        "publication": "SKIPPED",
+        "cause": "unknown; alias hypothesis only",
+        "diagnostic": {
+          "candidate": "e33370e068b45aaecc224fdd4e46e0f87e94d460",
+          "compare": "https://github.com/jbob-coder/The-idle-open-world-universe/compare/afc1652fffd0655d874c2b8b2aa05a7b725a28bc...e33370e068b45aaecc224fdd4e46e0f87e94d460",
+          "reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7594123269",
+          "peer_checks": "39/39 injected-port assertions, peer reported",
+          "independent_checks": "10/10 additional exact source V8 parity scenarios; injected snapshot and lock ports, no actual SQLite/Android",
+          "limitations": "inner slot inspection can return unavailable with null primary and cleanup; not exact internal slot reason. No authority change."
+        }
+      }
+    }
+  },
+  "blockers": [
+    {
+      "id": "B-01",
+      "status": "resolved for scoped native gate",
+      "description": "Consolidated app/storage and affected source gates passed; Android bundle exported; local full checkout unavailable",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48464907974/job/148874328413",
+      "local_evidence": "audits/AUD-20261209-03.md"
+    },
+    {
+      "id": "B-02",
+      "status": "open",
+      "description": "Consolidated source adopted; delayed UI readiness overwrite correction, actual installed authority/retirement and retained-close recovery review remain open",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
+      "local_evidence": "audits/AUD-20261209-04.md"
+    },
+    {
+      "id": "B-03",
+      "status": "open",
+      "description": "Physical A54 and consolidated Android verification",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570475448"
+    },
+    {
+      "id": "B-04",
+      "status": "open",
+      "description": "Actual Android scope mismatch established: user-zero document vs data-alias SQLite. Physical alias equivalence and canonical correction remain open.",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/48609325340/job/149377004366",
+      "local_evidence": "audits/AUD-20261210-03.md"
+    }
+  ],
+  "audit": "audits/AUD-20261210-03.md",
+  "decision": "decisions/ADR-0001.md",
+  "prompt": "SELF_PROMPT.md",
+  "previous_audit": "audits/AUD-20261210-01.md",
+  "related_reviews": {
+    "typed_session_recovery": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/314#issuecomment-7570360463",
+    "location_pivot": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/315",
+    "coordinator_note": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e368456ef968f8a690c2749c9046557837bc6c91/docs/coordination/coordinator.md",
+    "branch_local_audit": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/6ce36df2b30e6696c289356263ce9855eecfe829/docs/knowledge/audits/KA-0001-discovery-and-progression.md",
+    "deduplication": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571046554",
+    "fresh_epoch_review": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7571053188",
+    "location_review_latest": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/f748c2194c9890b57164c2ba5b2dc75940f6f81d/mobile/tasks/LOCATION_EXPLORATION_PIVOT.md",
+    "retained_close_ui": {
+      "review_source": "eae5dd2152017b110c649cad7b83b3f7febe1984",
+      "run_id": 48451474759,
+      "reported": "69/69 Node/SQLite actual extracted UI callback with retained controller; no Android/production adoption",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7572141621"
+    },
+    "settings_migration_model": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/316#issuecomment-7572179020",
+    "completed_marker": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/317#issuecomment-7573109527",
+    "lock_order": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573754678",
+    "guide_dependency": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7573198227",
+    "delayed_settings": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574306326",
+    "app_convergence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7574041735",
+    "entrypoint_preflight": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/e8eefcc4b57d1f4f2f734eb8385e094441d0e925/docs/qa/check_consolidated_entrypoint_review.mjs",
+    "startup_diagnostic": "https://github.com/jbob-coder/The-idle-open-world-universe/compare/afc1652fffd0655d874c2b8b2aa05a7b725a28bc...e33370e068b45aaecc224fdd4e46e0f87e94d460",
+    "startup_diagnostic_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7594123269"
+  },
+  "android_gate": {
+    "status": "FAILED_AT_SCOPE_GUARD_CONFIRMED",
+    "source_sha": "a97ef0f07fbf986d17bf829fdc3a1f744eec3a57",
+    "observed_branch_head": "32602196508dd91b6866609ca6476770d1f01ba7",
+    "run_id": 48609325340,
+    "job_id": 149377004366,
+    "artifact_id": 16436481370,
+    "artifact_sha256": "d019068e39aaa66dfaa83a40f69dc459d950cd6a8d0ee80d2038c7595895924a",
+    "build": "PASS",
+    "emulator_install": "PASS",
+    "ui": "FAIL: primary=scope; cleanup=cleanup-authority",
+    "release_artifact": "not scheduled",
+    "physical_a54": "unverified",
+    "cause": "document=user-zero; sqlite=data-alias; agreement=no; physical equivalence unverified",
+    "audit": "audits/AUD-20261210-03.md",
+    "prior_gate": {
+      "status": "FAILED_AT_FRESH_MAIN_MENU",
+      "source_sha": "d64c0e7d02d9694f8cc6b7e201b8f67e383ab703",
+      "observed_branch_head": "afc1652fffd0655d874c2b8b2aa05a7b725a28bc",
+      "run_id": 48467480097,
+      "job_id": 148883077218,
+      "artifact_id": 16363578489,
+      "artifact_sha256": "cb3627603ee8cea443a62cf4d8276a2290f0aae90f2aef9600e0936236784afb",
+      "build": "PASS",
+      "emulator_install": "PASS",
+      "ui": "FAIL: Saved world unavailable",
+      "release_artifact": "not published",
+      "physical_a54": "unverified",
+      "cause": "unknown; mixed path alias rejection reproduced 9/9 exact native Node characterization, not device diagnosis",
+      "audit": "audits/AUD-20261210-01.md"
+    }
+  },
+  "completion_first": {
+    "observed_date": "2026-12-10",
+    "directive": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606163261",
+    "p02_pr": 319,
+    "p02_head": "abf19ed97a4a256719d44c40fc6f2984f958b619",
+    "prepared_adoption": {
+      "sha": "9c160f4d8e3936fce198d2457ebe277de1ff210b",
+      "status": "commit object verified, not adopted or merged; peer reported unreferenced",
+      "paths": [
+        "mobile/native_p02_review_app.js",
+        "tools/check_p02_android_review.py"
+      ],
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606217701",
+      "limits": "Scoped prior evidence only; combined execution and APK NOT RUN."
+    },
+    "next_feature": {
+      "scope": "Single M1/M2 compatible successor; actual M3 encounter and recovery on one H1 lineage; M0 admission and native Android delivery.",
+      "status": "Review-only candidates; adoption and native/device acceptance pending. Inventory integration and combined test runner reserved; refresh #108.",
+      "source_sha": "7145d06bc37f705c8efc2475c1f2ab0075552764",
+      "branch": "review/godseed-m1-m2-projection-convergence",
+      "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607907159",
+      "practice": {
+        "pr": 324,
+        "sha": "dff88e1be9bb03fb1be5acd55be16ba866da00d5",
+        "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608041527",
+        "status": "Actual integrated review gateway scenario passed in V8 memory CAS; native ESM, SQLite, Android and adoption pending",
+        "independent_evidence": {
+          "manifest": "audits/F06-CONTACT-DRILL-GATEWAY-20261210.json",
+          "scenario_count": 1,
+          "assertion_calls": 1967,
+          "source_hashes": "47/47",
+          "technique": "AB-00001-N02",
+          "unlock_at_drill": 20,
+          "runner": "tools/check_m2_contact_drill_gateway_review.mjs"
+        },
+        "observed_successor": {
+          "sha": "af01b13c264ba96b6e11f4682f8afd6ecad42a5d",
+          "status": "New technique execution source observed, not independently executed; prior test evidence applies only to dff88e1b.",
+          "changes": "TRAIN_RELEASE_BIAS and TRAIN_GRIP_BIAS_2, shared budget, receipt/narrative/Dayframe",
+          "runner": "tools/check_m2_technique_execution_review.mjs",
+          "evidence": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/af01b13c264ba96b6e11f4682f8afd6ecad42a5d/docs/qa/M2_TECHNIQUE_EXECUTION.md"
+        },
+        "latest_tested_successor": {
+          "sha": "5c6696c23c017603bc7010528b6c6a93f0bb23cb",
+          "status": "Actual review gateway unlocked-technique execution passed in memory CAS; native/Android/adoption pending",
+          "manifest": "audits/F06-UNLOCKED-TECHNIQUES-GATEWAY-20261210.json",
+          "assertion_calls": 4891,
+          "source_hashes": "47/47",
+          "drills": 61,
+          "runner": "patches/check_m2_unlocked_actual_gateway_review.mjs"
+        }
+      },
+      "inventory": {
+        "contract": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607869857",
+        "presentation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7607915787",
+        "adoption_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608024357",
+        "latest_candidate": "1276cb11489e11167ddc950b1b36d9bc3469f20d"
+      },
+      "combined_test_reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7608034358",
+      "acceptance": "One selected exact source; work/purchase/owned inventory, awaken/use/automatic mastery unlock, encounter/recovery, normal reopen; correct time, state and receipts. #297 mandatory gates unchanged.",
+      "next_action": "Use exact #324 unlocked-technique evidence; no further unchanged memory tests. Reconcile inventory and ability status with one H1 gateway owner, avoid duplicate reservations, then actual encounter/recovery. Native exact-source acceptance, M0, one free build and isolated APK QA remain required. Refresh #108 before edits.",
+      "ability_status": {
+        "candidate": "2f252a04c23b8ef5569137fbed2409c3a0f7dfd7",
+        "status": "Review adoption only; native app unverified"
+      },
+      "health": {
+        "stage": "f18b5a29c202e1b52b8ab7fd5326b49f41877ab8",
+        "status": "Review stage; overlapping H1 gateway reservations 7608212483 and 7608223840 need one selected owner/lineage",
+        "next": "Adopt one H1 gateway implementation, then actual authored encounter and recovery through same Clock CAS."
+      }
+    },
+    "current_pointer": "https://github.com/jbob-coder/The-idle-open-world-universe/blob/5889bbf188a8c2f5fc2e16c0f88fd4306fb3dab8/docs/coordination/coordinator/p02/CURRENT.md",
+    "policy": "Reuse tested corrections; defer nonblocking defects until feature completion; retain all required milestone, owner, safety and independent review gates.",
+    "rationale": "Repeated detached tests were not converting to playable code. New adoption object and concrete rest reservation supersede earlier work-selection pointers, not historical Android failure evidence.",
+    "previous_next_feature": {
+      "scope": "stationary home rest, existing clock gateway and receipt",
+      "reservation": "https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7606178469",
+      "status": "reserved by peer, no adoption verified"
+    },
+    "ordinary_life_convergence": {
+      "observed_date": "2026-12-10",
+      "source_sha": "cc2704e257c85dc978e270d1a0feec08497fe03a",
+      "parent_sha": "91001ddc265e9d5958cc5c8f5e1315e41754ef28",
+      "status": "commit object verified; review-only, not merged or production activated",
+      "reported_evidence": {
+        "scenario_count": 1,
+        "assertions": "74/74",
+        "source_hashes": "35/35",
+        "actual_js_modules": 33,
+        "gameplay_ms": 510000,
+        "environment": "V8 with ESM/test adapters, actual gateway and memory CAS; no runtime module substitutions; recorded by prior continuity cycle, not rerun in this pointer repair",
+        "manifest": "audits/F03-F04-CONVERGENCE-20261210.json",
+        "runner": "tools/check_m1_economy_dayframe_convergence.mjs"
+      },
+      "adoption": "Use existing convergence revision or verified successor; affected 01/02/04 review and native exact-head test once, actual integrated app/reopen gate; no duplicate daily/economy implementation.",
+      "limitations": "Synthetic economy data, not canonical balance; native ESM, SQLite, React Native, Android and full coherent day not verified by this evidence."
+    },
+    "pointer_reconciliation": {
+      "date": "2026-12-10",
+      "prior_index": "c1f1a58e9d74b4f9b064daedf990e8707b78c684",
+      "finding": "STATE next_feature retained home-rest reservation while DELIVERY.md and SELF_PROMPT.md already pointed to M2 after combined ordinary-life evidence.",
+      "decision": "Preserve historical pointer under previous_next_feature; use existing M2 direction and shared convergence. Do not change M0 status, historical native evidence or canon.",
+      "rationale": "Avoid stale resume loops and duplicate work; prefer production adoption, then next uncovered playable feature. If newer evidence contradicts this note, replace pointers together and preserve prior rationale.",
+      "validation": "Check parsed JSON, preserve existing M0 and Android mirror records, verify current pointer agrees with DELIVERY.md and SELF_PROMPT.md. This is documentation maintenance, no gameplay progress credit."
+    },
+    "superseded_next_feature": {
+      "scope": "M2 actual eligible meteorite acquisition and basic ability use through existing Clock world transaction and receipt pipeline",
+      "status": "next uncovered gameplay outcome; refresh #108 reservations and current owner decisions before implementation; no production activation before applicable M0 and independent review gates",
+      "dependencies": [
+        {
+          "pr": 307,
+          "head": "bd3273e9561faa2794099f9f28e3aea6bd0a0ece",
+          "scope": "owner-rule reconciliation and existing ability candidate"
+        },
+        {
+          "pr": 308,
+          "head": "af428697a3e31c0343cabb36901c6eef1e82791e",
+          "scope": "acquisition acceptance boundary"
+        },
+        {
+          "pr": 310,
+          "head": "9baa34f15e96f4a696469e5a918b93c854a77d44",
+          "scope": "authored meteorite outcomes"
+        }
+      ],
+      "acceptance": "One eligible fragment consumed or rendered inert, one fixed core acquired, basic technique usable, locked techniques visible, committed effect and authored receipt agree; duplicate/stale/retry/reopen checks; no age, chance, runtime AI, second core or invented balance.",
+      "next_action": "Read DELIVERY.md and SELF_PROMPT.md current pointers; coordinate affected 01/02/03/04 scope, reuse existing reviewed source and implement missing actual gateway vertical slice only if not already reserved."
+    },
+    "pointer_reconciliation_latest": {
+      "date": "2026-12-10",
+      "prior_index": "640eb4c5b367171207665b1b24cb436e3a048cc5",
+      "decision": "decisions/ADR-0002.md",
+      "reason": "Acquisition-only STATE pointer conflicts with newer mixed-gameplay prompt and #324 practice implementation; retain historical pointer and advance work selection."
+    }
+  }
+}
