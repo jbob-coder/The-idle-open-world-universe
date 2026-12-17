@@ -4,7 +4,7 @@
 
 ## Historia del juego
 
-[Premisa, cronología y arcos narrativos para revisión del propietario](story.md). Este documento distingue la dirección aprobada de la propuesta argumental; la cronología exacta, acontecimientos concretos y capítulos no se activan por su presencia en la Biblia.
+[Visión narrativa del propietario en párrafos](story.md). Recoge la vida cotidiana anterior al fenómeno, la incorporación progresiva de poderes y oportunidades y la continuidad de la experiencia. La forma de la transición, el ritmo, los acontecimientos y los capítulos permanecen abiertos. Consultar el registro de versiones antes de desarrollar una escena concreta.
 
 ## Rules
 
