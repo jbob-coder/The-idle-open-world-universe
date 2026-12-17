@@ -2,6 +2,10 @@
 
 [Home](../GODSEED_BIBLE.md) · [Owner decision register](decisions.md) · [Task record template](record-template.md)
 
+## Historia del juego
+
+[Premisa, cronología y arcos narrativos para revisión del propietario](story.md). Este documento distingue la dirección aprobada de la propuesta argumental; la cronología exacta, acontecimientos concretos y capítulos no se activan por su presencia en la Biblia.
+
 ## Rules
 
 Original, text-only RPG. Authored, versioned conditional prose, never runtime AI. Narrative dominates; offer compact meaningful choices. Use second-person player viewpoint and natural direct dialogue. The player reads/selects, then Continue commits once. Maintain history and reading position. Artwork is disabled until explicit owner restoration; no arbitrary decorative changes or UI-created world facts.
