@@ -1,0 +1,699 @@
+{
+  "version": "godseed-map-expansion-52-review-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "repository": "jbob-coder/The-idle-open-world-universe",
+    "head": "6d436be68865b022c0de3c256e262711e76afb4f",
+    "base": "data/world/local_route_design.json",
+    "source_owner": "docs/WORLD.md",
+    "visual_registration_ref": "7bd04335e4de5b7853f1280f63d18891df889cdc",
+    "visual_registration_path": "mobile/tasks/coastal_image_registration_v2.json"
+  },
+  "scope": {
+    "original_locations": 26,
+    "original_routes": 25,
+    "proposed_new_locations": 26,
+    "proposed_new_routes": 26,
+    "grouping": "six legacy functional groups; not the 12 proposed visual area IDs"
+  },
+  "locations": [
+    {
+      "id": "LOC-0027",
+      "name": "Shared courtyard",
+      "name_es": "Patio comunitario",
+      "functional_area": "Residential building",
+      "kind": "shared_exterior",
+      "description_es": "Área común exterior del edificio para descanso y conversaciones; posibles encuentros según el estado del mundo.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0028",
+      "name": "Roof access",
+      "name_es": "Acceso a la azotea",
+      "functional_area": "Residential building",
+      "kind": "restricted_approach",
+      "description_es": "Punto de acceso a la cubierta del edificio; observación o exploración únicamente si existe permiso y acceso seguro.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0029",
+      "name": "Building maintenance area",
+      "name_es": "Área de mantenimiento",
+      "functional_area": "Residential building",
+      "kind": "restricted_approach",
+      "description_es": "Acceso a un espacio de equipos y servicios comunes; no implica ingreso a instalaciones cerradas.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0030",
+      "name": "Neighborhood cafe",
+      "name_es": "Cafetería del vecindario",
+      "functional_area": "Residential street",
+      "kind": "business_approach",
+      "description_es": "Pequeño local para comer, conversar y conocer actividades de la comunidad.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0031",
+      "name": "Neighborhood community hall",
+      "name_es": "Centro vecinal",
+      "functional_area": "Residential street",
+      "kind": "community_approach",
+      "description_es": "Local de reuniones y actividades de la comunidad; posible punto de información y solicitudes.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0032",
+      "name": "Residential side passage",
+      "name_es": "Pasaje lateral",
+      "functional_area": "Residential street",
+      "kind": "street_anchor",
+      "description_es": "Paso secundario entre propiedades, útil para variar la exploración; no es un atajo entre rutas ya existentes.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0033",
+      "name": "Hardware shop",
+      "name_es": "Ferretería",
+      "functional_area": "Residential street",
+      "kind": "business_approach",
+      "description_es": "Comercio de herramientas y suministros; no fija existencias, precios ni recompensas.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0034",
+      "name": "Town square",
+      "name_es": "Plaza comercial",
+      "functional_area": "Town center",
+      "kind": "public_approach",
+      "description_es": "Espacio abierto de encuentro que organiza nuevos servicios del centro.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0035",
+      "name": "Print shop",
+      "name_es": "Imprenta",
+      "functional_area": "Town center",
+      "kind": "business_approach",
+      "description_es": "Local de impresión y fotocopiado; posibilidad de actividad laboral voluntaria, sin asignar empleo.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0036",
+      "name": "Public library",
+      "name_es": "Biblioteca pública",
+      "functional_area": "Town center",
+      "kind": "community_approach",
+      "description_es": "Lugar de lectura, consulta e investigación; posibles recursos informativos sin inventario garantizado.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0037",
+      "name": "Pharmacy",
+      "name_es": "Farmacia",
+      "functional_area": "Town center",
+      "kind": "business_approach",
+      "description_es": "Comercio de suministros sanitarios; distinto de la clínica y sin stock ni tratamiento garantizado.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0038",
+      "name": "Police station reception",
+      "name_es": "Recepción de comisaría",
+      "functional_area": "Town center",
+      "kind": "public_approach",
+      "description_es": "Punto público de atención policial; trámites o denuncias sujetos a condiciones, sin acceso a áreas internas.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0039",
+      "name": "Municipal office",
+      "name_es": "Oficina municipal",
+      "functional_area": "Town center",
+      "kind": "public_approach",
+      "description_es": "Punto de atención comunitaria y consulta de avisos locales; no introduce burocracia obligatoria.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0040",
+      "name": "Secondhand shop",
+      "name_es": "Tienda de segunda mano",
+      "functional_area": "Town center",
+      "kind": "business_approach",
+      "description_es": "Comercio de objetos usados; oportunidades de adquisición o intercambio sujetas al sistema económico.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0041",
+      "name": "Inland trailhead",
+      "name_es": "Entrada al sendero interior",
+      "functional_area": "Inland neighborhood",
+      "kind": "trail_approach",
+      "description_es": "Acceso propuesto a una senda fuera de las calles principales, para exploración progresiva.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0042",
+      "name": "Wooded clearing",
+      "name_es": "Claro arbolado",
+      "functional_area": "Inland neighborhood",
+      "kind": "outdoor_anchor",
+      "description_es": "Pequeño espacio abierto al final de la senda; puede servir como lugar tranquilo de exploración.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0043",
+      "name": "Old railway approach",
+      "name_es": "Acceso a vía ferroviaria antigua",
+      "functional_area": "Inland neighborhood",
+      "kind": "trail_approach",
+      "description_es": "Punto de aproximación a una vía en desuso; no abre viajes ferroviarios ni garantiza paso a infraestructura cerrada.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0044",
+      "name": "Abandoned railway bridge",
+      "name_es": "Puente ferroviario abandonado",
+      "functional_area": "Inland neighborhood",
+      "kind": "restricted_approach",
+      "description_es": "Hito de exploración conectado a la antigua vía; no activa poderes, encuentros ni acceso por sí mismo.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0045",
+      "name": "Coastal lookout",
+      "name_es": "Mirador costero",
+      "functional_area": "Coastal corridor",
+      "kind": "outdoor_anchor",
+      "description_es": "Punto de observación del litoral desde el corredor costero; sin coordenadas ni vistas precisas asignadas.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0046",
+      "name": "Roadside service station",
+      "name_es": "Estación de servicio",
+      "functional_area": "Coastal corridor",
+      "kind": "business_approach",
+      "description_es": "Local junto a la carretera para suministros de viaje; combustible, uso y acceso aún por definir.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0047",
+      "name": "Beach access",
+      "name_es": "Acceso a la playa",
+      "functional_area": "Coastal corridor",
+      "kind": "outdoor_anchor",
+      "description_es": "Ancla de llegada al litoral arenoso; no afirma que sea la playa regional registrada en la imagen.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0048",
+      "name": "Coastal footpath",
+      "name_es": "Sendero del litoral",
+      "functional_area": "Coastal corridor",
+      "kind": "trail_approach",
+      "description_es": "Tramo peatonal propuesto conectado al acceso de playa; no crea atajos marítimos ni navegación.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0049",
+      "name": "Pedestrian pier",
+      "name_es": "Muelle peatonal",
+      "functional_area": "Waterfront",
+      "kind": "public_approach",
+      "description_es": "Aproximación a un muelle del frente marítimo; tránsito sujeto al acceso y condiciones reales.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0050",
+      "name": "Fish market",
+      "name_es": "Mercado pesquero",
+      "functional_area": "Waterfront",
+      "kind": "business_approach",
+      "description_es": "Punto de venta e intercambio vinculado al puerto; suministros, horarios y comercio no definidos.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0051",
+      "name": "Harbor warehouse approach",
+      "name_es": "Exterior de almacén portuario",
+      "functional_area": "Waterfront",
+      "kind": "restricted_approach",
+      "description_es": "Aproximación a un almacén de equipos o mercancías; entrada interior no autorizada implícitamente.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "LOC-0052",
+      "name": "Breakwater approach",
+      "name_es": "Acceso al rompeolas",
+      "functional_area": "Waterfront",
+      "kind": "restricted_approach",
+      "description_es": "Punto de aproximación a la estructura costera; no supone permiso, seguridad de paso ni acceso al mar.",
+      "pixel_position": null,
+      "world_position_m": null,
+      "visual_area_id": null,
+      "access": "unresolved",
+      "status": "proposed"
+    }
+  ],
+  "routes": [
+    {
+      "id": "RTE-0026",
+      "from": "LOC-0004",
+      "to": "LOC-0027",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0027",
+      "from": "LOC-0002",
+      "to": "LOC-0028",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0028",
+      "from": "LOC-0003",
+      "to": "LOC-0029",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0029",
+      "from": "LOC-0005",
+      "to": "LOC-0030",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0030",
+      "from": "LOC-0005",
+      "to": "LOC-0031",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0031",
+      "from": "LOC-0005",
+      "to": "LOC-0032",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0032",
+      "from": "LOC-0005",
+      "to": "LOC-0033",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0033",
+      "from": "LOC-0006",
+      "to": "LOC-0034",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0034",
+      "from": "LOC-0034",
+      "to": "LOC-0035",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0035",
+      "from": "LOC-0034",
+      "to": "LOC-0036",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0036",
+      "from": "LOC-0006",
+      "to": "LOC-0037",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0037",
+      "from": "LOC-0034",
+      "to": "LOC-0038",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0038",
+      "from": "LOC-0034",
+      "to": "LOC-0039",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0039",
+      "from": "LOC-0006",
+      "to": "LOC-0040",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0040",
+      "from": "LOC-0014",
+      "to": "LOC-0041",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0041",
+      "from": "LOC-0041",
+      "to": "LOC-0042",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0042",
+      "from": "LOC-0041",
+      "to": "LOC-0043",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0043",
+      "from": "LOC-0043",
+      "to": "LOC-0044",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0044",
+      "from": "LOC-0012",
+      "to": "LOC-0045",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0045",
+      "from": "LOC-0012",
+      "to": "LOC-0046",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0046",
+      "from": "LOC-0012",
+      "to": "LOC-0047",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0047",
+      "from": "LOC-0047",
+      "to": "LOC-0048",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0048",
+      "from": "LOC-0013",
+      "to": "LOC-0049",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0049",
+      "from": "LOC-0013",
+      "to": "LOC-0050",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0050",
+      "from": "LOC-0013",
+      "to": "LOC-0051",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    },
+    {
+      "id": "RTE-0051",
+      "from": "LOC-0049",
+      "to": "LOC-0052",
+      "direction": "both",
+      "modes": [
+        "walk"
+      ],
+      "distance_m": null,
+      "duration_seconds": null,
+      "access": "unresolved",
+      "status": "proposed"
+    }
+  ]
+}
