@@ -6,7 +6,7 @@ Start here for every GODSEED task, including when using ChatGPT Instant. Origina
 
 ## Owner-authorized area scope
 
-Every task requires a current [area permit](bible/owner-area-permits.md) based on an explicit speech or text authorization specifying the area, objective, permissible write paths and any necessary collaborating area. Read dependencies without treating them as write permission. The continuation symbol only resumes the active scope; owner closure, revocation or completion ends it. The gameplay integration hold remains in force.
+Every task requires a current [area permit](bible/owner-area-permits.md) based on an explicit speech or text authorization specifying the area, objective and any necessary authorized collaborating area. The agent identifies and records the exact permissible write paths inside that scope. Read dependencies without treating them as write permission. The continuation symbol only resumes the active scope; owner closure, revocation or completion ends it. The gameplay integration hold remains in force.
 
 ## Read in this order
 

@@ -16,3 +16,8 @@
 - Verification: source inspection at exact main a21f2df0fe7af531db92ebf24983962e519b9d1b; proposed rule examples (stats-only, explicit handcart collaboration, owner closure) documented. Readback, independent review and main adoption to be verified on exact source before merge. Gameplay integration hold remains active.
 - Next: independent documentation review and adoption. Actual automatic scope enforcement and main administrative protection remain separate, pending owner-authorized work.
 - Status: CLOSED for drafting; review/adoption pending.
+
+## Independent review correction checkpoint
+
+- Independent reviewer identified stale broad authorization wording in canonical OWNER_DECISIONS and AGENT_COORDINATION. Added explicit dated supersession pointers and updated Bible decision register; historical source content retained as history. Clarified that owner specifies area/objective and any additional collaboration; agent identifies exact in-scope paths, owner need not list filenames. No unrelated gameplay or technical permission changes.
+- Canonical sources before change: main a21f2df0fe7af531db92ebf24983962e519b9d1b; affected docs/OWNER_DECISIONS.md, docs/AGENT_COORDINATION.md, docs/bible/decisions.md; amended index and permit card. Independent re-review required on corrected head. Prior scope status remains unchanged.

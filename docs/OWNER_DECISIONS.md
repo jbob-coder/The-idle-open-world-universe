@@ -2,6 +2,10 @@
 
 Authority: owner answers to questions 1–39 in the project conversation. This record supersedes conflicting earlier proposals in the relevant subject documents. It does not activate systems, select a final platform, change existing save data, or approve unspecified balance values. References to "chapter" below mean novel presentation rather than mandatory story progression. The separate design documents linked below contain engineering proposals, not additional owner approvals.
 
+## Latest owner directive — explicit area permission and closure (2026-12-16 AST)
+
+The owner explicitly stated that speech or text authorization must identify the area of GODSEED to work on; do not work on an unrelated area (e.g. a stats task does not authorize map redesign), and only include directly collaborating areas within the stated authorization. The owner may close an area even if work remains unfinished. The owner names the area, objective and any authorized collaborating area; the agent inspects the repository, records bounded writable files/operations and asks before extending that scope. See [area permits](bible/owner-area-permits.md) and [task record](bible/record-template.md). The older project-wide YES remains historical authorization for ordinary execution, not authority to start another area. ♾️ resumes the current active permit, not arbitrary domain switching. This later decision supersedes conflicting November 29 project-wide work-switching and routine reconfirmation language. Independent technical review, branch ownership and the [active gameplay integration hold](bible/09-delivery-qa.md) remain in force. It is not technical platform access or merge authorization.
+
 ## Decision register
 
 | Question | Recorded decision |
@@ -166,6 +170,8 @@ Owner directive: audit the failures in the 2026-11-29 voice development session 
 These controls are an engineering response to the owner's explicit instruction to prevent recurrence. They do not grant new credentials or guarantee uninterrupted execution across turns. This entry is a process correction, not a gameplay implementation or a passing test.
 
 ## Permanent YES — project-wide scope clarification (2026-11-29)
+
+**Historical scope, superseded 2026-12-16:** [explicit owner area permission](#latest-owner-directive--explicit-area-permission-and-closure-2026-12-16-ast) limits ordinary autonomous work to the active authorized area. The original wording below is retained as history, not current permission to switch domains.
 
 **SÍ / YES — all Godseed development domains.** The owner explicitly clarified in voice: “El permiso para trabajar en todos los campos del proyecto para completar el juego”. The standing authorization is project-wide, not limited to the current calendar, NPC, transaction or integration task. It includes design, gameplay, world simulation, NPC autonomy, economy, abilities, narrative, UI, persistence, tooling, QA, performance, integration and Android release preparation. Independently select and execute the next valuable task toward a complete playable game; switch to another useful domain when a dependency is blocked. No routine owner reconfirmation is required for any of these domains. Preserve the existing independent peer review, branch coordination, technical checks, explicit game requirements, safety and spending boundaries. This clarification does not confer additional credentials, remove required platform approvals, or authorize unattended execution.
 
