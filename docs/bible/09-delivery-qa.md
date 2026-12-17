@@ -6,6 +6,10 @@
 
 Check exact base/head, branch ownership and relevant tests. Keep one designated Android build lane, use free local checks first, preserve existing artifacts and avoid competing builds. Independent affected peer review and real test evidence gate integration. Distinguish source-level, memory-CAS, native SQLite, rendered UI and installed device results. Never mark an unrun test passed.
 
+## Active integration hold — 2026-12-16 AST
+
+Owner approved a hold on gameplay merges to main following the [repository admission audit](records/20261216-integration-admission-audit.md). This includes #329 and #330; isolated authorized development, tests, documentation and reviews continue. A clean merge indicator or passing historical/scoped check is insufficient. Reopen admission only after the integrated candidate adopts current main and the Bible, exact combined-head affected tests and independent review are recorded, main protection and admission checks are actually verified, and coordination records the decision. The [complete PR inventory](records/20261216-integration-admission-inventory.csv) is a snapshot rather than a second master tracker. Keep #108 open. No release or real-save changes authorized.
+
 ## Observed state and limits
 
 Candidate package is godseed-native-preview 0.1.0, Expo ~54.0.34, React Native 0.81.5, expo-sqlite ~16.0.10 at the source pin. These are manifest facts, not an installed release version. PR #329 consolidation and #330 V10 review are unmerged. Final 50-core and installed Android acceptance remain open. Read the live coordination and master ledger before dispatching build/test jobs.
