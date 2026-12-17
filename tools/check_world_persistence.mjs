@@ -22,6 +22,31 @@ function runPersistenceTests(makeStore,makePersistence,createExecutor,createSche
  test("recovery does not advance time or revision",()=>{const {p,store}=fresh();start(p);const b=store.read();assert(eq(p.recover(),p.recover())&&store.read()===b)});
  test("published offer survives reconstruction",()=>{const {store,p}=fresh();commit(p,pub());const q=make(store);commit(q,sub());assert(q.recover().checkpoint.executor.active.length===1)});
  test("pending player action survives new service",()=>{const {store,p}=fresh();start(p);const q=make(store);assert(q.recover().checkpoint.scheduler.session.attempt_id==="p1");commit(q,run());assert(q.recover().checkpoint.executor.outcomes[0].credited_units===10)});
+ test("standalone paired private checkpoint restores and continues without writes",()=>{const {store,p}=fresh(),original=store.read(),c=p.exportPrivateCheckpoint();if(!(c.format==="world-private-checkpoint-v2"&&c.runtime.executor.format==="execution-checkpoint-v1"&&c.runtime.scheduler.format==="scheduler-checkpoint-v1"))throw Error("formats");const r=p.verifyCheckpointContinuation(c,[pub()]);if(!(store.read()===original&&r.base_revision===0&&r.verified_commands===1))throw Error("initial");commit(p,pub());if(!(eq(r.checkpoint,p.recover().checkpoint)&&eq(r.private_state,p.exportPrivateCheckpoint().runtime)))throw Error("continuation");const q=make(store);if(!eq(q.verifyCheckpointContinuation(q.exportPrivateCheckpoint()).checkpoint,p.recover().checkpoint))throw Error("reopen")});
+ test("standalone private restore rejects tampering and stale revision without writes",()=>{const {store,p}=fresh(),c=p.exportPrivateCheckpoint(),before=store.read();const altered=JSON.parse(JSON.stringify(c));altered.runtime.executor.state.now=99;throws(()=>p.verifyCheckpointContinuation(altered));assert(store.read()===before);commit(p,pub());const after=store.read();throws(()=>p.verifyCheckpointContinuation(c));assert(store.read()===after)});
+ test("standalone private restore follows every pause and resume boundary",()=>{
+  const {store,p}=fresh();
+  const commands=[schedule("pause",14,{player_observed:true,requires_decision:true}),pub(),sub(),run(),
+   {kind:"submit",submission:{kind:"resume",submission_id:"s2",horizon:20,attempt_id:"p1"}},run()];
+  for(const command of commands){
+   const before=store.read(),checkpoint=p.exportPrivateCheckpoint();
+   const direct=p.verifyCheckpointContinuation(checkpoint,[command]);
+   assert(store.read()===before);
+   commit(p,command);
+   assert(eq(direct.checkpoint,p.recover().checkpoint));
+   assert(eq(direct.private_state,p.exportPrivateCheckpoint().runtime));
+  }
+  const reopened=make(store),before=store.read();
+  assert(reopened.verifyCheckpointContinuation(reopened.exportPrivateCheckpoint()).checkpoint.executor.outcomes[0].credited_units===10);
+  assert(store.read()===before);
+ });
+ test("standalone private format cannot be relabeled as integrated or unknown",()=>{
+  const {store,p}=fresh(),before=store.read();
+  for(const format of ["world-private-checkpoint-v1","world-private-checkpoint-v3"]){
+   const c=p.exportPrivateCheckpoint();c.format=format;
+   throws(()=>p.verifyCheckpointContinuation(c));assert(store.read()===before);
+  }
+ });
  test("committed command increments revision once",()=>{const {p}=fresh();assert(commit(p,pub()).revision===1&&p.recover().revision===1)});
  test("stale writer rejected",()=>{const {p,store}=fresh();commit(p,pub());const before=store.read();throws(()=>p.commit("stale",0,schedule("e",12)));assert(store.read()===before)});
  test("exact transaction retry idempotent after later commands",()=>{const {p,store}=fresh();start(p);const before=store.read();const r=p.commit("tx1",0,pub());assert(r.replayed&&r.transaction_revision===1&&r.revision===2&&store.read()===before)});
