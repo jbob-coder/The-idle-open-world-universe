@@ -1,0 +1,15 @@
+# UI05 — Scoped action catalog: review implementation
+Parent 654ee1f62a678b8aa7fcd507063c26fa32710f27; #108 reservation 7657085775; owner approval aeb9f2a6 (scoped action catalog). UI02/UI04 remain preserved. UI03 is separately reserved. Implemented two current-choice shortcuts in engine order, Other actions modal, search, category disclosure and current/other-area selection. Every displayed ID comes from current revision-bound session choices; unknown valid rows remain reachable in Other category; duplicate/stale/malformed IDs excluded. Travel and explicitly remote contact withdrawal appear in other-area scope; all remaining currently authorized rows stay in current context. No arbitrary map access or extra remote actions; prepared messages remain in existing Journal route. Catalog browsing/back is passive. Selection calls existing session.select exactly once and returns only on confirmed selection; Continue remains sole commit. Recovery locks retained. Alternative rejected: duplicate action dispatcher or guessed target/elapsed time.
+ 
+Diagram:
+```text
+Story: location / outcome
+  two authorized shortcuts
+  Other actions -> [scope | search | category]
+                   current revision rows -> select -> Story
+                   Back -> Story (unchanged)
+  selected intent -> Continue -> existing authoritative receipt
+```
+ 
+Timing limitation: gateway makeChoice receives durationMs but current choice contract does not include it; player session strips row metadata and projects labels/id/warning only. Do not infer travel duration from 3s scheduling window or expiry, nor fabricate NPC duration. Rows explicitly show expected time unavailable; mandatory owner expected-time gate remains open. Next selected editor add reviewed duration preview through gateway, strict validator and session, differentiate partial travel interval from total journey, then render it. No overlapping changes to domain/controller/session (UI03 injury adoption), no new mechanic. Exact tests 47/47 V8 using actual helper and extracted App selection body with injected session/state, includes invalid scope, search, unknown authorized rows, stale/duplicate, locked, pending, zero commits. Native Node runner saved; React/JSX/Android/SQLite NOT RUN. No art or host/build/save changes. Rollback: omit this child. 
+Self-prompt: follow UI-first approvals, finish actual interaction not just prototypes. Reuse authoritative state and existing writer; preserve every supported action; never fabricate duration or route. After this packet adopt UI03, supply reviewed time preview, complete approved combat and remaining child screens, run one actual combined native/device suite and one free APK. Defer cosmetic bugs, no artwork restoration. Preserve 50-core final obligation, pause narrative/new mechanics until UI completion. Record exact results, revise engineering choices with better evidence, don't repeat unchanged audits.

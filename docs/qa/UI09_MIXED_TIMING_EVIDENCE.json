@@ -1,0 +1,207 @@
+{
+  "source": "5c7e56a6db5a6aae78b636ed0a405c82ba441fcb",
+  "runtimeBase": "4ce463f00ef0fac5fec72552e7412da74bea531f",
+  "run": 49017521508,
+  "job": 150771062917,
+  "node": "22.22.1",
+  "traceExit": 124,
+  "limitSeconds": 90,
+  "helperTests": {
+    "pass": 4,
+    "fail": 0
+  },
+  "completedOperations": {
+    "gateway.open": 1,
+    "session.refresh": 1,
+    "gateway.readView": 33,
+    "session.continue": 34,
+    "gateway.readFrame": 35,
+    "gateway.retry": 1
+  },
+  "frameSamples": [
+    {
+      "startRevision": 0,
+      "row": "REST_HOME",
+      "ms": 42
+    },
+    {
+      "startRevision": 1,
+      "row": "WAIT_MINUTE",
+      "ms": 53
+    },
+    {
+      "startRevision": 2,
+      "row": "TRAIN_BALANCE",
+      "ms": 64
+    },
+    {
+      "startRevision": 21,
+      "row": "TRAIN_CONTACT_BIAS",
+      "ms": 135
+    },
+    {
+      "startRevision": 22,
+      "row": "REST_HOME",
+      "ms": 277
+    },
+    {
+      "startRevision": 23,
+      "row": "REST_HOME",
+      "ms": 473
+    },
+    {
+      "startRevision": 24,
+      "row": "REST_HOME",
+      "ms": 719
+    },
+    {
+      "startRevision": 25,
+      "row": "REST_HOME",
+      "ms": 1060
+    },
+    {
+      "startRevision": 26,
+      "row": "REST_HOME",
+      "ms": 1432
+    },
+    {
+      "startRevision": 32,
+      "row": "RESUME",
+      "ms": 1886
+    },
+    {
+      "startRevision": 33,
+      "row": "M3_ENTER",
+      "ms": 1900
+    }
+  ],
+  "continueSamples": [
+    {
+      "startRevision": 0,
+      "row": "REST_HOME",
+      "ms": 160
+    },
+    {
+      "startRevision": 1,
+      "row": "WAIT_MINUTE",
+      "ms": 136
+    },
+    {
+      "startRevision": 2,
+      "row": "TRAIN_BALANCE",
+      "ms": 163
+    },
+    {
+      "startRevision": 27,
+      "row": "REST_HOME",
+      "ms": 4136
+    },
+    {
+      "startRevision": 31,
+      "row": "RESUME",
+      "ms": 3806
+    },
+    {
+      "startRevision": 32,
+      "row": "RESUME",
+      "ms": 3811
+    },
+    {
+      "startRevision": 33,
+      "row": "M3_ENTER",
+      "ms": 3887
+    }
+  ],
+  "unfinished": {
+    "op": "session.continue",
+    "row": "M3_EXCHANGE",
+    "startRevision": 34,
+    "id": 106
+  },
+  "limitations": [
+    "Timed diagnostic; no final gameplay verdict",
+    "Start revision is last action-start label, not post-action revision",
+    "Wall clock includes trace/harness and host load; not Android latency",
+    "No inner CPU profile; memoization benefit not yet proven"
+  ],
+  "optimized": {
+    "source": "44d6cf0756639f4f744109663ca374abcfc5f798",
+    "run": 49018240158,
+    "job": 150773383661,
+    "bridgeCommit": "76839ed3b5bd9749429337df48be735632e60811",
+    "node": "22.22.1",
+    "traceExit": 0,
+    "mixedTest": {
+      "pass": 1,
+      "fail": 0,
+      "durationMs": 59400.676287,
+      "committedActions": 60
+    },
+    "focused": {
+      "historicalClockChecks": 33,
+      "gatewayTests": {
+        "pass": 29,
+        "fail": 0
+      },
+      "npcAuditTests": {
+        "pass": 5,
+        "fail": 0
+      },
+      "traceHelperTests": {
+        "pass": 4,
+        "fail": 0
+      }
+    },
+    "operationCounts": {
+      "gateway.open": 2,
+      "session.refresh": 2,
+      "gateway.readView": 35,
+      "session.continue": 60,
+      "gateway.readFrame": 63,
+      "gateway.retry": 2
+    },
+    "matchedSamples": [
+      {
+        "op": "gateway.readView",
+        "row": "RESUME",
+        "startRevision": 32,
+        "id": 103,
+        "baselineMs": 1886,
+        "optimizedMs": 135
+      },
+      {
+        "op": "session.continue",
+        "row": "REST_HOME",
+        "startRevision": 27,
+        "id": 78,
+        "baselineMs": 4136,
+        "optimizedMs": 1457
+      },
+      {
+        "op": "gateway.readFrame",
+        "row": "REST_HOME",
+        "startRevision": 0,
+        "id": 5,
+        "baselineMs": 42,
+        "optimizedMs": 5
+      }
+    ],
+    "late": {
+      "frameMs": 724,
+      "viewMs": 719,
+      "continueMs": 1507,
+      "startRevision": 59,
+      "coldOpenMs": 4730,
+      "coldRefreshMs": 760,
+      "coldFrameMs": 730,
+      "coldRevision": 60
+    },
+    "limitations": [
+      "Same pinned original test and trace wrapper on same runner, one run per candidate; host load not controlled",
+      "No Android or file-SQLite execution in this run; mixed test uses real gateway/session memory CAS",
+      "Long-history LRU capacity thrash remains; Android heap unmeasured",
+      "Existing ordinary gateway/audit tests not specific to encounter-enabled historical cache",
+      "No selected APK or release designation"
+    ]
+  }
+}

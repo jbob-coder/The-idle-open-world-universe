@@ -1,0 +1,184 @@
+{
+  "version": "coastal-bridge-visual-trace-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "base_trace_blob": "7a47241973ad04f77c9218238c75d0953c30124b",
+    "base_revision": "e13f89b0438c2927878a87b275751518fc36c911"
+  },
+  "road": {
+    "id": "ROAD-0004",
+    "name": "Eastern harbor bridge road sample",
+    "candidate_area_endpoints": [
+      "AREA-0005",
+      "AREA-0010"
+    ],
+    "line_px": [
+      [
+        1280,
+        496
+      ],
+      [
+        1300,
+        501
+      ],
+      [
+        1320,
+        508
+      ],
+      [
+        1340,
+        515
+      ],
+      [
+        1360,
+        523
+      ],
+      [
+        1380,
+        533
+      ],
+      [
+        1400,
+        544
+      ],
+      [
+        1420,
+        557
+      ],
+      [
+        1440,
+        570
+      ],
+      [
+        1460,
+        581
+      ],
+      [
+        1480,
+        589
+      ]
+    ],
+    "status": "manual_visual_trace",
+    "connected_route_ids": null
+  },
+  "structure": {
+    "id": "DECK-0001",
+    "road_id": "ROAD-0004",
+    "kind": "bridge_deck",
+    "visual_outline_px": [
+      [
+        1280,
+        492
+      ],
+      [
+        1300,
+        497
+      ],
+      [
+        1320,
+        504
+      ],
+      [
+        1340,
+        511
+      ],
+      [
+        1360,
+        519
+      ],
+      [
+        1380,
+        529
+      ],
+      [
+        1400,
+        540
+      ],
+      [
+        1420,
+        553
+      ],
+      [
+        1440,
+        566
+      ],
+      [
+        1460,
+        577
+      ],
+      [
+        1480,
+        585
+      ],
+      [
+        1480,
+        593
+      ],
+      [
+        1460,
+        585
+      ],
+      [
+        1440,
+        574
+      ],
+      [
+        1420,
+        561
+      ],
+      [
+        1400,
+        548
+      ],
+      [
+        1380,
+        537
+      ],
+      [
+        1360,
+        527
+      ],
+      [
+        1340,
+        519
+      ],
+      [
+        1320,
+        512
+      ],
+      [
+        1300,
+        505
+      ],
+      [
+        1280,
+        500
+      ]
+    ],
+    "candidate_segment_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "heightAboveWaterM": null,
+    "level": null,
+    "status": "visual_envelope_only"
+  },
+  "limitations": [
+    "Manually traced visible deck and approaches from the approved raster. Outline is an estimated visual envelope, not a surveyed footprint.",
+    "Exact shore transitions, vertical clearances, lanes, elevation, physical distances and topology remain unverified.",
+    "Candidate segment indices describe this trace, not certified runtime road segments. No land/water reclassification or runtime activation."
+  ]
+}

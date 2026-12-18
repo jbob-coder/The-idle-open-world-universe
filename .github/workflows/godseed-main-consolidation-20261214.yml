@@ -1,0 +1,24 @@
+name: GODSEED main consolidation regression
+on:
+  push:
+    branches: [integration/godseed-main-consolidation-20261214]
+    paths:
+      - .github/workflows/godseed-main-consolidation-20261214.yml
+      - tools/**
+      - mobile/**
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --version
+      - run: node --experimental-sqlite --test tools/check_durable_world_text_integrity.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_store.mjs tools/check_world_journal_segments.mjs tools/check_m1a_segmented_gateway.mjs tools/check_world_persistence.mjs tools/check_durable_world_recovery.mjs tools/check_integrated_world_recovery.mjs
+      - run: node --test mobile/check_starting_attributes_one_review.mjs tools/check_natural_agility_review.mjs tools/check_natural_agility_gateway.mjs tools/check_m1a_npc_clock_windows.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='RPG-first all-one V9 agility' mobile/check_full_app_admission_review.mjs

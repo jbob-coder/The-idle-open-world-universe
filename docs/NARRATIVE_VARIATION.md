@@ -76,3 +76,11 @@ Q7: preserve preauthored dialogue response and consequence rules; some outcomes 
 Second-person narration is selected for the game. Preserve long context-specific novel passages, prepared choices and player agency. Do not narrate an unchosen action or private thought as fact.
 
 Owner approves numeric relationship consequence previews. Show an exact change when established by a prepared, currently feasible option; otherwise identify conditional outcomes or honest ranges without exposing inaccessible NPC information. For example, "Offer to help — Trust +5" is an illustrative fixed preview, not an approved universal reward. A selected option is still an intent, not a committed outcome. Validate the actual context and resolve it once on Continue. Do not repeatedly grant the same reward merely by selecting a repetitive dialogue option. See [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
+
+
+## Current implemented review — realized dialogue consequences (2026-12-12 AST)
+The historical opening statement that no live content engine exists is not current for the bounded B2 review. Existing authored receipt-driven narrative and conditional Familiarity/Rapport previews are executable. The isolated v8.0 relationship-feedback review b62410c46b6d8cdd5199334e406af8b87a1eece7 derives realized per-action deltas from validated committed receipts through the existing relationship reducer, with no private totals or new rewards. See [current narrative evidence](qa/NARRATIVE_CURRENT_CONCORDANCE.md). No general NPC social simulation, full content corpus, native/Android admission or news authority claimed. Preserve later owner rules: no age, no artwork/slots, no runtime AI, one core, 50 distinct executable cores full release. Historical examples remain history.
+
+
+## Current convergence — 2026-12-13 AST
+Combined review f95615e70556f33cc53bbb02340dbca6d3dacca0 incorporates latest narrative setup and discreet disabled Cheats entry with actual relationship feedback on delivered preview lineage. Read the latest owner amendment in OWNER_DECISIONS.md; intended-core selection is now permitted as setup intent only. The combined candidate is not yet the selected APK and does not initialize the world from setup. See current narrative concordance.

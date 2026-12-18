@@ -1,0 +1,62 @@
+// Actual deterministic reducer equivalence, not a full gateway or APK test.
+import {readFileSync} from 'node:fs';
+import {createHistoricalNpcClockReplay} from './historical_npc_clock_replay.mjs';
+import {stageNpcClockWindows,openNpcClockWindows} from './m1a_npc_clock_windows.mjs';
+import {openM1aNpc} from './npc_life_m1a.mjs';
+import {toTick} from './world_calendar.mjs';
+export function checkHistoricalClockReuse(fixture,source){
+ let checks=0;
+ const check=(v,label)=>{if(!v)throw Error(label);checks++;};
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const clone=v=>JSON.parse(JSON.stringify(v));
+ const throws=fn=>{try{fn();return false;}catch{return true;}};
+ const opening=toTick(fixture.opening_civil);
+ const npc=openM1aNpc(fixture,{world_id:'M1A-FIX',epoch_id:'LIFE-M2-REVIEW',region_id:'FIX-REGION',reservation_id:'FIX-RESERVATION',generation_version:'g2-review',opening_key:fixture.opening_key,opening_ms:opening,opening_event_id:'FIX-OPEN-ENDOW'});
+ const initial={npc,cursor:openNpcClockWindows(npc)};
+ const durations=[300000,60000,60000,3000,3000,3000,3000,3000,5000,5000,60000,5000,3000,3000,3000,5000,5000,5000,5000,3000,3000,60000,...Array(6).fill(300000),...Array(5).fill(3000)];
+ const replay=(stage,ds=durations)=>{let state=initial,now=opening;const heads=[];for(const d of ds){state=stage(state,{start_ms:now,end_ms:now+d});now+=d;heads.push(state);}return heads;};
+ const base=replay(stageNpcClockWindows),cached=createHistoricalNpcClockReplay();
+ const cold=replay(cached),warm=replay(cached);
+ check(base.length===33,'33 modeled actions');
+ check(base.every((v,i)=>same(v,cold[i])),'cold all boundaries exact');
+ check(base.every((v,i)=>same(v,warm[i])),'warm all boundaries exact');
+ const last=base.at(-1);
+ check(last.npc.revision===484&&last.npc.allocations.length===324&&last.npc.decisions.length===160,'actual NPC history retained');
+ check(last.npc.agreement.earned_minor===810,'actual wages retained');
+ check(same(replay(cached,[1800000,620000]).at(-1),last),'alternate partition exact');
+ check(same(replay(cached).at(-1),last),'original partition after alternate');
+ check(same(replay(createHistoricalNpcClockReplay()).at(-1),last),'cold new instance exact');
+ const interval={start_ms:opening,end_ms:opening+60000},one=createHistoricalNpcClockReplay();
+ const expected=stageNpcClockWindows(initial,interval),original=clone(initial);
+ const out=one(initial,interval);out.npc.goals.push('mutated');out.cursor.observed_ms=0;
+ check(same(initial,original),'input not mutated');
+ const hit=one(initial,interval);check(same(hit,expected),'miss result mutation cannot poison cache');
+ hit.npc.allocations[0].earned_minor=999;
+ check(same(one(initial,interval),expected),'hit result mutation cannot poison cache');
+ const altered=clone(initial);altered.npc.goals=[];
+ const changed=stageNpcClockWindows(altered,interval);
+ check(!same(changed,expected),'same interval has different input state');
+ check(same(one(altered,interval),changed),'divergent input never reuses old output');
+ check(same(one(initial,interval),expected),'return to original input exact');
+ const invalid=clone(initial);invalid.cursor.npc_revision=99;
+ check(throws(()=>one(invalid,interval)),'invalid same-interval cursor denied');
+ check(same(one(initial,interval),expected),'failed transition does not poison cache');
+ check(throws(()=>one(initial,{start_ms:opening+1,end_ms:opening+60001})),'noncontiguous denied');
+ check(throws(()=>one(initial,{start_ms:opening,end_ms:opening+1805000})),'over-limit denied');
+ check(same(one(initial,{start_ms:opening,end_ms:opening+5000}),stageNpcClockWindows(initial,{start_ms:opening,end_ms:opening+5000})),'short interval original path');
+ for(const opts of [{maxEntries:0},{maxChars:0},{maxChars:1},{maxEntries:1}]){
+   const f=createHistoricalNpcClockReplay(opts);
+   check(same(f(initial,interval),expected),'budget path exact');
+   f(initial,{start_ms:opening,end_ms:opening+120000});
+   check(same(f(initial,interval),expected),'eviction/disabled recomputation exact');
+ }
+ check(throws(()=>createHistoricalNpcClockReplay({maxEntries:17})),'entry cap');
+ check(throws(()=>createHistoricalNpcClockReplay({maxChars:4000001})),'character cap');
+ check(throws(()=>createHistoricalNpcClockReplay({minIntervalMs:1})),'minimum interval');
+ check(source.includes('const nextClock=replayHistoricalClock(historicalClock,')&&source.includes('if(npcClock)auditNpcClock(root.world);'),'historical-only binding retains head audit');
+ check(source.includes('validateM1aScopedReceipt(r,')&&source.includes('if(!store.compareAndSwap(raw,nextBytes))'),'receipt and CAS guards retained');
+ check(source.includes('else snapshot=stageNpcClockWindows(snapshot,{start_ms:start,end_ms:until});'),'live stage unchanged');
+ return checks;
+}
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic_agefree.review.json',import.meta.url),'utf8'));
+console.log('Historical NPC clock checks: '+checkHistoricalClockReuse(fixture,readFileSync(new URL('./m1a_demo_gateway.mjs',import.meta.url),'utf8')));

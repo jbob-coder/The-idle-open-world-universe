@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NATURAL_ATTRIBUTE_IDS,AGILITY_PRACTICE_ROW,AGILITY_PRACTICE_VERSION,controlledStrikeRequirement} from './b2_training.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore,canonicalWorldJson} from './world_persistence_reference.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {projectB2DailyActivity} from './b2_daily_activity_candidate.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const fixture=read('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog=read('../data/world/local_route_design.json');
+const values=Object.fromEntries(NATURAL_ATTRIBUTE_IDS.map(id=>[id,1]));
+const naturalBalanceReview={version:9,policy_id:'NATURAL-AGILITY-PRACTICE-REVIEW',initial_value:1,sessions_per_point:2,initial_values:values,walking_rates_mm_per_s:Array.from({length:21},(_,i)=>i===0?0:600+i*50),controlled_strike_min:{quick_agility:8,heavy_balance:8},hp_recovery_periods_ms:Array.from({length:21},(_,i)=>i===0?0:Math.max(15000,120000-i*7500)),endurance_conditioning_ms_per_point:600000,strength_sessions_per_point:2,agility_sessions_per_point:2};
+test('actual Clock V9: all-one footwork, scoped text, retry and cold reconstruction without job',async()=>{
+ const store=createAtomicMemoryStore(),opts={fixture,routeCatalog,npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'E-AGILITY-PRACTICE',naturalBalanceReview};
+ let reject=false,n=0;const port={read:()=>store.read(),compareAndSwap:(a,b)=>reject?false:store.compareAndSwap(a,b)};
+ const open=(o={})=>createM1aDemoGateway({...opts,store:port,...o});let g=open();
+ const agility=async()=> (await g.readView()).own_status.natural_balance.values.agility;
+ const act=async(row,fault=false)=>{const v=await g.readView(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const cmd={choice_id:c.choice_id,command_id:'AGILITY-'+(++n)},before=store.read();
+  if(fault){reject=true;assert.equal((await g.submit(cmd)).status,'pending');assert.equal(store.read(),before);assert.equal(await agility(),1);reject=false;}
+  const result=await g.submit(cmd);assert.equal(result.status,'committed');const bytes=store.read();assert.deepEqual((await g.submit(cmd)).receipt,result.receipt);assert.equal(store.read(),bytes);return result.receipt;
+ };
+ assert.deepEqual((await g.readView()).own_status.natural_balance.values,values);
+ const first=await act(AGILITY_PRACTICE_ROW);assert.equal(await agility(),1);assert.equal(first.content_version,AGILITY_PRACTICE_VERSION);assert.equal((await g.readView()).choices.some(c=>c.row_id===AGILITY_PRACTICE_ROW),false);
+ assert.equal(resolveNovelPassage({text:'fallback',receipt_bytes:JSON.stringify(first)}).variant_id,'practice.agility.v1');
+ await act('WAIT_MINUTE');await act(AGILITY_PRACTICE_ROW,true);assert.equal(await agility(),2);
+ const before=store.read(),frame=await g.readFrame();g=open();assert.deepEqual(await g.readFrame(),frame);assert.equal(store.read(),before);
+ const segments=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r)}));const exploration=projectB2Exploration(frame.view,segments,opts.expectedEpoch);assert.ok(exploration);assert.equal(exploration.activity.balance_sessions,0);assert.equal(exploration.activity.balance_practice_ms,0);
+ const day=projectB2DailyActivity(frame.view,segments,opts.expectedEpoch);assert.ok(day);assert.equal(day.total.practice_ms,120000);assert.equal(day.total.employment_ms,0);
+ const root=JSON.parse(before);assert.deepEqual(controlledStrikeRequirement(root.world,'light'),{attribute:'Agility',minimum:8});
+ assert.throws(()=>open({naturalBalanceReview:{...naturalBalanceReview,agility_sessions_per_point:3}}));
+ const bad=JSON.parse(before);bad.world.natural_balance.agility_value=9;assert.throws(()=>open({store:{read:()=>canonicalWorldJson(bad),compareAndSwap:()=>{throw Error('must not write');}}}));
+ const v8={...naturalBalanceReview,version:8,policy_id:'NATURAL-STRENGTH-PRACTICE-REVIEW'};delete v8.agility_sessions_per_point;
+ const old=createM1aDemoGateway({...opts,naturalBalanceReview:v8,store:createAtomicMemoryStore(),expectedEpoch:'E-OLD-AGILITY'});assert.equal((await old.readView()).choices.some(c=>c.row_id===AGILITY_PRACTICE_ROW),false);
+});

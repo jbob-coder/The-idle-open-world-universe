@@ -1,0 +1,30 @@
+name: GODSEED V4 employment admission review
+on:
+  push:
+    branches: [review/godseed-v4-employment-admission-20261213]
+    paths: [.github/workflows/godseed-v4-employment-admission-20261213.yml]
+permissions:
+  contents: read
+concurrency:
+  group: godseed-v4-employment-admission-review
+  cancel-in-progress: false
+jobs:
+  native-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e62817a16937a5c7920902b9a1f28ceb752323a4
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and native option contract
+        run: |
+          test "$(git rev-parse HEAD)" = "e62817a16937a5c7920902b9a1f28ceb752323a4"
+          test -z "$(git status --porcelain)"
+          node --version
+          node --test tools/check_clock_feature_review_options.mjs
+      - name: Existing and renewed employment V4 file SQLite
+        run: node --experimental-sqlite --test --test-name-pattern='explicit pinned feature review|feature review must not reinterpret|explicit V4 employment reapplication' mobile/check_full_app_admission_review.mjs

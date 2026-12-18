@@ -1,0 +1,20 @@
+name: GODSEED V7 walking and guarded genesis
+on:
+  push:
+    branches: [review/godseed-v7-guard-convergence-20261213]
+    paths: [.github/workflows/godseed-v7-guard-convergence-20261213.yml, mobile/check_full_app_admission_review.mjs, tools/b2_training.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_natural_walk_conditioning_review.mjs tools/check_natural_walk_conditioning_gateway.mjs tools/check_natural_endurance_review.mjs tools/check_natural_endurance_gateway.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural_recovery_gateway.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='A02 V7 walking conditioning unlocks employment' mobile/check_full_app_admission_review.mjs

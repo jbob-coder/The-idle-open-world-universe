@@ -1,0 +1,27 @@
+# GS-STORY-001 — Opening, tutorial and independent story progression
+
+**Status: PARTIAL — optional opening guidance implemented; story authority pending.** Owner discussion 2026-11-30. Separate implementation session only. Suggested lead: narrative/player experience, with world and NPC peers. Reference 472ace9f336f1611352a63fb067cdcca123aec00, PR #131. Read ../../docs/OWNER_DECISIONS.md, ../../docs/GAMEPLAY.md, ../../docs/AGENT_COORDINATION.md and ../NARRATION_HANDOFF.md.
+
+## Confirmed direction
+- Opening introduces the game through a coherent story, with an initial objective and understandable instructions for actions, windows, movement and interactions. Gradually reveal the starting surroundings, buildings and area. Tutorial is skippable; do not remove story or necessary world facts when skipping.
+- Main story has stages/chapters and objectives. Player chooses pace and whether to pursue them. Ordinary life, property, business, character development and other feasible mechanics must not require arbitrary chapter completion. Actual age, funds, access, capabilities and local circumstances still apply. Distinguish authentic story-dependent opportunities from arbitrary locks.
+- If mechanics progress substantially ahead of story, give a clear, nonpunitive reminder of the difference and available story objective. No artificial penalty or forced progression. Exact reminder frequency/threshold remains delegated.
+- Adapt selected scenes and NPC responses to real character development; preserve coherent major events where appropriate. Reward early training, not automatic enemy scaling. NPCs recognize strength through observed or learned facts, not hidden player statistics.
+- Exceptional development may enable noncombat resolutions (intimidation, negotiation, reputation, relationships); NPCs retain independent agency and may refuse.
+- No single morally correct ending. Completing a storyline does not end the player's life or the open RPG loop. Hero, Villain and Undefined are not guaranteed measures of actual conduct. Coordinate GS-ALIGN-001.
+- Preserve a single persistent world and authoritative clock, paused reading, staged Continue, knowledge boundaries, no runtime AI.
+
+## Implementation and tests
+Use existing typed action/receipt contracts and bundled authored prose. Start with a small reviewed opening slice around B2; do not activate unresolved locations/NPCs. Adapt age/background and chronology without resetting the cosmic event. Provide skippable guidance separate from committed world effects. Suggested contextual help and settings toggle are proposals, not additional owner approvals. Track objectives independently of attributes/economy; persist and restore progress. Avoid repeated tutorial prompts and reminders. Do not invent chapter names, mandatory event sequences or balance thresholds as owner decisions.
+
+Acceptance: skip versus follow tutorial preserves world state; initial objective available; selection/status/help does not advance time; actual actions commit once; ordinary eligible activity works without chapter advancement; divergence reminder does not block actions; training ahead of encounter provides real advantage; NPC recognition is evidence-scoped; eligible noncombat path works and refusal remains possible; story completion preserves open play; save/reopen preserves objectives and actual outcomes. Add real gateway regressions, run affected native/core suites, record results and independent review.
+
+## Completion record
+Status: PARTIAL. Opening guidance implemented on an isolated candidate branch; original requirements retained. Receiving agent claims on its own branch, verifies current HEAD and coordinates with affected peers. Mark IN PROGRESS, BLOCKED/PARTIAL or COMPLETE based on actual evidence. Retain this record, including agent, branch, PR, exact commits, changed files, contract versions, tests and results, independent review, limitations and next task. Do not self-approve or claim implementation from this document.
+
+## Opening guide increment — 2026-11-30 (Puerto Rico)
+
+- Base #133 `9e0fbe6c600aa758094db93ac222f394352e95a2`, branch `work/godseed-story001-opening-guide`; reserved #108 comment 7297302052. Existing opening prose remains unchanged. Optional B2 exploration suggestion follows the scoped available movement choices; no new actions, rewards, chapter facts or story locks.
+- `mobile/opening_guide.mjs` provides read-only, fixture-scoped instructions and a local dismissal preference; `mobile/index.js` presents them beside the actual choices, with Skip tutorial. Dismissal is local presentation storage, separate from world saves. If persistence fails, hide for the current session and show an explicit notice. Existing single phone placement and Continue remain intact.
+- `mobile/check_opening_guide.mjs`: six native Node v22.16.0 tests, 6/6 PASS, 0 failures. Source/test Git hashes c06dc0b900fdc40c30421a54e96b5667317a61fb and 80fb6684f0fcb19b5a6aa62bd1ac2a17ba4dbb6d; verify committed blobs match before relying on this evidence.
+- Scope: B2 preview only. Real gateway skip-versus-follow, UI persistence and layout, full suite, Expo bundle, APK and physical A54 not run in this increment. Independent 04/01 review pending. No persistent story objective lifecycle, chapter state, progression reminders, chronology adaptation or noncombat outcomes implemented. Next: use reviewed quest/receipt contracts for story objective lifecycle, while extending bundled narrative coverage. Do not mark COMPLETE.

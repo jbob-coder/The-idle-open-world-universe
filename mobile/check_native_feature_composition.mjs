@@ -1,0 +1,20 @@
+// Actual native adapter body with injected SDK/port and factory-result substitutes.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {normalizeClockFeatureReview} from './clock_feature_review_options.mjs';
+const source=readFileSync(new URL('./native_platform_composition_candidate.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+const keys=["SQLite","File","Paths","randomUUID","sha256","previewIdentity","prepareHostLockCandidate","openUnifiedPreviewHostCandidate","createPlatformComposition","createNativeHostConnections","createNativeMenuInspection","nativeInspectionFileInfo","novelPassage","fixture","freshFixture","routeCatalog","normalizeClockFeatureReview","createSkeletonFeatureReview","definition","catalog","policy","healthPolicy","encounterDefinition"];
+const noop=()=>null,names=["definition","catalog","policy","healthPolicy","encounterDefinition"];
+const data=Object.fromEntries(names.map(k=>[k,Object.freeze({marker:k})]));
+let calls=0,captures=[];
+const config={economyReview:true,awakeningReview:{open:noop,choices:noop,advance:noop,capabilities:noop,status:noop},healthReview:{policy:{},subjects:[],eligible:[]},encounterReview:{status:'review_only'}};
+const factory=(inputs,digest)=>{calls++;assert.ok(names.every(k=>inputs[k]===data[k]));assert.equal(typeof digest,'function');return config;};
+const platform=opts=>{captures.push(opts);return {state:()=> 'idle',createFreshClock:noop,open:noop};};
+const menu=opts=>{captures.push(opts);return {state:()=> 'idle',inspectAll:noop,diagnostic:noop,assertUsable:noop};};
+const create=new Function(...keys,source+'\nreturn createAndroidPlatformComposition;')({},function(){},{document:{uri:'file:///review'}},noop,noop,noop,noop,noop,platform,noop,menu,noop,noop,{},{},{},normalizeClockFeatureReview,factory,...names.map(k=>data[k]));
+const authority=()=>true;
+create({assertLegacyRetired:authority});assert.equal(calls,0);assert.ok(captures.length===2&&captures.every(x=>x.featureReview===null));
+captures=[];create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true});assert.equal(calls,1);assert.equal(captures.length,2);assert.equal(captures[0].featureReview,captures[1].featureReview);assert.ok(Object.isFrozen(captures[0].featureReview));assert.equal(Object.keys(captures[0].featureReview).length,4);
+assert.throws(()=>create({assertLegacyRetired:authority,enableSkeletonFeatureReview:'yes'}));assert.throws(()=>create({assertLegacyRetired:authority,enableSkeletonFeatureReview:true,featureReview:config}));assert.throws(()=>create({enableSkeletonFeatureReview:true}));assert.equal(captures.length,2);
+captures=[];create({assertLegacyRetired:authority,featureReview:config});assert.ok(calls===1&&captures.length===2&&captures[0].featureReview===captures[1].featureReview);
+console.log('14 scoped composition assertions passed; no native host execution');

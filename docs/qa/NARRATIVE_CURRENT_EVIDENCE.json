@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "base": "35f674ead03894fe5fcfef9291888fb7722499b0",
+  "reservation": 7658142422,
+  "execution": {
+    "passed": 9,
+    "groups": 9,
+    "calls": 477,
+    "modules": 13,
+    "results": [
+      {
+        "p": "mobile/check_current_narrative_coverage.mjs",
+        "n": "every current declared row has deterministic authored receipt projection",
+        "calls": 378
+      },
+      {
+        "p": "mobile/check_current_narrative_coverage.mjs",
+        "n": "unsupported facts and versions preserve validated factual fallback; no false rewards or delivery",
+        "calls": 25
+      },
+      {
+        "p": "mobile/check_current_narrative_coverage.mjs",
+        "n": "bundled presentation is passive and current shell is text-only",
+        "calls": 6
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "v1 text and variant identity are stable across replay",
+        "calls": 24
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "movement and arrival select only matching effects",
+        "calls": 6
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "observations retain certainty, wording and provenance",
+        "calls": 5
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "attributed reply is preserved; no reply is invented",
+        "calls": 4
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "unsupported effects and malformed observations retain fallback",
+        "calls": 27
+      },
+      {
+        "p": "mobile/check_novel_catalog.mjs",
+        "n": "return movement uses the same pinned prose catalog without falling back",
+        "calls": 2
+      }
+    ],
+    "error": null,
+    "sourcePins": {
+      "tools/b2_training.mjs": "7672c57c9a519a27e34857667fa6f16998fe1b90",
+      "tools/b2_wait.mjs": "7caae00ac847ed8d62325219e7e2a5f0bfd8a90d",
+      "tools/b2_whisper.mjs": "2b102ff177776dd3ac12c6ab01ffe87a4eb7b4c7",
+      "tools/world_calendar.mjs": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826",
+      "tools/m3_encounter_review.mjs": "be0a67a30f38eb6df165c9fcf9916092a4997121",
+      "tools/b2_m2_receipt_contract.mjs": "c7dbfb45e2f7f34e1932e06fd8e11de8de91750a",
+      "mobile/b2_novel.mjs": "dc9d7e99b40f7d050f49a1d1cf5b3b3d6ee75c00",
+      "tools/m1a_player_agreement_admission_candidate.mjs": "c0c5a2f6cfc1e20aa8922f977ca69a25b2ac28b4",
+      "tools/npc_life_m1a.mjs": "d3e99bcdd39cccf37be2c74fef10f4f484876e76",
+      "tools/m1a_purchase_stage_candidate.mjs": "844a966d094a334f993f4f99849517261005ef36",
+      "tools/b2_economy_review.mjs": "f4e6b609b6cf67ae29a4b42ee659e1d8b61d962b",
+      "mobile/check_novel_catalog.mjs": "6b28b0e1358741f831e8c53ce227a28aad746b78",
+      "tools/m1a_demo_gateway.mjs": "2c6bccf26630d35f092744253ebd8692399de8e0",
+      "mobile/index.js": "eff6200b5735caf69811d3295d3ca1f4957f31ce",
+      "package.json": "a3f1831e566784b0bed6c4c239a92e36e0e5162c"
+    }
+  },
+  "coverage": {
+    "declaredRows": 31,
+    "constructedCases": 47,
+    "newAssertions": 409,
+    "regressionAssertions": 68
+  },
+  "limitations": [
+    "synthetic receipt cases, not full gateway execution",
+    "adapted V8, not native Node/SQLite/Android",
+    "limited manifest/direct renderer source scan, not full dependency/offline verification",
+    "no runtime edits or narrative expansion"
+  ],
+  "decision": "Current bounded renderer conformant in tested scope. Preserve pinned historical prose and advance actual native acceptance, then missing content."
+}

@@ -1,0 +1,20 @@
+name: GODSEED batched clinic Chronicle SQLite
+on:
+  push:
+    branches: [review/godseed-clinic-batched-chronicle-sqlite-20261213]
+    paths: [.github/workflows/godseed-clinic-batched-chronicle-sqlite-20261213.yml, mobile/check_full_app_admission_review.mjs, tools/b2_chronicle.mjs, tools/clinic_approach_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_clinic_batched_walk_gateway.mjs tools/check_clinic_approach_gateway.mjs tools/check_natural_strength_gateway.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='V8 batched clinic and Chronicle' mobile/check_full_app_admission_review.mjs

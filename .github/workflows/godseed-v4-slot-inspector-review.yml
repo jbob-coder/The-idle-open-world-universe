@@ -1,0 +1,45 @@
+name: Godseed V4 slot inspector end-to-end review
+on:
+  pull_request:
+    branches: [work/godseed-v3-b2-consolidated-host]
+    paths:
+      - 'mobile/check_v4_slot_inspection_end_to_end.mjs'
+      - 'mobile/check_v4_slot_inspection_candidate.mjs'
+      - 'mobile/migrated_v4_slot_inspection_candidate.mjs'
+      - 'mobile/unified_preview_host_candidate.mjs'
+      - 'mobile/check_unified_preview_host_candidate.mjs'
+      - '.github/workflows/godseed-v4-slot-inspector-review.yml'
+permissions:
+  contents: read
+jobs:
+  native-v4-inspector:
+    if: github.head_ref == 'work/godseed-p02-v4-slot-inspection'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify exact source and use cached Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git hash-object mobile/check_v4_slot_inspection_end_to_end.mjs)" = 5bab15081f9169234c3a2869d68eecdeb2b927ad
+          test "$(git hash-object mobile/check_v4_slot_inspection_candidate.mjs)" = 4225e11ef0523194de080c5b08da2704e478a8d5
+          test "$(git hash-object mobile/migrated_v4_slot_inspection_candidate.mjs)" = 5aacda12d430a73ada2028895b39ba2d53683264
+          test "$(git hash-object mobile/migrated_gameplay_candidate.mjs)" = c541b1f1e8131a701608024e547fb2662a78b767
+          test "$(git hash-object mobile/terminal_rejection_candidate.mjs)" = 7c9979bf908df53d3d98af7e17fc7c3862fcb7ac
+          test "$(git hash-object mobile/unified_preview_host_candidate.mjs)" = 0f5c874dfe6c4c405057c830adeadde7c4d2ad21
+          test "$(git hash-object mobile/check_unified_preview_host_candidate.mjs)" = 49345927d9eb31e784c52870288531f7fa876bee
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Run read-only inspector adapter gate
+        run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_candidate.mjs
+      - name: Run actual V2 to V4 on-disk migration and recovery gate
+        run: node --experimental-sqlite --test mobile/check_v4_slot_inspection_end_to_end.mjs
+      - name: Run unified V4 lifecycle and file lock recovery gates
+        run: node --experimental-sqlite --test mobile/check_unified_preview_host_candidate.mjs

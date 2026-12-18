@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {initializeFreshClockPreviewCandidate} from './fresh_clock_initialization_candidate.mjs';
+import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';
+import {createSkeletonFeatureReview} from './skeleton_feature_review.mjs';
+import {novelPassage} from './b2_novel.mjs';
+import {combatContext} from './combat_context.mjs';
+import {createM3EncounterReview,validTacticalReceipt} from '../tools/m3_encounter_review.mjs';
+import {createH1HealthReview} from '../tools/h1_health_review.mjs';
+const load=p=>JSON.parse(readFileSync(new URL('../data/'+p,import.meta.url),'utf8'));
+const digest=b=>createHash('sha256').update(b).digest('hex');
+const definition=load('combat/m3_tactical_native_fixture.review.json');
+const oldDefinition=load('combat/m3_tactical_fixture.review.json');
+const epoch=()=> 'E-'+randomUUID().replace(/-/g,'');
+const healthPolicy=load('health/h1_synthetic_policy.review.json');
+const H=createH1HealthReview(healthPolicy);
+test('explicit native tactical fixture binds exactly one reserved epoch; old scope unchanged',()=>{
+ const e=epoch(),other=epoch(),w={world_id:'M1A-FIX',epoch_id:e,revision:0,now_ms:86400000,player:{actor_id:'FIX-P',location_id:'LOC-0003',transit:null}};
+ assert.throws(()=>createM3EncounterReview(definition,H));
+ assert.throws(()=>createM3EncounterReview(definition,H,{expectedEpoch:'E1'}));
+ assert.throws(()=>createM3EncounterReview(oldDefinition,H,{expectedEpoch:e}));
+ assert.throws(()=>createM3EncounterReview(oldDefinition,H).open(w));
+ assert.throws(()=>createM3EncounterReview({...definition,threats:['heavy','light','opening']},H,{expectedEpoch:e}));
+ const M=createM3EncounterReview(definition,H,{expectedEpoch:e});
+ assert.equal(M.open(w).epoch_id,e);
+ assert.throws(()=>M.open({...w,epoch_id:other}));
+ assert.throws(()=>M.open({...w,epoch_id:'M3-TACTICAL-A'}));
+ assert.equal(createM3EncounterReview(oldDefinition,H).open({...w,epoch_id:'M3-TACTICAL-A'}).epoch_id,'M3-TACTICAL-A');
+});
+test('existing V4 initializer and host: native tactical fresh epoch, SQL rollback and cold reopen',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-v4-tactical-')),path=join(dir,'world.db'),e=epoch();
+ const featureReview={...createSkeletonFeatureReview({definition:load('abilities/meteorite_encounter_v01.review.json'),catalog:load('abilities/contact_bias_playtest_catalog_v01.review.json'),policy:load('abilities/contact_bias_playtest_mastery_v01.review.json'),healthPolicy,encounterDefinition:load('combat/m3_sparring_fixture.review.json')},digest),encounterReview:definition};
+ const opts={worldMode:'clock',profile:{version:2,name:'Review',alias:null,background:'family',custom:null,allocation:{'0:0':6},alignment:'Undefined'},digest,fixture:load('npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('world/local_route_design.json'),journal:{readRaw:()=>null},assertExclusive:()=>true,expectedEpoch:e,featureReview};
+ let db,host,seq=0,hosts=0,state;
+ const port=()=>({exec:s=>db.exec(s),get:(s,...p)=>db.prepare(s).get(...p),run:(s,...p)=>db.prepare(s).run(...p),inTransaction:()=>db.isTransaction});
+ const record=()=>db.prepare('SELECT * FROM preview_record').get();
+ const root=()=>JSON.parse(record().bytes);
+ const bind=async()=>{host=openMigratedGameplayCandidate(port(),{...opts,owner:'TACT-HOST-'+(++hosts),newCommandId:()=> 'TACT-NATIVE-'+(++seq),renderPassage:novelPassage});state=await host.refresh();assert.equal(state.recoveryRequired,false);};
+ const act=async(row,fail=false)=>{
+  const c=state.view.choices.find(x=>x.id===row+'-'+state.view.revision);assert.ok(c,'missing '+row+' '+state.view.revision);
+  const before=record(),rev=state.view.revision;host.select(c.id);assert.deepEqual(record(),before);
+  if(fail)db.exec("CREATE TRIGGER fail_tactical BEFORE UPDATE ON preview_record BEGIN SELECT RAISE(ABORT,'injected rollback'); END");
+  state=await host.continue();
+  if(fail){assert.equal(state.pending,true);assert.deepEqual(record(),before);db.exec('DROP TRIGGER fail_tactical');state=await host.refresh();}
+  assert.equal(state.pending,false);assert.equal(state.recoveryRequired,false);assert.equal(state.view.revision,rev+1);
+  const r=root().receipts.at(-1).receipt;assert.equal(r.source_row_id,row);return r;
+ };
+ const reopen=async()=>{const before=record(),passages=state.passages;host.close();host=null;db.close();db=new DatabaseSync(path);await bind();assert.deepEqual(record(),before);assert.deepEqual(state.passages,passages);};
+ try{
+  db=new DatabaseSync(path);db.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=EXTRA');
+  assert.equal(initializeFreshClockPreviewCandidate(port(),opts).status,'initialized');assert.equal(root().world.epoch_id,e);assert.equal(root().revision,0);
+  await bind();for(let i=0;i<6;i++)await act('REST_HOME');
+  for(let i=0;i<10&&root().world.player.location_id!=='LOC-0003';i++)await act(root().world.player.transit?'RESUME':'TRAVEL');
+  assert.equal(root().world.player.location_id,'LOC-0003');
+  for(let i=0;i<360&&!state.view.choices.some(c=>c.id.startsWith('M3_TACTICAL_ENTER-'));i++)await act('WAIT');
+  const entered=await act('M3_TACTICAL_ENTER');assert.equal(validTacticalReceipt(entered,e),true);assert.equal(validTacticalReceipt(entered,epoch()),false);assert.ok(combatContext(state.view));
+  const strike=await act('M3_TACTICAL_STRIKE',true);assert.equal(strike.own_effects[0].own_hp_lost,1);
+  await reopen();assert.ok(combatContext(state.view));await act('M3_TACTICAL_GUARD');const end=await act('M3_TACTICAL_STRIKE');assert.equal(end.own_effects[0].ending,'completed');
+  const done=record();await reopen();assert.deepEqual(record(),done);assert.equal(combatContext(state.view),null);
+  assert.equal(root().receipts.filter(x=>x.receipt.source_row_id==='M3_TACTICAL_STRIKE').length,2);
+  host.close();host=null;
+  assert.throws(()=>openMigratedGameplayCandidate(port(),{...opts,expectedEpoch:epoch(),owner:'FOREIGN',newCommandId:()=> 'NEVER'}));
+  assert.deepEqual(record(),done);
+  console.log('V4_TACTICAL_RESULT '+JSON.stringify({revision:done.revision,epochFormat:/^E-[a-f0-9]{32}$/.test(e),coldReopens:2,rollbackRecovered:true}));
+ }finally{try{host?.close();}finally{db?.close();rmSync(dir,{recursive:true,force:true});}}
+});

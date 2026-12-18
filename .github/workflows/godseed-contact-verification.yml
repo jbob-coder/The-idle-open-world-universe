@@ -1,0 +1,80 @@
+name: Godseed contact permission native verification
+on:
+  push:
+    branches: [work/godseed-b2-contact-permission]
+    paths:
+      - '.github/workflows/godseed-contact-verification.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 63adcb18f9d628be7a62e5698d92eab6904da892
+          persist-credentials: false
+      - name: Verify exact source and select Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 63adcb18f9d628be7a62e5698d92eab6904da892
+          test "$(git hash-object tools/m1a_demo_gateway.mjs)" = f7b861e6a9566dfad090f9732fea7758561273cf
+          test "$(git hash-object tools/m1a_contact.mjs)" = a4cecd40ae24fde1fb9e35b6e98abc3627489e73
+          test "$(git hash-object tools/b2_contacts.mjs)" = 70919e7070c2a4323018d969705a2e8a1b905969
+          test "$(git hash-object tools/b2_chronicle.mjs)" = f96d6de796c4a087115535162da49bd3e00fa027
+          test "$(git hash-object tools/m1a_player_session.mjs)" = 66eecb18be12e9f1cca8a0d6b25f72d16a74d10b
+          test "$(git hash-object mobile/b2_novel.mjs)" = a07b339514e77136d8f6c160fed4af1db7706721
+          test "$(git hash-object mobile/PhonePanel.js)" = 8600ba35de82f6587b3623aee7498cca8bd785fa
+          test "$(git hash-object mobile/index.js)" = 79534d3b47695e6e6c6838729cecf76b9f1aa93d
+          test "$(git hash-object mobile/phone_navigation.mjs)" = 1570a2f4ad65f0d061226a2142c8f488d1869ede
+          test "$(git hash-object tools/check_m1a_player_session.mjs)" = 20c1ab62b2fec691f90a6565f43f94a8af736b86
+          test "$(git hash-object mobile/check_fragment_motion.mjs)" = 696d14abd16b7bc3d549c9792e4c836b0c0ae895
+          test "$(git hash-object mobile/check_character_draft.mjs)" = c522508bf2fec23d171621eda863ec196f86445b
+          test "$(git hash-object mobile/check_preview_store.mjs)" = ae0024f24e341c0b50c2800cf2e72a4cbc46b914
+          test "$(git hash-object mobile/check_player_preferences.mjs)" = 5db7321276c2896352800d056e3f2e1b3b86fb94
+          test "$(git hash-object mobile/check_b2_novel.mjs)" = 1b126305fef0cefb5534181eeb23185a2135b33f
+          test "$(git hash-object mobile/check_novel_catalog.mjs)" = 6b28b0e1358741f831e8c53ce227a28aad746b78
+          test "$(git hash-object mobile/check_phone_navigation.mjs)" = 4467f31bb410eb3b800ff33d94182a612fb9f6c1
+          test "$(git hash-object mobile/check_reading_anchor.mjs)" = 36a03471fa49f1e85c7446fe81fc6e837cd4f861
+          test "$(git hash-object mobile/check_opening_guide.mjs)" = 79fed8b87e3d6b9c55480d1681d283cd3461bf20
+          test "$(git hash-object tools/check_b2_chronicle.mjs)" = 608572dcc704feb25eabc079a251face83aab336
+          test "$(git hash-object tools/check_alignment_projection.mjs)" = f633800acb80510e7075248e9d4dce4f4eafd6be
+          test "$(git hash-object tools/check_m1a_demo_gateway.mjs)" = a2cb6337de594fad2e90fef576c957d716b67bda
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = de6604ffd3deb5a87377a5cbdc47254f8bb15f45
+          test "$(git hash-object tools/check_m1a_pending_frame_recovery.mjs)" = e5873b8a963922560532ab2aaaba2066487e8d9a
+          test "$(git hash-object tools/check_m1a_clock_gateway.mjs)" = 75530db11d9fc169631e665a93d743ad10377eeb
+          test "$(git hash-object tools/check_m1a_checkpoint_capacity.mjs)" = 3c84785392b139409b5a508394aad75aebb2bd0d
+          test "$(git hash-object tools/check_m1a_npc_clock_windows.mjs)" = 449172860f1ff443444d9d1ca264d4686884f1c2
+          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = a685b5138ced9ba0fcf8b628e8669e1924d166cc
+          test "$(git hash-object mobile/check_preview_modes.mjs)" = 5dae626fa5aaa2cd97f4442693cd187d665cfa78
+          test "$(git hash-object mobile/check_pending_action_journal.mjs)" = 8db28886f5c8820a55456a7b3e59ed6bb267aa16
+          test "$(git hash-object tools/check_m1a_npc_clock_audit.mjs)" = 77b269d2788dda621cd75f2ee877711f215b2054
+          test "$(git hash-object tools/check_m1a_clock_durable.mjs)" = 96f8b29ea37d76c16696c0cfa6fb675d53361b56
+          test "$(git hash-object tools/check_b2_discovered_map.mjs)" = e2cb67881038edcdd6a878fa63220a3b96f130ff
+          test "$(git hash-object tools/check_m1a_terminal_preview.mjs)" = 8a98b925dd9ca6dccae621eb2196a0cf13bce0d9
+          test "$(git hash-object mobile/check_dayframe.mjs)" = 4c434af5cb639ac5286caa93a390bb214419394a
+          test "$(git hash-object tools/check_b2_observation_objective.mjs)" = 149fa79c70574740ef1f834c07950a675c7890a3
+          test "$(git hash-object tools/check_quest_lifecycle_reference.mjs)" = 110ca1b1635b80a78e0c918ef30276d45d20bb54
+          test "$(git hash-object tools/check_m1a_relationship.mjs)" = 84d918f641f664e9673e6db0bd8bd0f011e998f3
+          test "$(git hash-object tools/check_b2_contacts.mjs)" = bd7d3a89e0af49f0fe32388f176df7064be39d83
+          test "$(git hash-object tools/check_m1a_durable_gateway.mjs)" = d735c60615cac84071a10055287a0c7dfae6c247
+          test "$(git hash-object tools/check_m1a_segmented_gateway.mjs)" = 5c60d267cdfc2819bd13169358528b625d8b6747
+          test "$(git hash-object tools/check_m1a_npc_intents.mjs)" = dd2bab481309307e2afc2f706b356b9b63a3a4fe
+          test "$(git hash-object tools/check_segmented_text_integrity.mjs)" = cf0ddac6413512e9a92da7e0b2b1105bf133c0e7
+          test "$(git hash-object tools/check_durable_world_text_integrity.mjs)" = 6d5ef0e88cf23f122bea36282590ba6577f20ba7
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          echo "$node22/x64/bin" >> "$GITHUB_PATH"
+      - name: Native Node and SQLite suite
+        run: |
+          node --version
+          node --experimental-sqlite --test tools/check_m1a_player_session.mjs mobile/check_fragment_motion.mjs mobile/check_character_draft.mjs mobile/check_preview_store.mjs mobile/check_player_preferences.mjs mobile/check_b2_novel.mjs mobile/check_novel_catalog.mjs mobile/check_phone_navigation.mjs mobile/check_reading_anchor.mjs mobile/check_opening_guide.mjs tools/check_b2_chronicle.mjs tools/check_alignment_projection.mjs tools/check_m1a_demo_gateway.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_npc_life_m1a.mjs mobile/check_preview_modes.mjs mobile/check_pending_action_journal.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_b2_discovered_map.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_b2_contacts.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs
+      - name: Standalone core and both terminal smoke modes
+        run: |
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke
+          node tools/play_m1a_b2_demo.mjs --npc-clock --smoke

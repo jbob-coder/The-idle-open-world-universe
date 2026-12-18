@@ -1,0 +1,20 @@
+name: GODSEED setup finance and natural tactical convergence
+on:
+  push:
+    branches: [review/godseed-a02-stat-finance-convergence-20261213]
+    paths: [.github/workflows/godseed-a02-stat-finance-convergence-20261213.yml, mobile/check_full_app_admission_review.mjs, mobile/narrative_setup_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mobile/check_narrative_opening_finance_review.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='A02 finance choice and V4 natural tactical policy' mobile/check_full_app_admission_review.mjs

@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createM1aPlayerSession} from './m1a_player_session.mjs';
+import {normalizeClockFeatureReview,clockFeatureOptions} from '../mobile/clock_feature_review_options.mjs';
+const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++},rejects=f=>{assert.throws(f);n++},yes=x=>{assert.ok(x);n++};
+const policy={version:1,policy_id:'TEST-ONLY',amount_minor:50};
+const store=createAtomicMemoryStore(),fixture=load('../data/npcs/m1a_synthetic_agefree.review.json');
+const opts={store,fixture,routeCatalog:load('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'FINANCE-REVIEW',economyReview:true,employmentReapplicationReview:true,openingFinanceReview:policy};
+const dummy=()=>null,config={economyReview:true,awakeningReview:{open:dummy,choices:dummy,advance:dummy,capabilities:dummy,status:dummy},healthReview:{policy:{},subjects:[],eligible:[]},encounterReview:{status:'review_only'}};
+eq(Object.keys(normalizeClockFeatureReview(config)).length,4);
+eq(normalizeClockFeatureReview({...config,employmentReapplicationReview:true}).employmentReapplicationReview,true);
+const normalized=normalizeClockFeatureReview({...config,openingFinanceReview:policy,employmentReapplicationReview:true});
+eq(normalized.openingFinanceReview,policy);
+eq(Object.isFrozen(normalized.openingFinanceReview),true);
+eq(clockFeatureOptions({worldMode:'clock',fixture,expectedEpoch:opts.expectedEpoch,featureReview:normalized}).openingFinanceReview,policy);
+for(const p of [null,{...policy,amount_minor:-1},{...policy,amount_minor:1.5},{...policy,amount_minor:Number.MAX_SAFE_INTEGER},{...policy,extra:true}])rejects(()=>normalizeClockFeatureReview({...config,openingFinanceReview:p}));
+rejects(()=>normalizeClockFeatureReview({...config,employmentReapplicationReview:false,openingFinanceReview:policy}));
+let gateway,session,s,seq=0;
+async function reopen(){gateway=createM1aDemoGateway(opts);session=createM1aPlayerSession({gateway,expectedEpoch:opts.expectedEpoch,newCommandId:()=>'FIN-'+(++seq)});s=await session.refresh();eq(s.recoveryRequired,false);}
+async function act(row){const c=s.view.choices.find(c=>c.id===row+'-'+s.view.revision);yes(c);const before=store.read();session.select(c.id);eq(store.read(),before);s=await session.continue();eq(s.recoveryRequired,false);eq(s.pending,false);}
+await reopen();eq((await gateway.readView()).own_status.credits.clean_minor,50);
+const root=JSON.parse(store.read());eq(root.world.revision,0);eq(root.receipts,[]);
+eq(root.world.economy.opening_finance.epoch_id,opts.expectedEpoch);
+for(const row of ['TRAVEL','RESUME','TRAVEL','RESUME','RESUME','BUY_SUPPLY','APPLY_JOB'])await act(row);
+eq((await gateway.readView()).own_status.credits.clean_minor,30);
+const old=JSON.parse(store.read()).world.economy.jobOffer;
+for(const row of ['RETURN','RESUME','RESUME','RETURN','RESUME','REST_HOME','TRAVEL','RESUME','TRAVEL','RESUME','RESUME'])await act(row);
+await act('APPLY_JOB');eq(JSON.parse(store.read()).world.economy.employment_history[0].offer.id,old.id);
+await act('ACCEPT_JOB');await act('WORK_SHIFT');
+eq((await gateway.readView()).own_status.credits.clean_minor,60);
+const before=store.read(),frame=await gateway.readFrame();await reopen();eq(store.read(),before);eq(await gateway.readFrame(),frame);
+for(const p of [null,{...policy,amount_minor:51},{...policy,policy_id:'OTHER'}])rejects(()=>createM1aDemoGateway({...opts,openingFinanceReview:p}));
+eq(store.read(),before);
+const empty=createAtomicMemoryStore();rejects(()=>createM1aDemoGateway({...opts,store:empty,economyReview:false}));eq(empty.read(),null);
+console.log(n+' opening finance integration checks passed');

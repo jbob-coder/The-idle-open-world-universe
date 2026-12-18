@@ -1,0 +1,37 @@
+name: Godseed M1-A B2 integration native verification
+on:
+  pull_request:
+    branches: [fix/godseed-typed-local-routes]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-b2:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'integration/godseed-m1a-gateway-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check peer source integrity and run native Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/world_calendar.mjs)" = 0ff8c58a413f2d6dd99de7b41a3efc9fd960e826
+          test "$(git hash-object tools/npc_life_m1a.mjs)" = e43a8b3ee18beb79639627a0e54bd164d10f8606
+          test "$(git hash-object tools/narrative_player_flow.mjs)" = 748e0244097ef26dac75ec9ce0a05f00152da618
+          test "$(git hash-object tools/check_npc_life_m1a.mjs)" = a685b5138ced9ba0fcf8b628e8669e1924d166cc
+          test "$(git hash-object tools/check_narrative_player_flow.mjs)" = 3eb4a98baa604757b999d2cedef0ff12c3fb1fb4
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          export PATH="$node22/x64/bin:$PATH"
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
+          node --test tools/check_m1a_demo_gateway.mjs tools/check_npc_life_m1a.mjs tools/check_narrative_player_flow.mjs tools/check_m1a_pending_frame_recovery.mjs tools/check_m1a_durable_gateway.mjs tools/check_m1a_segmented_gateway.mjs tools/check_m1a_npc_intents.mjs tools/check_m1a_npc_clock_windows.mjs tools/check_m1a_clock_gateway.mjs tools/check_m1a_checkpoint_capacity.mjs tools/check_segmented_text_integrity.mjs tools/check_durable_world_text_integrity.mjs tools/check_m1a_npc_clock_audit.mjs tools/check_m1a_clock_durable.mjs tools/check_m1a_terminal_preview.mjs mobile/check_dayframe.mjs tools/check_b2_observation_objective.mjs tools/check_quest_lifecycle_reference.mjs tools/check_m1a_relationship.mjs tools/check_b2_contacts.mjs
+          node tools/check_npc_cognition.mjs
+          node tools/check_world_journal_segments.mjs
+          node tools/check_durable_world_store.mjs
+          node --check tools/play_m1a_b2_demo.mjs
+          node tools/play_m1a_b2_demo.mjs --smoke

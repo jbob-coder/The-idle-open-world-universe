@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "parent": "654ee1f62a678b8aa7fcd507063c26fa32710f27",
+  "ui02": "953b7f6a0768330e23a5d49d2000ddd12f92f94d",
+  "injuryPeer": "323b005ff4434992e4183e192532b068dd1a4deb",
+  "ownerSpec": "b24506908f671cc55504f22dc06bfaef7dfca879",
+  "reservation": 7657016678,
+  "executed": {
+    "passed": 16,
+    "tests": 18,
+    "calls": 310,
+    "modules": 16,
+    "error": null,
+    "skipped": [
+      "approved-home icon crop asset matches local verified artifact",
+      "64px atlas remains quarantined and never rendered"
+    ],
+    "results": [
+      {
+        "n": "approved order, actual data and explicit unknowns",
+        "calls": 14,
+        "pass": true
+      },
+      {
+        "n": "safe ratios and percentages; unavailable never becomes zero",
+        "calls": 12,
+        "pass": true
+      },
+      {
+        "n": "six core targets and eight actual routes return without mutation",
+        "calls": 43,
+        "pass": true
+      },
+      {
+        "n": "real UI wiring uses one scroll owner, common identity, real routes and no art",
+        "calls": 22,
+        "pass": true
+      },
+      {
+        "n": "all eight approved home entries and both caller paths",
+        "calls": 83,
+        "pass": true
+      },
+      {
+        "n": "unknown and out-of-context detail navigation fail closed",
+        "calls": 5,
+        "pass": true
+      },
+      {
+        "n": "all 28 canonical attributes, no combat or superhuman duplicate",
+        "calls": 3,
+        "pass": true
+      },
+      {
+        "n": "actual empty own_status never invents HP, stats, XP, condition, injury absence or spendable points",
+        "calls": 16,
+        "pass": true
+      },
+      {
+        "n": "no valid identity is not fabricated and legacy baseline never used",
+        "calls": 4,
+        "pass": true
+      },
+      {
+        "n": "zero HP remains zero; no death inference; malformed health unavailable",
+        "calls": 10,
+        "pass": true
+      },
+      {
+        "n": "actual age-free creation identity; no age dependency or stat derivation",
+        "calls": 3,
+        "pass": true
+      },
+      {
+        "n": "actual route consumes Character panel and retains Android Back and story isolation",
+        "calls": 10,
+        "pass": true
+      },
+      {
+        "n": "status presentation memory survives detail remount without mixing worlds or categories",
+        "calls": 24,
+        "pass": true
+      },
+      {
+        "n": "session memory is passed to status and resets only after successful host open",
+        "calls": 7,
+        "pass": true
+      },
+      {
+        "n": "direct character/journal routes preserve all records; no phone launcher",
+        "calls": 34,
+        "pass": true
+      },
+      {
+        "n": "source wiring, not React layout acceptance",
+        "calls": 20,
+        "pass": true
+      }
+    ],
+    "sourcePins": {
+      "mobile/player_preferences.mjs": "9570cd1c373b87f866eafb5974d4136dbf98b2de",
+      "tools/world_calendar.mjs": "0ff8c58a413f2d6dd99de7b41a3efc9fd960e826",
+      "tools/h1_health_review.mjs": "a1c8da253c6166ab90ddfef32fd334e4bec92cd8",
+      "tools/b2_training.mjs": "7672c57c9a519a27e34857667fa6f16998fe1b90",
+      "mobile/balance_status_evidence.mjs": "1eb01aa64bd586f4db53ad018d192b89a166c475",
+      "mobile/character_draft.mjs": "71ae8c7faecc7da7ad912b7aa587a18046feb29b",
+      "mobile/age_free_profile_candidate.mjs": "2ac32b153bbef9c0f3e956b7c9d131646b9fce6f",
+      "mobile/game_panel_navigation.mjs": "e055c8cb493f59a0070ffee383c44baffeb6c82b",
+      "mobile/owned_inventory_model.mjs": "e779b456ba8db844f09f9f01a7869313bc640123",
+      "mobile/phone_navigation.mjs": "4f0e4050f0f1a4210363a332f208a2d927370d4d",
+      "tools/check_ui02_game_navigation.mjs": "35121e0426bad89ddfc0f0ccd97138c10fe4b1d6",
+      "mobile/index.js": "9cac4362528712e05e429d2d2f7126d6acb66c8a",
+      "mobile/PhonePanel.js": "b72ba680e48e04c90040b8aee563c76a8bb16f2d"
+    }
+  },
+  "finalSourceChecks": {
+    "passed": 5,
+    "total": 5,
+    "scope": "Three explicit unavailable rows for recognition/evolution plus preservation of approved no-icon, inventory and identity source; no gameplay or model changes after 310-call execution."
+  },
+  "environment": "V8 adapted ESM import/export, node:test/assert and source-file reads, no React rendering. Two native asset hash tests deliberately skipped; not a native Node test invocation. Exact base Git blob IDs matched tree, not independent byte hash. Earlier same checks against UI02 passed before rebasing onto released Settings; not added to final count.",
+  "reusedPeer": [
+    {
+      "path": "docs/qa/M3_INJURY_STATUS_AND_ACCEPTANCE.md",
+      "sha": "56c26f342c11e11cfa974ee34ef43462d1b9a22a"
+    },
+    {
+      "path": "docs/qa/M3_INJURY_STATUS_EVIDENCE.json",
+      "sha": "98a7b4de0c782319dc2dd428c6b24759dd5ce6b4"
+    },
+    {
+      "path": "tools/check_m3_encounter_gateway_review.mjs",
+      "sha": "7f4cd42f51a3ad92f82dc0c9f3ecf85b67fa6c83"
+    },
+    {
+      "path": "tools/h1_health_review.mjs",
+      "sha": "a1c8da253c6166ab90ddfef32fd334e4bec92cd8"
+    },
+    {
+      "path": "tools/m1a_demo_gateway.mjs",
+      "sha": "2eb3c9337ee64c4167eb95bb7ae97b516f031f21"
+    },
+    {
+      "path": "tools/m1a_player_session.mjs",
+      "sha": "28bd155f03f617788d27ee94fcc777c787647711"
+    },
+    {
+      "path": "tools/narrative_player_flow.mjs",
+      "sha": "8a4239e1db11d0c063c37d2acbb18c527a1c4e3e"
+    }
+  ],
+  "limitations": [
+    "No JSX compile, React Native render, Android accessibility, device, SQLite or APK.",
+    "Only Health currently has an authoritative progress ratio; level, XP, ability-use points, attributes and other unsupported fields remain unavailable.",
+    "Injury producer/controller/session/test adopted exact from previous tested review; combined gameplay runner not reexecuted on this child.",
+    "No new mechanics, scope expansion, artwork or save schema changes. Native opt-in still OFF."
+  ]
+}

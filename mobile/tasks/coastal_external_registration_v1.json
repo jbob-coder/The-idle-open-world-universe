@@ -1,0 +1,316 @@
+{
+  "version": "coastal-external-registration-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "base_commit": "e5301254aa77e2aedcad7564c6f57f3a6afa7104",
+    "source_blobs": {
+      "mobile/tasks/coastal_image_registration_v2.json": "8c33669e4d7af451d2859d7886e8d2207e4e0363",
+      "mobile/tasks/coastal_visual_trace_v1.json": "7a47241973ad04f77c9218238c75d0953c30124b",
+      "mobile/tasks/coastal_bridge_visual_trace_v1.json": "49b0c8b47b423ed61f6dbc3e3e1db84f535f1884",
+      "mobile/tasks/coastal_b2_registration_v1.json": "50607b0ad15cb84cfb4139a8c50f12f5516d995a",
+      "mobile/tasks/coastal_services_registration_v1.json": "42179614cb78e3b4c379861ad91394016eea7c88"
+    }
+  },
+  "external_anchors": [
+    {
+      "id": "LOC-0005",
+      "name": "Residential street junction",
+      "area_id": "AREA-0001",
+      "kind": "road_junction",
+      "old_pin_px": [
+        469,
+        501
+      ],
+      "pin_px": [
+        410,
+        551.6296296296297
+      ],
+      "road_ids": [
+        "ROAD-0003",
+        "ROAD-0005"
+      ],
+      "status": "manual_visual_candidate",
+      "note": "Intersection of the two candidate traced centerlines; actual junction and traffic connectivity need review.",
+      "supersedes_previous_candidate_pin_px": [
+        474,
+        501
+      ]
+    },
+    {
+      "id": "LOC-0006",
+      "name": "Town services junction",
+      "area_id": "AREA-0002",
+      "kind": "road_junction",
+      "old_pin_px": [
+        630,
+        496
+      ],
+      "pin_px": [
+        627,
+        458
+      ],
+      "road_ids": [
+        "ROAD-0006"
+      ],
+      "status": "manual_visual_candidate",
+      "note": "Southern approach of visible town roundabout, not its central traffic island. Exact junction topology unverified."
+    },
+    {
+      "id": "LOC-0007",
+      "name": "Local bus stop",
+      "area_id": "AREA-0001",
+      "kind": "bus_stop",
+      "old_pin_px": [
+        479,
+        511
+      ],
+      "pin_px": [
+        414,
+        546
+      ],
+      "road_ids": [
+        "ROAD-0005"
+      ],
+      "status": "manual_visual_candidate",
+      "note": "Proposed roadside stop near residential junction. The stop itself is a fictional assignment, not identified in image."
+    },
+    {
+      "id": "LOC-0012",
+      "name": "Coastal road junction",
+      "area_id": "AREA-0004",
+      "kind": "road_junction",
+      "old_pin_px": [
+        688,
+        536
+      ],
+      "pin_px": [
+        681,
+        540
+      ],
+      "road_ids": [
+        "ROAD-0006",
+        "ROAD-0007"
+      ],
+      "status": "manual_visual_candidate",
+      "note": "Candidate common endpoint at visible coastal road junction."
+    },
+    {
+      "id": "LOC-0013",
+      "name": "Fishing harbor",
+      "area_id": "AREA-0004",
+      "kind": "harbor_access",
+      "old_pin_px": [
+        785,
+        539
+      ],
+      "pin_px": [
+        727,
+        531
+      ],
+      "road_ids": [
+        "ROAD-0007"
+      ],
+      "status": "manual_visual_candidate",
+      "note": "Proposed quay access on landward harbor apron; no vessel position or berth identity asserted."
+    },
+    {
+      "id": "LOC-0014",
+      "name": "Community recreation area",
+      "area_id": "AREA-0002",
+      "kind": "recreation_area",
+      "old_pin_px": [
+        550,
+        549
+      ],
+      "pin_px": [
+        548,
+        546
+      ],
+      "road_ids": [],
+      "status": "manual_visual_candidate",
+      "note": "Visible central park lawn; proposed recreation anchor."
+    }
+  ],
+  "roads": [
+    {
+      "id": "ROAD-0006",
+      "name": "Town center to coastal junction sample",
+      "area_ids": [
+        "AREA-0002",
+        "AREA-0004"
+      ],
+      "line_px": [
+        [
+          627,
+          458
+        ],
+        [
+          628,
+          470
+        ],
+        [
+          631,
+          481
+        ],
+        [
+          639,
+          492
+        ],
+        [
+          649,
+          503
+        ],
+        [
+          661,
+          516
+        ],
+        [
+          672,
+          528
+        ],
+        [
+          681,
+          540
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null,
+      "surface_patch_id": null
+    },
+    {
+      "id": "ROAD-0007",
+      "name": "Waterfront boulevard sample",
+      "area_ids": [
+        "AREA-0004"
+      ],
+      "line_px": [
+        [
+          681,
+          540
+        ],
+        [
+          692,
+          537
+        ],
+        [
+          709,
+          531
+        ],
+        [
+          725,
+          526
+        ],
+        [
+          742,
+          521
+        ],
+        [
+          760,
+          517
+        ]
+      ],
+      "status": "manual_visual_trace",
+      "connected_route_ids": null,
+      "surface_patch_id": null
+    }
+  ],
+  "surface_patches": [
+    {
+      "id": "SURF-0006",
+      "kind": "land",
+      "area_id": "AREA-0002",
+      "polygon": [
+        [
+          543,
+          541
+        ],
+        [
+          553,
+          541
+        ],
+        [
+          555,
+          549
+        ],
+        [
+          542,
+          550
+        ]
+      ],
+      "status": "visual_sample_only",
+      "description": "Central park lawn interior."
+    },
+    {
+      "id": "SURF-0007",
+      "kind": "water",
+      "area_id": "AREA-0002",
+      "polygon": [
+        [
+          625,
+          546
+        ],
+        [
+          640,
+          546
+        ],
+        [
+          640,
+          555
+        ],
+        [
+          625,
+          555
+        ]
+      ],
+      "status": "visual_sample_only",
+      "description": "Interior of marina basin."
+    },
+    {
+      "id": "SURF-0008",
+      "kind": "water",
+      "area_id": "AREA-0002",
+      "polygon": [
+        [
+          603,
+          580
+        ],
+        [
+          615,
+          580
+        ],
+        [
+          615,
+          585
+        ],
+        [
+          603,
+          585
+        ]
+      ],
+      "status": "visual_sample_only",
+      "description": "Interior of southwestern marina inlet."
+    }
+  ],
+  "surface_disposition": {
+    "id": "SURF-0003",
+    "status": "retired_candidate_do_not_certify",
+    "reason": "Mixed land and water in historical rectangular sample. Preserve its ID and historical evidence, exclude entire polygon from effective candidate surface layer.",
+    "replacement_sample_ids": [
+      "SURF-0006",
+      "SURF-0007",
+      "SURF-0008"
+    ],
+    "uncovered_surface": "unknown"
+  },
+  "limitations": [
+    "All coordinates are visual candidates, not authoritative navigation geometry. No metric scale, elevation, ground footprints, access legality or routes certified.",
+    "New roads are sampled centerlines, not road polygons; crossings/endpoints are candidates only, not graph connectivity.",
+    "Bus stop and harbor role assignments are fictional; no claim that the exact facilities are identifiable from image.",
+    "Only three small surface samples replace the unsafe assumption, not full land/water coverage. Do not infer a surface from absent data."
+  ]
+}

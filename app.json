@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Godseed Skeleton Review",
+    "slug": "godseed-native-preview",
+    "version": "0.2.16-skeleton-review",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.godseed.skeletonreview",
+      "versionCode": 1,
+      "allowBackup": false
+    }
+  }
+}

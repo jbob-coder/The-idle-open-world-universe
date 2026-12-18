@@ -1,0 +1,30 @@
+name: Godseed age-free status validation
+on:
+  pull_request:
+    branches: [work/godseed-v3-profile-completion]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/godseed-age-free-status-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'work/godseed-age-free-status-projection'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ea938e576a9b56bed8cddaf28db625567eafbcee
+          persist-credentials: false
+      - name: Verify source and run native tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ea938e576a9b56bed8cddaf28db625567eafbcee
+          test "$(git hash-object mobile/creation_status_projection.mjs)" = f54a27a4aa7853b3453e09ee5d3a63b8d39596bc
+          test "$(git hash-object mobile/check_creation_status_projection.mjs)" = 9f35eafc098c24fbc5181b4f5d0893bb3d38f702
+          test "$(git hash-object mobile/CharacterPanels.js)" = 3274245d2a15be3d9715b344043630c831baf751
+          node22="$(find "$RUNNER_TOOL_CACHE/node" -mindepth 1 -maxdepth 1 -type d -name '22.*' | sort -V | tail -n 1)"
+          test -x "$node22/x64/bin/node"
+          "$node22/x64/bin/node" --version
+          "$node22/x64/bin/node" --experimental-sqlite --test mobile/check_creation_status_projection.mjs mobile/check_age_free_creation.mjs mobile/check_age_free_profile_candidate.mjs mobile/check_character_draft.mjs mobile/check_initial_human_attributes.mjs mobile/check_atomic_profile_migration_candidate.mjs

@@ -1,0 +1,14 @@
+# UI08 — pre-game navigation completion
+Base 45e6c6205f1245a3c0cb64d0f4a507c19005b046, reservation #108 7657359919. Current UI-first sequencing remains. Existing Settings, saved-character and age-free creation routes were functional on-screen but lacked contextual Android hardware Back; saved characters and test worlds returned to title, not Settings.
+
+## Change and reason
+Use one pure pregameBackTarget and existing App state. Settings returns to title; Saved characters and development worlds return to Settings. Creation Back moves one step without changing the draft; first step returns to the launching title/development screen (development-only guard). Beginning a new creation still resets the draft as before. Visible first-step and settings/management Back and Android Back share the handler; internal creation Back already moves one step. Busy, local lock, recovery, retained session and non-idle authority consume Back without routing. No close/open, write, import or world mutation in the handler. Existing in-game drawer/modal and title exit unchanged. No new saved slots or design requirements. Keep actual pre-game controller authority.
+
+## Evidence
+V8 3 groups 83 assertions, pure helper + actual extracted App callback, real age-free stage list; adapted ESM/test/assert and source checks, injected controller state, no world port. Existing Settings source regression updated to intentional new callback. Saved runner: node --test mobile/check_pregame_navigation.mjs. No native React/Android mounting or real SQLite acceptance. Local Node v22.16.0 present; git ls-remote failed DNS, no adb on PATH, no build dispatched. This is partial UI08 completion, not a verified APK. Native app activation remains OFF; attribute/XP and pending NPC/map/record design obligations unchanged.
+
+## Decisions and rollback
+Contextual return is an engineering choice using existing routes, not new owner design. No draft persistence across fresh start or app exit added. Do not hide blocked state or close active authority to navigate. Roll back by omitting this isolated successor; no schema/data migration. Integrator should run saved runner and actual device Back/keyboard/recovery tests, preserve UI05 and latest accepted screen designs. No competing build.
+
+## Self-prompt v5.3
+Read CURRENT index first, resolve #108 releases and #297/#325 decisions, verify actual source. Finish remaining required screen behavior and one native admission/build lane; do not revisit adopted title/Character/Settings/action/combat without new blocker evidence. Use existing state/receipts, no invented mechanics or screen design awaiting owner approval. Record exact tests, constraints, rationale, alternatives and rollback in existing folders. Fix only release-blocking issues now; defer minor polish. No artwork, runtime AI, destructive save changes or spend. Count only actual Android-tested features as delivery; retain final 50-core obligation.

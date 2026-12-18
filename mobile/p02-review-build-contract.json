@@ -1,0 +1,14 @@
+{
+  "scope": "isolated-review-only",
+  "androidPackage": "com.godseed.p02review",
+  "entrypoint": "mobile/index.js",
+  "historicalPackagesDenied": true,
+  "requireDeviceAcceptance": true,
+  "allowBackup": false,
+  "reviewAbis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "emulatorAcceptance": "tools/check_p02_android_review.py",
+  "normalExitOnly": true
+}

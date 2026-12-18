@@ -1,0 +1,33 @@
+// Actual dependency imports. Disposable memory store, never an actual player save.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const options={fixture:load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'REST-REVIEW'};
+test('home rest commits five minutes through actual gateway, reopens and permits travel',async()=>{
+ const store=createAtomicMemoryStore(),make=()=>createM1aDemoGateway({...options,store});
+ const gateway=make(),flow=createNarrativePlayerFlow({gateway,newCommandId:()=>'REST-REVIEW-1'});
+ const before=await gateway.readView(),raw=store.read();
+ assert.ok(before.choices.some(x=>x.row_id==='REST_HOME')&&before.choices.some(x=>x.row_id==='WAIT_MINUTE'));
+ await flow.refresh();flow.select('REST_HOME-0');assert.equal(store.read(),raw);
+ const result=await flow.continueSelection();assert.equal(result.status,'committed');
+ const after=await gateway.readFrame(),receipt=after.receipts[0],world=JSON.parse(store.read()).world;
+ assert.equal(after.view.now_ms-before.now_ms,300000);assert.equal(after.view.actor_visible_revision,1);assert.equal(receipt.end_ms-receipt.start_ms,300000);
+ assert.equal(world.npc_clock.observed_ms,after.view.now_ms);assert.equal(world.npc.revision,60);assert.equal(Object.keys(world.npc.processed).length,60);
+ assert.deepEqual(receipt.own_effects,[]);assert.deepEqual(receipt.observed_facts,[]);assert.equal(receipt.visible_counterparty_response,null);assert.equal(after.view.location.anchor_id,'LOC-0001');
+ const bytes=store.read(),retry=await gateway.submit({choice_id:'REST_HOME-0',command_id:'REST-REVIEW-1'});
+ assert.equal(retry.status,'committed');assert.deepEqual(retry.receipt,receipt);assert.equal(store.read(),bytes);
+ const reopened=make(),frame=await reopened.readFrame();assert.deepEqual(frame,after);
+ const segment={receipt_bytes:JSON.stringify(receipt),text:'fallback'};
+ assert.equal(resolveNovelPassage(segment).variant_id,'rest.home.five.v1');
+ const projected=projectB2Exploration(frame.view,[segment],'REST-REVIEW');
+ assert.equal(projected.activity.elapsed_ms,300000);assert.equal(projected.activity.wait_ms,300000);assert.equal(projected.map.current,'Apartment B2');
+ assert.equal((await reopened.submit({choice_id:'TRAVEL-1',command_id:'REST-TRAVEL'})).status,'committed');
+ assert.ok(!(await reopened.readView()).choices.some(x=>x.row_id==='REST_HOME'));
+ assert.equal((await reopened.submit({choice_id:'REST_HOME-2',command_id:'REST-DENY'})).status,'rejected');
+});

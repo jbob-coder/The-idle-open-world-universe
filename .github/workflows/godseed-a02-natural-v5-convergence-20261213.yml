@@ -1,0 +1,20 @@
+name: GODSEED A02 natural V5 convergence
+on:
+  push:
+    branches: [review/godseed-a02-natural-v5-convergence-20261213]
+    paths: [.github/workflows/godseed-a02-natural-v5-convergence-20261213.yml, mobile/check_full_app_admission_review.mjs, tools/b2_training.mjs, tools/h1_health_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_natural_recovery_review.mjs tools/check_natural_recovery_gateway.mjs tools/check_maintenance_qualification_review.mjs tools/check_maintenance_qualification_gateway.mjs tools/check_natural_tactical_gateway.mjs tools/check_natural_tactical_review.mjs tools/check_h1_health_review.mjs tools/check_clock_feature_review_options.mjs mobile/check_narrative_opening_finance_review.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='A02 V5 recovery and maintenance convergence' mobile/check_full_app_admission_review.mjs

@@ -1,0 +1,38 @@
+// Existing Clock gateway + exact peer encounter/acquisition, disposable review only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
+import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
+import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+import {createB2AwakeningReview} from './b2_awakening_review.mjs';
+import {createCoreAcquisitionReview} from '../docs/qa/core_acquisition_review.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {projectB2PracticeHistory} from './b2_practice_history.mjs';
+const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+test('actual Clock review: travel, inspect, claim, activate, reopen',async()=>{
+ const store=createAtomicMemoryStore(),awakeningReview=createB2AwakeningReview({definition:load('../data/abilities/meteorite_encounter_v01.review.json'),catalog:load('../data/abilities/pilot_owner_rules_v03.review.json'),policy:load('../data/abilities/pilot_mastery_calibration_v01.review.json'),createAcquisition:createCoreAcquisitionReview});
+ const opts={store,fixture:load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'M2-REVIEW',economyReview:true,awakeningReview};
+ const gateway=createM1aDemoGateway(opts);let seq=0;
+ const flow=createNarrativePlayerFlow({gateway,newCommandId:()=>'M2-CMD-'+(++seq)});
+ const view=()=>gateway.readView();
+ const act=async row=>{const v=await view(),c=v.choices.find(x=>x.row_id===row);assert.ok(c,row);const bytes=store.read();await flow.refresh();flow.select(c.choice_id);assert.equal(store.read(),bytes);assert.equal((await flow.continueSelection()).status,'committed');return (await gateway.readFrame()).receipts.at(-1);};
+ assert.deepEqual((await view()).known_capabilities,[]);
+ assert.ok(!(await view()).choices.some(c=>c.row_id.startsWith('M2_')));
+ for(let i=0;i<10&&(await view()).location.anchor_id!=='LOC-0002';i++)await act((await view()).location.route_id?'RESUME':'TRAVEL');
+ assert.equal((await view()).location.anchor_id,'LOC-0002');
+ assert.ok(!(await view()).choices.some(c=>c.row_id==='M2_ACTIVATE'));
+ const inspected=await act('M2_INSPECT');assert.equal(inspected.own_effects[0].kind,'inspected');assert.equal(inspected.observed_facts.length,1);assert.deepEqual((await view()).known_capabilities,[]);
+ const claimed=await act('M2_CLAIM');assert.equal(claimed.own_effects[0].kind,'claim');assert.deepEqual((await view()).known_capabilities,[]);
+ const activated=await act('M2_ACTIVATE');assert.equal(activated.own_effects[0].kind,'awakened');assert.equal(activated.own_effects[0].core,'AB-00001');assert.equal(activated.own_effects[0].potential,'E');
+ const frame=await gateway.readFrame(),w=JSON.parse(store.read()).world,a=w.awakening.acquisition;
+ assert.equal(a.actors['FIX-P'].basicUnderstanding,true);assert.equal(a.fragments['M2-REVIEW-FRAGMENT-01'].inert,true);assert.equal(a.fragments['M2-REVIEW-FRAGMENT-01'].custodian,'FIX-P');
+ assert.equal(frame.view.known_capabilities.length,1);assert.ok(!frame.view.choices.some(c=>c.row_id.startsWith('M2_')));
+ assert.equal(activated.end_ms-inspected.start_ms,15000);assert.equal(w.npc_clock.observed_ms,frame.view.now_ms);
+ const bytes=store.read(),retry=await gateway.submit({choice_id:activated.source_choice_id,command_id:activated.command_id});assert.deepEqual(retry.receipt,activated);assert.equal(store.read(),bytes);
+ assert.deepEqual(await createM1aDemoGateway(opts).readFrame(),frame);assert.throws(()=>createM1aDemoGateway({...opts,awakeningReview:null}));
+ const segs=frame.receipts.map(r=>({receipt_bytes:JSON.stringify(r),text:'fallback'}));
+ assert.deepEqual([inspected,claimed,activated].map(r=>resolveNovelPassage({receipt_bytes:JSON.stringify(r),text:'fallback'}).variant_id),['M2-METEORITE-INSPECT-01','M2-METEORITE-CLAIM-01','M2-METEORITE-ACTIVATE-01']);
+ const exploration=projectB2Exploration(frame.view,segs,'M2-REVIEW');assert.ok(exploration);assert.equal(exploration.map.current,'Upper-floor landing');assert.equal(projectB2PracticeHistory(frame.view,segs,exploration,'M2-REVIEW').total_ms,0);
+});

@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {clinicTreatmentRow,clinicTreatmentVersion,validClinicTreatmentReceipt,clinicTreatmentNarration} from './b2_m2_receipt_contract.mjs';
+import {validateM1aScopedReceipt} from './narrative_player_flow.mjs';
+import {projectB2Exploration} from './b2_chronicle.mjs';
+import {projectB2DailyActivity} from './b2_daily_activity_candidate.mjs';
+import {projectB2FinanceHistory} from './b2_finance_history.mjs';
+import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
+import {catalogRows,filterCatalog,shortcutRows,canSelectCatalogRow,actionTimeLabel} from '../mobile/scoped_action_catalog.mjs';
+import {normalizeClockFeatureReview} from '../mobile/clock_feature_review_options.mjs';
+const epoch='E-CLINIC-PROJECTION',scope={world_id:'M1A-FIX',epoch_id:epoch,actor_id:'FIX-P'};
+const labels=['Upper-floor landing','Building lobby','Building entrance','Residential street junction','Town services junction','Community clinic'];
+const durations=[6000,9000,8000,100000,200000,80000];let now=1000;
+const rows=labels.map((label,i)=>{const start_ms=now;now+=durations[i];return {...scope,receipt_id:'RCPT-TRAVEL-'+i,command_id:'TRAVEL-'+i,source_choice_id:'TRAVEL-'+i,source_row_id:'TRAVEL',start_ms,end_ms:now,outcome:'completed',visible_event_ids:['FIX-PLAYER-'+(i+1)],observed_facts:[],own_effects:[{kind:'arrival',location_label:label}],visible_counterparty_response:null,activity_view:null,resulting_public_head:{actor_visible_revision:i+1},content_version:'m1a-demo-v1'}});
+const r={...scope,receipt_id:'RCPT-TREAT',command_id:'TREAT',source_choice_id:clinicTreatmentRow+'-6',source_row_id:clinicTreatmentRow,start_ms:now,end_ms:now+30000,outcome:'completed',visible_event_ids:['FIX-PLAYER-7'],observed_facts:[],own_effects:[{kind:'clinic_treatment',paid_minor:25,clean_spent_minor:25,dirty_spent_minor:0,hp_restored:3}],visible_counterparty_response:null,activity_view:null,resulting_public_head:{actor_visible_revision:7},content_version:clinicTreatmentVersion};
+const pending={...scope,command_id:r.command_id,choice_id:r.source_choice_id,row_id:clinicTreatmentRow,actor_visible_revision:6,prepared_ms:r.start_ms};
+const segments=[...rows,r].map(x=>({receipt_bytes:JSON.stringify(x),text:'fallback'}));
+const view={...scope,actor_visible_revision:7,now_ms:r.end_ms,location:{anchor_id:'LOC-0009',label:'Community clinic'},choices:[],own_status:{credits:{clean_minor:65,dirty_minor:0}}};
+test('actual scoped validation, narrative, daily time and finance projections preserve clinic outcome',()=>{
+ assert.ok(validClinicTreatmentReceipt(r));assert.deepEqual(validateM1aScopedReceipt(r,pending),r);
+ const prose=resolveNovelPassage(segments.at(-1));assert.equal(prose.reason,null);assert.equal(prose.text,clinicTreatmentNarration(r));assert.equal(prose.variant_id,'clinic.treatment.v1');
+ assert.equal(projectB2Exploration(view,segments,epoch).map.current,'Community clinic');
+ const daily=projectB2DailyActivity(view,segments,epoch);assert.equal(daily.total.medical_ms,30000);assert.equal(daily.total.recorded_ms,r.end_ms-1000);assert.equal(daily.total.work_ms,0);
+ const finance=projectB2FinanceHistory(view,segments,epoch);assert.equal(finance.medical_spent_minor,25);assert.equal(finance.clean_spent_minor,25);assert.deepEqual(finance.purchases,[]);assert.equal(finance.work_actions,0);
+ const old={...view,actor_visible_revision:6,now_ms:r.start_ms,own_status:{credits:{clean_minor:90,dirty_minor:0}}};assert.equal(Object.hasOwn(projectB2DailyActivity(old,segments.slice(0,-1),epoch).total,'medical_ms'),false);assert.equal(Object.hasOwn(projectB2FinanceHistory(old,segments.slice(0,-1),epoch),'medical_spent_minor'),false);
+ for(const patch of [{end_ms:r.end_ms-1},{content_version:'m1a-demo-v1'},{own_effects:[{...r.own_effects[0],hp_restored:0}]},{own_effects:[{...r.own_effects[0],paid_minor:24}]},{activity_view:{remaining_mm:1}},{observed_facts:[{}]}])assert.throws(()=>validateM1aScopedReceipt({...r,...patch},pending));
+ const wrong=segments.map(x=>({...x}));wrong[6].receipt_bytes=JSON.stringify({...r,own_effects:[{...r.own_effects[0],paid_minor:24}]});assert.equal(projectB2FinanceHistory(view,wrong,epoch),null);assert.equal(projectB2DailyActivity(view,wrong,epoch),null);
+});
+test('authorized clinic offer appears in Health category and shortcuts, with duration and stale choice denied',()=>{
+ const offerView={revision:7,choices:[{id:'RETURN-7',label:'Return'},{id:'WAIT-7',label:'Wait here'},{id:clinicTreatmentRow+'-7',label:'Receive treatment — 0.25 CR',expected_duration_ms:30000}]};
+ const catalog=catalogRows(offerView);assert.equal(filterCatalog(catalog,{category:'Health'}).length,1);assert.deepEqual(shortcutRows(catalog).map(x=>x.id),[clinicTreatmentRow+'-7','RETURN-7']);assert.equal(actionTimeLabel(catalog.at(-1)),'Expected time: 30 s');assert.equal(canSelectCatalogRow(offerView,clinicTreatmentRow+'-6'),false);assert.equal(canSelectCatalogRow({...offerView,choices:offerView.choices.slice(0,2)},clinicTreatmentRow+'-7'),false);
+});

@@ -1,0 +1,20 @@
+name: GODSEED all-one agility convergence
+on:
+  push:
+    branches: [review/godseed-all-one-agility-convergence-20261214]
+    paths: [.github/workflows/godseed-all-one-agility-convergence-20261214.yml, mobile/check_full_app_admission_review.mjs, mobile/narrative_natural_attributes_review.mjs, tools/check_natural_agility_gateway.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mobile/check_starting_attributes_one_review.mjs tools/check_natural_agility_review.mjs tools/check_natural_agility_gateway.mjs tools/check_m1a_npc_clock_windows.mjs
+      - run: node --experimental-sqlite --test --test-name-pattern='RPG-first all-one V9 agility' mobile/check_full_app_admission_review.mjs

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "area": "A04",
+  "base": "33a537bba0f1b713cd0d10d4d350bcacf4986d33",
+  "parent": "c5342138b53f1bb1c4471393fb94553d5b76fe92",
+  "additionalParent": "5335153558553c163a8ff81d5f5136cfa69553f1",
+  "reservation": 7657793205,
+  "sourceExecution": {
+    "passed": 5,
+    "groups": 5,
+    "calls": 91,
+    "catalog": 54,
+    "results": [
+      {
+        "n": "latest scoped action approval supersedes historical apartment/phone reference",
+        "calls": 6
+      },
+      {
+        "n": "one compact location/time header and shallow wrapping placeholder, no artwork geometry",
+        "calls": 10
+      },
+      {
+        "n": "current receipt and history stay separate; actual select/Continue and shared dimensions retained",
+        "calls": 15
+      },
+      {
+        "n": "the active Android story does not imperatively scroll after selection or Continue",
+        "calls": 1
+      },
+      {
+        "n": "approved current outcome and separate append-only history use stable keys",
+        "calls": 5
+      }
+    ],
+    "error": null,
+    "footerPreserved": true,
+    "originalLegacyTestMismatch": true,
+    "oldViewportTestMismatch": true
+  },
+  "latestApprovalRefs": [
+    7609820840,
+    7610180523,
+    7609128248,
+    7647482392
+  ],
+  "limitations": [
+    "V8 adapted checks; no native Node, JSX, Android or full asset byte tests",
+    "A01 peer exact text substitution after execution; A03 parent retained, no combined native test",
+    "first pass cross-area inspection not exhaustive domain audit",
+    "nonblocking; no build selection"
+  ]
+}

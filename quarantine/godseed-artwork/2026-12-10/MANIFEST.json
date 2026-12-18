@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "owner_instruction": "Remove all assets from game, replace with resized text boxes, quarantine for review.",
+  "base": "3ff6b5714c4df58c9ae1a3a3fbd88448718e0cef",
+  "layout_peer": "ed5fa6a7fa329e0f595f70710268d1829ffedbc7",
+  "scope": "All tracked custom visual/media assets on combined M3 review source. Native generated platform resources are not custom artwork; gameplay data is retained.",
+  "assets": [
+    {
+      "original": "mobile/assets/ui/apartment-b2-reference.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/apartment-b2-reference.webp",
+      "git_blob": "989365ce40d718f00551085d316709ba1b72ef39",
+      "bytes": 70204,
+      "replacement": "Responsive location box"
+    },
+    {
+      "original": "mobile/assets/ui/menu-body-approved.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/menu-body-approved.webp",
+      "git_blob": "f7fc58d603cf23bfffb8eb60f81be4bc0afd2d2a",
+      "bytes": 110616,
+      "replacement": "Text main menu and title box"
+    },
+    {
+      "original": "mobile/assets/ui/menu-header-approved.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/menu-header-approved.webp",
+      "git_blob": "e5429c9c8fb6f6486dcd55ca1bf3836ca0c3a9e8",
+      "bytes": 122130,
+      "replacement": "Text main menu and title box"
+    },
+    {
+      "original": "mobile/assets/ui/menu-owner-10.png",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/menu-owner-10.png",
+      "git_blob": "d6f5b7ef813f6588ce7d4ffb6b80e01685d64722",
+      "bytes": 2794475,
+      "replacement": "Text main menu and title box"
+    },
+    {
+      "original": "mobile/assets/ui/phone/chronicle.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/chronicle.webp",
+      "git_blob": "3e959bc20f5e6081967d534e458f2929e8bbc83d",
+      "bytes": 5578,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/dayframe.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/dayframe.webp",
+      "git_blob": "eb30a57d5e3e697e51f156f5edcb6188556c34bb",
+      "bytes": 5648,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/maps.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/maps.webp",
+      "git_blob": "235815002c4e9270343ac5511e542d72d63bc70e",
+      "bytes": 5912,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/pulsewire.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/pulsewire.webp",
+      "git_blob": "58758485061b6ee868dc64cc8ec01c67cc2aaa30",
+      "bytes": 5308,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/status.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/status.webp",
+      "git_blob": "c045cf2ba4273ea237dca001893bb07665f393cd",
+      "bytes": 6302,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/streethop.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/streethop.webp",
+      "git_blob": "2de0042c97cff173451dd5f0e4e2610f0cc15eae",
+      "bytes": 3728,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/threadline.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/threadline.webp",
+      "git_blob": "9256599b0b1801ba642ec1a4a93e8eacb3b3bdbd",
+      "bytes": 5704,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/phone/whisper.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/phone/whisper.webp",
+      "git_blob": "414aa0ee782cf2109d6a1841a4a6e82fd7e585ae",
+      "bytes": 5512,
+      "replacement": "Phone text tile"
+    },
+    {
+      "original": "mobile/assets/ui/status-icons-64-review.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/status-icons-64-review.webp",
+      "git_blob": "381caffa12b63b960521a5d303c0c1f3363b4b21",
+      "bytes": 6584,
+      "replacement": "Status text control / outlined index"
+    },
+    {
+      "original": "mobile/assets/ui/status-icons-review.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/status-icons-review.webp",
+      "git_blob": "4310d7ca4d554e969e66506d5a90d86acf9134f3",
+      "bytes": 2166,
+      "replacement": "Status text control / outlined index"
+    },
+    {
+      "original": "mobile/assets/ui/story-wordmark.webp",
+      "quarantined": "quarantine/godseed-artwork/2026-12-10/mobile/assets/ui/story-wordmark.webp",
+      "git_blob": "2f5ad6019755f8a133439ccf245deccdc573baa9",
+      "bytes": 18330,
+      "replacement": "Text story heading"
+    }
+  ],
+  "external_map": {
+    "file": "godseed-approved-map-v1.png",
+    "sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "bytes": 3955318,
+    "status": "Not tracked in repository. Disabled import/render; existing device file not accessed or deleted. Reference identity preserved for review."
+  },
+  "restore": "Owner review and explicit approval required; restore exact listed Git blobs and corresponding UI deliberately. No silent reactivation."
+}

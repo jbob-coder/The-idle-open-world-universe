@@ -1,0 +1,57 @@
+// End-to-end review host; disposable files only, no active Android entrypoint.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {openPreviewStore,previewIdentity} from './preview_store.mjs';
+import {createPendingActionJournal} from './pending_action_journal.mjs';
+import {migrateBoundPreviewProfileCandidate} from './bound_profile_migration_candidate.mjs';
+import {bindMigratedProfileCompletionCandidate,inspectMigratedProfile} from './atomic_profile_migration_candidate.mjs';
+import {openMigratedGameplayCandidate} from './migrated_gameplay_candidate.mjs';
+import {newAgeFreeDraft,ageFreeProfileFromDraft} from './age_free_creation.mjs';
+import {projectCreationStatus} from './creation_status_projection.mjs';
+import {novelPassage} from './b2_novel.mjs';
+import {startIntroduction} from './b2_introduction.mjs';
+import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from '../tools/m1a_demo_gateway.mjs';
+import {createM1aPlayerSession} from '../tools/m1a_player_session.mjs';
+const fixture=JSON.parse(readFileSync(new URL('../data/npcs/m1a_synthetic.json',import.meta.url),'utf8'));
+const routeCatalog=JSON.parse(readFileSync(new URL('../data/world/local_route_design.json',import.meta.url),'utf8'));
+const digest=b=>createHash('sha256').update(b).digest('hex');
+const wrap=d=>({exec:s=>d.exec(s),get:(s,...p)=>d.prepare(s).get(...p),run:(s,...p)=>d.prepare(s).run(...p),inTransaction:()=>d.isTransaction,close:()=>d.close()});
+for(const worldMode of ['legacy','clock'])test(worldMode+' bound legacy recovery, profile completion, fenced gameplay and physical database reopen',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'gs-consolidated-host-')),path=join(dir,'world.db');let db,kv,old,host;
+ try{
+  db=new DatabaseSync(path);kv=new DatabaseSync(join(dir,'kv.db'));
+  kv.exec('CREATE TABLE kv(k TEXT PRIMARY KEY,v TEXT NOT NULL) STRICT');
+  const identity=previewIdentity(worldMode),key=worldMode==='legacy'?'godseed-b2-legacy-pending-v1':'godseed-pending:'+identity.name+':'+identity.seed;
+  const storage={getItemSync:k=>kv.prepare('SELECT v FROM kv WHERE k=?').get(k)?.v??null,setItemSync:(k,v)=>kv.prepare('INSERT INTO kv VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k,v),removeItemSync:k=>kv.prepare('DELETE FROM kv WHERE k=?').run(k)};
+  const journal={readRaw:()=>storage.getItemSync(key),compareAndClear:raw=>kv.prepare('DELETE FROM kv WHERE k=? AND v=?').run(key,raw).changes===1};
+  old=openPreviewStore({...wrap(db),close:()=>{}},{mode:'create',digest,profile:null,worldMode});
+  const gateway=createM1aDemoGateway({store:old,fixture,routeCatalog,...worldMode==='clock'?{npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED}:{}});
+  const session=createM1aPlayerSession({gateway:{...gateway,submit:async command=>{await gateway.submit(command);throw Error('lost acknowledgement');}},newCommandId:()=> 'ORIGINAL-ONE',pendingStore:createPendingActionJournal(storage,{worldMode,identity}),renderPassage:novelPassage});
+  let state=await session.refresh();session.select(state.view.choices.find(c=>c.id.startsWith('WAIT-')).id);
+  state=await session.continue();assert.equal(state.pending,true);assert.ok(journal.readRaw());const committed=old.read();old.close();old=null;
+  const opts={worldMode,digest,fixture,routeCatalog,journal,assertExclusive:()=>true};
+  const migrated=await migrateBoundPreviewProfileCandidate(wrap(db),opts);
+  assert.equal(migrated.status,'migrated');assert.equal(migrated.recovered,'committed');assert.equal(migrated.checkpoint,committed);assert.equal(journal.readRaw(),null);assert.equal(migrated.profile,null);
+  const draft={...newAgeFreeDraft(),name:'  Rowan  ',background:'family',allocation:{'0:0':6},alignment:'Undefined'};
+  const profile=ageFreeProfileFromDraft(draft);
+  const port=bindMigratedProfileCompletionCandidate(wrap(db),opts);const saved=port.submit(profile);
+  assert.equal(saved.checkpoint,committed);assert.deepEqual(saved.profile,profile);assert.throws(()=>port.submit(profile),/closed/);
+  const projection=projectCreationStatus(saved.profile);assert.equal(projection.baseline,null);assert.equal(projection.canComplete,false);assert.ok(!projection.identityRows.some(([k])=>k==='Starting age'));
+  const bind=(owner,newCommandId)=>openMigratedGameplayCandidate(wrap(db),{...opts,owner,newCommandId,renderPassage:novelPassage});
+  let n=0;host=bind('CONSOLIDATED-A',()=> 'V3-'+(++n));state=await host.refresh();
+  assert.equal(state.view.revision,1);assert.equal(state.passages.length,1);assert.equal(startIntroduction(worldMode,profile,state),null);
+  const prefix=state.passages;const before=db.prepare('SELECT * FROM preview_record').get();
+  const row=worldMode==='clock'?'TRAIN_BALANCE':'WAIT';
+  host.select(state.view.choices.find(c=>c.id.startsWith(row+'-')).id);assert.deepEqual(db.prepare('SELECT * FROM preview_record').get(),before);
+  state=await host.continue();assert.equal(state.pending,false);assert.equal(state.view.revision,2);assert.deepEqual(state.passages.slice(0,1),prefix);
+  if(worldMode==='clock')assert.equal(state.view.practice.sessions,1);
+  const after=inspectMigratedProfile(wrap(db),opts);assert.deepEqual(after.profile,profile);assert.equal(JSON.parse(after.checkpoint).receipts[0].command_id,'ORIGINAL-ONE');assert.equal(JSON.parse(after.checkpoint).receipts[1].command_id,'V3-1');
+  host.close();host=null;db.close();db=new DatabaseSync(path);
+  host=bind('CONSOLIDATED-B',()=>assert.fail('no new action on reopen'));const reopened=await host.refresh();assert.deepEqual(reopened.passages,state.passages);assert.equal(reopened.view.revision,2);assert.deepEqual(inspectMigratedProfile(wrap(db),opts),after);host.close();host=null;
+ }finally{old?.close();kv?.close();db?.close();rmSync(dir,{recursive:true,force:true});}
+});

@@ -1,0 +1,7 @@
+# UI-04 phone home — v0.6 asset adoption
+
+Base approved menu 758dcb199a5f7ac2ebe28889aaad4a1297468cf0, PR #313. Seven icons extracted from existing phone reference, converted to compact WebP; StreetHop walking symbol newly authored to avoid depicting an unavailable vehicle feature. The eight existing app IDs, route callbacks, availability projections, labels, accessibility names and all subpanel logic remain unchanged. Native grid, image-only icon layer, press feedback, scroll and 64dp artwork / minimum 126dp tiles. Decorative icons excluded from accessibility tree; the native tile carries the label. No news, maps, transport or messaging features invented.
+
+All four exact source substitutions can be reversed byte-for-byte; icon IDs match current registry; SHA-1 Git blob checks and native source guards included. CI must verify all ten approved menu/phone WebP assets inside the APK. Physical device test pending. Keep the approved-menu-only APK separately available. 
+
+Peer coordination: the current shared host remains #291. P02/04 agents are changing PhonePanel recovery and navigation on the combined review tree. Adopt ONLY these four presentation changes and icon files onto their reviewed PhonePanel; do not overwrite their entire file or promote this older host. Re-run their native gates and Android tests after adoption. UI-02 story layout, UI-03 character status and UI-05 creation still need styling; legacy age removal belongs to shared migration. No full-game release claim.

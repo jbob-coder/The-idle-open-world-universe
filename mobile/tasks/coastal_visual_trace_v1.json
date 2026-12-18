@@ -1,0 +1,523 @@
+{
+  "version": "coastal-visual-trace-v1",
+  "status": "review_only_not_runtime",
+  "source": {
+    "registration_commit": "147822353238a14285ce5a724c9872a381e407a0",
+    "registration_blob": "8c33669e4d7af451d2859d7886e8d2207e4e0363",
+    "image_sha256": "147888d5cd44cd3be5be0a2acdc81d4808c244df5f85bcced03f50d96e790620",
+    "width": 1536,
+    "height": 1024,
+    "units": "px",
+    "origin": "top_left",
+    "meters_per_pixel": null
+  },
+  "areas": [
+    {
+      "id": "AREA-0001",
+      "name": "Western residential district",
+      "pin_px": [
+        420,
+        548
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0002",
+      "name": "Local commercial district",
+      "pin_px": [
+        590,
+        490
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0003",
+      "name": "Education district",
+      "pin_px": [
+        710,
+        270
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0004",
+      "name": "Waterfront district",
+      "pin_px": [
+        790,
+        535
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0005",
+      "name": "Regional harbor and industry",
+      "pin_px": [
+        1145,
+        465
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0006",
+      "name": "Airport",
+      "pin_px": [
+        259,
+        832
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0007",
+      "name": "Reservoir",
+      "pin_px": [
+        253,
+        140
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0008",
+      "name": "Central urban district",
+      "pin_px": [
+        815,
+        410
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0009",
+      "name": "Island facilities",
+      "pin_px": [
+        1012,
+        805
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0010",
+      "name": "Eastern peninsula",
+      "pin_px": [
+        1325,
+        793
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0011",
+      "name": "Northeastern highlands",
+      "pin_px": [
+        1260,
+        100
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0012",
+      "name": "Southwestern beach",
+      "pin_px": [
+        506,
+        778
+      ],
+      "boundary": null,
+      "status": "regional_anchor_visual_candidate"
+    },
+    {
+      "id": "AREA-0013",
+      "name": "Central bay water",
+      "pin_px": [
+        880,
+        650
+      ],
+      "boundary": null,
+      "status": "new_visual_candidate"
+    }
+  ],
+  "surface_patches": [
+    {
+      "id": "SURF-0001",
+      "kind": "land",
+      "area_id": "AREA-0001",
+      "polygon": [
+        [
+          390,
+          510
+        ],
+        [
+          462,
+          510
+        ],
+        [
+          462,
+          590
+        ],
+        [
+          390,
+          590
+        ]
+      ]
+    },
+    {
+      "id": "SURF-0002",
+      "kind": "land",
+      "area_id": "AREA-0001",
+      "polygon": [
+        [
+          467,
+          490
+        ],
+        [
+          483,
+          490
+        ],
+        [
+          483,
+          594
+        ],
+        [
+          467,
+          594
+        ]
+      ]
+    },
+    {
+      "id": "SURF-0003",
+      "kind": "land",
+      "area_id": "AREA-0002",
+      "polygon": [
+        [
+          490,
+          510
+        ],
+        [
+          610,
+          510
+        ],
+        [
+          610,
+          590
+        ],
+        [
+          490,
+          590
+        ]
+      ]
+    },
+    {
+      "id": "SURF-0004",
+      "kind": "land",
+      "area_id": "AREA-0004",
+      "polygon": [
+        [
+          390,
+          595
+        ],
+        [
+          620,
+          588
+        ],
+        [
+          620,
+          610
+        ],
+        [
+          390,
+          610
+        ]
+      ]
+    },
+    {
+      "id": "SURF-0005",
+      "kind": "water",
+      "area_id": "AREA-0013",
+      "polygon": [
+        [
+          730,
+          625
+        ],
+        [
+          900,
+          625
+        ],
+        [
+          970,
+          650
+        ],
+        [
+          930,
+          680
+        ],
+        [
+          800,
+          680
+        ],
+        [
+          730,
+          660
+        ]
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "ROAD-0001",
+      "name": "Residential north-south arterial sample",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0002",
+      "line_px": [
+        [
+          473,
+          491
+        ],
+        [
+          474,
+          525
+        ],
+        [
+          475,
+          560
+        ],
+        [
+          477,
+          590
+        ]
+      ],
+      "status": "manual_visual_trace"
+    },
+    {
+      "id": "ROAD-0002",
+      "name": "Coastal boulevard sample",
+      "area_id": "AREA-0004",
+      "surface_patch_id": "SURF-0004",
+      "line_px": [
+        [
+          390,
+          605
+        ],
+        [
+          435,
+          602
+        ],
+        [
+          477,
+          600
+        ],
+        [
+          515,
+          599
+        ],
+        [
+          560,
+          598
+        ],
+        [
+          600,
+          597
+        ],
+        [
+          619,
+          596
+        ]
+      ],
+      "status": "manual_visual_trace"
+    },
+    {
+      "id": "ROAD-0003",
+      "name": "Residential cross-street sample",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "line_px": [
+        [
+          392,
+          553
+        ],
+        [
+          405,
+          552
+        ],
+        [
+          432,
+          550
+        ],
+        [
+          454,
+          550
+        ]
+      ],
+      "status": "manual_visual_trace"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "BLD-0001",
+      "name": "Apartment B1/B2 candidate",
+      "area_id": "AREA-0001",
+      "surface_patch_id": "SURF-0001",
+      "pin_px": [
+        425,
+        527
+      ],
+      "roof_outline_px": [
+        [
+          421,
+          519
+        ],
+        [
+          432,
+          520
+        ],
+        [
+          431,
+          536
+        ],
+        [
+          421,
+          536
+        ]
+      ],
+      "footprint": null,
+      "location_ids": [
+        "LOC-0001",
+        "LOC-0002",
+        "LOC-0003",
+        "LOC-0004",
+        "LOC-0015"
+      ],
+      "status": "roof_visual_candidate"
+    }
+  ],
+  "location_adjustments": [
+    {
+      "id": "LOC-0001",
+      "old_pin_px": [
+        422,
+        526
+      ],
+      "new_pin_px": [
+        425,
+        527
+      ],
+      "reason": "Shared roof anchor; actual interior coordinates unknown"
+    },
+    {
+      "id": "LOC-0002",
+      "old_pin_px": [
+        422,
+        526
+      ],
+      "new_pin_px": [
+        425,
+        527
+      ],
+      "reason": "Shared roof anchor; actual interior coordinates unknown"
+    },
+    {
+      "id": "LOC-0003",
+      "old_pin_px": [
+        422,
+        526
+      ],
+      "new_pin_px": [
+        425,
+        527
+      ],
+      "reason": "Shared roof anchor; actual interior coordinates unknown"
+    },
+    {
+      "id": "LOC-0015",
+      "old_pin_px": [
+        422,
+        526
+      ],
+      "new_pin_px": [
+        425,
+        527
+      ],
+      "reason": "Shared roof anchor; actual interior coordinates unknown"
+    },
+    {
+      "id": "LOC-0005",
+      "old_pin_px": [
+        469,
+        501
+      ],
+      "new_pin_px": [
+        474,
+        501
+      ],
+      "reason": "Align to visible arterial; junction remains unverified"
+    }
+  ],
+  "unresolved": {
+    "legacy_location_ids": [
+      "LOC-0001",
+      "LOC-0002",
+      "LOC-0003",
+      "LOC-0004",
+      "LOC-0005",
+      "LOC-0006",
+      "LOC-0007",
+      "LOC-0008",
+      "LOC-0009",
+      "LOC-0010",
+      "LOC-0011",
+      "LOC-0012",
+      "LOC-0013",
+      "LOC-0014",
+      "LOC-0015",
+      "LOC-0016",
+      "LOC-0017",
+      "LOC-0018",
+      "LOC-0019",
+      "LOC-0020",
+      "LOC-0021",
+      "LOC-0022",
+      "LOC-0023",
+      "LOC-0024",
+      "LOC-0025",
+      "LOC-0026"
+    ],
+    "legacy_route_ids": [
+      "RTE-0001",
+      "RTE-0002",
+      "RTE-0003",
+      "RTE-0004",
+      "RTE-0005",
+      "RTE-0006",
+      "RTE-0007",
+      "RTE-0008",
+      "RTE-0009",
+      "RTE-0010",
+      "RTE-0011",
+      "RTE-0012",
+      "RTE-0013",
+      "RTE-0014",
+      "RTE-0015",
+      "RTE-0016",
+      "RTE-0017",
+      "RTE-0018",
+      "RTE-0019",
+      "RTE-0020",
+      "RTE-0021",
+      "RTE-0022",
+      "RTE-0023",
+      "RTE-0024",
+      "RTE-0025"
+    ],
+    "road_topology": "Partial traces only, no legacy route equivalence or connectivity asserted",
+    "coverage": "Surface patches are conservative samples, not complete district boundaries or coastline",
+    "bridge": "Visible east harbor bridge needs deck/elevation and connectivity; do not use water exclusion alone",
+    "buildings": "Roof outline is not ground footprint; building function is assigned fiction, not inferred from pixels",
+    "scale": "Perspective distortion means no uniform meters-per-pixel is assumed"
+  }
+}

@@ -86,3 +86,6 @@ After eight consecutive repetitions of the same reload, display the system notif
 ## Later owner decisions — questionnaire 2026-11-26
 
 See [OWNER_DECISIONS.md](OWNER_DECISIONS.md), Q31–38. Confirmed ordinary Load restores the entire saved world; the previously unresolved rewind scope is now resolved in favor of full rewind. Three slots, explicit deletion when full, two confirmation steps and one world seed remain. Divine Judgement tracking stays outside rewindable state and resets after 15 actions without regression. The player uses prepared contextual options only. No HTML/WebView game medium or final Android technology is selected. Implementation and device testing remain pending.
+
+## Owner refinement after first APK test — 2026-11-30
+Keep fast startup. The multilingual background fragments should move gently and phase in and out, not bounce. Preserve title/menu design and existing Enter behavior; no artificial loading delay or additional startup interaction requested. The five-layer native fade/drift timing is a delegated provisional implementation; verify appearance on device. No symbols behind character creation.

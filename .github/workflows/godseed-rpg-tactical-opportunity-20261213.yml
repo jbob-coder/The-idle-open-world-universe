@@ -1,0 +1,19 @@
+name: GODSEED optional tactical opportunity
+on:
+  push:
+    branches: [review/godseed-rpg-tactical-opportunity-20261213]
+    paths: [.github/workflows/godseed-rpg-tactical-opportunity-20261213.yml, tools/check_b2_tactical_opportunity_gateway.mjs, tools/b2_tactical_opportunity.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/check_b2_tactical_opportunity_gateway.mjs mobile/check_journal_record_actions.mjs tools/check_m3_tactical_history_review.mjs tools/check_natural_tactical_gateway.mjs

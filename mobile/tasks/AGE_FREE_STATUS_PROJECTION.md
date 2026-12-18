@@ -1,0 +1,8 @@
+# Age-free status projection — review candidate
+2026-12-02. Base #282 bd572908dc63a97b349e29daad55ad19cf61a7c5; latest owner rule #249 prohibits character age data and age-derived progression.
+
+## Defect and fix
+The existing CharacterStatus renders String(profile.age) for any non-null profile and says no creation profile exists whenever initialHumanAttributes returns null. V2 profile has no age and cannot use the legacy age-band generator. The component now consumes projectCreationStatus: validated V2 identity and allocations, no age row, no call to age-based generator, explicit unavailable baseline. Missing and malformed profiles are different; only missing profile can expose completion. No new attribute values, XP, HP, finance or effect granted. Existing V1 presentation retained for the legacy route only, NOT approved for release under no-age rule. Free text preserved, not a no-age content audit. The live entrypoint is still V1; saved-character menu, NPC birth fields, V3 writer/host and actual device remain integration dependencies.
+
+## Evidence
+Source ea938e576a9b56bed8cddaf28db625567eafbcee; three exact changed paths read back. Four focused V8 groups, 48/48 assertions using exact committed helper and dependencies (test/assert adapter). CharacterPanels.js change verified by source readback; JSX rendering/device not verified here. Native gate pins exact source and helper, test, component blobs. No actual save writes, migration, host wiring or APK. Request independent 01/03/04 review of presentation and future baseline policy; adopt only compatible source/tests, not verification workflow. Coordinate #278/#280 app base, #281/#282 profile panel/completion, #274/#275 migration, #250 health separately.

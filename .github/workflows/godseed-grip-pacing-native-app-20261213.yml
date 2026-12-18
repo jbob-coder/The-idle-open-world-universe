@@ -1,0 +1,19 @@
+name: GODSEED bounded practice native app
+on:
+  push:
+    branches: [review/godseed-grip-pacing-native-app-20261213]
+    paths: [.github/workflows/godseed-grip-pacing-native-app-20261213.yml, mobile/check_full_app_admission_review.mjs, mobile/skeleton_feature_review.mjs]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-sqlite --test --test-name-pattern='RPG-first bounded practice' mobile/check_full_app_admission_review.mjs
