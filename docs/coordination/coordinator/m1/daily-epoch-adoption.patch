@@ -1,0 +1,12 @@
+diff --git a/tools/b2_daily_activity_candidate.mjs b/tools/b2_daily_activity_candidate.mjs
+--- a/tools/b2_daily_activity_candidate.mjs
++++ b/tools/b2_daily_activity_candidate.mjs
+@@ -24,5 +24,5 @@
+-export function projectB2DailyActivity(view,segments){
+- const exploration=projectB2Exploration(view,segments);
++export function projectB2DailyActivity(view,segments,expectedEpoch='E1'){
++ const exploration=projectB2Exploration(view,segments,expectedEpoch);
+  if(!exploration)return null;
+- const practice=projectB2PracticeHistory(view,segments,exploration);
++ const practice=projectB2PracticeHistory(view,segments,exploration,expectedEpoch);
+  if(!practice)return null;

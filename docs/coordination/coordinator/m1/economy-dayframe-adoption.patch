@@ -1,0 +1,140 @@
+diff --git a/mobile/DayframePanel.js b/mobile/DayframePanel.js
+--- a/mobile/DayframePanel.js
++++ b/mobile/DayframePanel.js
+@@ -3,6 +3,19 @@ import {Pressable,Text,View,StyleSheet} from 'react-native';
+ import {projectDayframe,projectDayframeMonth} from './dayframe.mjs';
+ const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
++const activityLabels=Object.freeze([['movement_ms','Movement'],['wait_ms','Waiting'],['rest_ms','Home rest'],['practice_ms','Practice'],['social_ms','Social'],['observation_ms','Observation'],['employment_ms','Job application and agreement'],['work_ms','Work'],['purchase_ms','Purchases']]);
++const duration=ms=>String(ms/1000)+' s';
++function ActivitySummary({activity,date}){
++ if(!activity||activity.today?.date!==date)return <Text style={s.note}>Recorded activity unavailable.</Text>;
++ return <View style={{gap:6}}>
++  <Text style={s.heading}>Today's recorded activity</Text>
++  {activityLabels.map(([key,label])=><Text key={key} style={s.note}>{label}: {duration(activity.today[key])}</Text>)}
++  <Text style={s.heading}>Total today: {duration(activity.today.recorded_ms)}</Text>
++  <Text style={s.heading}>Recent activity</Text>
++  {activity.recent_days.map(row=><Text key={row.date} style={s.note}>{row.date}: {duration(row.recorded_ms)}</Text>)}
++  <Text style={s.note}>Only committed actions are counted. Home rest records time, not healing or sleep.</Text>
++ </View>;
++}
+ export function DayframePanel({view}){
+  const [selection,setSelection]=useState(null);
+  const current=projectDayframe(view),month=projectDayframeMonth(view,selection);
+@@ -15,6 +28,7 @@ export function DayframePanel({view}){
+   <View style={s.week}>{weekdays.map(d=><Text key={d} style={[s.cell,s.note]}>{d}</Text>)}</View>
+   {Array.from({length:month.cells.length/7},(_,row)=><View style={s.week} key={row}>{month.cells.slice(row*7,row*7+7).map((d,col)=><View key={col} style={[s.cell,d?.current&&s.today]}>{d&&<Text accessibilityLabel={d.date+(d.current?', current fictional date':'')} style={[s.day,d.current&&s.todayText]}>{d.day}</Text>}</View>)}</View>)}
+   {control('Return to today',()=>setSelection(null),selection===null)}
++  <ActivitySummary activity={view?.dailyActivity} date={current.date}/>
+   <Text style={s.note}>Calendar browsing does not advance fictional time. Appointments are not connected.</Text>
+  </View>;
+ }
+diff --git a/tools/b2_daily_activity_candidate.mjs b/tools/b2_daily_activity_candidate.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/b2_daily_activity_candidate.mjs
+@@ -0,0 +1,51 @@
++// Review-only daily accounting for an already validated M1-A controller frame.
++// No simulation, inferred needs, rewards, schedule, save changes or wall-clock time.
++import {projectB2Exploration} from './b2_chronicle.mjs';
++import {projectB2PracticeHistory} from './b2_practice_history.mjs';
++import {isTrainingPractice} from './b2_training.mjs';
++import {isMinuteWait,isHomeRest} from './b2_wait.mjs';
++import {isB2Message} from './b2_whisper.mjs';
++import {fromTick} from './world_calendar.mjs';
++const DAY=86400000;
++const fields=['movement_ms','wait_ms','rest_ms','practice_ms','social_ms','observation_ms','employment_ms','work_ms','purchase_ms'];
++const empty=()=>Object.fromEntries(fields.map(k=>[k,0]));
++const sum=row=>fields.reduce((n,k)=>n+row[k],0);
++const date=t=>{const d=fromTick(t);return [String(d.year).padStart(4,'0'),String(d.month).padStart(2,'0'),String(d.day).padStart(2,'0')].join('-');};
++function category(row){
++ if(['TRAVEL','RETURN','RESUME'].includes(row))return 'movement_ms';
++ if(isHomeRest(row))return 'rest_ms';
++ if(row==='WAIT'||isMinuteWait(row))return 'wait_ms';
++ if(isTrainingPractice(row))return 'practice_ms';
++ if(row==='LOOK')return 'observation_ms';
++ if(row==='APPLY_JOB'||row==='ACCEPT_JOB')return 'employment_ms';
++ if(row==='WORK_SHIFT')return 'work_ms';
++ if(row==='BUY_SUPPLY')return 'purchase_ms';
++ if(['GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT'].includes(row)||isB2Message(row))return 'social_ms';
++ return null;
++}
++// Called only with the controller's validated scoped receipt history. The
++// Chronicle and practice projections are consistency checks, not authorization.
++export function projectB2DailyActivity(view,segments,expectedEpoch='E1'){
++ const exploration=projectB2Exploration(view,segments,expectedEpoch);
++ if(!exploration)return null;
++ const practice=projectB2PracticeHistory(view,segments,exploration,expectedEpoch);
++ if(!practice)return null;
++ const today=Math.floor(view.now_ms/DAY),first=Math.max(0,today-6);
++ const daily=Array.from({length:today-first+1},()=>empty()),all=empty();
++ for(const segment of segments){
++  const r=JSON.parse(segment.receipt_bytes),key=category(r.source_row_id);
++  if(key===null)return null;
++  all[key]+=r.end_ms-r.start_ms;
++  // Half-open intervals; never count time before the recorded history.
++  for(let t=Math.max(r.start_ms,first*DAY);t<r.end_ms;){
++   const day=Math.floor(t/DAY),end=Math.min((day+1)*DAY,r.end_ms);
++   daily[day-first][key]+=end-t;t=end;
++  }
++ }
++ const a=exploration.activity;
++ if(sum(all)!==a.elapsed_ms||all.movement_ms!==a.movement_ms||all.wait_ms+all.rest_ms!==a.wait_ms||
++    all.practice_ms!==practice.total_ms||all.practice_ms+all.social_ms+all.observation_ms+all.employment_ms+all.work_ms+all.purchase_ms!==a.other_ms)return null;
++ const rows=daily.map((d,i)=>Object.freeze({date:date((first+i)*DAY),...d,recorded_ms:sum(d)}));
++ if(rows.some((d,i)=>d.practice_ms!==practice.recent_days[i]?.practice_ms))return null;
++ return Object.freeze({version:'b2-daily-activity-review-v1',total:Object.freeze({...all,recorded_ms:sum(all)}),today:rows.at(-1),recent_days:Object.freeze(rows)});
++}
+diff --git a/tools/check_m1_economy_dayframe_convergence.mjs b/tools/check_m1_economy_dayframe_convergence.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/check_m1_economy_dayframe_convergence.mjs
+@@ -0,0 +1,28 @@
++// Completion-first convergence of existing #321 Dayframe and #322 economy.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {createM1aPlayerSession} from './m1a_player_session.mjs';
++import {createM1aDemoGateway,NPC_CLOCK_FIXTURE_SEED} from './m1a_demo_gateway.mjs';
++import {createAtomicMemoryStore} from './world_persistence_reference.mjs';
++import {resolveNovelPassage} from '../mobile/b2_novel.mjs';
++const load=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
++test('one ordinary-life session: rest, practice, travel, employment, work, purchase and reopen',async()=>{
++ const store=createAtomicMemoryStore(),opts={store,fixture:load('../data/npcs/m1a_synthetic_agefree.review.json'),routeCatalog:load('../data/world/local_route_design.json'),npcClock:true,seed:NPC_CLOCK_FIXTURE_SEED,expectedEpoch:'ECO-DAY-REVIEW',economyReview:true};
++ let seq=0;
++ const make=()=>createM1aPlayerSession({gateway:createM1aDemoGateway(opts),newCommandId:()=>'ECO-DAY-'+(++seq),expectedEpoch:opts.expectedEpoch,renderPassage:s=>resolveNovelPassage(s).text});
++ let session=make(),s=await session.refresh();
++ assert.equal(s.view.dailyActivity.total.recorded_ms,0);
++ for(const row of ['REST_HOME','WAIT_MINUTE','TRAIN_BALANCE','TRAVEL','RESUME','TRAVEL','RESUME','RESUME','APPLY_JOB','ACCEPT_JOB','WORK_SHIFT','BUY_SUPPLY']){
++  const c=s.view.choices.find(x=>x.id===row+'-'+s.view.revision);assert.ok(c,row);
++  const bytes=store.read(),prior=s.view.dailyActivity;
++  session.select(c.id);assert.equal(store.read(),bytes);assert.deepEqual(session.state().view.dailyActivity,prior);
++  s=await session.continue();assert.ok(s.view.dailyActivity,row);assert.equal(s.recoveryRequired,false);
++ }
++ const total=s.view.dailyActivity.total;
++ assert.equal(total.rest_ms,300000);assert.equal(total.wait_ms,60000);assert.equal(total.practice_ms,60000);
++ assert.equal(total.movement_ms,15000);assert.equal(total.employment_ms,10000);assert.equal(total.work_ms,60000);assert.equal(total.purchase_ms,5000);assert.equal(total.recorded_ms,510000);
++ assert.equal(s.view.activity.elapsed_ms,total.recorded_ms);assert.equal(s.view.ownStatus.credits.clean_minor,10);
++ const bytes=store.read(),report=s.view.dailyActivity,passages=s.passages;
++ session=make();s=await session.refresh();assert.deepEqual(s.view.dailyActivity,report);assert.deepEqual(s.passages,passages);assert.equal(store.read(),bytes);
++});
+diff --git a/tools/m1a_player_session.mjs b/tools/m1a_player_session.mjs
+--- a/tools/m1a_player_session.mjs
++++ b/tools/m1a_player_session.mjs
+@@ -2,6 +2,7 @@
+ import {createNarrativePlayerFlow} from './narrative_player_flow.mjs';
+ import {projectB2Exploration} from './b2_chronicle.mjs';
+ import {projectB2PracticeHistory} from './b2_practice_history.mjs';
++import {projectB2DailyActivity} from './b2_daily_activity_candidate.mjs';
+ import {isB2Message,projectB2Whisper} from './b2_whisper.mjs';
+ import {projectB2Contacts} from './b2_contacts.mjs';
+ import {projectB2ObservationObjective} from './b2_observation_objective.mjs';
+@@ -23,7 +24,7 @@ export function createM1aPlayerSession({gateway,newCommandId,renderPassage=null,
+     return {busy,pending:!!s.pending||cleanupBlocked,recoveryRequired,notice,selected:s.selected?.choice_id??null,
+       view:v?{date:v.display_date,location:v.location.label??'In transit',
+         actor:v.actor_id,ownStatus:v.own_status,choices:v.choices.filter(c=>!isB2Message(c.row_id)).map(c=>({id:c.choice_id,label:c.row_id==='WAIT'?'Wait here':c.label,...(c.preview.warning_text?{consequence:c.preview.warning_text}:{})})),
+-        revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration,expectedEpoch)}:null,
++        revision:v.actor_visible_revision,activity:exploration?.activity??null,practice:projectB2PracticeHistory(v,s.segments,exploration,expectedEpoch),dailyActivity:projectB2DailyActivity(v,s.segments,expectedEpoch)}:null,
+       journal:exploration?{...exploration.journal,...(clockObjectives?{observationObjective:projectB2ObservationObjective(v,s.segments,exploration,true)}:{})}:null,map:exploration?.map??null,contacts,whisper:projectB2Whisper(v,s.segments,contacts,expectedEpoch),
+       passages:s.segments.map(x=>({key:x.key,text:renderPassage?renderPassage(x):x.text}))};
+   }catch(e){recoveryRequired=true;throw e;}}

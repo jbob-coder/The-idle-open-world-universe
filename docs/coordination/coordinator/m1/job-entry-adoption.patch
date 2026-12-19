@@ -1,0 +1,376 @@
+diff --git a/tools/b2_chronicle.mjs b/tools/b2_chronicle.mjs
+--- a/tools/b2_chronicle.mjs
++++ b/tools/b2_chronicle.mjs
+@@ -3,6 +3,7 @@
+ import {validTrainingReceipt,isBalancePractice,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,controlSpacingRemaining} from './b2_training.mjs';
+ import {MINUTE_WAIT_ROW,isMinuteWait,validMinuteWaitReceipt,HOME_REST_ROW,isHomeRest,validHomeRestReceipt} from './b2_wait.mjs';
+ import {messageRows,isB2Message} from './b2_whisper.mjs';
++import {jobRows,isJobRow,JOB_MS} from './b2_job_entry_candidate.mjs';
+ import {fromTick,MAX_TICK} from './world_calendar.mjs';
+ const validTick=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_TICK;
+ const scope=(r,expectedEpoch)=>typeof expectedEpoch==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(expectedEpoch)&&r?.world_id==='M1A-FIX'&&r.epoch_id===expectedEpoch&&r.actor_id==='FIX-P';
+@@ -25,7 +26,7 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
+   if(!scope(r,expectedEpoch)||r.content_version!=='m1a-demo-v1'||r.resulting_public_head?.actor_visible_revision!==i+1||
+      typeof r.receipt_id!=='string'||seen.has(r.receipt_id)||!validTick(r.start_ms)||!validTick(r.end_ms)||
+      r.end_ms<=r.start_ms||(end!==null&&r.start_ms!==end)||r.end_ms>view.now_ms||
+-     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows].includes(r.source_row_id)||
++     !Array.isArray(r.own_effects)||!['WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT','TRAVEL','RETURN','RESUME',...trainingRows,...messageRows,...jobRows].includes(r.source_row_id)||
+      r.source_choice_id!==r.source_row_id+'-'+i)return null;
+   seen.add(r.receipt_id);end=r.end_ms;
+   const duration=r.end_ms-r.start_ms;activity.actions++;activity.elapsed_ms+=duration;
+@@ -37,6 +38,10 @@ export function projectB2Exploration(view,segments,expectedEpoch='E1'){
+    if(r.source_row_id==='TALK'&&r.outcome==='completed')activity.accepted_conversations++;
+    continue;
+   }
++  if(isJobRow(r.source_row_id)){
++   if(position!==2||target!==null||r.outcome!=='completed'||duration!==JOB_MS||r.own_effects.length!==0||r.observed_facts?.length!==1)return null;
++   continue;
++  }
+   if(isTrainingPractice(r.source_row_id)){
+    if(position!==0||target!==null||!validTrainingReceipt(r))return null;
+    if(!isBalancePractice(r.source_row_id)&&activity.balance_foundation_sessions!==FOUNDATION_REQUIRED)return null;
+diff --git a/tools/b2_job_entry_candidate.mjs b/tools/b2_job_entry_candidate.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/b2_job_entry_candidate.mjs
+@@ -0,0 +1,31 @@
++// Review-only B2 public employment notice and application. No actual offer, pay,
++// account creation or employer decision. Explicit synthetic vacancy, not live canon.
++// State is derived from the existing committed actor receipt chain, not a new store.
++import {stageM1aPlayerJobApplicationCandidate} from './m1a_player_agreement_admission_candidate.mjs';
++export const jobRows=Object.freeze(['JOB_DISCOVER','JOB_APPLY']);
++export const isJobRow=row=>jobRows.includes(row);
++const labels=Object.freeze({JOB_DISCOVER:'Read maintenance vacancy notice',JOB_APPLY:'Apply for maintenance assistant position'});
++export const JOB_MS=5000;
++const requireThat=(v,m)=>{if(!v)throw Error(m)};
++export function openB2JobEntry(){return {lead:null,application:null};}
++function vacancy(scope,opening){return {id:'FIX-JOB-VACANCY',version:1,world_id:scope.world_id,epoch_id:scope.epoch_id,status:'open',role_id:'JOB-0004',worksite_id:'LOC-0003',task_id:'FIX-ASSIST-TASK',employer_entity_id:'FIX-ORG',employer_account_id:'FIX-EMPLOYER',closes_ms:opening+3600000};}
++export function availableB2JobEntry(state,player,now,opening,enabled){
++ if(enabled!==true||player?.location_id!=='LOC-0003'||player.transit!==null||now<opening||now+JOB_MS>=opening+3600000||state.application!==null)return [];
++ const row=state.lead===null?'JOB_DISCOVER':'JOB_APPLY';
++ return [{row,label:labels[row]}];
++}
++export function stageB2JobEntry(state,player,row,start,end,revision,scope,opening,enabled){
++ requireThat(Number.isSafeInteger(revision)&&revision>0&&end===start+JOB_MS&&availableB2JobEntry(state,player,start,opening,enabled).some(c=>c.row===row),'fixture employment entry unavailable');
++ requireThat(scope.world_id==='M1A-FIX'&&scope.actor_id==='FIX-P','foreign job scope');
++ const v=vacancy(scope,opening),event='FIX-JOB-'+revision;
++ if(row==='JOB_DISCOVER'){
++  const lead={world_id:scope.world_id,epoch_id:scope.epoch_id,actor_id:scope.actor_id,vacancy_id:v.id,vacancy_version:v.version,observation_event_id:event,observed_ms:end,channel:'record'};
++  return {state:{lead,application:null},fact:{fact_id:event,source_id:'FIX-JOB-NOTICE',as_of_ms:end,text:'Building management lists a maintenance assistant vacancy. Applications are open; employment is not guaranteed.',certainty:'observed'}};
++ }
++ // These identity records belong solely to the synthetic review fixture.
++ // This stage creates no account, lot, grant, work agreement or compensation.
++ const context={version:'m1a-job-application-review-v1',world_id:scope.world_id,epoch_id:scope.epoch_id,revision:revision-1,now_ms:end,player:{actor_id:scope.actor_id,control:'player',life_status:'living',account_id:'FIX-PLAYER-ACCOUNT',account_owner_id:scope.actor_id},employer:{entity_id:'FIX-ORG',account_id:'FIX-EMPLOYER',account_owner_id:'FIX-ORG',representative_actor_id:'FIX-W'},vacancy:v,application:null};
++ const request={world_id:scope.world_id,epoch_id:scope.epoch_id,actor_id:scope.actor_id,vacancy_id:v.id,vacancy_version:v.version,expected_revision:revision-1,submitted_ms:end,application_id:'FIX-APP-'+revision,application_event_id:event,discovery_event_id:state.lead.observation_event_id};
++ const {application}=stageM1aPlayerJobApplicationCandidate(context,state.lead,request);
++ return {state:{lead:state.lead,application},fact:{fact_id:event,source_id:'FIX-JOB-NOTICE',as_of_ms:end,text:'Your maintenance assistant application has been submitted. The employer has not made a decision.',certainty:'observed'}};
++}
+diff --git a/tools/m1a_demo_gateway.mjs b/tools/m1a_demo_gateway.mjs
+--- a/tools/m1a_demo_gateway.mjs
++++ b/tools/m1a_demo_gateway.mjs
+@@ -21,6 +21,7 @@ import {resolveB2Contact,replayB2Contact} from './m1a_contact.mjs';
+ import {messageRows,isB2Message,b2MessageText} from './b2_whisper.mjs';
+ import {BALANCE_PRACTICE_ROW,BALANCE_PRACTICE_MS,canPracticeBalance,isBalancePractice,CONTROL_PRACTICE_ROW,FOUNDATION_REQUIRED,trainingRows,isTrainingPractice,advanceFoundation,canPracticeTraining,controlSpacingRemaining} from './b2_training.mjs';
+ import {MINUTE_WAIT_ROW,MINUTE_WAIT_MS,isMinuteWait,canWaitMinute,HOME_REST_ROW,HOME_REST_MS,isHomeRest,canHomeRest} from './b2_wait.mjs';
++import {jobRows,isJobRow,JOB_MS,openB2JobEntry,availableB2JobEntry,stageB2JobEntry} from './b2_job_entry_candidate.mjs';
+ export const NPC_CLOCK_FIXTURE_SEED='M1A-FIXTURE-clock-v1';
+ 
+ const MAX_CHECKPOINT_CHARS=3000000;
+@@ -82,7 +83,9 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+  const conversation=row=>['TALK','ASK_NAME','ASK_CONTACT'].includes(row);
+  // Replay only deterministic fixture player movement, not NPC decisions or
+  // historical access policy. A shaped receipt is not proof of an actual arrival.
+- function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0){
++ const jobScope={world_id:admission.world_id,epoch_id:admission.epoch_id,actor_id:playerId};
++ const jobStage=(job,p,row,start,end,revision)=>isJobRow(row)?stageB2JobEntry(job,p,row,start,end,revision,jobScope,opening,npcClock):null;
++ function auditPlayerReceipt(player,r,revision,npc=initial.npc,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,job=openB2JobEntry()){
+    const start=r.start_ms,end=r.end_ms,move=moving(r.source_row_id);
+    ok(end===(conversation(r.source_row_id)?conversationWindow(opening,start).end:start+(move?3000:isTrainingPractice(r.source_row_id)?BALANCE_PRACTICE_MS:isHomeRest(r.source_row_id)?HOME_REST_MS:isMinuteWait(r.source_row_id)?MINUTE_WAIT_MS:5000)),'fixture receipt interval mismatch');
+    let next=player,effects=[],outcome='completed';
+@@ -130,7 +133,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+    if(r.source_row_id==='END_CONTACT')ok(knownContact&&player.transit===null,'fixture contact withdrawal not authorized');
+    const activity=next.transit?{remaining_mm:graph.route(next.transit.route_id).distance_m*1000-next.transit.progress_mm}:null;
+    ok(r.outcome===outcome&&equal(r.own_effects,effects)&&equal(r.activity_view,activity)&&
+-      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):[])&&
++      equal(r.visible_event_ids,['FIX-PLAYER-'+revision])&&equal(r.observed_facts,r.source_row_id==='LOOK'?observation(player,initial.npc,end,revision):isJobRow(r.source_row_id)?[jobStage(job,player,r.source_row_id,start,end,revision).fact]:[])&&
+       equal(r.visible_counterparty_response,response),'fixture receipt causal mismatch');
+    return next;
+  }
+@@ -149,23 +152,25 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+       root.world?.player?.actor_id===playerId,'invalid fixture checkpoint');
+    // A record's digest proves byte integrity, not its journal envelope semantics.
+    const commands = new Set();
+-   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null;
++   let end = opening, player = initial.player, observed=false, memory=null, relationship=npcClock?openB2Relationship(initial.npc,admission.epoch_id):null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,job=openB2JobEntry();
+    for (const [i, item] of root.receipts.entries()) {
+      const r = item?.receipt;
+      ok(exact(item,['command_id','choice_id','receipt']) && id(item.command_id) &&
+        id(item.choice_id) && !commands.has(item.command_id) && r &&
+        r.command_id===item.command_id && r.source_choice_id===item.choice_id &&
+        r.receipt_id===`RCPT-${item.command_id}` && r.world_id===admission.world_id &&
+        r.epoch_id===admission.epoch_id && r.actor_id===playerId &&
+-       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT',...trainingRows,...messageRows].includes(r.source_row_id) &&
++       ['TRAVEL','RETURN','RESUME','WAIT',MINUTE_WAIT_ROW,HOME_REST_ROW,'LOOK','GREET','GREET_AGAIN','TALK','ASK_NAME','ASK_CONTACT','END_CONTACT',...trainingRows,...messageRows,...jobRows].includes(r.source_row_id) &&
+        item.choice_id===`${r.source_row_id}-${i}` && r.start_ms===end &&
+        int(r.end_ms) && r.end_ms>r.start_ms && r.end_ms<=MAX_TICK &&
+        r.resulting_public_head?.actor_visible_revision===i+1 &&
+        r.content_version==='m1a-demo-v1','invalid fixture receipt chain');
+      validateM1aScopedReceipt(r,{command_id:item.command_id,choice_id:item.choice_id,
+        row_id:r.source_row_id,world_id:admission.world_id,epoch_id:admission.epoch_id,
+        actor_id:playerId,actor_visible_revision:i,prepared_ms:end});
+-     player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation);
++     const nextJob=jobStage(job,player,r.source_row_id,r.start_ms,r.end_ms,i+1);
++     player=auditPlayerReceipt(player,r,i+1,root.world.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,job);
++     if(nextJob)job=nextJob.state;
+      foundation=advanceFoundation(foundation,r.source_row_id);
+      if(r.source_row_id===CONTROL_PRACTICE_ROW)lastControlEnd=r.end_ms;
+      if(r.source_row_id==='ASK_NAME'&&r.outcome==='completed')knownName={fact_id:'FIX-NAME-'+(i+1),source_id:r.visible_counterparty_response.source_id,as_of_ms:r.end_ms,text:r.visible_counterparty_response.text,certainty:'reported'};
+@@ -183,7 +188,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+    ok(equal(player,root.world.player),'fixture receipt player head mismatch');
+    if(npcClock)auditNpcClock(root.world);
+    else ok(!Object.hasOwn(root.world,'npc_clock'),'incompatible NPC clock state');
+-   return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd};
++   return {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job};
+  }
+  const makeChoice=(world,row,label,durationMs,relationship=null)=>({
+    choice_id:`${row}-${world.revision}`,row_id:row,row_version:'m1a-demo-v1',
+@@ -198,7 +203,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+    ok(allowed===true||allowed===false,'invalid route authority result');
+    return allowed;
+  };
+- function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
++ function available(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,job=openB2JobEntry()){
+    const p=world.player, choices=[];
+    if(p.transit){
+      const t=p.transit,r=graph.route(t.route_id);
+@@ -226,12 +231,13 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+    if(knownContact&&p.transit===null&&world.now_ms+5000<=MAX_TICK)for(const row of messageRows)if(!sentMessages.has(row))choices.push(makeChoice(world,row,b2MessageText(row),5000));
+    if(canPracticeBalance(p,npcClock)&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,BALANCE_PRACTICE_ROW,'Practise balance for one minute',BALANCE_PRACTICE_MS));
+    if(canPracticeTraining(p,npcClock,CONTROL_PRACTICE_ROW,foundation)&&controlSpacingRemaining(lastControlEnd,world.now_ms)===0&&world.now_ms+BALANCE_PRACTICE_MS<=MAX_TICK)choices.push(makeChoice(world,CONTROL_PRACTICE_ROW,'Practise controlled weight shifts for one minute',BALANCE_PRACTICE_MS));
++   for(const c of availableB2JobEntry(job,p,world.now_ms,opening,npcClock))choices.push(makeChoice(world,c.row,c.label,JOB_MS));
+    choices.push(makeChoice(world,'WAIT','Wait here for five seconds',5000));
+    if(canWaitMinute(p,npcClock)&&world.now_ms+MINUTE_WAIT_MS<=MAX_TICK)choices.push(makeChoice(world,MINUTE_WAIT_ROW,'Wait here for one minute',MINUTE_WAIT_MS));
+    if(canHomeRest(p,npcClock)&&world.now_ms+HOME_REST_MS<=MAX_TICK)choices.push(makeChoice(world,HOME_REST_ROW,'Rest at home for five minutes',HOME_REST_MS));
+    return choices;
+  }
+- function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null){
++ function view(world,observed=false,memory=null,relationship=null,knownName=null,knownContact=null,sentMessages=new Set(),foundation=0,lastControlEnd=null,job=openB2JobEntry()){
+    const t=world.player.transit;
+    const remaining=t?graph.route(t.route_id).distance_m*1000-t.progress_mm:0;
+    const location=t?{route_id:t.route_id,traversed_mm:t.progress_mm,remaining_mm:remaining}:
+@@ -242,7 +248,7 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+      location,own_status:{},visible_facts:[...(knownName?[copy(knownName)]:[]),...(knownContact?[copy(knownContact)]:[])],known_capabilities:[],
+      active_activity:t?{kind:'travel',route_id:t.route_id,
+        traversed_mm:t.progress_mm,remaining_mm:remaining}:null,
+-     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)};
++     choices:available(world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job)};
+  }
+  const buildWork=(s,end,event)=>({
+    world_id:s.world_id,epoch_id:s.epoch_id,causal_event_id:event,activity_id:'ACT-WORK-1',
+@@ -341,31 +347,32 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+  function submit(command){
+    ok(exact(command,['choice_id','command_id'])&&id(command.choice_id)&&id(command.command_id),
+       'invalid submitted command');
+-   const {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();
++   const {raw,root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job}=read();
+    const replay=root.receipts.find(x=>x.command_id===command.command_id);
+    if(replay){
+      ok(replay.choice_id===command.choice_id,'divergent command identity');
+      return {status:'committed',receipt:copy(replay.receipt)};
+    }
+-   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd).find(c=>c.choice_id===command.choice_id);
++   const choice=available(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job).find(c=>c.choice_id===command.choice_id);
+    if(!choice||root.world.now_ms>choice.expires_ms)return {status:'rejected'};
+    const result=stage(root.world,choice,memory,relationship,knownName);
+    if(result===null)return {status:'rejected'};
+    const greeting=['GREET','GREET_AGAIN'].includes(choice.row_id)?
+      resolveM1aGreeting(result.state.npc,result.receipt.start_ms,result.receipt.end_ms,choice.row_id==='GREET_AGAIN'?memory:null):null;
++   const stagedJob=jobStage(job,root.world.player,choice.row_id,result.receipt.start_ms,result.receipt.end_ms,result.state.revision);
+    const receipt={receipt_id:`RCPT-${command.command_id}`,
+      command_id:command.command_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
+      actor_id:playerId,source_choice_id:choice.choice_id,source_row_id:choice.row_id,
+      start_ms:result.receipt.start_ms,end_ms:result.receipt.end_ms,
+      outcome:result.talk?.outcome??greeting?.outcome??result.receipt.outcome,visible_event_ids:[`FIX-PLAYER-${result.state.revision}`],
+-     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):[],own_effects:result.receipt.own_effects,
++     observed_facts:choice.row_id==='LOOK'?observation(result.state.player,result.state.npc,result.state.now_ms,result.state.revision):stagedJob?[stagedJob.fact]:[],own_effects:result.receipt.own_effects,
+      visible_counterparty_response:result.talk?.response??greeting?.response??null,activity_view:result.receipt.activity_view,
+      resulting_public_head:{actor_visible_revision:result.state.revision},
+      content_version:'m1a-demo-v1'};
+    validateM1aScopedReceipt(receipt,{command_id:command.command_id,choice_id:choice.choice_id,
+      row_id:choice.row_id,world_id:root.world.world_id,epoch_id:root.world.epoch_id,
+      actor_id:playerId,actor_visible_revision:root.revision,prepared_ms:root.world.now_ms});
+-   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation),result.state.player),
++   ok(equal(auditPlayerReceipt(root.world.player,receipt,result.state.revision,result.state.npc,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,job),result.state.player),
+       'fixture staged player mismatch');
+    if(npcClock)auditNpcClock(result.state);
+    if(['GREET','GREET_AGAIN','TALK'].includes(receipt.source_row_id))advanceB2Relationship(relationship,receipt);
+@@ -409,8 +416,8 @@ export function createM1aDemoGateway({store,fixture,routeCatalog,playerId='FIX-P
+    return {status:'pending'};
+  }
+  read(); // Reject incompatible stored data before exposing a gateway.
+- return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd)},
+-   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd),receipts:root.receipts.map(item=>copy(item.receipt))};},
++ return Object.freeze({readView:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job}=read();return view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job)},
++   readFrame:async()=>{const {root,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job}=read();return {view:view(root.world,observed,memory,relationship,knownName,knownContact,sentMessages,foundation,lastControlEnd,job),receipts:root.receipts.map(item=>copy(item.receipt))};},
+    submit:async command=>submit(command),
+    reconcile:async command=>reconcile(command),
+    reconcilePrepared:async binding=>reconcilePrepared(binding)});
+diff --git a/tools/m1a_player_agreement_admission_candidate.mjs b/tools/m1a_player_agreement_admission_candidate.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/m1a_player_agreement_admission_candidate.mjs
+@@ -0,0 +1,139 @@
++// Review-only agreement acceptance stage. Not a vacancy generator, scheduler,
++// ledger or authenticated player API. Caller supplies canonical current records
++// and verified consent/decision events from one authoritative world transaction.
++// Reserve all IDs globally, consume the offer and publish agreement in one CAS.
++// Exact command retry returns original committed receipt via existing host.
++const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
++const uint=x=>Number.isSafeInteger(x)&&x>=0;
++const tick=x=>uint(x)&&x<=315537897599999;
++const exact=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
++const ok=(v,m)=>{if(!v)throw Error(m)};
++const termsKeys=['role_id','worksite_id','task_id','worker_account_id','employer_entity_id','employer_account_id','rate_minor_per_hour','currency','effective_from_ms','effective_until_ms','pay_policy_id'];
++function validTerms(t){
++ return exact(t,termsKeys)&&['role_id','worksite_id','task_id','worker_account_id','employer_entity_id','employer_account_id','pay_policy_id'].every(k=>id(t[k]))&&uint(t.rate_minor_per_hour)&&t.rate_minor_per_hour>0&&t.currency==='CR'&&tick(t.effective_from_ms)&&(t.effective_until_ms===null||tick(t.effective_until_ms)&&t.effective_until_ms>t.effective_from_ms);
++}
++const sameTerms=(a,b)=>validTerms(a)&&validTerms(b)&&termsKeys.every(k=>a[k]===b[k]);
++export function stageM1aPlayerAgreementAdmissionCandidate(context,consent){
++ const c=context,o=c?.offer,p=c?.player,e=c?.employer;
++ ok(exact(c,['version','world_id','epoch_id','revision','now_ms','player','employer','offer','existing_agreement_ids'])&&c.version==='m1a-player-agreement-review-v1'&&id(c.world_id)&&id(c.epoch_id)&&uint(c.revision)&&tick(c.now_ms),'invalid admission context');
++ ok(exact(p,['actor_id','control','life_status','account_id','account_owner_id'])&&id(p.actor_id)&&p.control==='player'&&p.life_status==='living'&&id(p.account_id)&&p.account_owner_id===p.actor_id,'invalid player account authority');
++ ok(exact(e,['entity_id','account_id','account_owner_id','representative_actor_id'])&&[e.entity_id,e.account_id,e.representative_actor_id].every(id)&&e.account_owner_id===e.entity_id&&e.entity_id!==p.actor_id&&e.account_id!==p.account_id&&e.representative_actor_id!==p.actor_id,'invalid employer account authority');
++ ok(Array.isArray(c.existing_agreement_ids)&&Array.from(c.existing_agreement_ids).every(id)&&new Set(c.existing_agreement_ids).size===c.existing_agreement_ids.length,'invalid agreement registry projection');
++ ok(exact(o,['id','version','world_id','epoch_id','candidate_actor_id','status','prepared_ms','expires_ms','terms','employer_decision_event_id','representative_actor_id','eligibility_evidence_id'])&&id(o.id)&&uint(o.version)&&o.version>0&&o.world_id===c.world_id&&o.epoch_id===c.epoch_id&&o.candidate_actor_id===p.actor_id&&o.status==='offered'&&tick(o.prepared_ms)&&tick(o.expires_ms)&&o.prepared_ms<=c.now_ms&&c.now_ms<o.expires_ms&&id(o.employer_decision_event_id)&&id(o.eligibility_evidence_id)&&o.representative_actor_id===e.representative_actor_id&&validTerms(o.terms),'unavailable or invalid employer offer');
++ const t=o.terms;
++ ok(t.worker_account_id===p.account_id&&t.employer_account_id===e.account_id&&t.employer_entity_id===e.entity_id&&c.now_ms<=t.effective_from_ms&&(t.effective_until_ms===null||c.now_ms<t.effective_until_ms),'offer account or effective interval mismatch');
++ ok(exact(consent,['world_id','epoch_id','actor_id','offer_id','offer_version','expected_revision','accepted_ms','agreement_id','accepted_event_id','player_consent_event_id','employer_decision_event_id','terms'])&&consent.world_id===c.world_id&&consent.epoch_id===c.epoch_id&&consent.actor_id===p.actor_id&&consent.offer_id===o.id&&consent.offer_version===o.version&&consent.expected_revision===c.revision&&consent.accepted_ms===c.now_ms&&id(consent.agreement_id)&&id(consent.accepted_event_id)&&id(consent.player_consent_event_id)&&consent.employer_decision_event_id===o.employer_decision_event_id&&sameTerms(consent.terms,t),'stale or mismatched player consent');
++ ok(!c.existing_agreement_ids.includes(consent.agreement_id)&&new Set([consent.accepted_event_id,consent.player_consent_event_id,o.employer_decision_event_id,o.eligibility_evidence_id]).size===4,'duplicate agreement or evidence identity');
++ // Future-start agreements remain pending. The coordinator must enforce the
++ // effective interval at every actual work admission; the NPC reducer alone
++ // does not establish this rule. No retroactive work before acceptance.
++ // Retain references to existing accounts: no new account, opening grant,
++ // hours worked, wage transfer or eligibility decision is created here.
++ return {agreement:{id:consent.agreement_id,version:1,...Object.fromEntries(termsKeys.map(k=>[k,t[k]])),worker_id:p.actor_id,status:c.now_ms===t.effective_from_ms?'accepted_active':'accepted_pending',accepted_event_id:consent.accepted_event_id,accepted_ms:c.now_ms,earned_minor:0,payable_minor:0,paid_minor:0,carry_numerator:0},consumed_offer:{id:o.id,version:o.version,status:'accepted'},evidence:{player_consent_event_id:consent.player_consent_event_id,employer_decision_event_id:o.employer_decision_event_id,eligibility_evidence_id:o.eligibility_evidence_id}};
++}
++
++// Review-only bridge from scoped discovery to an actual employer decision.
++// The authoritative host supplies these records, not the UI or lead generator.
++// Each result is staged data only: reserve IDs, update vacancy/offer capacity,
++// and publish application/decision/evidence atomically with the real command.
++const applicationKeys=['id','world_id','epoch_id','actor_id','vacancy_id','vacancy_version','role_id','employer_entity_id','submitted_ms','discovery_event_id','application_event_id','status'];
++function jobContext(c){
++ const p=c?.player,e=c?.employer,v=c?.vacancy;
++ ok(exact(c,['version','world_id','epoch_id','revision','now_ms','player','employer','vacancy','application'])&&c.version==='m1a-job-application-review-v1'&&id(c.world_id)&&id(c.epoch_id)&&uint(c.revision)&&tick(c.now_ms),'invalid job context');
++ ok(exact(p,['actor_id','control','life_status','account_id','account_owner_id'])&&id(p.actor_id)&&p.control==='player'&&p.life_status==='living'&&id(p.account_id)&&p.account_owner_id===p.actor_id,'invalid player account authority');
++ ok(exact(e,['entity_id','account_id','account_owner_id','representative_actor_id'])&&[e.entity_id,e.account_id,e.representative_actor_id].every(id)&&e.account_owner_id===e.entity_id&&e.entity_id!==p.actor_id&&e.account_id!==p.account_id&&e.representative_actor_id!==p.actor_id,'invalid employer account authority');
++ ok(exact(v,['id','version','world_id','epoch_id','status','role_id','worksite_id','task_id','employer_entity_id','employer_account_id','closes_ms'])&&id(v.id)&&uint(v.version)&&v.version>0&&v.world_id===c.world_id&&v.epoch_id===c.epoch_id&&['open','closed','withdrawn'].includes(v.status)&&[v.role_id,v.worksite_id,v.task_id].every(id)&&v.employer_entity_id===e.entity_id&&v.employer_account_id===e.account_id&&tick(v.closes_ms),'invalid vacancy');
++ return {p,e,v};
++}
++export function stageM1aPlayerJobApplicationCandidate(context,lead,request){
++ const c=context,{p,v}=jobContext(c);
++ ok(c.application===null&&v.status==='open'&&c.now_ms<v.closes_ms,'vacancy unavailable or existing application');
++ ok(exact(lead,['world_id','epoch_id','actor_id','vacancy_id','vacancy_version','observation_event_id','observed_ms','channel'])&&lead.world_id===c.world_id&&lead.epoch_id===c.epoch_id&&lead.actor_id===p.actor_id&&lead.vacancy_id===v.id&&lead.vacancy_version===v.version&&id(lead.observation_event_id)&&tick(lead.observed_ms)&&lead.observed_ms<=c.now_ms&&['direct','report','record'].includes(lead.channel),'invalid scoped job discovery');
++ ok(exact(request,['world_id','epoch_id','actor_id','vacancy_id','vacancy_version','expected_revision','submitted_ms','application_id','application_event_id','discovery_event_id'])&&request.world_id===c.world_id&&request.epoch_id===c.epoch_id&&request.actor_id===p.actor_id&&request.vacancy_id===v.id&&request.vacancy_version===v.version&&request.expected_revision===c.revision&&request.submitted_ms===c.now_ms&&id(request.application_id)&&id(request.application_event_id)&&request.discovery_event_id===lead.observation_event_id&&request.application_event_id!==request.discovery_event_id,'stale or mismatched application');
++ return {application:{id:request.application_id,world_id:c.world_id,epoch_id:c.epoch_id,actor_id:p.actor_id,vacancy_id:v.id,vacancy_version:v.version,role_id:v.role_id,employer_entity_id:v.employer_entity_id,submitted_ms:c.now_ms,discovery_event_id:lead.observation_event_id,application_event_id:request.application_event_id,status:'submitted'}};
++}
++export function stageM1aEmployerJobDecisionCandidate(context,decision){
++ const c=context,{p,e,v}=jobContext(c),a=c.application;
++ ok(exact(a,applicationKeys)&&id(a.id)&&a.world_id===c.world_id&&a.epoch_id===c.epoch_id&&a.actor_id===p.actor_id&&a.vacancy_id===v.id&&uint(a.vacancy_version)&&a.vacancy_version>0&&a.role_id===v.role_id&&a.employer_entity_id===e.entity_id&&tick(a.submitted_ms)&&a.submitted_ms<=c.now_ms&&id(a.discovery_event_id)&&id(a.application_event_id)&&a.discovery_event_id!==a.application_event_id&&a.status==='submitted','invalid pending application');
++ ok(exact(decision,['world_id','epoch_id','actor_id','application_id','vacancy_id','vacancy_version','expected_revision','decided_ms','representative_actor_id','decision_event_id','outcome','offer'])&&decision.world_id===c.world_id&&decision.epoch_id===c.epoch_id&&decision.actor_id===p.actor_id&&decision.application_id===a.id&&decision.vacancy_id===v.id&&decision.vacancy_version===v.version&&decision.expected_revision===c.revision&&decision.decided_ms===c.now_ms&&decision.representative_actor_id===e.representative_actor_id&&id(decision.decision_event_id)&&![a.discovery_event_id,a.application_event_id].includes(decision.decision_event_id)&&['offered','declined'].includes(decision.outcome),'stale or unauthorized employer decision');
++ const resolved={...a,status:decision.outcome,decision_event_id:decision.decision_event_id,decided_ms:c.now_ms};
++ if(decision.outcome==='declined'){
++  ok(decision.offer===null,'decline cannot issue offer');
++  return {application:resolved,offer:null};
++ }
++ const o=decision.offer;
++ ok(v.status==='open'&&c.now_ms<v.closes_ms&&a.vacancy_version===v.version,'vacancy unavailable or changed');
++ ok(exact(o,['id','expires_ms','terms','eligibility_evidence_id'])&&id(o.id)&&tick(o.expires_ms)&&c.now_ms<o.expires_ms&&id(o.eligibility_evidence_id)&&![a.discovery_event_id,a.application_event_id,decision.decision_event_id].includes(o.eligibility_evidence_id)&&validTerms(o.terms),'invalid approved offer terms');
++ const t=o.terms;
++ ok(t.role_id===v.role_id&&t.worksite_id===v.worksite_id&&t.task_id===v.task_id&&t.worker_account_id===p.account_id&&t.employer_entity_id===e.entity_id&&t.employer_account_id===e.account_id&&c.now_ms<=t.effective_from_ms,'offer differs from vacancy or account authority');
++ return {application:{...resolved,offer_id:o.id},offer:{id:o.id,version:1,world_id:c.world_id,epoch_id:c.epoch_id,candidate_actor_id:p.actor_id,status:'offered',prepared_ms:c.now_ms,expires_ms:o.expires_ms,terms:Object.fromEntries(termsKeys.map(k=>[k,t[k]])),employer_decision_event_id:decision.decision_event_id,representative_actor_id:e.representative_actor_id,eligibility_evidence_id:o.eligibility_evidence_id}};
++}
++
++// New work only. Resolve historical retries using the verified original receipt
++// before checking current terms. The host must authenticate the agreement and
++// actual interval, reserve actor occupancy, and commit with the wage reducer.
++// Do not silently clip a fact or activate an agreement here.
++export function validateM1aNewPlayerWorkIntervalCandidate(agreement,fact){
++ const a=agreement,f=fact;
++ ok(a&&id(a.id)&&uint(a.version)&&a.version>0&&id(a.worker_id)&&id(a.accepted_event_id)&&tick(a.accepted_ms)&&validTerms(Object.fromEntries(termsKeys.map(k=>[k,a[k]])))&&a.accepted_ms<=a.effective_from_ms&&a.status==='accepted_active','invalid active agreement');
++ ok(f&&f.actor_id===a.worker_id&&f.agreement_id===a.id&&f.agreement_version===a.version&&f.employer_entity_id===a.employer_entity_id&&f.employer_account_id===a.employer_account_id&&f.worksite_id===a.worksite_id&&f.authorization_evidence_id===a.accepted_event_id&&f.task_evidence_id===a.task_id,'work agreement binding mismatch');
++ ok(tick(f.start_ms)&&tick(f.end_ms)&&f.start_ms<f.end_ms&&f.eligible_elapsed_ms===f.end_ms-f.start_ms&&f.start_ms>=Math.max(a.accepted_ms,a.effective_from_ms)&&(a.effective_until_ms===null||f.end_ms<=a.effective_until_ms),'work outside effective agreement interval');
++ return true;
++}
++
++// Review-only projection from already resolved, authoritative work time.
++// The caller verifies occupancy, task evidence and interruption causality.
++// Do not infer eligible work from elapsed or planned time; do not advance time.
++export function deriveM1aResolvedWorkFactsCandidate(agreement,admitted,resolved){
++ const a=agreement,p=admitted,r=resolved;
++ const keys=['world_id','epoch_id','actor_id','activity_id','agreement_id','agreement_version','start_ms','planned_end_ms','subject_revision'];
++ ok(exact(p,keys)&&['world_id','epoch_id','actor_id','activity_id','agreement_id'].every(k=>id(p[k]))&&uint(p.agreement_version)&&uint(p.subject_revision)&&tick(p.start_ms)&&tick(p.planned_end_ms)&&p.start_ms<p.planned_end_ms&&a&&p.actor_id===a.worker_id&&p.agreement_id===a.id&&p.agreement_version===a.version,'invalid admitted work slice');
++ ok(exact(r,['world_id','epoch_id','actor_id','activity_id','start_ms','end_ms','outcome','qualifying_intervals'])&&['world_id','epoch_id','actor_id','activity_id','start_ms'].every(k=>r[k]===p[k])&&tick(r.end_ms)&&p.start_ms<r.end_ms&&r.end_ms<=p.planned_end_ms&&['completed','interrupted','failed_actual','refused'].includes(r.outcome)&&(r.outcome!=='completed'||r.end_ms===p.planned_end_ms),'invalid resolved work boundary');
++ ok(Array.isArray(r.qualifying_intervals)&&r.qualifying_intervals.length<=64&&(r.outcome!=='refused'||r.qualifying_intervals.length===0),'invalid qualifying intervals');
++ const seen=new Set(),facts=[];let last=r.start_ms;
++ for(const i of r.qualifying_intervals){
++  ok(exact(i,['causal_event_id','start_ms','end_ms'])&&id(i.causal_event_id)&&!seen.has(i.causal_event_id)&&tick(i.start_ms)&&tick(i.end_ms)&&last<=i.start_ms&&i.start_ms<i.end_ms&&i.end_ms<=r.end_ms&&Number.isSafeInteger(p.subject_revision+facts.length),'invalid qualifying work interval');
++  const f={world_id:p.world_id,epoch_id:p.epoch_id,actor_id:p.actor_id,activity_id:p.activity_id,causal_event_id:i.causal_event_id,agreement_id:a.id,agreement_version:a.version,employer_entity_id:a.employer_entity_id,employer_account_id:a.employer_account_id,worksite_id:a.worksite_id,start_ms:i.start_ms,end_ms:i.end_ms,eligible_elapsed_ms:i.end_ms-i.start_ms,authorization_evidence_id:a.accepted_event_id,task_evidence_id:a.task_id,expected_subject_revision:p.subject_revision+facts.length};
++  validateM1aNewPlayerWorkIntervalCandidate(a,f);facts.push(f);seen.add(i.causal_event_id);last=i.end_ms;
++ }
++ return facts;
++}
++
++// Review-only single-position capacity policy. The canonical vacancy owns the
++// outstanding offer; do not store a second mutable copy. All transitions and
++// historical receipts must be committed by the existing authoritative CAS.
++function singlePosition(v){
++ const fields=['id','version','world_id','epoch_id','status','role_id','worksite_id','task_id','employer_entity_id','employer_account_id','closes_ms','reservation','filled_agreement_id'];
++ ok(exact(v,fields)&&['id','world_id','epoch_id','role_id','worksite_id','task_id','employer_entity_id','employer_account_id'].every(k=>id(v[k]))&&uint(v.version)&&v.version>0&&tick(v.closes_ms)&&['open','closed','withdrawn'].includes(v.status),'invalid single-position vacancy');
++ ok((v.filled_agreement_id===null||id(v.filled_agreement_id)&&v.status==='closed')&&!(v.filled_agreement_id!==null&&v.reservation!==null),'invalid filled position');
++ if(v.reservation!==null){
++  const h=v.reservation,o=h?.offer;
++  ok(v.status==='open'&&exact(h,['application_id','vacancy_version','offer'])&&id(h.application_id)&&h.vacancy_version===v.version&&exact(o,['id','version','world_id','epoch_id','candidate_actor_id','status','prepared_ms','expires_ms','terms','employer_decision_event_id','representative_actor_id','eligibility_evidence_id'])&&[o.id,o.candidate_actor_id,o.employer_decision_event_id,o.representative_actor_id,o.eligibility_evidence_id].every(id)&&uint(o.version)&&o.version>0&&o.world_id===v.world_id&&o.epoch_id===v.epoch_id&&o.status==='offered'&&tick(o.prepared_ms)&&tick(o.expires_ms)&&o.prepared_ms<o.expires_ms&&o.expires_ms<=v.closes_ms&&validTerms(o.terms)&&o.terms.role_id===v.role_id&&o.terms.worksite_id===v.worksite_id&&o.terms.task_id===v.task_id&&o.terms.employer_entity_id===v.employer_entity_id&&o.terms.employer_account_id===v.employer_account_id,'invalid vacancy reservation');
++ }
++ const {reservation,filled_agreement_id,...base}=v;
++ return base;
++}
++export function stageM1aSinglePositionDecisionCandidate(context,decision){
++ const v=context?.vacancy,base=singlePosition(v);
++ const result=stageM1aEmployerJobDecisionCandidate({...context,vacancy:base},decision);
++ if(result.offer===null)return {...result,vacancy:JSON.parse(JSON.stringify(v))};
++ ok(v.reservation===null&&v.filled_agreement_id===null&&result.offer.expires_ms<=v.closes_ms,'position reserved or offer exceeds vacancy closing');
++ const next={...base,reservation:{application_id:result.application.id,vacancy_version:v.version,offer:result.offer},filled_agreement_id:null};
++ singlePosition(next);
++ // The result has one canonical offer in vacancy.reservation, not a duplicate.
++ return {application:result.application,vacancy:next};
++}
++export function stageM1aReservedAgreementCandidate(context,consent,vacancy){
++ const base=singlePosition(vacancy),h=vacancy.reservation;
++ ok(exact(context,['version','world_id','epoch_id','revision','now_ms','player','employer','existing_agreement_ids'])&&h!==null&&base.world_id===context.world_id&&base.epoch_id===context.epoch_id&&context.now_ms<base.closes_ms,'missing or unavailable position reservation');
++ const accepted=stageM1aPlayerAgreementAdmissionCandidate({...context,offer:h.offer},consent);
++ ok(Number.isSafeInteger(base.version+1),'vacancy version overflow');
++ return {...accepted,application_id:h.application_id,vacancy:{...base,version:base.version+1,status:'closed',reservation:null,filled_agreement_id:accepted.agreement.id}};
++}
++// Called only by an authenticated clock/expiry command. No inferred rejection,
++// employment termination, or new vacancy is produced. Retain old offer history.
++export function stageM1aExpiredPositionReleaseCandidate(vacancy,now_ms,expected_version){
++ const base=singlePosition(vacancy),h=vacancy.reservation;
++ ok(h!==null&&tick(now_ms)&&expected_version===base.version&&now_ms>=h.offer.expires_ms&&Number.isSafeInteger(base.version+1),'reservation not expired or stale');
++ return {vacancy:{...base,version:base.version+1,status:now_ms>=base.closes_ms?'closed':'open',reservation:null,filled_agreement_id:null},expired_offer:{id:h.offer.id,version:h.offer.version,status:'expired'},application_id:h.application_id};
++}
+diff --git a/tools/narrative_player_flow.mjs b/tools/narrative_player_flow.mjs
+--- a/tools/narrative_player_flow.mjs
++++ b/tools/narrative_player_flow.mjs
+@@ -199,6 +199,11 @@ function renderReceipt(receipt) {
+     const endings = {completed: 'completes', refused: 'ends in a refusal', interrupted: 'is interrupted', failed_actual: 'fails after the attempt'};
+     sentence = `You spend ${elapsed(duration)} on the action; it ${endings[receipt.outcome]}.`;
+   }
++  if (['JOB_DISCOVER','JOB_APPLY'].includes(receipt.source_row_id)) {
++    const fact=receipt.observed_facts[0];
++    if(receipt.outcome!=='completed'||receipt.observed_facts.length!==1||fact?.source_id!=='FIX-JOB-NOTICE'||fact.as_of_ms!==receipt.end_ms||fact.certainty!=='observed'||!safeText(fact.text))fail('invalid job entry evidence');
++    sentence=fact.text;
++  }
+   if (response !== null) {
+     if (!response || !id(response.source_id) || typeof response.text !== 'string' || !response.text) fail('invalid attributed response');
+     sentence += ` You hear the reply: “${response.text}”`;

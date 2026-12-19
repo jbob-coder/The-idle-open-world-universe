@@ -1,0 +1,12 @@
+diff --git a/mobile/native_p02_review_app.js b/mobile/native_p02_review_app.js
+--- a/mobile/native_p02_review_app.js
++++ b/mobile/native_p02_review_app.js
+@@ -41,7 +41,7 @@
+   try{settings=createAndroidUiPreferences({documentUri:canonicalDocumentUri,assertExclusive:ports.assertExclusive,assertSourceAbsent:ports.assertSourceAbsent});settings.prepare(ports.sourceMode);}
+   catch{settingsError='Local preferences unavailable. Defaults in use; saved values were not reset.';}
+  }});
+- singleton=Object.freeze({platform,controller:createP02UiController(platform),settings:()=>authority()&&settings?.state()==='ready'?settings:null,settingsError:()=>settingsError,scope:authority,nativeIdentityDiagnosticText:()=> 'Native identity proof: first-denied='+(firstDeniedProof??'none')+'; last='+lastProof+'; retained='+(!proofLost&&canonicalDocumentUri!==null?'yes':'no'),startupDiagnosticText:()=>{
++ singleton=Object.freeze({platform,controller:createP02UiController(platform),settings:()=>authority()&&settings?.state()==='ready'?Object.freeze({getItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.getItemSync(...args);},setItemSync:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.setItemSync(...args);},close:(...args)=>{if(!authority())throw Error('settings authority lost');return settings.close(...args);}}):null,settingsError:()=>settingsError,scope:authority,nativeIdentityDiagnosticText:()=> 'Native identity proof: first-denied='+(firstDeniedProof??'none')+'; last='+lastProof+'; retained='+(!proofLost&&canonicalDocumentUri!==null?'yes':'no'),startupDiagnosticText:()=>{
+   try{const d=platform.menuDiagnostic();return 'Last menu check: '+(d?.outcome??'not-run')+'; primary='+(d?.primary??'none')+'; cleanup='+(d?.cleanup??'none')+'; first-denied-scope='+(firstDeniedScope??'none')+'; last-scope='+lastScopeEvidence;}
+   catch{return 'Last menu check: diagnostic unavailable';}
+  }});
