@@ -4,13 +4,16 @@
 
 ## Rules
 
-V10 current roster has 15 natural attributes, all player values start at 1 and natural human cap is 20. Seven physical (strength, agility, endurance, durability, dexterity, balance, recovery); three mental (intelligence, perception, creativity); five social (charisma, empathy, leadership, deception, intimidation). No age mechanics, passive repetition growth or restored retired movement_speed. Intended core is not acquisition. Use contextual authored minimum/ALL/ANY checks and preserve feasible ordinary actions at 1.
+**Approved current design (2026-12-18 AST): Natural-11.** Player values start at 1, natural human cap 20. Six physical (strength, agility, endurance, durability, dexterity, recovery); three mental (intelligence, perception, creativity); two social (charisma, empathy). Balance/stability merges into Agility. Leadership, Deception and Intimidation remain contextual actions using approved existing attributes and relevant actor/world facts; see [owner decision](../OWNER_DECISIONS.md#latest-owner-decision--approved-guide-supersedes-conflicting-repository-design-2026-12-18-ast). No passive repetition growth or restored retired movement_speed. Intended core is not acquisition. Use authored minimum/ALL/ANY checks and preserve feasible ordinary actions at 1. Existing age-free implementation is a candidate limitation, not a new story decision; chronology is reconciled separately.
 
 ## Observed state and limits
 
-Explicit V10 review source; not default or full save migration. The PR #330 Charisma checkpoint reports 11/15 scoped functional effects on its own exact earlier source. Do not reuse that count as current-head acceptance. Genesis, individual remaining effects, owner-approved progression design and integration are separate gates. README's older 28 count is superseded.
+**Historical candidate, not the current design:** V10 still implements 15; neither default activation nor full save migration is accepted. Original completed Empathy run [49714752106 / job 153143635785](https://github.com/jbob-coder/The-idle-open-world-universe/actions/runs/49714752106/job/153143635785), checkout `b89b1d8099919aac6f429e1b502dd9070c355c9c`, 70/70 domain/gateway plus 9/9 selected native SQLite tests, no failures/skips/cancellations; supports 12/15 scoped earlier effects, not new-roster acceptance. Existing PR #330 head `6d436be68865b022c0de3c256e262711e76afb4f` remains draft. Natural-11 implementation, schema version, action adaptation, migration, genesis, progression, device and integration are separate gates. Do not relabel old tests as 11/11 acceptance.
 
 ## Authority and design sources
+
+- [Owner-approved guide precedence and Natural-11](../OWNER_DECISIONS.md#latest-owner-decision--approved-guide-supersedes-conflicting-repository-design-2026-12-18-ast)
+- [Reconciliation task record](records/20261218-natural11-guide-reconciliation.md)
 
 - [`docs/OWNER_DECISIONS.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/OWNER_DECISIONS.md)
 - [`docs/ATTRIBUTES.md`](https://github.com/jbob-coder/The-idle-open-world-universe/blob/6d436be68865b022c0de3c256e262711e76afb4f/docs/ATTRIBUTES.md)
@@ -52,6 +55,6 @@ Inspect the runner and prerequisites first. Use Node for portable suites and nat
 
 ## Acceptance focus
 
-All 15 stable IDs, exactly 1 on eligible fresh generation, natural cap, authored requirement parity, no age or automatic stat growth, historical reads remain valid; one actual gameplay consumer and persisted outcome per attribute.
+Validate exactly the 11 approved stable IDs on eligible fresh generation, all starting at 1 and cap 20; no automatic stat growth. Verify Agility covers prior Balance requirements without changing valid historical replay; contextual Leadership, Deception and Intimidation remain meaningful and NPC-independent. Verify actual consumers and durable outcomes, UI projection, versioned receipt/replay, migration without resetting or redistributing prior investments, and separate acceptance of affected domains. Do not remove historical IDs or activate progression. All checks for Natural-11 are pending.
 
 Record the task under [records](records/README.md). Link affected cards, exact sources, changed paths and executed evidence.
