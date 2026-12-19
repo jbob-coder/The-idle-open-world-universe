@@ -20,3 +20,9 @@
 ## Next action
 
 Obtain independent documentation review of the exact draft, then coordinate a versioned Natural-11 implementation/migration scope with existing PR #330 owner. Preserve historical values; no live saves or merge. No code/runtime acceptance is claimed.
+
+## Published checkpoint — 2026-12-18 AST
+
+- Draft review [PR #336](https://github.com/jbob-coder/The-idle-open-world-universe/pull/336), branch `docs/godseed-natural11-guide-20261218`. Initial content commit `611cb673b6c4b4a9f784e1f86f911029dea38b99` inspected against main `d870121cccc2e12896d75009eb9f809fec8bd2d5`.
+- Actual validation: GitHub compare reports exactly six expected Markdown files (one added, five modified); content fetched at exact commit matched all six prepared files. No runtime files or peer branch modified. Scope/evidence review only; no gameplay tests launched. Owner-approved design is not implemented.
+- Coordination RESERVE posted [#108](https://github.com/jbob-coder/The-idle-open-world-universe/pull/108#issuecomment-7857206772). Await independent documentation review; repository main and runtime candidate unchanged. This checkpoint appends evidence without rewriting previous historical records.
