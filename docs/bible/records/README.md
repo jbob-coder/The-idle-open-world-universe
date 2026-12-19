@@ -20,3 +20,4 @@ Record the opening phrase three times when work is unattended; otherwise record 
 - [Initial Bible creation and source audit](20261216-bible-initial.md)
 - [Mandatory scope and opening phrase](20261216-bible-opening-phrase.md)
 - [Independent Bible review and corrections](20261216-bible-independent-review.md)
+- [Natural-11 guide reconciliation (owner-approved design; implementation pending)](20261218-natural11-guide-reconciliation.md)

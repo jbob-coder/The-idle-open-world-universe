@@ -2,6 +2,10 @@
 
 Design baseline 2026-11-26. See [design index](../README.md) for decision precedence and status. The following source sections are preserved verbatim; later approved decisions override earlier candidate wording.
 
+## CURRENT — owner-approved Natural-11 (2026-12-18 AST)
+
+The [latest owner decision](OWNER_DECISIONS.md#latest-owner-decision--approved-guide-supersedes-conflicting-repository-design-2026-12-18-ast) and [decision register](bible/decisions.md) supersede the older attribute rosters and initialization rules below. Use 11 stable natural IDs, initial player values 1, human natural cap 20; no automatic natural growth. Physical: strength, agility, endurance, durability, dexterity, recovery. Mental: intelligence, perception, creativity. Social: charisma, empathy. Balance becomes part of Agility; leadership, deception and intimidation become contextual actions, with existing facts and NPC autonomy preserved. See the [attribute area card](bible/03-character-attributes.md) for scope and limits. The existing V10 review executable still implements 15; preserve historical readers and do not migrate or reset values until a reviewed migration policy exists. No implementation or release acceptance is implied. All sections below are historical where conflicting.
+
 ## Human attribute scale — approved reference and variation (2026-11-26)
 
 Owner accepted the reduced natural human ceiling and confirmed that individual stats should vary rather than all being initialized to eight.

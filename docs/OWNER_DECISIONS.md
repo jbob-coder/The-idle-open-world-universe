@@ -2,6 +2,19 @@
 
 Authority: owner answers to questions 1–39 in the project conversation. This record supersedes conflicting earlier proposals in the relevant subject documents. It does not activate systems, select a final platform, change existing save data, or approve unspecified balance values. References to "chapter" below mean novel presentation rather than mandatory story progression. The separate design documents linked below contain engineering proposals, not additional owner approvals.
 
+## Latest owner decision — approved guide supersedes conflicting repository design (2026-12-18 AST)
+
+The owner approved reducing the natural-attribute design from 15 to 11 ("Approve and document on the guide") and subsequently clarified: "The guide supersedes the repository." The approved master manual v1.6, sections 0, 7 and 18, is the current design authority for explicit approved decisions; older repository reports, candidate rules and tests do not override those decisions. Preserve their historical evidence and distinguish design approval from implementation, migration, and release acceptance. This is not blanket permission to change closed areas, force-push, modify real saves, or merge gameplay. [Scoped reconciliation record](bible/records/20261218-natural11-guide-reconciliation.md).
+
+**Approved Natural-11 roster:** physical (6) `strength`, `agility`, `endurance`, `durability`, `dexterity`, `recovery`; mental (3) `intelligence`, `perception`, `creativity`; social (2) `charisma`, `empathy`. Initial player values 1, natural human cap 20, no automatic use-driven natural growth. Empathy remains.
+
+- `balance`: merge bodily stability into Agility.
+- `leadership`: contextual action using Charisma and NPC relationships.
+- `deception`: contextual action using Intelligence, Charisma and credibility.
+- `intimidation`: contextual action depending on Strength, powers, reputation and circumstances.
+
+These are approved design changes, not new formulas or thresholds. Retain independent NPC decisions and refusal/consent; no guaranteed outcome. Preserve historical IDs, receipts and saves; do not silently redistribute prior investments. Natural-15 and previous 28-stat reports are historical design baselines. The reviewed Natural-15 candidate remains unmodified and unmerged; its tests do not certify Natural-11. Progression awards remain blocked pending compatible functional acceptance and owner review of progression design. Implementation, migration and tests of Natural-11 are pending.
+
 ## Latest owner directive — explicit area permission and closure (2026-12-16 AST)
 
 The owner explicitly stated that speech or text authorization must identify the area of GODSEED to work on; do not work on an unrelated area (e.g. a stats task does not authorize map redesign), and only include directly collaborating areas within the stated authorization. The owner may close an area even if work remains unfinished. The owner names the area, objective and any authorized collaborating area; the agent inspects the repository, records bounded writable files/operations and asks before extending that scope. See [area permits](bible/owner-area-permits.md) and [task record](bible/record-template.md). The older project-wide YES remains historical authorization for ordinary execution, not authority to start another area. ♾️ resumes the current active permit, not arbitrary domain switching. This later decision supersedes conflicting November 29 project-wide work-switching and routine reconfirmation language. Independent technical review, branch ownership and the [active gameplay integration hold](bible/09-delivery-qa.md) remain in force. It is not technical platform access or merge authorization.
